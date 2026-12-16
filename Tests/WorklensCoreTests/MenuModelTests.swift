@@ -529,19 +529,19 @@ struct MenuModelTests {
 
     @Test("a relaunch runs open only after this process is gone")
     func relaunchScript() {
-        let script = RelaunchPlan.script(processID: 4242, bundlePath: "/Applications/Worklens.app")
+        let script = RelaunchPlan.script(processID: 4242, bundlePath: "/Applications/Daytrace.app")
         // The wait comes first: a copy launched while this one is alive would activate it and
         // exit again (SingleInstance), which is why NSWorkspace.openApplication is not what this
         // does. `kill -0` asks whether the pid still exists and sends nothing.
         #expect(script.hasPrefix("while kill -0 4242 2>/dev/null; do sleep 0.1; done;"))
-        #expect(script.hasSuffix("open '/Applications/Worklens.app'"))
+        #expect(script.hasSuffix("open '/Applications/Daytrace.app'"))
         // A pid, never the binary path: the path would appear in this helper's own command line,
         // and `pgrep -a -f` counts its ancestors, so the loop would match itself forever.
         #expect(!script.contains("pgrep"))
         #expect(!script.contains("Contents/MacOS"))
         // A folder may be called anything at all.
-        #expect(RelaunchPlan.quote("/Users/me/Bob's Apps/Worklens.app")
-            == "'/Users/me/Bob'\\''s Apps/Worklens.app'")
+        #expect(RelaunchPlan.quote("/Users/me/Bob's Apps/Daytrace.app")
+            == "'/Users/me/Bob'\\''s Apps/Daytrace.app'")
     }
 }
 

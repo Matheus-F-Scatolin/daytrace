@@ -12,7 +12,7 @@ and takes every name that ties an install to this Mac from it:
 
 | | Daytrace | Daytrace Rehearsal |
 |---|---|---|
-| App | `/Applications/Worklens.app` | `/Applications/Worklens Rehearsal.app` |
+| App | `/Applications/Daytrace.app` | `/Applications/Daytrace Rehearsal.app` |
 | Bundle identifier | `dev.worklens.app` | `dev.worklens.rehearsal` |
 | Folder | `~/Library/Application Support/Worklens` | `~/Library/Application Support/Worklens Rehearsal` |
 | Command | `worklens` | `worklens-rehearsal` |
@@ -75,7 +75,7 @@ make rehearse-clean REHEARSE_CLEAN_ARGS=--yes    # remove it
 make rehearse-clean REHEARSE_CLEAN_ARGS="--yes --all"   # the reports too
 ```
 
-It quits the rehearsal app and removes `Worklens Rehearsal.app` (installed and in `build/`), the
+It quits the rehearsal app and removes `Daytrace Rehearsal.app` (installed and in `build/`), the
 `worklens-rehearsal` command, the rehearsal's folder (its reports stay unless `--all`), its
 keychain item, Launch Services registration, preferences and caches, its Screen Recording,
 Accessibility and Automation answers, and its Claude Desktop entry while Claude Desktop is
@@ -84,7 +84,7 @@ closed. A Claude Code or Codex entry it names for you to remove with their own c
 ## The guard
 
 Every rehearsal script passes each path, link and identifier it is about to use through
-`wl_guard` in `scripts/app-identity.sh`. Anything that is the real app's (`Worklens.app`,
+`wl_guard` in `scripts/app-identity.sh`. Anything that is the real app's (`Daytrace.app`,
 `~/Library/Application Support/Worklens`, the `worklens` command, `dev.worklens.app`) stops the
 script before it does anything. One case worth knowing: a checkout inside
 `~/Library/Application Support/Worklens/src`, the one the one-line install makes, cannot run the

@@ -4,7 +4,7 @@
         install-env rehearse rehearse-clean help
 
 SHELL := /bin/bash
-APP := build/Worklens.app
+APP := build/Daytrace.app
 # The Command Line Tools toolchain ships Swift Testing under $(DEVELOPER_DIR)/Library/Developer
 # but does not put it on a package's search paths the way Xcode.app does. Without these flags
 # SwiftPM compiles the test bundle *without* the swift-testing entry point and `swift test`
@@ -55,7 +55,7 @@ build: doctor-toolchain  ## Release build of the Daytrace binary
 dev:  ## Debug build
 	swift build
 
-bundle:  ## Assemble build/Worklens.app from the release binary
+bundle:  ## Assemble build/Daytrace.app from the release binary
 	scripts/bundle.sh
 
 icon:  ## Re-render AppIcon.icns, the glyph previews and docs/media/social-preview.png (ARGS=--banner: the card alone)

@@ -11,13 +11,15 @@
 #   wl_identity rehearsal          # or main
 #   wl_guard "$path" "$link" …     # rehearsal: exit 70 if any of them is the real app's
 #
-# The guard is the point. A rehearsal run that would resolve to `Worklens.app`, anything in
+# The guard is the point. A rehearsal run that would resolve to `Daytrace.app` (or the old
+# `Worklens.app`), anything in
 # `~/Library/Application Support/Worklens`, the `worklens` link or `dev.worklens.app` (or a
 # keychain service of the real app's) stops before it does anything.
 
-# WL_APP_NAME is the name on disk (the .app, the Application Support folder), which kept the
-# project's old name so an existing install keeps its data and paths. WL_DISPLAY_NAME is the
-# product's name, Daytrace: what Info.plist says and what every message to a person uses.
+# WL_DISPLAY_NAME is the product's name, Daytrace: the bundle (WL_APP_BUNDLE), what Info.plist
+# says and what every message to a person uses. WL_APP_NAME is the project's old name, which the
+# Application Support folder keeps so an install keeps its data, and which names the bundle an
+# older build was installed as (WL_LEGACY_APP_BUNDLE), so install.sh can quit and remove it.
 wl_identity() {
   case "${1:-main}" in
     main)
@@ -40,19 +42,22 @@ wl_identity() {
       ;;
     *) echo "error: unknown identity '$1'" >&2; return 2 ;;
   esac
-  WL_APP_BUNDLE="$WL_APP_NAME.app"
+  WL_APP_BUNDLE="$WL_DISPLAY_NAME.app"
+  WL_LEGACY_APP_BUNDLE="$WL_APP_NAME.app"
   WL_BUILD_APP="build/$WL_APP_BUNDLE"
   WL_SUPPORT="$HOME/Library/Application Support/$WL_APP_NAME"
   WL_GOOGLE_SERVICE="$WL_KEYCHAIN_PREFIX.google"
 }
 
-# True when one string names something of the real app's: a path to Worklens.app or into it,
+# True when one string names something of the real app's: a path to Daytrace.app or the old
+# Worklens.app or into either,
 # ~/Library/Application Support/Worklens or anything inside it, a file or MCP key called
 # `worklens`, the real bundle identifier, or a keychain service of the real app's.
 wl_is_real() {
   local s="${1%/}"
   case "$s" in
     "") return 1 ;;
+    */Daytrace.app|*/Daytrace.app/*|Daytrace.app) return 0 ;;
     */Worklens.app|*/Worklens.app/*|Worklens.app) return 0 ;;
     *"/Application Support/Worklens"|*"/Application Support/Worklens/"*) return 0 ;;
     */worklens|worklens) return 0 ;;
@@ -70,7 +75,7 @@ wl_guard() {
   for s in "$@"; do
     if wl_is_real "$s"; then
       echo "error: refusing to go on: this rehearsal would touch the real Daytrace ($s)." >&2
-      echo "       The rehearsal only ever uses Worklens Rehearsal.app, worklens-rehearsal," >&2
+      echo "       The rehearsal only ever uses Daytrace Rehearsal.app, worklens-rehearsal," >&2
       echo "       dev.worklens.rehearsal and ~/Library/Application Support/Worklens Rehearsal." >&2
       exit 70
     fi

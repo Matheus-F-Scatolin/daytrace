@@ -2,7 +2,7 @@
 # Print the `pgrep -f`/`pkill -f` pattern that matches the Daytrace *menu bar* running from one
 # binary, and nothing else running from it.
 #
-# usage: scripts/app-process-pattern.sh /path/to/Worklens.app/Contents/MacOS/Worklens
+# usage: scripts/app-process-pattern.sh /path/to/Daytrace.app/Contents/MacOS/Worklens
 #
 # A bare `pkill -f "$binary"` also matches `Worklens mcp`, the server Claude Desktop, Claude Code
 # and Codex launch from the same binary. Killing it is not a restart: the client keeps the tool

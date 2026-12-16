@@ -20,7 +20,7 @@ struct MCPCodexTests {
     }
 
     private let plan = MCPClientConfig.Plan(
-        command: "/Applications/Worklens.app/Contents/MacOS/Worklens",
+        command: "/Applications/Daytrace.app/Contents/MacOS/Worklens",
         env: ["WORKLENS_ENV_FILE": "/Users/me/worklens/.env"]
     )
 
@@ -46,7 +46,7 @@ struct MCPCodexTests {
     func entryShape() {
         #expect(plan.toml == """
             [mcp_servers.worklens]
-            command = "/Applications/Worklens.app/Contents/MacOS/Worklens"
+            command = "/Applications/Daytrace.app/Contents/MacOS/Worklens"
             args = ["mcp"]
             env = { WORKLENS_ENV_FILE = "/Users/me/worklens/.env" }
             """)
@@ -78,7 +78,7 @@ struct MCPCodexTests {
     func replacesInPlace() throws {
         let stale = """
             [mcp_servers.worklens]
-            command = "/old/Worklens.app/Contents/MacOS/Worklens"
+            command = "/old/Daytrace.app/Contents/MacOS/Worklens"
             args = ["mcp"]
 
             # Keep me
@@ -89,7 +89,7 @@ struct MCPCodexTests {
         let url = try temporaryFile(stale)
         #expect(MCPClientConfig.health(
             entry: MCPClientConfig.read(at: url), expecting: plan, isExecutable: { _ in true }
-        ) == .pointsElsewhere(command: "/old/Worklens.app/Contents/MacOS/Worklens"))
+        ) == .pointsElsewhere(command: "/old/Daytrace.app/Contents/MacOS/Worklens"))
         try MCPClientConfig.install(plan, at: url)
         #expect(try String(contentsOf: url, encoding: .utf8) == plan.toml + "\n\n" + """
             # Keep me

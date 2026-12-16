@@ -7,8 +7,8 @@ import Testing
 struct CheckoutLocatorTests {
     // Compared by `path` throughout: `deletingLastPathComponent()` hands back a directory URL
     // with a trailing slash, which is the same directory and a different `URL` value.
-    private let installed = URL(fileURLWithPath: "/Applications/Worklens.app")
-    private let inTree = URL(fileURLWithPath: "/Users/x/worklens/build/Worklens.app")
+    private let installed = URL(fileURLWithPath: "/Applications/Daytrace.app")
+    private let inTree = URL(fileURLWithPath: "/Users/x/worklens/build/Daytrace.app")
     private let checkout = URL(fileURLWithPath: "/Users/x/worklens")
 
     /// The whole point of #119: `make install` moves the bundle away from its checkout, and

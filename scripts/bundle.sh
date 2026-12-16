@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Assembles build/Worklens.app from the release binary. Run `make build` first.
+# Assembles build/Daytrace.app from the release binary. Run `make build` first.
 #
 # usage: scripts/bundle.sh [--rehearsal]
-#   --rehearsal  assemble build/Worklens Rehearsal.app instead: the same binary under the
+#   --rehearsal  assemble build/Daytrace Rehearsal.app instead: the same binary under the
 #                install rehearsal's name and bundle identifier (docs/rehearsal.md)
 set -euo pipefail
 
@@ -47,6 +47,9 @@ if [[ ! -f Resources/AppIcon.icns ]]; then
 fi
 
 rm -rf "$APP"
+# The bundle's name before the rename to Daytrace: a leftover there would be the one a stale
+# `open build/Worklens.app` or Spotlight finds.
+rm -rf "build/$WL_LEGACY_APP_BUNDLE"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 cp "$BIN" "$APP/Contents/MacOS/Worklens"

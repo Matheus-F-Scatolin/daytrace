@@ -66,7 +66,7 @@ to work has gone stale it says so in the menu and on Settings → General's stat
 
 **Disconnect**, then **Connect**, on that client's row repoints the entry, with the same backup. An install that never
 connected a client is never told anything: there is nothing to have broken. An entry that still
-launches *another* copy of Daytrace — this checkout's `build/Worklens.app` beside the one in
+launches *another* copy of Daytrace — this checkout's `build/Daytrace.app` beside the one in
 `/Applications`, say — still works, so it shows as "Connected to another build" on its row and
 raises nothing.
 
@@ -85,7 +85,7 @@ this Mac's own path already in it:
   "mcpServers": {
     "worklens": {
       "args": [ "mcp" ],
-      "command": "/Applications/Worklens.app/Contents/MacOS/Worklens"
+      "command": "/Applications/Daytrace.app/Contents/MacOS/Worklens"
     }
   }
 }
@@ -97,7 +97,7 @@ there and add this one beside them.
 
 **`command` must be the absolute path to the binary you actually run.** The path above is the one
 `make install` creates; without it the bundle stays in the checkout and the path is
-`/Users/you/path/to/worklens/build/Worklens.app/Contents/MacOS/Worklens` instead. `which worklens`
+`/Users/you/path/to/worklens/build/Daytrace.app/Contents/MacOS/Worklens` instead. `which worklens`
 will not help, and neither will `~` or the `worklens` symlink: the client launches the command
 with a minimal environment and no shell, so nothing expands and nothing is looked up on `PATH`. A
 wrong path fails silently — the server simply never appears — which is why the button resolves

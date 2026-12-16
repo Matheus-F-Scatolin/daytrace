@@ -124,7 +124,7 @@ jobs:
       - name: Verify the signature and its entitlements
         run: |
           set -euo pipefail
-          codesign --verify --strict --verbose=2 build/Worklens.app
+          codesign --verify --strict --verbose=2 build/Daytrace.app
           # A silently dropped Apple Events entitlement is the failure #64 spent a day on:
           # without it the hardened runtime refuses every Apple event and the browser-URL
           # consent dialog never even appears.
@@ -133,18 +133,18 @@ jobs:
           # into `grep -q` made the step fail exactly when the check succeeded quickly: grep
           # exits on the first match, the writer upstream takes SIGPIPE, and `pipefail` turns
           # that into a red step with the entitlement plainly present in the log.
-          entitlements=$(codesign -d --entitlements - --xml build/Worklens.app 2>/dev/null \
+          entitlements=$(codesign -d --entitlements - --xml build/Daytrace.app 2>/dev/null \
             | plutil -p -)
           printf '%s\n' "$entitlements" >&2
           grep -q 'com.apple.security.automation.apple-events' <<<"$entitlements"
 
       - name: Run the bundled binary
-        run: ./build/Worklens.app/Contents/MacOS/Worklens version
+        run: ./build/Daytrace.app/Contents/MacOS/Worklens version
 
       # No API keys, no .env anywhere: the CLI has to describe the configuration it *would* use
       # rather than trap. Safe to print because ConfigDumpCommand masks every secret.
       - name: config-dump with an empty environment
-        run: env -i HOME="$HOME" PATH=/usr/bin:/bin ./build/Worklens.app/Contents/MacOS/Worklens config-dump
+        run: env -i HOME="$HOME" PATH=/usr/bin:/bin ./build/Daytrace.app/Contents/MacOS/Worklens config-dump
 
       # TODO(#123 follow-up): 45 k lines have never been through a formatter, so this reports
       # roughly 3.4 k violations today and is advisory. Flip `continue-on-error` off in the same
@@ -157,19 +157,19 @@ jobs:
       # drops the executable bit and the symlinks a bundle is made of, so the downloaded .app
       # would not launch. A ditto archive survives the round trip intact, signature included.
       - name: Archive the app
-        run: ditto -c -k --keepParent build/Worklens.app build/Worklens.zip
+        run: ditto -c -k --keepParent build/Daytrace.app build/Daytrace.zip
 
       # Only the bundle. Never `data/`, never `.env`, never the App Support directory — a CI
       # artifact is a public-ish URL and this app's working files are the user's screen.
       #
       # It is ad-hoc signed and un-notarized (there is no Apple Developer account), so a reviewer
       # who downloads it has to clear the quarantine attribute — `xattr -dr com.apple.quarantine
-      # Worklens.app` — and its Screen Recording grant will not survive the next build.
+      # Daytrace.app` — and its Screen Recording grant will not survive the next build.
       - name: Upload the app
         uses: actions/upload-artifact@v7
         with:
-          name: Worklens.app
-          path: build/Worklens.zip
+          name: Daytrace.app
+          path: build/Daytrace.zip
           if-no-files-found: error
           retention-days: 14
 

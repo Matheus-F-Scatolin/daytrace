@@ -4,7 +4,7 @@ import Testing
 @testable import WorklensCore
 
 /// #119. The CLI tells you when it is the development binary rather than the one inside
-/// `Worklens.app`, because macOS gives the two different permissions — so the test that decides
+/// `Daytrace.app`, because macOS gives the two different permissions — so the test that decides
 /// it has to be right about the `worklens` symlink `make install` creates.
 @Suite("Bundle layout")
 struct BundleLayoutTests {
@@ -12,10 +12,10 @@ struct BundleLayoutTests {
 
     @Test("the binary inside an app bundle is bundled")
     func insideABundle() {
-        let exe = url("/Applications/Worklens.app/Contents/MacOS/Worklens")
+        let exe = url("/Applications/Daytrace.app/Contents/MacOS/Worklens")
         #expect(BundleLayout.isInsideAppBundle(
             executable: exe,
-            fileExists: { $0 == "/Applications/Worklens.app/Contents/Info.plist" }
+            fileExists: { $0 == "/Applications/Daytrace.app/Contents/Info.plist" }
         ))
     }
 
@@ -24,7 +24,7 @@ struct BundleLayoutTests {
     @Test("the worklens symlink resolves to the bundled binary and is bundled")
     func throughTheSymlink() {
         // `resolvedExecutableURL()` resolves /usr/local/bin/worklens to this before asking.
-        let resolved = url("/Applications/Worklens.app/Contents/MacOS/Worklens")
+        let resolved = url("/Applications/Daytrace.app/Contents/MacOS/Worklens")
         #expect(BundleLayout.isInsideAppBundle(executable: resolved, fileExists: { _ in true }))
         // The unresolved symlink path, which is what Bundle.main would have offered, is not.
         #expect(BundleLayout.isInsideAppBundle(
@@ -56,7 +56,7 @@ struct BundleLayoutTests {
         let fm = FileManager.default
         let root = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("worklens-bundle-\(UUID().uuidString)")
-        let app = root.appendingPathComponent("Worklens.app")
+        let app = root.appendingPathComponent("Daytrace.app")
         let macOS = app.appendingPathComponent("Contents/MacOS")
         try fm.createDirectory(at: macOS, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: root) }

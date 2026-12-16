@@ -67,21 +67,26 @@ public enum AppIdentity: String, Sendable, CaseIterable {
         }
     }
 
-    /// The name the app goes by on disk, which predates the rename to Daytrace and stays so that
-    /// an existing install keeps its data, its `PATH` link and the `command` path an AI client
-    /// was given. Never shown as the product's name.
-    public var installName: String {
+    /// The project's name before it became Daytrace. The Application Support folder keeps it, so
+    /// an install keeps its data through the rename, and so does the bundle an older build was
+    /// installed as (`legacyAppBundleName`). Never shown as the product's name.
+    public var legacyName: String {
         switch self {
         case .main: return "Worklens"
         case .rehearsal: return "Worklens Rehearsal"
         }
     }
 
-    /// `Worklens.app` / `Worklens Rehearsal.app`, in `build/` and in `/Applications`.
-    public var appBundleName: String { installName + ".app" }
+    /// `Daytrace.app` / `Daytrace Rehearsal.app`, in `build/` and in `/Applications`.
+    public var appBundleName: String { displayName + ".app" }
 
-    /// The folder under `~/Library/Application Support`.
-    public var appSupportFolderName: String { installName }
+    /// `Daytrace.app` / `Daytrace Rehearsal.app`: what the bundle was called before the rename.
+    /// `scripts/install.sh` removes it once the new bundle is in place, and an MCP client entry
+    /// that still launches the binary inside it is repointed (`MCPClientConfig.repointLegacyEntry`).
+    public var legacyAppBundleName: String { legacyName + ".app" }
+
+    /// The folder under `~/Library/Application Support`: the legacy name, on purpose.
+    public var appSupportFolderName: String { legacyName }
 
     /// `~/Library/Application Support/<folder>`, for a given home directory.
     public func appSupportDir(home: URL) -> URL {
@@ -128,10 +133,13 @@ public enum AppIdentity: String, Sendable, CaseIterable {
         }
         switch self {
         case .main:
+            let rehearsal = AppIdentity.rehearsal
             return command.hasSuffix("/Worklens")
-                && !command.contains("/\(AppIdentity.rehearsal.appBundleName)/")
+                && !command.contains("/\(rehearsal.appBundleName)/")
+                && !command.contains("/\(rehearsal.legacyAppBundleName)/")
         case .rehearsal:
             return command.hasSuffix("/\(appBundleName)/Contents/MacOS/Worklens")
+                || command.hasSuffix("/\(legacyAppBundleName)/Contents/MacOS/Worklens")
         }
     }
 

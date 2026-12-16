@@ -14,7 +14,7 @@ import Foundation
 /// anything written to the database stay English — they are read by models, by golden fixtures
 /// and by a developer, not by a person choosing a language in System Settings. For most of those
 /// it is by construction, but the CLI needs care: the installed `worklens` is a symlink into
-/// `Worklens.app/Contents/MacOS/Worklens`, so `Bundle.main` there *is* the app bundle and a
+/// `Daytrace.app/Contents/MacOS/Worklens`, so `Bundle.main` there *is* the app bundle and a
 /// lookup would find the catalogs. A CLI printer must therefore reach for the stable spelling
 /// (a `rawValue`, a slug) and never for a `title` that went through this type.
 /// `REPORT_LANGUAGE` (#157) is the separate, complementary half: it tells the report model which

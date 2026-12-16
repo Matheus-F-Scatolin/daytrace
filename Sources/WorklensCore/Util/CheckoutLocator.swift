@@ -12,7 +12,7 @@ import Foundation
 ///    `Info.plist`. The only one that survives `make install` copying the bundle to
 ///    `/Applications`; before it existed, installing the app silently turned updating off.
 /// 2. The bundle's grandparent, which is the checkout when the app is still where `make bundle`
-///    left it (`<repo>/build/Worklens.app`). Kept for bundles built before the stamp.
+///    left it (`<repo>/build/Daytrace.app`). Kept for bundles built before the stamp.
 ///
 /// Either way the directory still has to look like a checkout when the question is asked. A
 /// repository deleted, renamed or moved after the build answers nil — no update item is a better

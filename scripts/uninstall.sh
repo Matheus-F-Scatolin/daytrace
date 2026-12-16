@@ -9,7 +9,7 @@
 # Codex's MCP configuration (that entry only, with a copy of the old file kept beside it), the
 # Screen Recording, Accessibility and Automation answers macOS keeps for dev.worklens.app, the
 # Google token in your keychain, the "Worklens Dev" signing certificate with its trust
-# setting, Worklens.app, its preferences and caches, the `worklens` symlink on your PATH, and the
+# setting, Daytrace.app, its preferences and caches, the `worklens` symlink on your PATH, and the
 # source checkout at ~/Library/Application Support/Worklens/src.
 #
 # Your data is not on that list. The database, the screenshots, settings.json and the .env with
@@ -203,10 +203,11 @@ is_worklens_app() {
   [[ "$(plutil -extract CFBundleIdentifier raw -o - "$1/Contents/Info.plist" 2>/dev/null || true)" == "$BUNDLE_ID" ]]
 }
 
-# The menu bar app from any Worklens.app, matched the way scripts/app-process-pattern.sh does it:
+# The menu bar app from any Daytrace.app, or a Worklens.app from before the rename, matched the
+# way scripts/app-process-pattern.sh does it:
 # launched with nothing, `app` or `run`. A `Worklens mcp` server a client started is left alone;
 # it keeps running on the binary it started with until that client restarts.
-APP_PATTERN='^/.*/Worklens\.app/Contents/MacOS/Worklens( (app|run)( .*)?)?$'
+APP_PATTERN='^/.*/(Daytrace|Worklens)\.app/Contents/MacOS/Worklens( (app|run)( .*)?)?$'
 app_running() { pgrep -a -f "$APP_PATTERN" >/dev/null 2>&1; }
 
 # The SHA-1 of every certificate in the login keychain whose label is exactly $CERT_NAME
@@ -266,7 +267,7 @@ def json_key(obj):
         command = str(entry.get("command", "")) if isinstance(entry, dict) else ""
         # The install rehearsal (docs/rehearsal.md) is the same binary in another bundle; its
         # entry is removed by make rehearse-clean, never by this script.
-        if command.endswith("/Worklens") and "/Worklens Rehearsal.app/" not in command:
+        if command.endswith("/Worklens") and "/Daytrace Rehearsal.app/" not in command and "/Worklens Rehearsal.app/" not in command:
             return key
     return None
 
@@ -315,7 +316,7 @@ def toml_key(lines):
                 return "worklens"
             continue
         m = COMMAND.match(line)
-        if m and current and len(current) == 2 and current[0] == "mcp_servers" and m.group(2).endswith("/Worklens") and "/Worklens Rehearsal.app/" not in m.group(2):
+        if m and current and len(current) == 2 and current[0] == "mcp_servers" and m.group(2).endswith("/Worklens") and "/Daytrace Rehearsal.app/" not in m.group(2) and "/Worklens Rehearsal.app/" not in m.group(2):
             renamed.append(current[1])
     return sorted(renamed)[0] if renamed else None
 
@@ -422,11 +423,14 @@ if (( DRY_RUN )); then echo "${DIM}dry run: nothing will be quit, removed or del
 step "Looking for Daytrace on this Mac"
 
 APPS=()
+# Worklens.app is the name an install had before the rename to Daytrace.
 for dir in "${APP_DIRS[@]}"; do
-  candidate="${dir%/}/Worklens.app"
-  is_worklens_app "$candidate" || continue
-  case " ${APPS[*]-} " in *" $candidate "*) continue ;; esac
-  APPS+=("$candidate")
+  for name in Daytrace.app Worklens.app; do
+    candidate="${dir%/}/$name"
+    is_worklens_app "$candidate" || continue
+    case " ${APPS[*]-} " in *" $candidate "*) continue ;; esac
+    APPS+=("$candidate")
+  done
 done
 
 LINKS=()
@@ -434,11 +438,11 @@ for dir in "${BIN_DIRS[@]}"; do
   link="${dir%/}/worklens"
   [[ -L "$link" ]] || continue
   target="$(readlink "$link" || true)"
-  if [[ "$target" == */Worklens.app/Contents/MacOS/Worklens ]]; then
+  if [[ "$target" == */Daytrace.app/Contents/MacOS/Worklens || "$target" == */Worklens.app/Contents/MacOS/Worklens ]]; then
     case " ${LINKS[*]-} " in *" $link "*) continue ;; esac
     LINKS+=("$link")
   else
-    detail "$link points at $target, not at a Worklens.app, so it stays"
+    detail "$link points at $target, not at a Daytrace.app, so it stays"
   fi
 done
 

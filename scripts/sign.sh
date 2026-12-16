@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Code-signs build/Worklens.app.
+# Code-signs build/Daytrace.app.
 #
 # macOS ties Screen Recording permission to the code signature, so an ad-hoc signature ("-")
 # makes every rebuild look like a brand-new app and the permission has to be re-granted.
@@ -7,7 +7,7 @@
 # `make sign` finds it; SIGN_IDENTITY overrides the name, and SIGN_IDENTITY=- forces ad-hoc.
 #
 # usage: scripts/sign.sh [--rehearsal]
-#   --rehearsal  sign build/Worklens Rehearsal.app (the install rehearsal) with the same
+#   --rehearsal  sign build/Daytrace Rehearsal.app (the install rehearsal) with the same
 #                certificate
 set -euo pipefail
 

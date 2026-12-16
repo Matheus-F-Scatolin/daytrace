@@ -1034,7 +1034,7 @@ public struct Config: Sendable, Equatable {
     /// `AppIdentity` has the rule; `swift run`, the CLI and the tests are `.main`.
     public static var bundleIdentifier: String { AppIdentity.current.bundleIdentifier }
 
-    /// True in `Worklens.app` and `Worklens Rehearsal.app`, false under `swift run`, the real
+    /// True in `Daytrace.app` and `Daytrace Rehearsal.app`, false under `swift run`, the real
     /// app's CLI and the tests, which stay on `./data`. The rehearsal's CLI counts as bundled as
     /// well, so `worklens-rehearsal` reads the rehearsal's own data from any directory.
     public static var isBundledApp: Bool {

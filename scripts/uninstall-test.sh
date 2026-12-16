@@ -92,11 +92,11 @@ make_home() {
   : > "$STATE/cert"; echo 2 > "$STATE/google"; : > "$STATE/running"
   : > "$LOG"
 
-  fake_app "$H/Apps/Worklens.app" dev.worklens.app
-  fake_app "$H/Applications/Worklens.app" dev.worklens.app
+  fake_app "$H/Apps/Daytrace.app" dev.worklens.app
+  fake_app "$H/Applications/Daytrace.app" dev.worklens.app
   fake_app "$H/Apps/Other.app" com.example.other
   mkdir -p "$H/bin" "$H/.local/bin"
-  ln -s "$H/Apps/Worklens.app/Contents/MacOS/Worklens" "$H/bin/worklens"
+  ln -s "$H/Apps/Daytrace.app/Contents/MacOS/Worklens" "$H/bin/worklens"
   ln -s /usr/bin/true "$H/.local/bin/worklens"
 
   mkdir -p "$SUPPORT/data/screenshots"
@@ -120,10 +120,10 @@ make_home() {
 
   mkdir -p "$H/Library/Application Support/Claude" "$H/.codex"
   cat > "$H/Library/Application Support/Claude/claude_desktop_config.json" <<EOF
-{"mcpServers": {"other": {"command": "/bin/other"}, "worklens": {"command": "$H/Apps/Worklens.app/Contents/MacOS/Worklens", "args": ["mcp"]}}, "theme": "dark"}
+{"mcpServers": {"other": {"command": "/bin/other"}, "worklens": {"command": "$H/Apps/Daytrace.app/Contents/MacOS/Worklens", "args": ["mcp"]}}, "theme": "dark"}
 EOF
   cat > "$H/.claude.json" <<EOF
-{"numStartups": 3, "mcpServers": {"wl": {"command": "$H/Apps/Worklens.app/Contents/MacOS/Worklens", "args": ["mcp"]}, "keep": {"command": "/bin/keep"}}}
+{"numStartups": 3, "mcpServers": {"wl": {"command": "$H/Apps/Daytrace.app/Contents/MacOS/Worklens", "args": ["mcp"]}, "keep": {"command": "/bin/keep"}}}
 EOF
   cat > "$H/.codex/config.toml" <<EOF
 model = "x"
@@ -132,7 +132,7 @@ model = "x"
 command = "/bin/other"
 
 [mcp_servers.worklens]
-command = "$H/Apps/Worklens.app/Contents/MacOS/Worklens"
+command = "$H/Apps/Daytrace.app/Contents/MacOS/Worklens"
 args = ["mcp"]
 
 [mcp_servers.worklens.env]
@@ -179,7 +179,7 @@ check_log_is_fake() {
 }
 
 everything_still_there() {
-  [[ -d "$H/Apps/Worklens.app" && -d "$H/Applications/Worklens.app" && -L "$H/bin/worklens" \
+  [[ -d "$H/Apps/Daytrace.app" && -d "$H/Applications/Daytrace.app" && -L "$H/bin/worklens" \
      && -d "$SRC" && -f "$SUPPORT/.env" && -f "$STATE/cert" && -f "$STATE/running" ]] \
     || fail "$1: something was removed"
   grep -q '"worklens"' "$H/Library/Application Support/Claude/claude_desktop_config.json" || fail "$1: Claude Desktop config changed"
@@ -193,7 +193,7 @@ uninstall "$SCRIPT" --dry-run
 (( status == 0 )) || fail "dry run: exit $status"
 for want in "quit the running Daytrace" "Claude Desktop's settings" "Claude Code's settings" \
     "Codex's settings" "Google Calendar token" "\"Worklens Dev\" signing certificate" \
-    "$H/Apps/Worklens.app" "$H/Applications/Worklens.app" "the worklens command at $H/bin/worklens" \
+    "$H/Apps/Daytrace.app" "$H/Applications/Daytrace.app" "the worklens command at $H/bin/worklens" \
     "the source at $SRC" "keeping your data in $SUPPORT" "would run: tccutil reset ScreenCapture dev.worklens.app"; do
   [[ "$out" == *"$want"* ]] || fail "dry run: does not mention '$want'"
 done
@@ -227,7 +227,7 @@ pass "answering n changes nothing"
 make_home
 uninstall "$SCRIPT" --yes
 (( status == 0 )) || fail "--yes: exit $status"
-[[ ! -e "$H/Apps/Worklens.app" && ! -e "$H/Applications/Worklens.app" ]] || fail "--yes: an app is still there"
+[[ ! -e "$H/Apps/Daytrace.app" && ! -e "$H/Applications/Daytrace.app" ]] || fail "--yes: an app is still there"
 [[ -d "$H/Apps/Other.app" ]] || fail "--yes: removed an app that is not Daytrace"
 [[ ! -e "$H/bin/worklens" ]] || fail "--yes: the worklens link is still there"
 [[ -L "$H/.local/bin/worklens" ]] || fail "--yes: removed a worklens link that pointed elsewhere"
@@ -282,7 +282,7 @@ pass "on a Mac with nothing left it says so"
 make_home
 IN="$T/answers"; printf 'y\ny\n' > "$IN"
 uninstall "$SCRIPT"
-[[ -f "$SUPPORT/data/worklens.sqlite" && ! -e "$H/Apps/Worklens.app" ]] || fail "interactive y, y: data deleted or app kept"
+[[ -f "$SUPPORT/data/worklens.sqlite" && ! -e "$H/Apps/Daytrace.app" ]] || fail "interactive y, y: data deleted or app kept"
 pass "interactive: a y to the data question keeps the data (only 'delete' deletes it)"
 
 make_home

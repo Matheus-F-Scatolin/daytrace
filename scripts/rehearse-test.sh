@@ -37,17 +37,17 @@ pass "the rehearsal scripts parse under /bin/bash $BASH_VERSION"
 # ---------------------------------------------------------------- the guard
 
 guard() { (source scripts/app-identity.sh; wl_identity "$1"; shift; wl_guard "$@") >/dev/null 2>&1; }
-for real in "/Applications/Worklens.app" "/Applications/Worklens.app/Contents/MacOS/Worklens" \
-    "$REAL_SUPPORT" "$REAL_SUPPORT/" "$REAL_SUPPORT/data" "$REAL_SUPPORT/src/build/Worklens Rehearsal.app" \
+for real in "/Applications/Daytrace.app" "/Applications/Daytrace.app/Contents/MacOS/Worklens" \
+    "$REAL_SUPPORT" "$REAL_SUPPORT/" "$REAL_SUPPORT/data" "$REAL_SUPPORT/src/build/Daytrace Rehearsal.app" \
     "/usr/local/bin/worklens" "worklens" "dev.worklens.app" "dev.worklens.google"; do
   guard rehearsal "$real"; st=$?
   (( st == 70 )) || fail "the rehearsal guard let '$real' through (exit $st)"
 done
-for own in "/Applications/Worklens Rehearsal.app" "$SUPPORT" "$SUPPORT/data" "/usr/local/bin/worklens-rehearsal" \
+for own in "/Applications/Daytrace Rehearsal.app" "$SUPPORT" "$SUPPORT/data" "/usr/local/bin/worklens-rehearsal" \
     "worklens-rehearsal" "dev.worklens.rehearsal" "dev.worklens.rehearsal.google" "rm" "-rf"; do
   guard rehearsal "$own" || fail "the rehearsal guard refused its own '$own'"
 done
-guard main "/Applications/Worklens.app" "$REAL_SUPPORT" || fail "the guard refused the real app its own paths"
+guard main "/Applications/Daytrace.app" "$REAL_SUPPORT" || fail "the guard refused the real app its own paths"
 pass "the guard refuses the real app's paths in a rehearsal, and nothing else"
 
 # ---------------------------------------------------------------- the stubs
@@ -99,15 +99,15 @@ make_home() {
   echo 1 > "$STATE/google"; : > "$STATE/running"
 
   copy_scripts "$REPO"
-  fake_app "$REPO/build/Worklens Rehearsal.app" dev.worklens.rehearsal
-  fake_app "$REPO/build/Worklens.app" dev.worklens.app
-  fake_app "$H/Apps/Worklens.app" dev.worklens.app
-  fake_app "$H/Apps/Worklens Rehearsal.app" dev.worklens.rehearsal
-  fake_app "$H/Applications/Worklens Rehearsal.app" dev.worklens.rehearsal
+  fake_app "$REPO/build/Daytrace Rehearsal.app" dev.worklens.rehearsal
+  fake_app "$REPO/build/Daytrace.app" dev.worklens.app
+  fake_app "$H/Apps/Daytrace.app" dev.worklens.app
+  fake_app "$H/Apps/Daytrace Rehearsal.app" dev.worklens.rehearsal
+  fake_app "$H/Applications/Daytrace Rehearsal.app" dev.worklens.rehearsal
   mkdir -p "$H/bin" "$H/.local/bin"
-  ln -s "$H/Apps/Worklens.app/Contents/MacOS/Worklens" "$H/bin/worklens"
-  ln -s "$H/Apps/Worklens Rehearsal.app/Contents/MacOS/Worklens" "$H/bin/worklens-rehearsal"
-  ln -s "$H/Applications/Worklens Rehearsal.app/Contents/MacOS/Worklens" "$H/.local/bin/worklens-rehearsal"
+  ln -s "$H/Apps/Daytrace.app/Contents/MacOS/Worklens" "$H/bin/worklens"
+  ln -s "$H/Apps/Daytrace Rehearsal.app/Contents/MacOS/Worklens" "$H/bin/worklens-rehearsal"
+  ln -s "$H/Applications/Daytrace Rehearsal.app/Contents/MacOS/Worklens" "$H/.local/bin/worklens-rehearsal"
 
   mkdir -p "$REAL_SUPPORT/data" "$SUPPORT/data" "$SUPPORT/rehearsals"
   echo real > "$REAL_SUPPORT/data/worklens.sqlite"
@@ -118,8 +118,8 @@ make_home() {
 
   cat > "$DESKTOP" <<EOF
 {"mcpServers": {"other": {"command": "/bin/other"},
- "worklens": {"command": "$H/Apps/Worklens.app/Contents/MacOS/Worklens", "args": ["mcp"]},
- "worklens-rehearsal": {"command": "$H/Apps/Worklens Rehearsal.app/Contents/MacOS/Worklens", "args": ["mcp"]}},
+ "worklens": {"command": "$H/Apps/Daytrace.app/Contents/MacOS/Worklens", "args": ["mcp"]},
+ "worklens-rehearsal": {"command": "$H/Apps/Daytrace Rehearsal.app/Contents/MacOS/Worklens", "args": ["mcp"]}},
  "theme": "dark"}
 EOF
 }
@@ -152,14 +152,14 @@ check_log() {
 }
 
 real_app_untouched() {
-  [[ -d "$H/Apps/Worklens.app" && -L "$H/bin/worklens" && -f "$REAL_SUPPORT/.env" \
+  [[ -d "$H/Apps/Daytrace.app" && -L "$H/bin/worklens" && -f "$REAL_SUPPORT/.env" \
      && -f "$REAL_SUPPORT/data/worklens.sqlite" && -f "$H/Library/Preferences/dev.worklens.app.plist" \
-     && -d "$H/Library/Caches/dev.worklens.app" && -d "$REPO/build/Worklens.app" ]] \
+     && -d "$H/Library/Caches/dev.worklens.app" && -d "$REPO/build/Daytrace.app" ]] \
     || fail "$1: something of the real app's was removed"
   python3 -I - "$DESKTOP" "$H" <<'PYEOF' || fail "$1: the real \"worklens\" entry changed"
 import json, sys
 servers = json.load(open(sys.argv[1]))["mcpServers"]
-assert servers["worklens"]["command"] == sys.argv[2] + "/Apps/Worklens.app/Contents/MacOS/Worklens"
+assert servers["worklens"]["command"] == sys.argv[2] + "/Apps/Daytrace.app/Contents/MacOS/Worklens"
 assert servers["other"]["command"] == "/bin/other"
 PYEOF
 }
@@ -217,14 +217,14 @@ run_fake "$REPO/scripts/rehearse-clean.sh"
 (( status == 0 )) || fail "dry run: exit $status"
 for want in "would run: pkill" "would run: tccutil reset ScreenCapture dev.worklens.rehearsal" \
     "would run: security delete-generic-password -s dev.worklens.rehearsal.google" \
-    "rm -rf $(q "$H/Apps/Worklens Rehearsal.app")" "rm -rf $(q "$H/Applications/Worklens Rehearsal.app")" \
-    "rm -rf $(q "$REPO/build/Worklens Rehearsal.app")" "rm -f $(q "$H/bin/worklens-rehearsal")" \
+    "rm -rf $(q "$H/Apps/Daytrace Rehearsal.app")" "rm -rf $(q "$H/Applications/Daytrace Rehearsal.app")" \
+    "rm -rf $(q "$REPO/build/Daytrace Rehearsal.app")" "rm -f $(q "$H/bin/worklens-rehearsal")" \
     "rm -f $(q "$H/.local/bin/worklens-rehearsal")" \
     "would run: defaults delete dev.worklens.rehearsal" "rm -rf $(q "$SUPPORT/data")" \
     "would take \"worklens-rehearsal\" out of" "the reports stay"; do
   [[ "$out" == *"$want"* ]] || fail "rehearse-clean dry run does not mention '$want'"
 done
-for unwanted in "/Apps/Worklens.app" "dev.worklens.app" "$REAL_SUPPORT/" "$(q "$REAL_SUPPORT")/" \
+for unwanted in "/Apps/Daytrace.app" "dev.worklens.app" "$REAL_SUPPORT/" "$(q "$REAL_SUPPORT")/" \
     "$(q "$H/bin/worklens") " "$(q "$H/bin/worklens")"$'\n'; do
   [[ "$out" != *"$unwanted"* ]] || fail "rehearse-clean dry run mentions the real app's '$unwanted'"
 done
@@ -238,8 +238,8 @@ make_home
 : > "$STATE/claude"
 run_fake "$REPO/scripts/rehearse-clean.sh" --yes
 (( status == 0 )) || fail "--yes: exit $status"
-for gone in "$H/Apps/Worklens Rehearsal.app" "$H/Applications/Worklens Rehearsal.app" \
-    "$REPO/build/Worklens Rehearsal.app" "$H/bin/worklens-rehearsal" "$H/.local/bin/worklens-rehearsal" \
+for gone in "$H/Apps/Daytrace Rehearsal.app" "$H/Applications/Daytrace Rehearsal.app" \
+    "$REPO/build/Daytrace Rehearsal.app" "$H/bin/worklens-rehearsal" "$H/.local/bin/worklens-rehearsal" \
     "$SUPPORT/data" "$SUPPORT/.env" "$H/Library/Preferences/dev.worklens.rehearsal.plist" \
     "$H/Library/Caches/dev.worklens.rehearsal"; do
   [[ ! -e "$gone" && ! -L "$gone" ]] || fail "--yes left $gone"

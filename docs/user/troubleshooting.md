@@ -35,7 +35,7 @@ grants you would then have to approve a second time.
 
 The menu says what is wrong as it happens: a missing permission, a key that stopped working, a
 describe queue that is behind. Settings → Capture has the permission rows, which are the only
-place that can answer for `Worklens.app` itself — macOS reports a permission only to the process
+place that can answer for `Daytrace.app` itself — macOS reports a permission only to the process
 that asks, so a terminal gets the terminal's grants. Settings → Connections shows whether each way
 of summarizing and each assistant works, and **Verify** asks the provider about a key. `worklens config-dump`
 prints every setting and the file it came from.
@@ -171,7 +171,7 @@ this for you whenever an update changes the icon, and `scripts/bundle.sh` refuse
 an icon-less bundle, so a current checkout should not leave a Mac in this state.
 
 If the old icon survives the restart, look for a second copy of the app: another
-`Worklens.app` in `/Applications` or `~/Applications`, installed from a different checkout,
+`Daytrace.app` in `/Applications` or `~/Applications`, installed from a different checkout,
 shares the bundle identifier, and updates from this checkout leave it alone. Reinstall it from
 here with `make install`, or remove it.
 
@@ -194,7 +194,7 @@ You have three ways back into the window, and none of them needs the icon:
 - **Run `worklens settings`** (or `worklens settings --tab capture` for one section) — the way
   straight to Settings in that window, where ⌘, also takes you once it is in front. From a
   checkout without installing, that is `swift run Worklens settings`, and from a built bundle
-  `build/Worklens.app/Contents/MacOS/Worklens settings`. Like re-opening the app, it fronts the
+  `build/Daytrace.app/Contents/MacOS/Worklens settings`. Like re-opening the app, it fronts the
   running copy rather than starting another one, and says so if nothing is running.
 
 To make room in the menu bar itself, hold ⌘ and drag status items along it — that reorders them,
@@ -256,7 +256,7 @@ The full account, including what to do when the grant is stuck, is in
 
 That item appears only when the running app can find the checkout it was built from — the
 absolute path stamped into the bundle at build time, or the checkout it still sits inside at
-`<repo>/build/Worklens.app` — and only while that directory still contains `scripts/update.sh`
+`<repo>/build/Daytrace.app` — and only while that directory still contains `scripts/update.sh`
 and `Package.swift`. A downloaded zip, or a checkout renamed, moved or deleted after the build,
 gets no item and never polls GitHub at all.
 

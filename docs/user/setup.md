@@ -142,7 +142,7 @@ By hand, that is:
 ```bash
 make dev-cert             # once per Mac — see ../contributing/signing.md
 make build bundle sign
-make install              # /Applications/Worklens.app, plus `worklens` on PATH
+make install              # /Applications/Daytrace.app, plus `worklens` on PATH
 make run
 ```
 
@@ -152,7 +152,7 @@ share permissions: macOS attributes a process launched from a shell to the shell
 so `worklens capture-once` asks for Screen Recording on its own account even though the bytes are
 identical. That is a macOS rule, not a Daytrace one.
 
-Running it out of the checkout instead — `make build bundle sign && open build/Worklens.app` — is
+Running it out of the checkout instead — `make build bundle sign && open build/Daytrace.app` — is
 [in the contributor notes](../contributing/from-source.md), along with what to do if you are
 working on Daytrace rather than only running it.
 
@@ -268,8 +268,8 @@ order, whatever of these it finds:
 - the Google Calendar token in your keychain
 - the **Worklens Dev** signing certificate, its key and its trust setting; macOS may ask for your
   password for the trust setting, and Cancel keeps the certificate
-- `Worklens.app` in `/Applications` or `~/Applications`, and its preferences and caches
-- the `worklens` command on your `PATH`, when it points at a Worklens.app
+- `Daytrace.app` in `/Applications` or `~/Applications`, and its preferences and caches
+- the `worklens` command on your `PATH`, when it points at a Daytrace.app
 - the source in `~/Library/Application Support/Worklens/src`, unless something in it is yours:
   changes, files git ignores or commits that are not on GitHub (never deleted here), or a `.env`
   or your data (deleted only with your data)
