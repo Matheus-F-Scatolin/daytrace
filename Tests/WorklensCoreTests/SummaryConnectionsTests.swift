@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import WorklensCore
 
-@Suite("How Worklens summarizes: cards, order and notices")
+@Suite("How Daytrace summarizes: cards, order and notices")
 struct SummaryConnectionsTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     let utc = TimeZone(identifier: "UTC")!
@@ -41,7 +41,7 @@ struct SummaryConnectionsTests {
         let connected = SummaryConnection.make(.claude, config: config([.claude]), status: status(.claude, .subscription, plan: "max"), now: now)
         #expect(connected.isConnected)
         #expect(connected.level == .ok)
-        #expect(connected.stateLine == "Connected. Worklens summarizes with your Claude Max plan.")
+        #expect(connected.stateLine == "Connected. Daytrace summarizes with your Claude Max plan.")
         #expect(!connected.needsSignIn)
     }
 
@@ -101,9 +101,9 @@ struct SummaryConnectionsTests {
         #expect(SummaryProviders.orderSentence([.claude]) == nil)
         #expect(SummaryProviders.orderSentence([]) == nil)
         #expect(SummaryProviders.orderSentence([.claude, .codex])
-            == "Worklens tries Claude first, then ChatGPT. Settings \u{2192} Connections changes the order.")
+            == "Daytrace tries Claude first, then ChatGPT. Settings \u{2192} Connections changes the order.")
         #expect(SummaryProviders.orderSentence([.codex, .gemini, .claude])
-            == "Worklens tries ChatGPT first, then Gemini, then Claude. Settings \u{2192} Connections changes the order.")
+            == "Daytrace tries ChatGPT first, then Gemini, then Claude. Settings \u{2192} Connections changes the order.")
     }
 
     // MARK: Notices
@@ -146,7 +146,7 @@ struct SummaryConnectionsTests {
 
         let slow = SummaryNotices.Skip(provider: .codex, until: later, kind: .timedOut)
         #expect(SummaryNotices.rowProblem(.codex, order: [.codex], skips: [slow], now: now)?.text
-            == "The last summary through Codex did not work. Worklens tries again in a few minutes.")
+            == "The last summary through Codex did not work. Daytrace tries again in a few minutes.")
         #expect(SummaryNotices.rowProblem(.codex, order: [.codex], skips: [slow], now: later.addingTimeInterval(1)) == nil,
                 "a slow call is forgotten once its skip runs out")
 

@@ -128,7 +128,7 @@ final class TourController: ObservableObject {
 
     // MARK: Keyboard
 
-    /// → or Return next, ← back, Esc skip, from whichever Worklens window is key. A local
+    /// → or Return next, ← back, Esc skip, from whichever Daytrace window is key. A local
     /// monitor rather than a focused view, because the panel under the ring never becomes key
     /// and the reader's own controls may hold focus.
     private func installKeyMonitor() {

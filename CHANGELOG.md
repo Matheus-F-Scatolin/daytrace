@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Worklens are recorded here.
+All notable changes to Daytrace (called Worklens until December 2026) are recorded here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version a build
@@ -13,6 +13,14 @@ The first step of any release is renaming `## [Unreleased]` below to `## [x.y.z]
 and opening a fresh empty one above it.
 
 ## [Unreleased]
+
+### Changed
+- **Worklens is now Daytrace.** The menus, Settings, the welcome window, notifications, the
+  macOS permission prompts, the CLI's messages, the timeline's heading and the docs all say
+  Daytrace. The app on disk is still `Worklens.app`, its data is still in
+  `~/Library/Application Support/Worklens`, and the command is still `worklens`, so an existing
+  install updates in place and keeps its data, its Screen Recording grant and its Claude
+  connection ([docs/decisions.md](docs/decisions.md)).
 
 ### Added
 - **The install rehearsal.** `make rehearse` installs a second app, Worklens Rehearsal, with its

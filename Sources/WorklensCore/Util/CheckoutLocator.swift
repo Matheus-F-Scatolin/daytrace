@@ -1,6 +1,6 @@
 import Foundation
 
-/// Finds the checkout a running Worklens was built from (#119).
+/// Finds the checkout a running Daytrace was built from (#119).
 ///
 /// It lives here, and takes its filesystem test as a closure, because the answer decides whether
 /// the menu offers "Update and restart…" and whether the app auto-updates at all — and that is

@@ -1,9 +1,9 @@
 import Foundation
 import Security
 
-/// The few Keychain calls Worklens needs, as generic passwords.
+/// The few Keychain calls Daytrace needs, as generic passwords.
 ///
-/// OAuth refresh tokens are the one secret Worklens holds that the user did not type into `.env`,
+/// OAuth refresh tokens are the one secret Daytrace holds that the user did not type into `.env`,
 /// so they go in the Keychain rather than into `DATA_DIR` — the user can see, audit and revoke
 /// them in Keychain Access, and a backup of the data folder carries no credentials.
 public enum Keychain {

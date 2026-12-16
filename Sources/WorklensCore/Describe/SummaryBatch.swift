@@ -2,7 +2,7 @@ import Foundation
 
 /// `SUMMARY_BATCH`: how many screenshots go into one summary call.
 public enum SummaryBatchMode: String, CaseIterable, Codable, Sendable {
-    /// One screenshot per call, the way Worklens always worked.
+    /// One screenshot per call, the way Daytrace always worked.
     case each
     /// Whatever was captured over `SUMMARY_BATCH_MINUTES`, in one call.
     case every

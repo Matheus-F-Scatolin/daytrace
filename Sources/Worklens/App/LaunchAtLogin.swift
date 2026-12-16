@@ -10,7 +10,7 @@ import WorklensCore
 ///
 /// `.requiresApproval` is not an error either. macOS puts a newly registered login item in
 /// System Settings → General → Login Items in a disabled state when the app is not notarised —
-/// which an ad-hoc or self-signed Worklens never is — so the honest UI is to register, then say
+/// which an ad-hoc or self-signed Daytrace never is — so the honest UI is to register, then say
 /// "approve it in Login Items" with a button that opens exactly that pane.
 @MainActor
 enum LaunchAtLogin {
@@ -30,7 +30,7 @@ enum LaunchAtLogin {
             case .enabled: return nil
             case .requiresApproval:
                 return "Registered, but macOS wants you to approve it: open Login Items and "
-                    + "switch Worklens on. (Unsigned apps always land here.)"
+                    + "switch Daytrace on. (Unsigned apps always land here.)"
             case .disabled, .notFound: return nil
             }
         }
@@ -59,10 +59,10 @@ enum LaunchAtLogin {
         do {
             if on {
                 try SMAppService.mainApp.register()
-                Log.ui.info("registered Worklens as a login item")
+                Log.ui.info("registered Daytrace as a login item")
             } else {
                 try SMAppService.mainApp.unregister()
-                Log.ui.info("removed Worklens from the login items")
+                Log.ui.info("removed Daytrace from the login items")
             }
             return state()
         } catch {

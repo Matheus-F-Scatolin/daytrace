@@ -191,13 +191,13 @@ everything_still_there() {
 make_home
 uninstall "$SCRIPT" --dry-run
 (( status == 0 )) || fail "dry run: exit $status"
-for want in "quit the running Worklens" "Claude Desktop's settings" "Claude Code's settings" \
+for want in "quit the running Daytrace" "Claude Desktop's settings" "Claude Code's settings" \
     "Codex's settings" "Google Calendar token" "\"Worklens Dev\" signing certificate" \
     "$H/Apps/Worklens.app" "$H/Applications/Worklens.app" "the worklens command at $H/bin/worklens" \
     "the source at $SRC" "keeping your data in $SUPPORT" "would run: tccutil reset ScreenCapture dev.worklens.app"; do
   [[ "$out" == *"$want"* ]] || fail "dry run: does not mention '$want'"
 done
-[[ "$out" != *"Other.app"* ]] || fail "dry run: lists an app that is not Worklens"
+[[ "$out" != *"Other.app"* ]] || fail "dry run: lists an app that is not Daytrace"
 [[ "$out" == *"points at /usr/bin/true"* ]] || fail "dry run: does not say it keeps the unrelated worklens link"
 everything_still_there "dry run"
 check_log_is_fake "dry run"
@@ -228,7 +228,7 @@ make_home
 uninstall "$SCRIPT" --yes
 (( status == 0 )) || fail "--yes: exit $status"
 [[ ! -e "$H/Apps/Worklens.app" && ! -e "$H/Applications/Worklens.app" ]] || fail "--yes: an app is still there"
-[[ -d "$H/Apps/Other.app" ]] || fail "--yes: removed an app that is not Worklens"
+[[ -d "$H/Apps/Other.app" ]] || fail "--yes: removed an app that is not Daytrace"
 [[ ! -e "$H/bin/worklens" ]] || fail "--yes: the worklens link is still there"
 [[ -L "$H/.local/bin/worklens" ]] || fail "--yes: removed a worklens link that pointed elsewhere"
 [[ ! -e "$SRC" ]] || fail "--yes: the source is still there"
@@ -261,11 +261,11 @@ toml="$(cat "$H/.codex/config.toml")"
    && "$toml" == *"[[hooks]]"* && "$toml" == *'name = "h"'* && "$toml" == *"[profiles.fast]"* \
    && "$toml" == *'model = "y"'* && "$toml" == *"keep me"* ]] \
   || fail "--yes: Codex config is wrong:"$'\n'"$toml"
-pass "only the Worklens MCP entry goes (a renamed one too); [[arrays]], strings and the rest stay; a backup is kept"
+pass "only the Daytrace MCP entry goes (a renamed one too); [[arrays]], strings and the rest stay; a backup is kept"
 
 uninstall "$SCRIPT" --yes
 (( status == 0 )) || fail "re-run: exit $status"
-[[ "$out" == *"Worklens is already removed; only your data is left"* ]] || fail "re-run: did not say only data is left"
+[[ "$out" == *"Daytrace is already removed; only your data is left"* ]] || fail "re-run: did not say only data is left"
 [[ -f "$SUPPORT/data/worklens.sqlite" ]] || fail "re-run: deleted data"
 pass "running it again is safe and says only the data is left"
 
@@ -274,7 +274,7 @@ uninstall "$SCRIPT" --yes --delete-data
 pass "--yes --delete-data deletes the data folder"
 
 uninstall "$SCRIPT" --yes
-(( status == 0 )) && [[ "$out" == *"Worklens is not on this Mac"* ]] || fail "nothing left: exit $status"
+(( status == 0 )) && [[ "$out" == *"Daytrace is not on this Mac"* ]] || fail "nothing left: exit $status"
 pass "on a Mac with nothing left it says so"
 
 # ---------------------------------------------------------------- the data question
@@ -392,7 +392,7 @@ leftovers_before="$(ls "$T/tmp" | wc -l | tr -d ' ')"
 status=$?; out="$(cat "$T/out")"
 (( status == 0 )) || fail "run from the checkout it removes: exit $status"
 [[ ! -e "$SRC" && ! -e "$SUPPORT" ]] || fail "run from the checkout: not removed"
-[[ "$(tail -1 "$T/out")" == *"Worklens is removed from this Mac."* ]] || fail "run from the checkout: did not reach its last line"
+[[ "$(tail -1 "$T/out")" == *"Daytrace is removed from this Mac."* ]] || fail "run from the checkout: did not reach its last line"
 [[ "$(ls "$T/tmp" | wc -l | tr -d ' ')" == "$leftovers_before" ]] || fail "run from the checkout: left a temporary copy behind"
 check_log_is_fake "self-removal"
 pass "run from inside the checkout it deletes, it finishes from a copy and cleans the copy up"

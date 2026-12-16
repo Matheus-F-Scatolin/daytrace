@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// What the keychain and the running binary say about Worklens's signature.
+/// What the keychain and the running binary say about Daytrace's signature.
 ///
 /// Moved out of `AutoUpdater` for #118. Two questions live here:
 ///
@@ -11,7 +11,7 @@ import Security
 ///   → Connections picks where the Google token is stored from it.
 public enum SigningIdentity {
     /// The self-signed certificate `scripts/make-dev-cert.sh` creates. There is no Apple
-    /// Developer account behind Worklens and no notarised build; this is the whole scheme.
+    /// Developer account behind Daytrace and no notarised build; this is the whole scheme.
     public static let development = "Worklens Dev"
 
     /// The Apple Developer Team ID in the signature of the binary that is running right now, or
@@ -19,7 +19,7 @@ public enum SigningIdentity {
     ///
     /// This is the fact behind the login-keychain dialog: a keychain item is authorised per code
     /// *hash* unless the signature carries a team, so on a self-signed or ad-hoc build every
-    /// rebuild is a new application and asks for the login password again. Worklens has no Apple
+    /// rebuild is a new application and asks for the login password again. Daytrace has no Apple
     /// Developer account, so this is nil for every build of it today — which is exactly why the
     /// connect sheet pre-selects the file store rather than the keychain.
     ///

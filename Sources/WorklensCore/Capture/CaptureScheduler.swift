@@ -170,7 +170,7 @@ public enum DescribeDecision {
 
 // MARK: - Scheduler
 
-/// The heartbeat of Worklens: one tick per interval, each writing at most one `captures` row.
+/// The heartbeat of Daytrace: one tick per interval, each writing at most one `captures` row.
 ///
 /// Every reason not to capture — paused, locked, idle, blocked — still produces a row (once per
 /// period) rather than a silent gap, because a timeline with unexplained holes is worse than one
@@ -189,7 +189,7 @@ public final class CaptureScheduler: ObservableObject {
 
     private let config: Config
     private let store: CaptureStore
-    /// #146: where "was Worklens watching at 14:30?" is written down.
+    /// #146: where "was Daytrace watching at 14:30?" is written down.
     private let coverageEvents: CoverageEventStore
     private let axSnapshots: AXSnapshotStore
     private let database: Database
@@ -468,7 +468,7 @@ public final class CaptureScheduler: ObservableObject {
 
     // MARK: Loop
 
-    /// Interval jitter, so Worklens does not line up with every other periodic thing on the Mac.
+    /// Interval jitter, so Daytrace does not line up with every other periodic thing on the Mac.
     static let jitterFraction = 0.05
 
     /// The configured interval for right now, before `currentInterval`'s jitter — and after

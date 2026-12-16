@@ -1,4 +1,4 @@
-# What Worklens costs the Mac
+# What Daytrace costs the Mac
 
 `docs/PLAN.md` has promised "< 60 MB RSS idle and negligible CPU between captures" since the
 first commit, and until now nothing had checked it where a user could see. The 2026-09 review

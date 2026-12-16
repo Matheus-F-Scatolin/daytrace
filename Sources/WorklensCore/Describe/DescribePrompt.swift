@@ -1,6 +1,6 @@
 import Foundation
 
-/// Every word Worklens sends to the vision model, and the schema its answer must fit.
+/// Every word Daytrace sends to the vision model, and the schema its answer must fit.
 ///
 /// This is the only place the describe prompt exists. `describe-pending --dry-run` prints
 /// exactly what this builds, so tuning the prompt never means reading two files.
@@ -35,7 +35,7 @@ public enum DescribePrompt {
     /// summaries on 2026-09-08 began with it, three words on every line of the day's timeline.
     /// Every sensitivity rule is unchanged.
     public static let systemInstruction = """
-        You are Worklens, a private assistant that helps one person understand how they spend \
+        You are Daytrace, a private assistant that helps one person understand how they spend \
         their own working time. You receive the text of the focused window as the operating \
         system exposes it, plus a screenshot only when that text is incomplete, plus metadata. \
         Describe what is happening in one or two factual sentences, present tense, no judgment, \
@@ -365,7 +365,7 @@ public enum DescribePrompt {
     ///     Known projects, by key (project_key is one of these keys or null; reuse the name in project_hint):
     ///     - house: "halyard" (Halyard). Use the house key only for firm-wide inbox, … on screen.
     ///     - companies: "riverbend capital group" (Riverbend Capital Group), "acme" (Acme)
-    ///     - side projects: "worklens" (Worklens)
+    ///     - side projects: "worklens" (Daytrace)
     ///     Otherwise, use the key of the entry on screen. When no listed entry fits, set
     ///     project_key to null and name the project in project_hint.
     static func knownProjects(_ projects: [ProjectEntry]) -> String? {

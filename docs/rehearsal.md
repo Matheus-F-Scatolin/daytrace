@@ -1,7 +1,7 @@
 # The install rehearsal
 
 `make rehearse` lets you go through a new person's first install on your own Mac without
-touching your real Worklens. It installs a second app, **Worklens Rehearsal**, walks you through
+touching your real Daytrace. It installs a second app, **Daytrace Rehearsal**, walks you through
 its welcome window one step at a time, and writes down what passed and what did not.
 
 ## A second app, not a second copy
@@ -10,7 +10,7 @@ The rehearsal is the same binary under its own bundle identifier, `dev.worklens.
 The binary reads that identifier back (`AppIdentity`, in `WorklensCore/Config/AppIdentity.swift`)
 and takes every name that ties an install to this Mac from it:
 
-| | Worklens | Worklens Rehearsal |
+| | Daytrace | Daytrace Rehearsal |
 |---|---|---|
 | App | `/Applications/Worklens.app` | `/Applications/Worklens Rehearsal.app` |
 | Bundle identifier | `dev.worklens.app` | `dev.worklens.rehearsal` |
@@ -34,7 +34,7 @@ rehearsal refuses a `DATA_DIR` inside the real app's folder, whatever a file say
 | Step | In the rehearsal |
 |---|---|
 | The download (`bootstrap.sh` cloning into Application Support) | Simulated: it builds this checkout as it is, uncommitted changes included |
-| Apple's command line tools install | Simulated when they are already there, which they are on a Mac that builds Worklens |
+| Apple's command line tools install | Simulated when they are already there, which they are on a Mac that builds Daytrace |
 | The "Worklens Dev" certificate | Real, and shared: the rehearsal reuses yours |
 | Build, bundle, sign, install, the command on your `PATH` | Real, under the rehearsal's names |
 | The welcome window, Screen Recording, Relaunch | Real |
@@ -55,7 +55,7 @@ make rehearse                           # the real thing
 
 It runs `scripts/setup.sh --rehearsal`, which is the same flow a new person sees, then a
 numbered checklist: the welcome window, the sample week, Screen Recording and Relaunch, how
-Worklens summarizes, Connect for each plan (`worklens-rehearsal summaries check` before and
+Daytrace summarizes, Connect for each plan (`worklens-rehearsal summaries check` before and
 after), the first screenshots, their summaries (`worklens-rehearsal describe-pending --provider
 claude --limit 3`), the timeline, Claude Desktop, notifications, and a last check that the real
 `worklens` command and Claude Desktop entry are as they were. You answer each step pass, fail or

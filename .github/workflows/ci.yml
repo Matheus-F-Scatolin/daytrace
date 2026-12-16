@@ -1,4 +1,4 @@
-# Build, test, bundle, sign and lint Worklens on a GitHub macOS runner.
+# Build, test, bundle, sign and lint Daytrace on a GitHub macOS runner.
 #
 # The runner is the only machine that takes the *other* branch of the Makefile's Swift Testing
 # workaround: `SWIFT_TEST_FLAGS` is added only when the Command Line Tools keep Testing.framework

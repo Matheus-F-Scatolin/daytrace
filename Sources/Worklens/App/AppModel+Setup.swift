@@ -10,7 +10,7 @@ extension AppModel {
     /// Whether the window's primary button may move off this page.
     ///
     /// Two pages hold Continue back until the thing they asked for has happened: Screen
-    /// Recording, and the Gemini key without which Worklens captures screenshots it can never
+    /// Recording, and the Gemini key without which Daytrace captures screenshots it can never
     /// describe. Neither is a wall — both offer a plain button that says in its own words what
     /// leaving without it means, because a page nobody can leave is a page people force-quit.
     func setupCanContinue(from page: SetupPage) -> Bool {
@@ -113,7 +113,7 @@ extension AppModel {
 
     // MARK: - Asking for Notifications when they pay off (#246)
 
-    /// `app_state` key stamped the one time Worklens raises the notifications dialog itself.
+    /// `app_state` key stamped the one time Daytrace raises the notifications dialog itself.
     ///
     /// macOS answers a second request without drawing anything, so asking twice is a banner
     /// silently lost — and somebody who dismissed the dialog without answering has answered

@@ -35,7 +35,7 @@ run_plain() {
 check_progress_lines() {
   local name="$1" min_lines="$2" prev=0 lines=0 n m
   while IFS= read -r line; do
-    if [[ "$line" =~ ^Building\ Worklens\ ·\ ([0-9]+)\ of\ ([0-9]+)\ ·\ [0-9]+:[0-9][0-9]$ ]]; then
+    if [[ "$line" =~ ^Building\ Daytrace\ ·\ ([0-9]+)\ of\ ([0-9]+)\ ·\ [0-9]+:[0-9][0-9]$ ]]; then
       n="${BASH_REMATCH[1]}"; m="${BASH_REMATCH[2]}"
       (( n >= prev )) || fail "$name: count went backwards ($prev, then $n)"
       (( n <= m )) || fail "$name: $n of $m"
@@ -55,12 +55,12 @@ for fixture in swiftbuild-success native-success; do
   run_plain cat "$FIX/$fixture.txt"
   (( status == 0 )) || fail "$fixture: exit $status"
   [[ "$out$err" != *"$CR"* ]] || fail "$fixture: plain output has a carriage return"
-  [[ "$(head -1 "$TMP/out")" == "Building Worklens · starting" ]] || fail "$fixture: first line is '$(head -1 "$TMP/out")'"
-  [[ "$(tail -1 "$TMP/out")" =~ ^Built\ Worklens\ ·\ [0-9]+:[0-9][0-9]$ ]] || fail "$fixture: last line is '$(tail -1 "$TMP/out")'"
+  [[ "$(head -1 "$TMP/out")" == "Building Daytrace · starting" ]] || fail "$fixture: first line is '$(head -1 "$TMP/out")'"
+  [[ "$(tail -1 "$TMP/out")" =~ ^Built\ Daytrace\ ·\ [0-9]+:[0-9][0-9]$ ]] || fail "$fixture: last line is '$(tail -1 "$TMP/out")'"
   [[ -z "$err" ]] || fail "$fixture: printed to stderr: $err"
   [[ "$(wc -l < "$TMP/build.log")" -eq "$(wc -l < "$FIX/$fixture.txt")" ]] || fail "$fixture: the log is not the whole output"
   ! grep -q "$ESC" "$TMP/build.log" || fail "$fixture: the log kept colour codes"
-  pass "$fixture: plain lines, whole log, ends in 'Built Worklens'"
+  pass "$fixture: plain lines, whole log, ends in 'Built Daytrace'"
 done
 
 # swift-build's total grows from 82 to 212 while it plans; the last count is the real one.
@@ -73,7 +73,7 @@ pass "swiftbuild-success: '[n / m]' counted, never backwards, total allowed to g
 
 run_plain cat "$FIX/native-success.txt"
 check_progress_lines native-success 3
-[[ "$out" == *"· 16 of 17 ·"* ]] || fail "native-success: '[16/17] Linking Worklens' was not shown"$'\n'"$out"
+[[ "$out" == *"· 16 of 17 ·"* ]] || fail "native-success: '[16/17] Linking Daytrace' was not shown"$'\n'"$out"
 pass "native-success: '[n/m] …' counted"
 
 # '[Pre-planning 1 / 185]' is not a count of build steps.
@@ -85,7 +85,7 @@ pass "pre-planning lines are not counted"
 
 run_plain bash -c 'cat "$1"; exit 1' _ "$FIX/swiftbuild-failure.txt"
 (( status == 1 )) || fail "failure: exit $status, expected the command's 1"
-[[ "$err" == *"Building Worklens stopped after "* ]] || fail "failure: no 'stopped after' line"$'\n'"$err"
+[[ "$err" == *"Building Daytrace stopped after "* ]] || fail "failure: no 'stopped after' line"$'\n'"$err"
 [[ "$err" == *"Sources/Demo/main.swift:1:21: error: cannot convert value of type 'String' to specified type 'Int'"* ]] \
   || fail "failure: first diagnostic missing or not relative to --repo"$'\n'"$err"
 [[ "$err" == *"Sources/Demo/main.swift:2:7: error: cannot find 'missingName' in scope"* ]] || fail "failure: second diagnostic missing"$'\n'"$err"
@@ -136,9 +136,9 @@ if command -v script >/dev/null 2>&1; then
   # macOS script(1): `script -q FILE COMMAND…` runs COMMAND on a pseudo-terminal.
   script -q "$TMP/tty" "$HELPER" --log "$TMP/tty.log" -- bash -c 'cat "$1"; sleep 2' _ "$FIX/swiftbuild-success.txt" > /dev/null 2>&1 < /dev/null
   tty_out="$(cat "$TMP/tty")"
-  [[ "$tty_out" == *"${CR}Building Worklens · 211 of 212 · "* ]] || fail "terminal: the line is not redrawn in place"$'\n'"$(printf '%q' "$tty_out")"
-  [[ "$tty_out" == *"Built Worklens · 0:0"* ]] || fail "terminal: no 'Built Worklens' line"
-  [[ "$(grep -c 'Building Worklens' "$TMP/tty")" -le 2 ]] || fail "terminal: progress printed as separate lines"
+  [[ "$tty_out" == *"${CR}Building Daytrace · 211 of 212 · "* ]] || fail "terminal: the line is not redrawn in place"$'\n'"$(printf '%q' "$tty_out")"
+  [[ "$tty_out" == *"Built Daytrace · 0:0"* ]] || fail "terminal: no 'Built Daytrace' line"
+  [[ "$(grep -c 'Building Daytrace' "$TMP/tty")" -le 2 ]] || fail "terminal: progress printed as separate lines"
   pass "terminal: one line, redrawn in place, cleared at the end"
 else
   echo "skip  terminal: no script(1) here"

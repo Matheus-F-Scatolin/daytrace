@@ -5,7 +5,7 @@ import WorklensCore
 
 /// One global hotkey, as a value: a virtual key code plus Carbon modifier bits.
 ///
-/// Stored in `app_state` as JSON rather than in `UserDefaults`, so everything Worklens knows
+/// Stored in `app_state` as JSON rather than in `UserDefaults`, so everything Daytrace knows
 /// about you — including the key you press to stop it looking — lives in the one folder
 /// `PRIVACY.md` names.
 struct HotkeySpec: Codable, Equatable, Sendable {
@@ -28,7 +28,7 @@ struct HotkeySpec: Codable, Equatable, Sendable {
 
     /// `app_state` key holding the user's choice, if they made one.
     static let pauseKey = "pause_hotkey"
-    /// The same, for the hotkey that opens Worklens.
+    /// The same, for the hotkey that opens Daytrace.
     static let openKey = "open_hotkey"
 
     // MARK: Display
@@ -81,7 +81,7 @@ struct HotkeySpec: Codable, Equatable, Sendable {
     }
 }
 
-/// Registers Worklens's global hotkeys with the window server, so they fire whatever app is
+/// Registers Daytrace's global hotkeys with the window server, so they fire whatever app is
 /// frontmost.
 ///
 /// **Why Carbon.** `KeyboardShortcuts` 3.x — the dependency #1 declared for this — uses SwiftUI's

@@ -38,8 +38,8 @@ public enum HelpLink: String, CaseIterable, Sendable {
     /// The status item is not where it can be clicked: a full menu bar, the notch, or an item
     /// hider (#147).
     case menuBarIconMissing = "i-cannot-find-the-menu-bar-icon"
-    /// An MCP client that lists none of the Worklens tools.
-    case mcpToolsMissing = "claude-desktop-does-not-show-the-worklens-tools"
+    /// An MCP client that lists none of the Daytrace tools.
+    case mcpToolsMissing = "claude-desktop-does-not-show-the-daytrace-tools"
     /// No connected Claude or ChatGPT plan and no Gemini key: screenshots are kept, never
     /// summarized.
     case nothingSummarizes = "nothing-is-set-up-to-summarize-your-screenshots"
@@ -51,15 +51,15 @@ public enum HelpLink: String, CaseIterable, Sendable {
     case screenshotsWaiting = "screenshots-are-waiting-to-be-summarized"
     /// The Claude sign-in ends within three days.
     case signInEnding = "your-claude-sign-in-ends-soon"
-    /// A plan window is fuller than the headroom setting, so Worklens skips it until it resets.
-    case planHeadroom = "worklens-is-leaving-your-plan-for-your-own-work"
+    /// A plan window is fuller than the headroom setting, so Daytrace skips it until it resets.
+    case planHeadroom = "daytrace-is-leaving-your-plan-for-your-own-work"
 
     /// The page every anchor above lives in, relative to the repository root.
     public static let page = "docs/user/troubleshooting.md"
 
     /// Where a build with no stamp at all — `swift run`, or a bundle assembled outside a
     /// checkout — sends someone.
-    public static let fallbackRepositoryURL = "https://github.com/Matheus-F-Scatolin/worklens"
+    public static let fallbackRepositoryURL = "https://github.com/Matheus-F-Scatolin/daytrace"
 
     /// `https://github.com/<owner>/<repo>` — the same repository `AutoUpdater` polls.
     /// `scripts/bundle.sh` stamps the repository the build came from, so a fork's build links to

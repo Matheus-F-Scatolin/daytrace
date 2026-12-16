@@ -124,7 +124,7 @@ struct AutoUpdatePolicyTests {
     /// checkout; only an update this copy can take offers the button.
     @Test("a manual check says what it found in plain words and starts nothing")
     func manualCheckLines() {
-        #expect(AutoUpdatePolicy.manualCheckLine(facts(running: main)) == "Worklens is up to date.")
+        #expect(AutoUpdatePolicy.manualCheckLine(facts(running: main)) == "Daytrace is up to date.")
         #expect(!AutoUpdatePolicy.offersUpdate(facts(running: main)))
 
         #expect(AutoUpdatePolicy.manualCheckLine(facts()) == "A new version is available.")
@@ -157,9 +157,9 @@ struct AutoUpdatePolicyTests {
     @Test("no checkout says which kind of copy this is, never offline")
     func noCheckoutLines() {
         let moved = AutoUpdatePolicy.noCheckoutLine(stampedPath: "/Users/x/old/worklens")
-        #expect(moved.hasPrefix("Worklens can't find the folder it was built from"))
+        #expect(moved.hasPrefix("Daytrace can't find the folder it was built from"))
         #expect(!moved.contains("online"))
         #expect(!moved.contains("/Users/x"))
-        #expect(AutoUpdatePolicy.noCheckoutLine(stampedPath: nil) == "This copy of Worklens can't update itself.")
+        #expect(AutoUpdatePolicy.noCheckoutLine(stampedPath: nil) == "This copy of Daytrace can't update itself.")
     }
 }

@@ -27,10 +27,10 @@ public enum GHError: Error, Equatable, CustomStringConvertible {
         switch self {
         case .missing: "gh is not installed. Install the GitHub CLI and run `gh auth login` in Terminal."
         case .loggedOut: "gh is not logged in. Run `gh auth login` in Terminal."
-        case .rateLimited: "GitHub's rate limit was reached. Worklens tries again later."
+        case .rateLimited: "GitHub's rate limit was reached. Daytrace tries again later."
         case .timedOut: "gh did not answer within 30 seconds."
         case let .failed(status): "gh stopped with exit status \(status)."
-        case .unreadable: "gh answered with something Worklens could not read."
+        case .unreadable: "gh answered with something Daytrace could not read."
         }
     }
 
@@ -54,7 +54,7 @@ public protocol GHRunning: Sendable {
 
 /// Runs the GitHub CLI the way `AutoUpdater` runs `git`: a found binary, no prompt, a watchdog.
 ///
-/// `gh` keeps its own login; Worklens never reads the token, never passes one, and never sees
+/// `gh` keeps its own login; Daytrace never reads the token, never passes one, and never sees
 /// more than the JSON a command prints.
 public struct GHRunner: GHRunning {
     public static let timeout: TimeInterval = 30

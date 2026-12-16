@@ -16,7 +16,7 @@ import Testing
 ///
 /// Rendered into an alpha-only context on purpose: a menu-bar template image *is* its alpha
 /// channel — AppKit picks the colour — so alpha is exactly what the menu bar will light up.
-@Suite("Worklens mark")
+@Suite("Daytrace mark")
 struct WorklensMarkTests {
     // MARK: - Measuring a drawing
 

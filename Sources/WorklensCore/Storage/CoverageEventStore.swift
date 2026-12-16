@@ -2,7 +2,7 @@ import Foundation
 import GRDB
 
 /// Reads and writes `coverage_events`, and answers the one question the table exists for (#146):
-/// which parts of a day was Worklens not watching?
+/// which parts of a day was Daytrace not watching?
 public struct CoverageEventStore: Sendable {
     private let db: Database
     public init(_ db: Database) { self.db = db }
@@ -20,7 +20,7 @@ public struct CoverageEventStore: Sendable {
     }
 
     /// Everything in `[start, end)`, plus the last event before `start` — the one that says
-    /// whether the day began with Worklens running.
+    /// whether the day began with Daytrace running.
     public func events(from start: Date, to end: Date) throws -> [CoverageEvent] {
         try db.writer.read { db in try Self.events(db, from: start, to: end) }
     }
@@ -28,7 +28,7 @@ public struct CoverageEventStore: Sendable {
     /// The uncovered spans of one local day: the transitions, plus the stretches the budget gate
     /// held back.
     ///
-    /// `now` clips the day at the present moment, so today's report never claims Worklens will
+    /// `now` clips the day at the present moment, so today's report never claims Daytrace will
     /// not be watching this evening.
     public func gaps(
         day: String, timeZone: TimeZone = .current, now: Date = Date()
@@ -52,14 +52,14 @@ public struct CoverageEventStore: Sendable {
         return CoverageSpans.merge(transitions + budget)
     }
 
-    /// What the menu asks: how much of today Worklens missed *since it first started today*.
+    /// What the menu asks: how much of today Daytrace missed *since it first started today*.
     ///
     /// Measured from the day's first transition rather than from midnight, because the hours
     /// before you open your laptop are not a gap anybody wants told about — and telling them
     /// every morning is the fastest way to teach the eye to skip the line. The budget's spans are
     /// left out too: the counts line already says how many frames it held back.
     ///
-    /// The exception is a day that *begins* with Worklens up and not watching — paused last
+    /// The exception is a day that *begins* with Daytrace up and not watching — paused last
     /// night, or Screen Recording revoked and never restored. That is not the overnight quiet;
     /// it is the one thing this line exists to say, so it counts from midnight.
     ///
@@ -97,7 +97,7 @@ public struct CoverageEventStore: Sendable {
         return (before.map { [$0] } ?? []) + inside
     }
 
-    /// Times only a running Worklens writes, ascending (#313): the range's captures and
+    /// Times only a running Daytrace writes, ascending (#313): the range's captures and
     /// foreground-session starts, plus the latest of each before the range — the carry-in that
     /// says a `stopped` from yesterday was not the end. `end_at` is left out because it is
     /// written at quit. Timestamps only; nothing about what was on screen.

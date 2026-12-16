@@ -24,7 +24,7 @@ public struct CalendarSource: ContextSyncSource {
     public static let longestMeeting: TimeInterval = 12 * 3600
 
     /// How far into the window a stored event must reach before a listing that leaves it out may
-    /// remove it. Google matches an all-day entry by the calendar's time zone and Worklens stores it
+    /// remove it. Google matches an all-day entry by the calendar's time zone and Daytrace stores it
     /// by the Mac's, so on the window's trailing edge the two can disagree by up to a day's offset.
     /// A row dropped there by mistake would never come back, because it is about to leave the window.
     public static let reconcileMargin: TimeInterval = 14 * 3600

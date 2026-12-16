@@ -123,7 +123,7 @@ struct MCPInstallTests {
     }
 
     /// The backup name is second-granular, so the second install wants the path the first one
-    /// used. What must survive there is the user's own file, not the entry Worklens itself
+    /// used. What must survive there is the user's own file, not the entry Daytrace itself
     /// wrote a moment earlier.
     @Test("two installs in the same second keep the first backup")
     func repeatedInstall() throws {
@@ -557,7 +557,7 @@ struct MCPClientTests {
         #expect(!message.contains("/"))
         #expect(!message.contains(".json"))
         #expect(message.hasSuffix("."))
-        // Nothing Worklens does has stopped: capture, describing and reports all carry on.
+        // Nothing Daytrace does has stopped: capture, describing and reports all carry on.
         #expect(!SetupIssue.mcpDisconnected.blocksWork)
         #expect(SetupIssue.bySeverity.last == .mcpDisconnected)
         #expect(SetupIssue.bySeverity.first == .screenRecordingDenied)

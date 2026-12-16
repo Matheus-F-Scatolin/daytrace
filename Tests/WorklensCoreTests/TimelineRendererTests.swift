@@ -104,7 +104,7 @@ struct TimelineRendererTests {
         )
     }
 
-    /// #146: the fixture day was not watched from end to end — Worklens was started at 09:00 and
+    /// #146: the fixture day was not watched from end to end — Daytrace was started at 09:00 and
     /// paused over lunch — so the golden file carries the coverage sentence too.
     private static let fixtureGaps = [
         CoverageGap(start: dayStart, end: at(9, 0), reason: .notRunning),
@@ -126,11 +126,11 @@ struct TimelineRendererTests {
         )
     }
 
-    @Test("the footer says when Worklens was not watching, in the user's words")
+    @Test("the footer says when Daytrace was not watching, in the user's words")
     func coverageFooter() {
         let markdown = render(coverageGaps: TimelineRendererTests.fixtureGaps)
         #expect(markdown.contains(
-            "Worklens was not running until 09:00, paused 11:45-13:30"
+            "Daytrace was not running until 09:00, paused 11:45-13:30"
         ))
     }
 
@@ -142,19 +142,19 @@ struct TimelineRendererTests {
             timeZone: utc
         )
         #expect(markdown.contains("Nothing recorded for this day."))
-        #expect(markdown.contains("Worklens was paused all day"))
+        #expect(markdown.contains("Daytrace was paused all day"))
     }
 
-    @Test("a day Worklens watched end to end gains no footnote")
+    @Test("a day Daytrace watched end to end gains no footnote")
     func watchedDayHasNoCoverageLine() {
-        #expect(!render().contains("Worklens was"))
+        #expect(!render().contains("Daytrace was"))
     }
 
     @Test("the header counts described and inherited frames separately")
     func headerCounts() {
         let markdown = render()
         #expect(markdown.contains("7 frames described, 3 inherited"))
-        #expect(markdown.hasPrefix("# Worklens timeline: 2026-09-07 (Monday)"))
+        #expect(markdown.hasPrefix("# Daytrace timeline: 2026-09-07 (Monday)"))
     }
 
     @Test("web apps are named through their browser and tasks are humanized")

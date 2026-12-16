@@ -10,9 +10,9 @@ make build bundle sign
 open build/Worklens.app
 ```
 
-That puts a small lens ring in the menu bar — its centre says what Worklens is doing, and
+That puts a small lens ring in the menu bar — its centre says what Daytrace is doing, and
 hovering it spells that out; the menu has a Quit item. There is no Dock icon
-(`LSUIElement`) unless you turn on Settings → General → Show Worklens in the Dock (#147).
+(`LSUIElement`) unless you turn on Settings → General → Show Daytrace in the Dock (#147).
 On its first launch the app finds no configuration, so it writes itself one at
 `~/Library/Application Support/Worklens/.env`, keeps its data in
 `~/Library/Application Support/Worklens/data`, and the menu says **Add your Gemini API key to get
@@ -23,7 +23,7 @@ If anything here does not behave, `make doctor-toolchain` checks the build tools
 `worklens config-dump` prints the configuration layers and which one won, and
 [docs/user/troubleshooting.md](../user/troubleshooting.md#start-here) covers the rest.
 
-## Working on Worklens rather than just running it
+## Working on Daytrace rather than just running it
 
 Then keep the configuration in the checkout rather than in Application Support:
 
@@ -52,7 +52,7 @@ directory back to the app's default. On a Mac that has run `make install-env`, `
 the installed app with no override at all rather than pointing it back at this checkout.
 
 While `WORKLENS_ENV_FILE` is in play, the menu and Settings both show
-`Dev override: reading <path>`, and Worklens records that path at
+`Dev override: reading <path>`, and Daytrace records that path at
 `~/Library/Application Support/Worklens/.launch-env` so "Update and restart…" puts the app back
 on the same file instead of guessing.
 

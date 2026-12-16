@@ -3,7 +3,7 @@ import Foundation
 /// Leaving room in a Claude plan for the person's own work (`SUBSCRIPTION_HEADROOM_PERCENT`).
 ///
 /// Every `claude -p` call reports the plan's windows (`ClaudeRateLimits`): how full the five-hour
-/// and the weekly window are, and when each resets. Once one is at the threshold, Worklens stops
+/// and the weekly window are, and when each resets. Once one is at the threshold, Daytrace stops
 /// summarizing through the plan until that window resets, and the next way of summarizing takes
 /// over. The plan is the person's first; screenshots are not worth hitting its limit for.
 ///

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# One pasteable line for a Mac that has never seen Worklens (#243):
+# One pasteable line for a Mac that has never seen Daytrace (#243):
 #
-#   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/worklens/main/scripts/bootstrap.sh)"
+#   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)"
 #
 # It checks the toolchain, asks once — naming every write before the first one happens — installs
 # Apple's command line tools when they are missing (Apple's own dialog asks the person, and this
 # waits for it), clones the source into one fixed path, and hands over to scripts/setup.sh, which
 # does the rest.
 #
-# The path is fixed on purpose: ~/Library/Application Support/Worklens/src. An installed Worklens
+# The path is fixed on purpose: ~/Library/Application Support/Worklens/src. An installed Daytrace
 # finds the checkout it was built from by the absolute path stamped into the bundle, so a checkout
 # that moves can never update the app again. A folder nobody has a reason to drag somewhere else
 # is the cheapest way to make "Update and restart…" keep working forever.
@@ -27,7 +27,7 @@
 #   --clone-only  clone or update the source and stop, without building or installing
 set -euo pipefail
 
-REPO_URL="https://github.com/Matheus-F-Scatolin/worklens.git"
+REPO_URL="https://github.com/Matheus-F-Scatolin/daytrace.git"
 SRC="$HOME/Library/Application Support/Worklens/src"
 
 DRY_RUN=0
@@ -51,16 +51,16 @@ step()   { echo; echo "${BOLD}==> $*${PLAIN}"; }
 detail() { echo "${DIM}    $*${PLAIN}"; }
 die()    { echo "error: $*" >&2; exit 1; }
 
-echo "${BOLD}Worklens bootstrap${PLAIN}"
+echo "${BOLD}Daytrace bootstrap${PLAIN}"
 
 # ------------------------------------------------------------------ 1. can this Mac build it
 
 step "Checking this Mac"
 
-[[ "$(uname -s)" == "Darwin" ]] || die "Worklens runs on macOS only, this is $(uname -s)"
+[[ "$(uname -s)" == "Darwin" ]] || die "Daytrace runs on macOS only, this is $(uname -s)"
 
 macos_major="$(sw_vers -productVersion | cut -d. -f1)"
-(( macos_major >= 14 )) || die "Worklens needs macOS 14 or later, this is $(sw_vers -productVersion)"
+(( macos_major >= 14 )) || die "Daytrace needs macOS 14 or later, this is $(sw_vers -productVersion)"
 detail "macOS $(sw_vers -productVersion)"
 
 # ready, missing (no developer directory at all) or broken (one is set, but Swift or git does not
@@ -86,7 +86,7 @@ CLT_POLL="${WORKLENS_CLT_POLL:-2}"
 CLT_NOTE="${WORKLENS_CLT_NOTE:-60}"
 CLT_UNSEEN="${WORKLENS_CLT_UNSEEN:-60}"
 CLT_TIMEOUT="${WORKLENS_CLT_TIMEOUT:-3600}"
-TROUBLE_URL="https://github.com/Matheus-F-Scatolin/worklens/blob/main/docs/user/troubleshooting.md#the-command-line-tools-are-broken"
+TROUBLE_URL="https://github.com/Matheus-F-Scatolin/daytrace/blob/main/docs/user/troubleshooting.md#the-command-line-tools-are-broken"
 
 clock() { printf '%d:%02d' $(($1 / 60)) $(($1 % 60)); }
 span() { if (( $1 >= 120 && $1 % 60 == 0 )); then echo "$(($1 / 60)) minutes"; else echo "$1 seconds"; fi; }
@@ -96,7 +96,7 @@ case "$toolchain" in
   ready)
     detail "$(swift --version 2>&1 | head -1)" ;;
   missing)
-    detail "Apple's command line tools are not installed. Worklens needs them to build, so this"
+    detail "Apple's command line tools are not installed. Daytrace needs them to build, so this"
     detail "installs them first, once you say yes." ;;
   broken)
     detail "Apple's command line tools are set up, but Swift or git does not run from them, so"
@@ -198,7 +198,7 @@ EOF
 # ------------------------------------------------------------------ 2. one consent
 
 step "What this will do"
-echo "Worklens will:"
+echo "Daytrace will:"
 if [[ "$toolchain" != ready ]]; then
   echo "  • install Apple's command line tools (about a gigabyte), through Apple's own dialog"
 fi
@@ -206,9 +206,9 @@ cat <<EOF
   • download its source to ~/Library/Application Support/Worklens/src
   • build it (a few minutes the first time, shown as one progress line)
   • create a certificate in your login keychain, so macOS remembers your permissions
-  • install Worklens to /Applications
+  • install Daytrace to /Applications
   • put a \`worklens\` command on your PATH
-  • open Worklens, which starts on its welcome window
+  • open Daytrace, which starts on its welcome window
 EOF
 detail "Nothing here uses sudo, and your keys and database stay in"
 detail "~/Library/Application Support/Worklens, beside that folder and never inside it."
@@ -258,14 +258,14 @@ if [[ -e "$SRC" ]]; then
       die "$SRC could not be updated. Move or remove it and run this again; nothing was changed."
     fi
   else
-    die "$SRC exists but is not a Worklens checkout. Move or remove it and run this again; nothing was changed."
+    die "$SRC exists but is not a Daytrace checkout. Move or remove it and run this again; nothing was changed."
   fi
 else
   detail "cloning into $SRC"
   mkdir -p "$(dirname "$SRC")"
   git clone "$REPO_URL" "$SRC"
 fi
-detail "Worklens updates itself from this folder, so leave it where it is. A checkout of your"
+detail "Daytrace updates itself from this folder, so leave it where it is. A checkout of your"
 detail "own somewhere else is untouched and stays yours to build by hand."
 
 if (( CLONE_ONLY )); then

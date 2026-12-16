@@ -101,7 +101,7 @@ public struct PurposeSpend: Sendable, Equatable {
 
 /// One day's spend, split by purpose, for the cost display and the budget gate.
 ///
-/// Days are **local** calendar days, like everything else a person reads in Worklens — the
+/// Days are **local** calendar days, like everything else a person reads in Daytrace — the
 /// budget rolls over at local midnight, so a spend table on UTC days would disagree with the
 /// menu's "Today" line for the last few hours of every evening.
 public struct DailySpend: Sendable, Equatable, Identifiable {

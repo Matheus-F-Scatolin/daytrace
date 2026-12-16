@@ -12,7 +12,7 @@ public enum PauseReminder {
         return now.timeIntervalSince(since) >= Double(everyHours) * 3600
     }
 
-    public static var title: String { L10n.string("Worklens is still paused") }
+    public static var title: String { L10n.string("Daytrace is still paused") }
 
     /// Always names the deadline, so the notification answers "until when?" on its own.
     public static func body(until: Date?, timeZone: TimeZone = .current) -> String {

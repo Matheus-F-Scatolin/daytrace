@@ -1,6 +1,6 @@
 import Foundation
 
-/// Settings → General → "Appearance": whether Worklens follows the system's light or dark mode or
+/// Settings → General → "Appearance": whether Daytrace follows the system's light or dark mode or
 /// holds one of them regardless. Stored in `app_state` under its raw value; the `Worklens` target
 /// turns it into an `NSAppearance` for the whole app, so every window, the menu and the reader's
 /// dynamic colours switch together, with no relaunch.

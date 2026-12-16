@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Sourced, never run: the shell side of `AppIdentity` (Sources/WorklensCore/Config/AppIdentity.swift).
 #
-# Worklens has two identities. `main` is the real app; `rehearsal` is "Worklens Rehearsal", the
+# Daytrace has two identities. `main` is the real app; `rehearsal` is "Daytrace Rehearsal", the
 # second app `make rehearse` installs so the owner can walk through a first install without
 # touching the real one (docs/rehearsal.md). Every name that ties an install to this Mac comes
 # from here, so bundle.sh, sign.sh, install.sh, setup.sh, rehearse.sh and rehearse-clean.sh
@@ -15,11 +15,15 @@
 # `~/Library/Application Support/Worklens`, the `worklens` link or `dev.worklens.app` (or a
 # keychain service of the real app's) stops before it does anything.
 
+# WL_APP_NAME is the name on disk (the .app, the Application Support folder), which kept the
+# project's old name so an existing install keeps its data and paths. WL_DISPLAY_NAME is the
+# product's name, Daytrace: what Info.plist says and what every message to a person uses.
 wl_identity() {
   case "${1:-main}" in
     main)
       WL_IDENTITY=main
       WL_APP_NAME="Worklens"
+      WL_DISPLAY_NAME="Daytrace"
       WL_BUNDLE_ID="dev.worklens.app"
       WL_CLI="worklens"
       WL_MCP_NAME="worklens"
@@ -28,6 +32,7 @@ wl_identity() {
     rehearsal)
       WL_IDENTITY=rehearsal
       WL_APP_NAME="Worklens Rehearsal"
+      WL_DISPLAY_NAME="Daytrace Rehearsal"
       WL_BUNDLE_ID="dev.worklens.rehearsal"
       WL_CLI="worklens-rehearsal"
       WL_MCP_NAME="worklens-rehearsal"
@@ -64,7 +69,7 @@ wl_guard() {
   local s
   for s in "$@"; do
     if wl_is_real "$s"; then
-      echo "error: refusing to go on: this rehearsal would touch the real Worklens ($s)." >&2
+      echo "error: refusing to go on: this rehearsal would touch the real Daytrace ($s)." >&2
       echo "       The rehearsal only ever uses Worklens Rehearsal.app, worklens-rehearsal," >&2
       echo "       dev.worklens.rehearsal and ~/Library/Application Support/Worklens Rehearsal." >&2
       exit 70

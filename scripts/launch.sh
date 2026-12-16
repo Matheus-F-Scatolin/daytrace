@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Open Worklens the way it should be opened from this checkout: the installed copy when there is
+# Open Daytrace the way it should be opened from this checkout: the installed copy when there is
 # one, build/Worklens.app otherwise, and with the .env override only where it is the difference
 # between a configured app and a degraded one.
 #
@@ -14,7 +14,7 @@
 #
 # Usage: scripts/launch.sh [--restore]
 #   --restore  relaunch into the configuration the running app was reading, from the handshake
-#              Worklens writes at ~/Library/Application Support/Worklens/.launch-env (#129).
+#              Daytrace writes at ~/Library/Application Support/Worklens/.launch-env (#129).
 #              This is what `scripts/update.sh` wants: it quits a running app and has to put it
 #              back on the same file, which no amount of guessing from this checkout can work
 #              out. A missing record — or one naming a file that is gone — falls through to the

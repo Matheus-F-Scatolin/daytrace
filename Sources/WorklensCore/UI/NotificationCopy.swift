@@ -1,6 +1,6 @@
 import Foundation
 
-/// Every banner Worklens posts, in one voice (#149).
+/// Every banner Daytrace posts, in one voice (#149).
 ///
 /// The app used to write its notification copy at the nine call sites that posted one, and it
 /// showed: two different bodies for the same event, an ISO date and a raw price in one of
@@ -8,7 +8,7 @@ import Foundation
 /// is the only sentence this app says to someone who is not looking at it, so all of them live
 /// here, where a test can read them and where the rules hold by construction:
 ///
-/// - a title is at most four words and never says "Worklens" unless the app itself is the subject
+/// - a title is at most four words and never says "Daytrace" unless the app itself is the subject
 ///   (the hotkey and the updater are the two that are);
 /// - a body is one sentence, in the second person;
 /// - no ISO date, no dollar amount, no commit SHA, no file path — a date is a weekday a person
@@ -28,27 +28,27 @@ public enum NotificationCopy {
     /// A timed pause running out. Distinct from the hotkey's "capturing" banner, because nobody
     /// pressed anything — this is the app telling you it started again on its own.
     public static var pauseEndedTitle: String { L10n.string("Your pause has ended") }
-    public static var pauseEndedBody: String { L10n.string("Worklens is capturing again.") }
+    public static var pauseEndedBody: String { L10n.string("Daytrace is capturing again.") }
 
     /// The hotkey's two answers (#136 posted three titles under one identifier, so a resume and a
     /// start read as different events when they are the same one).
-    public static var pausedTitle: String { L10n.string("Worklens paused") }
+    public static var pausedTitle: String { L10n.string("Daytrace paused") }
     public static var pausedBody: String {
         L10n.string("Nothing is being captured until you resume.")
     }
-    public static var capturingTitle: String { L10n.string("Worklens capturing") }
-    public static var capturingBody: String { L10n.string("Worklens is capturing again.") }
+    public static var capturingTitle: String { L10n.string("Daytrace capturing") }
+    public static var capturingBody: String { L10n.string("Daytrace is capturing again.") }
 
     // MARK: - Describing
 
-    /// The vision model has stopped answering. The old title — "Worklens is not summarizing your
+    /// The vision model has stopped answering. The old title — "Daytrace is not summarizing your
     /// day" — broke both rules at once: six words, and the app as the subject of something that
     /// is really about the model behind it.
     public static var describeStalledTitle: String { L10n.string("Summaries have stopped") }
 
     /// `reason` is `DescribeHealth.line()`, which already names what went wrong and for how long.
     public static func describeStalledBody(_ reason: String?) -> String {
-        sentence(reason, fallback: L10n.string("Worklens is not summarizing your screenshots."))
+        sentence(reason, fallback: L10n.string("Daytrace is not summarizing your screenshots."))
     }
 
     // MARK: - Summarizing through a plan (Part 4)
@@ -117,7 +117,7 @@ public enum NotificationCopy {
 
     /// The source's own sentence, which never quotes a credential.
     public static func integrationAttentionBody(_ reason: String?) -> String {
-        sentence(reason, fallback: L10n.string("Worklens could not sync it."))
+        sentence(reason, fallback: L10n.string("Daytrace could not sync it."))
     }
 
     /// Google expires the grant behind Calendar every seven days while the consent
@@ -139,13 +139,13 @@ public enum NotificationCopy {
 
     // MARK: - Housekeeping
 
-    public static var updatingTitle: String { L10n.string("Worklens is updating") }
+    public static var updatingTitle: String { L10n.string("Daytrace is updating") }
     /// No branch name and no commit SHA: the SHA stays in the log and in Settings → Updates,
     /// where somebody who wants it is already looking at a build number.
     public static var updatingBody: String {
         // swift-format-ignore: LineLength — one key, one literal: a `+` split would hide it
         // from `scripts/strings-extract.sh`, which reads the code with a regex.
-        L10n.string("A new build is available: Worklens restarts in about a minute, capturing nothing meanwhile.")
+        L10n.string("A new build is available: Daytrace restarts in about a minute, capturing nothing meanwhile.")
     }
 
     public static var databaseRecoveredTitle: String { L10n.string("New database started") }

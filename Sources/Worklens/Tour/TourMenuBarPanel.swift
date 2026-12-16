@@ -6,7 +6,7 @@ import WorklensCore
 /// arrow, under the menu-bar ring.
 ///
 /// Non-activating, so the reader window stays key and the tour's keys keep working. The ring is
-/// a `MenuBarExtra`, so there is no `NSStatusItem` of Worklens's own to ask: its button lives in
+/// a `MenuBarExtra`, so there is no `NSStatusItem` of Daytrace's own to ask: its button lives in
 /// an `NSStatusBarWindow`, and that window's frame is the item's. When there is no such window,
 /// or macOS has stopped drawing it — a full menu bar, the notch — `show` answers false and the
 /// card in the reader says how to get back in instead.

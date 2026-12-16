@@ -176,7 +176,7 @@ extension AppModel {
     }
 
     /// "Your day has started.": one banner, and if notifications are off nothing else, no menu
-    /// notice and no nag. Its body quotes your first summary, so the first thing Worklens tells
+    /// notice and no nag. Its body quotes your first summary, so the first thing Daytrace tells
     /// you after the welcome is what it saw; a click opens the Today page. The quote is the
     /// stored summary, never a window title or a URL, and it is never logged: only the title is.
     private func postSampleWeekBanner() {

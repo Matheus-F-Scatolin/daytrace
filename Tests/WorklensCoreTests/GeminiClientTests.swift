@@ -139,7 +139,7 @@ private func client(
 
 private let request = DescribeRequest(
     imageJPEG: Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10]),
-    systemInstruction: "You are Worklens.",
+    systemInstruction: "You are Daytrace.",
     userPrompt: "Describe the screenshot.",
     schema: .object(["type": .string("object")]),
     maxOutputTokens: 400
@@ -161,7 +161,7 @@ struct GeminiClientRequestTests {
         #expect(sent.value(forHTTPHeaderField: "Content-Type") == "application/json")
 
         let body = try JSONDecoder().decode(JSONValue.self, from: try #require(sent.httpBody))
-        #expect(body["systemInstruction"]?["parts"]?[0]?["text"]?.stringValue == "You are Worklens.")
+        #expect(body["systemInstruction"]?["parts"]?[0]?["text"]?.stringValue == "You are Daytrace.")
         let parts = try #require(body["contents"]?[0]?["parts"])
         #expect(parts[0]?["inline_data"]?["mime_type"]?.stringValue == "image/jpeg")
         #expect(parts[0]?["inline_data"]?["data"]?.stringValue == request.imageJPEG?.base64EncodedString())
@@ -181,7 +181,7 @@ struct GeminiClientRequestTests {
         let stub = Stub([.json(successBody)])
         let textOnly = DescribeRequest(
             imageJPEG: nil,
-            systemInstruction: "You are Worklens.",
+            systemInstruction: "You are Daytrace.",
             userPrompt: "Describe what the person is doing, from the window text above.",
             schema: .object(["type": .string("object")]),
             maxOutputTokens: 400

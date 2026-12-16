@@ -574,7 +574,7 @@ struct SampleWeekTests {
     @Test("the body quotes the summary in one plain line, and falls back without one")
     func startedBodyQuoting() {
         #expect(SampleWeekCopy.startedBody(quoting: "Edits setup.sh in VS Code.")
-            == "Worklens summarized your first screenshot: “Edits setup.sh in VS Code.” Click to open the Today page.")
+            == "Daytrace summarized your first screenshot: “Edits setup.sh in VS Code.” Click to open the Today page.")
         #expect(SampleWeekCopy.startedBody(quoting: nil) == SampleWeekCopy.startedBody)
         #expect(SampleWeekCopy.startedBody(quoting: "  \n ") == SampleWeekCopy.startedBody)
         // A summary that names a web address is not put on a banner.

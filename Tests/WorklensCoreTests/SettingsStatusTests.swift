@@ -97,7 +97,7 @@ struct SettingsStatusTests {
     func reviewedBySeeing() {
         let crash = Notice(kind: .problem, message: RunOutcomeCopy.unexpectedExitNotice(startedAt: nil), action: .openLogFile)
         let grant = Notice(kind: .problem, message: "Screen Recording is off.", action: .grantScreenRecording)
-        let plain = Notice(kind: .problem, message: "Another Worklens is capturing.")
+        let plain = Notice(kind: .problem, message: "Another Daytrace is capturing.")
         #expect(crash.isReviewedBySeeing)
         #expect(!grant.isReviewedBySeeing)
         #expect(!plain.isReviewedBySeeing)
@@ -120,7 +120,7 @@ struct SettingsStatusTests {
         #expect(status(state).kind == .working)
         let unskipped = MenuState(scheduler: .running, accessibilityMissing: true, browsersMissingURLs: ["Chrome"])
         #expect(SettingsStatus.needs(state: unskipped).map(\.sentence) == [
-            "Accessibility is off, so Worklens reads no window text",
+            "Accessibility is off, so Daytrace reads no window text",
             "Chrome isn't allowed to share page addresses",
         ])
     }

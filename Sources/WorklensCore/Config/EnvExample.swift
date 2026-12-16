@@ -10,7 +10,7 @@ public enum EnvExample {
     private static let ruleWidth = 77
 
     public static let preamble = """
-        # Worklens configuration. Copy to .env and fill in the keys you need.
+        # Daytrace configuration. Copy to .env and fill in the keys you need.
         #   cp .env.example .env
         # Every value below is the built-in default, so an empty .env is a valid .env.
         # Resolution order per key: process environment → $WORKLENS_ENV_FILE →
@@ -27,7 +27,7 @@ public enum EnvExample {
         # that points it at a checkout instead, copying this file there with a relative DATA_DIR
         # pinned to this checkout on the way.
 
-        # settings.json is the layer Worklens writes itself: Settings in the app, and
+        # settings.json is the layer Daytrace writes itself: Settings in the app, and
         # `worklens config set`. It outranks both .env files, so a setting you change in the app
         # wins over the same key typed here until `worklens config unset KEY` hands it back.
 

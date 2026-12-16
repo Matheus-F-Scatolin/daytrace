@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import WorklensCore
 
-/// Settings → Capture (#286): what Worklens looks at, how often, picture quality, the language
+/// Settings → Capture (#286): what Daytrace looks at, how often, picture quality, the language
 /// summaries are written in, and the Access card — the one boxed group on any Settings page, because it is the one that can be broken.
 ///
 /// From the old window: the Capture pane minus away-for (Advanced now), and the Permissions pane,
@@ -21,10 +21,10 @@ struct CaptureSection: View {
         .onAppear { model.refreshAccessibility() }
     }
 
-    // MARK: What Worklens looks at
+    // MARK: What Daytrace looks at
 
     private var look: some View {
-        SettingsGroup(String(localized: "What Worklens looks at", comment: "Label")) {
+        SettingsGroup(String(localized: "What Daytrace looks at", comment: "Label")) {
             SettingsRow(
                 String(localized: "Source", comment: "Setting"),
                 detail: Self.sentence(for: model.config.captureSource),
@@ -49,7 +49,7 @@ struct CaptureSection: View {
         return SettingsRowNote(
             text: model.config.captureSource == .accessibility
                 ? String(localized: "Reading text needs Accessibility, which is off, so nothing is being collected. Allow it under Access.", comment: "Label")
-                : String(localized: "Reading text needs Accessibility, which is off, so Worklens takes pictures only. Allow it under Access.", comment: "Label"),
+                : String(localized: "Reading text needs Accessibility, which is off, so Daytrace takes pictures only. Allow it under Access.", comment: "Label"),
             tone: .attention
         )
     }
@@ -72,8 +72,8 @@ struct CaptureSection: View {
 
     static func sentence(for source: CaptureSourceMode) -> String {
         switch source {
-        case .both: return String(localized: "The window's text and a screenshot, each time Worklens looks.", comment: "Setting detail")
-        case .screenshot: return String(localized: "A screenshot each time Worklens looks, and no text.", comment: "Setting detail")
+        case .both: return String(localized: "The window's text and a screenshot, each time Daytrace looks.", comment: "Setting detail")
+        case .screenshot: return String(localized: "A screenshot each time Daytrace looks, and no text.", comment: "Setting detail")
         case .accessibility: return String(localized: "The window's text only. No picture is ever taken.", comment: "Setting detail")
         case .auto: return String(localized: "The window's text, and a picture of what it missed. Set outside the app, for testing.", comment: "Setting detail")
         }
@@ -137,7 +137,7 @@ struct CaptureSection: View {
         case .normal:
             return String(localized: "Being on battery changes nothing.", comment: "Setting detail")
         case .slow:
-            return L10n.format("Worklens looks %@ times less often on battery or in Low Power Mode.", String(PowerPolicy.batteryIntervalMultiplier))
+            return L10n.format("Daytrace looks %@ times less often on battery or in Low Power Mode.", String(PowerPolicy.batteryIntervalMultiplier))
         case .describeLater:
             return String(localized: "Screenshots wait for the charger before they are summarized.", comment: "Setting detail")
         }
@@ -356,7 +356,7 @@ struct AccessCard: View {
             String(localized: "Screen Recording", comment: "Label"),
             detail: model.screenRecording == .granted
                 ? String(localized: "Needed to take screenshots.", comment: "Setting detail")
-                : String(localized: "Needed to take screenshots. macOS applies a yes after Worklens relaunches.", comment: "Setting detail"),
+                : String(localized: "Needed to take screenshots. macOS applies a yes after Daytrace relaunches.", comment: "Setting detail"),
             minHeight: 50
         ) {
             switch model.screenRecording {
@@ -382,8 +382,8 @@ struct AccessCard: View {
         SettingsRow(
             String(localized: "Accessibility", comment: "Label"),
             detail: model.accessibilityTrusted
-                ? String(localized: "Lets Worklens read window text instead of a picture.", comment: "Setting detail")
-                : String(localized: "Optional. Lets Worklens read window text instead of a picture.", comment: "Setting detail"),
+                ? String(localized: "Lets Daytrace read window text instead of a picture.", comment: "Setting detail")
+                : String(localized: "Optional. Lets Daytrace read window text instead of a picture.", comment: "Setting detail"),
             minHeight: 50
         ) {
             if model.accessibilityTrusted {

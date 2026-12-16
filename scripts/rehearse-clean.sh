@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Removes everything the install rehearsal added (docs/rehearsal.md), and nothing of the real
-# Worklens. A dry run unless you pass --yes.
+# Daytrace. A dry run unless you pass --yes.
 #
 # usage: scripts/rehearse-clean.sh [--yes] [--all]
 #   (none)  print what would be removed, change nothing
@@ -42,7 +42,7 @@ step()   { echo; echo "${BOLD}==> $*${PLAIN}"; }
 detail() { echo "${DIM}    $*${PLAIN}"; }
 die()    { echo "error: $*" >&2; exit 1; }
 
-[[ "$(uname -s)" == "Darwin" ]] || die "Worklens runs on macOS only, this is $(uname -s)"
+[[ "$(uname -s)" == "Darwin" ]] || die "Daytrace runs on macOS only, this is $(uname -s)"
 # Every rm below is under $HOME or this checkout. A HOME that is empty, relative or / would make
 # those paths mean something else, so it is taken as the real folder it names.
 [[ "${HOME:-}" == /* ]] || die "HOME is '${HOME:-}', not a home folder"
@@ -178,11 +178,11 @@ pgrep -a -x Claude >/dev/null 2>&1 && CLAUDE_DESKTOP_OPEN=1
 # ------------------------------------------------------------------ the removals
 
 if app_running; then
-  step "Quitting $WL_APP_NAME"
+  step "Quitting $WL_DISPLAY_NAME"
   run pkill -a -f "$APP_PATTERN" || true
   if (( ! DRY_RUN )); then
     for _ in $(seq 1 100); do app_running || break; sleep 0.1; done
-    app_running && die "$WL_APP_NAME is still running after 10 seconds. Quit it from the menu bar, then run this again. Nothing else was changed."
+    app_running && die "$WL_DISPLAY_NAME is still running after 10 seconds. Quit it from the menu bar, then run this again. Nothing else was changed."
     detail "quit"
   fi
 fi
@@ -218,7 +218,7 @@ if (( ${#APPS[@]} )); then
     if run tccutil reset "$service" "$WL_BUNDLE_ID" >/dev/null 2>&1; then
       (( DRY_RUN )) || detail "reset $service"
     else
-      failed "macOS did not reset $service: remove $WL_APP_NAME in System Settings, Privacy & Security"
+      failed "macOS did not reset $service: remove $WL_DISPLAY_NAME in System Settings, Privacy & Security"
     fi
   done
 fi
@@ -245,7 +245,7 @@ if (( ${#APPS[@]} )); then
       failed "could not remove $app: drag it to the Trash"
     fi
   done
-  left "Look in System Settings, General, Login Items: if $WL_APP_NAME is still listed, remove it."
+  left "Look in System Settings, General, Login Items: if $WL_DISPLAY_NAME is still listed, remove it."
 fi
 
 if (( ${#LINKS[@]} )); then
@@ -294,5 +294,5 @@ elif (( FAILED )); then
   echo "Done, with $FAILED step(s) to finish by hand (above)."
   exit 1
 else
-  echo "${BOLD}Done.${PLAIN} The real Worklens was not touched."
+  echo "${BOLD}Done.${PLAIN} The real Daytrace was not touched."
 fi

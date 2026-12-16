@@ -78,7 +78,7 @@ if [[ -z "$BIN" ]]; then
   fi
 fi
 if [[ -z "$BIN" ]]; then
-  echo "error: no Worklens binary to run — 'make build' first (or set WORKLENS_BIN)" >&2
+  echo "error: no Daytrace binary to run — 'make build' first (or set WORKLENS_BIN)" >&2
   exit 1
 fi
 

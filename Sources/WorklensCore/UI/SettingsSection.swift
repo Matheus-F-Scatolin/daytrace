@@ -14,7 +14,7 @@ import Foundation
 public enum SettingsSection: String, Sendable, CaseIterable, Equatable, Hashable, Identifiable {
     /// The status line, launching, the shortcuts and updates.
     case general
-    /// What Worklens looks at, how often, picture quality, and the Access card.
+    /// What Daytrace looks at, how often, picture quality, and the Access card.
     case capture
     /// The one "Never look at" list, what is kept, and deleting a range.
     case privacy
@@ -22,7 +22,7 @@ public enum SettingsSection: String, Sendable, CaseIterable, Equatable, Hashable
     /// (2026-10-05), then Log until it was named for what it holds; a stored `reports` or `log`
     /// still lands here, through `target(named:)`.
     case projects
-    /// The AI provider, Claude as a client of Worklens, and the context sources.
+    /// The AI provider, Claude as a client of Daytrace, and the context sources.
     case connections
     /// Today's spend against the budget, the last 30 days, and the disk.
     case usage
@@ -73,7 +73,7 @@ public enum SettingsAnchor: String, Sendable, CaseIterable, Equatable, Hashable 
     case access
     /// Connections → Summaries: Claude, ChatGPT and the Gemini key.
     case providers
-    /// Connections → Use Worklens from Claude or Codex.
+    /// Connections → Use Daytrace from Claude or Codex.
     case assistants
     /// Connections → Sources.
     case sources

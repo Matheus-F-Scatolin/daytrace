@@ -1,6 +1,6 @@
 # GitHub (what you shipped)
 
-Worklens keeps a ledger of what you shipped on GitHub: the PRs you merged or closed, the issues you
+Daytrace keeps a ledger of what you shipped on GitHub: the PRs you merged or closed, the issues you
 opened or closed, and the reviews you submitted on other people's PRs. PRs an agent wrote under
 your account count too. Each item keeps its exact time, its repo and number, its title and its
 link.

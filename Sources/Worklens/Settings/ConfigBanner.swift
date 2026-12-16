@@ -25,7 +25,7 @@ struct ConfigBanner: View {
                 if let storage {
                     Label(storage, systemImage: "externaldrive.trianglebadge.exclamationmark")
                         .font(Theme.Text.statusTitle)
-                    Text(String(localized: "Nothing is being captured until Worklens has a folder it can write to.", comment: "Label"))
+                    Text(String(localized: "Nothing is being captured until Daytrace has a folder it can write to.", comment: "Label"))
                         .font(Theme.Text.metadata)
                         .foregroundStyle(.secondary)
                 } else if let error {
@@ -40,7 +40,7 @@ struct ConfigBanner: View {
                     Text(
                         String(
                             localized:
-                                "Until this is fixed the tabs below are showing Worklens's built-in defaults, not your values.",
+                                "Until this is fixed the tabs below are showing Daytrace's built-in defaults, not your values.",
                             comment: "Label")
                     )
                     .font(Theme.Text.metadata)

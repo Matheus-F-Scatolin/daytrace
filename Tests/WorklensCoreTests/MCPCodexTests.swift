@@ -6,7 +6,7 @@ import Testing
 /// Codex's `~/.codex/config.toml`: the one client file that is TOML.
 ///
 /// The promise is the JSON writer's, made stronger by editing lines rather than re-serializing:
-/// every line that is not Worklens's own table comes back exactly as it was, and a file written in
+/// every line that is not Daytrace's own table comes back exactly as it was, and a file written in
 /// a form a line edit could break is refused rather than rewritten.
 @Suite("MCP Codex")
 struct MCPCodexTests {

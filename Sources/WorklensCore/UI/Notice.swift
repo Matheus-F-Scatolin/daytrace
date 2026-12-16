@@ -109,7 +109,7 @@ public enum SetupIssue: String, Codable, Sendable, CaseIterable, Equatable {
     /// #248: a client that was connected to the read-only MCP server is not any more — the app
     /// moved, or was reinstalled, and the entry in that client's file points at a binary that is
     /// gone or at another build. Raised only on an install that once had a working link, so a
-    /// user who never connected one is never told theirs broke. Last: nothing Worklens itself
+    /// user who never connected one is never told theirs broke. Last: nothing Daytrace itself
     /// does has stopped.
     case mcpDisconnected
 
@@ -145,7 +145,7 @@ public enum SetupIssue: String, Codable, Sendable, CaseIterable, Equatable {
             // The fact, then the remedy, and no path in it: this sentence reaches the menu, the
             // Activity list and a notification, and a configuration path belongs in none of them.
             return L10n.string(
-                "An assistant on this Mac can no longer reach Worklens: reconnect it in Settings → Connections."
+                "An assistant on this Mac can no longer reach Daytrace: reconnect it in Settings → Connections."
             )
         // The four below are raised with the sentence `SummaryNotices` words from what happened
         // (who took over, until when, how many); these are what a stored copy falls back to.
@@ -203,7 +203,7 @@ public enum SetupIssue: String, Codable, Sendable, CaseIterable, Equatable {
         case .dataDirAnotherMac: return false
         // Capture and describing carry on; two context sources are paused.
         case .googleReconnect: return false
-        // Everything Worklens does still happens; what stopped is an assistant's way in.
+        // Everything Daytrace does still happens; what stopped is an assistant's way in.
         case .mcpDisconnected: return false
         }
     }

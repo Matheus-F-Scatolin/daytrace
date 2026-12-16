@@ -5,7 +5,7 @@ import Foundation
 /// refresh token in the Keychain.
 ///
 /// No SDK and no embedded web view — the user signs in in their own browser, sees their own
-/// address bar, and can revoke Worklens at myaccount.google.com like any other app. The only
+/// address bar, and can revoke Daytrace at myaccount.google.com like any other app. The only
 /// thing kept afterwards is a refresh token under `dev.worklens.google`, keyed by the Google
 /// address it belongs to.
 ///
@@ -62,7 +62,7 @@ public actor GoogleAuth {
             case let .declined(reason):
                 return "authorization was declined (\(reason))"
             case .noRefreshToken:
-                return "Google returned no refresh token. Revoke Worklens at "
+                return "Google returned no refresh token. Revoke Daytrace at "
                     + "myaccount.google.com/permissions and connect again."
             case .invalidGrant:
                 // #139: no terminal command. The consent screen stays in Testing, so Google

@@ -3,7 +3,7 @@ import Testing
 
 @testable import WorklensCore
 
-/// When Worklens may ask macOS for Notifications (#246).
+/// When Daytrace may ask macOS for Notifications (#246).
 ///
 /// The page #232 deleted was the only place the app ever asked, so a fresh install never asked
 /// at all — and the outage-recovery story from #117 is announced by a banner. The other way
@@ -97,7 +97,7 @@ struct NotificationConsentTests {
     /// dialog behind them — so neither carries an ellipsis (`docs/copy.md`).
     @Test("the welcome line and the Settings note promise what the value does")
     func copy() {
-        #expect(NotificationConsent.welcomeLine.contains("Worklens will offer notifications"))
+        #expect(NotificationConsent.welcomeLine.contains("Daytrace will offer notifications"))
         #expect(!NotificationConsent.welcomeLine.contains("\u{2026}"))
         #expect(!NotificationConsent.settingsNote.contains("\u{2026}"))
         // Twenty words or fewer for Settings body copy, which carries a Learn more… of its own.

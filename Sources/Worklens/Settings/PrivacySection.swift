@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WorklensCore
 
-/// Settings → Privacy (#286): one "Never look at" list, what Worklens keeps, deleting a range, and
+/// Settings → Privacy (#286): one "Never look at" list, what Daytrace keeps, deleting a range, and
 /// what leaves this Mac.
 ///
 /// From the old window: the Privacy pane and its three `BlocklistSection`s, folded into one mixed
@@ -31,10 +31,10 @@ struct PrivacySection: View {
         .onChange(of: model.state.notices.first?.id) { _, _ in lastErase = formattedLastErase() }
     }
 
-    // MARK: What Worklens keeps
+    // MARK: What Daytrace keeps
 
     private var keeps: some View {
-        SettingsGroup(String(localized: "What Worklens keeps", comment: "Settings group")) {
+        SettingsGroup(String(localized: "What Daytrace keeps", comment: "Settings group")) {
             ConfigSwitchRow(
                 model: model, key: "DELETE_SCREENSHOTS_AFTER_DESCRIBE",
                 title: String(localized: "Delete each screenshot once it is summarized", comment: "Setting"),
@@ -240,7 +240,7 @@ struct NeverLookAtList: View {
         let entries = self.entries
         SettingsGroup(
             String(localized: "Never look at", comment: "Settings group"),
-            note: String(localized: "Worklens takes no screenshot and reads no text while any of these is in front.", comment: "Settings note"),
+            note: String(localized: "Daytrace takes no screenshot and reads no text while any of these is in front.", comment: "Settings note"),
             trailing: {
                 SettingsValueText(L10n.plural(count: entries.count, one: "%lld entry", other: "%lld entries"))
             }
@@ -276,7 +276,7 @@ struct NeverLookAtList: View {
             Button {
                 act {
                     try model.unblock(entry.row.value, in: entry.list)
-                    model.settingsToast(L10n.format("Removed %@. Worklens looks at it again.", name))
+                    model.settingsToast(L10n.format("Removed %@. Daytrace looks at it again.", name))
                 }
             } label: {
                 Image(systemName: "xmark")
@@ -352,11 +352,11 @@ struct NeverLookAtList: View {
         panel.allowedContentTypes = [.application]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        panel.message = String(localized: "Pick an app Worklens should never look at.", comment: "Open panel")
+        panel.message = String(localized: "Pick an app Daytrace should never look at.", comment: "Open panel")
         panel.prompt = String(localized: "Never look at", comment: "Open panel")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let identifier = Bundle(url: url)?.bundleIdentifier else {
-            problem = L10n.format("%@ has no bundle identifier, so Worklens has nothing to match on.", url.lastPathComponent)
+            problem = L10n.format("%@ has no bundle identifier, so Daytrace has nothing to match on.", url.lastPathComponent)
             return
         }
         let name = FileManager.default.displayName(atPath: url.path)

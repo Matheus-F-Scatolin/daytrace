@@ -19,7 +19,7 @@ struct BundledDefaultsTests {
     @Test("the test runner is not a bundled app, so every other test keeps ./data")
     func testsAreNotBundled() {
         // The whole point of matching the app's own identifier rather than "has an identifier
-        // at all": the test host has one, and it is not Worklens's.
+        // at all": the test host has one, and it is not Daytrace's.
         #expect(!Config.isBundledApp)
         #expect(Config.defaults(cwd: cwd).dataDir.path == "/tmp/worklens-test-cwd/data")
     }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The install rehearsal (docs/rehearsal.md): walks you through a new person's first install with
-# a second app, "Worklens Rehearsal", so the real Worklens, its data, its keychain item, its
+# a second app, "Daytrace Rehearsal", so the real Daytrace, its data, its keychain item, its
 # permissions and its Claude Desktop entry are never touched.
 #
 # It runs `scripts/setup.sh --rehearsal` (the real install flow; the download and the command
@@ -176,14 +176,14 @@ trap 'write_report' EXIT
 
 # ---------------------------------------------------------------- before anything
 
-echo "${BOLD}Worklens install rehearsal${PLAIN} — $REPO"
+echo "${BOLD}Daytrace install rehearsal${PLAIN} — $REPO"
 (( DRY_RUN )) && echo "${DIM}dry run: nothing will be installed, captured, summarized or written${PLAIN}"
 cat <<EOF
 
     The rehearsal installs a second app, $WL_APP_BUNDLE, and walks you through what a new
     person sees. It is real where it matters:
 
-    - it captures your screen, exactly like Worklens does, once you allow Screen Recording;
+    - it captures your screen, exactly like Daytrace does, once you allow Screen Recording;
     - its summaries use your own Claude plan (and ChatGPT plan, if Codex is signed in), so they
       count against that plan's usage;
     - it never signs in for you: 'claude auth login' and 'codex login' are yours to run.
@@ -224,24 +224,24 @@ fi
 # ---------------------------------------------------------------- the welcome window
 
 begin "The welcome window opens"
-say "$WL_APP_NAME opens on its welcome window, on the page that picks how it looks, and its lens"
-say "ring is in the menu bar. If the real Worklens is running too, you see two rings."
+say "$WL_DISPLAY_NAME opens on its welcome window, on the page that picks how it looks, and its lens"
+say "ring is in the menu bar. If the real Daytrace is running too, you see two rings."
 verdict
 
-begin "What Worklens does, and the sample week"
-say "Read the next two pages as a new person would: what Worklens does and what leaves your"
+begin "What Daytrace does, and the sample week"
+say "Read the next two pages as a new person would: what Daytrace does and what leaves your"
 say "Mac, then the drawing of a sample week. Note anything unclear."
 verdict
 
 begin "Screen Recording, then Relaunch"
 say "On the Screen Recording page, allow it when macOS asks. System Settings lists"
-say "\"$WL_APP_NAME\" as its own row, apart from Worklens. Then choose Relaunch Worklens: the"
+say "\"$WL_DISPLAY_NAME\" as its own row, apart from Daytrace. Then choose Relaunch Daytrace: the"
 say "app quits, comes back on the same page, and says it is granted."
 verdict
 
-# ---------------------------------------------------------------- how Worklens summarizes
+# ---------------------------------------------------------------- how Daytrace summarizes
 
-begin "How Worklens summarizes: the page"
+begin "How Daytrace summarizes: the page"
 say "The next page offers your Claude plan, your ChatGPT plan and a Gemini key. Check the"
 say "wording and that it says which ones it found on this Mac. Before you press anything:"
 rehearsal_cli summaries check || true
@@ -302,14 +302,14 @@ fi
 verdict
 
 begin "The timeline shows them"
-say "Open $WL_APP_NAME's window from the menu. Today shows the stretch you just worked, with"
+say "Open $WL_DISPLAY_NAME's window from the menu. Today shows the stretch you just worked, with"
 say "the summaries in it."
 verdict
 
 # ---------------------------------------------------------------- the optional parts
 
 begin "Claude Desktop (optional)"
-say "The welcome window's last page offers to add Worklens to Claude Desktop. In the rehearsal"
+say "The welcome window's last page offers to add Daytrace to Claude Desktop. In the rehearsal"
 say "its Connect adds an entry called \"$WL_MCP_NAME\" and leaves \"worklens\" alone. Claude"
 say "Desktop puts its old settings back while it is open: quit it first, press Connect, then open"
 say "it again. If you are running this from inside Claude Desktop, quitting it ends that session."
@@ -323,13 +323,13 @@ fi
 verdict
 
 begin "Notifications"
-say "When macOS asks whether $WL_APP_NAME may send notifications, answer as a new person would."
-say "System Settings -> Notifications lists it as its own app, apart from Worklens."
+say "When macOS asks whether $WL_DISPLAY_NAME may send notifications, answer as a new person would."
+say "System Settings -> Notifications lists it as its own app, apart from Daytrace."
 verdict
 
 # ---------------------------------------------------------------- the real app
 
-begin "The real Worklens is untouched"
+begin "The real Daytrace is untouched"
 if (( DRY_RUN )); then
   say "would compare: where the worklens command points and the \"worklens\" Claude Desktop entry,"
   say "before and after"

@@ -63,7 +63,7 @@ public enum TimelineRenderer {
         outputs: [Output] = [],
         labels: TimelineLabels = TimelineLabels(),
         projects: [ProjectEntry] = [],
-        /// #146: the stretches of the day Worklens was not watching, for the footer.
+        /// #146: the stretches of the day Daytrace was not watching, for the footer.
         coverageGaps: [CoverageGap] = [],
         /// #322: the day's project spans. When given, a heading names the project covering most
         /// of its block, the same answer the stats threads read; nil keeps each frame's hint.
@@ -77,7 +77,7 @@ public enum TimelineRenderer {
             named: projectSpans == nil ? projectNames(frames: frames, projects: projects) : [:],
             spans: projectSpans
         )
-        var lines: [String] = ["# Worklens timeline: \(heading(day: day, timeZone: timeZone))", ""]
+        var lines: [String] = ["# Daytrace timeline: \(heading(day: day, timeZone: timeZone))", ""]
         lines.append(statsLine(blocks: ordered, frames: frames))
 
         // #146: the one sentence that tells a quiet day from an unwatched one. Built here because
@@ -596,7 +596,7 @@ public enum TimelineRenderer {
     // MARK: - Footer
 
     /// #146: the coverage sentence leads, because it is the one part of the footer that changes
-    /// what the rest of the file means — an empty afternoon is not the same fact when Worklens
+    /// what the rest of the file means — an empty afternoon is not the same fact when Daytrace
     /// was paused through it.
     static func coverageSentence(
         day: String, gaps: [CoverageGap], timeZone: TimeZone

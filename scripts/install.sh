@@ -98,7 +98,7 @@ fi
 if [[ -d "$DEST" ]]; then
   previous="$(plutil -extract WLRepoPath raw -o - "$DEST/Contents/Info.plist" 2>/dev/null || true)"
   if [[ -n "$previous" && "$previous" != "$REPO" ]]; then
-    echo "note: replacing an installed $WL_APP_NAME built from $previous"
+    echo "note: replacing an installed $WL_DISPLAY_NAME built from $previous"
   fi
 fi
 

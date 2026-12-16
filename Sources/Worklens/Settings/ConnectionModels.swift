@@ -363,7 +363,7 @@ struct GoogleConnectControls: View {
         VStack(alignment: .leading, spacing: Theme.Space.row) {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(String(localized: "Waiting for you to approve Worklens in the browser. There are five minutes to do it in: Google shows an \u{201c}unverified app\u{201d} screen first; Advanced, then continue, is the way through it.", comment: "Label"))
+                Text(String(localized: "Waiting for you to approve Daytrace in the browser. There are five minutes to do it in: Google shows an \u{201c}unverified app\u{201d} screen first; Advanced, then continue, is the way through it.", comment: "Label"))
                     .font(Theme.Text.rowBody)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -653,7 +653,7 @@ final class IntegrationsModel: ObservableObject {
         await refresh()
     }
 
-    /// Stops the syncing: the credential Worklens itself wrote and the stored status. Never the
+    /// Stops the syncing: the credential Daytrace itself wrote and the stored status. Never the
     /// events: disconnecting a source is not a request to rewrite your own timeline, and "Delete
     /// synced data…" is the separate item that is.
     ///
@@ -677,7 +677,7 @@ final class IntegrationsModel: ObservableObject {
         for key in keys { try? app.clearSetting(key) }
 
         await refresh()
-        // A key can also live in a `.env` or in the environment, and neither is Worklens's to
+        // A key can also live in a `.env` or in the environment, and neither is Daytrace's to
         // rewrite. Say so, and open the file — the alternative is a card that says "Not set up"
         // and reconnects itself on the next launch.
         if cards.first(where: { $0.source == source })?.isConfigured == true {
@@ -705,7 +705,7 @@ final class IntegrationsModel: ObservableObject {
 /// says whether that client is here at all.
 @MainActor
 final class MCPClientModel: ObservableObject {
-    /// The download page, opened in the user's own browser. Worklens sends it nothing; it is the
+    /// The download page, opened in the user's own browser. Daytrace sends it nothing; it is the
     /// same row `PRIVACY.md` gives the other setup links. Claude Desktop's, for the setup flow,
     /// which asks for it by name.
     static let downloadURL = MCPClientConfig.Client.claudeDesktop.downloadURL!
@@ -925,7 +925,7 @@ final class MCPClientModel: ObservableObject {
         refresh()
     }
 
-    /// Each client reads that file when it starts, and neither is restarted by Worklens.
+    /// Each client reads that file when it starts, and neither is restarted by Daytrace.
     private var restartLine: String {
         switch client {
         case .claudeDesktop:

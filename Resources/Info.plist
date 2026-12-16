@@ -7,9 +7,9 @@
 	<key>CFBundleIdentifier</key>
 	<string>dev.worklens.app</string>
 	<key>CFBundleName</key>
-	<string>Worklens</string>
+	<string>Daytrace</string>
 	<key>CFBundleDisplayName</key>
-	<string>Worklens</string>
+	<string>Daytrace</string>
 	<key>CFBundleExecutable</key>
 	<string>Worklens</string>
 	<key>CFBundleIconFile</key>
@@ -33,7 +33,7 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Worklens reads the current browser tab URL to label your timeline.</string>
+	<string>Daytrace reads the current browser tab URL to label your timeline.</string>
 	<key>NSSupportsAutomaticTermination</key>
 	<false/>
 	<key>NSSupportsSuddenTermination</key>

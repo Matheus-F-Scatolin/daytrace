@@ -7,13 +7,13 @@ public enum SubscriptionError: Error, Equatable, Sendable, CustomStringConvertib
     case notInstalled(SubscriptionTool)
     /// The command runs but is not signed in, or its sign-in ran out.
     case signedOut(SubscriptionTool)
-    /// Signed in, but with an API key rather than a plan. Worklens does not use that sign-in: a
+    /// Signed in, but with an API key rather than a plan. Daytrace does not use that sign-in: a
     /// call through it would be billed per token to whoever owns the key.
     case notSubscription(SubscriptionTool)
     /// The plan's usage limit is reached. `resetsAt` when the command said when it lifts.
     case usageLimit(SubscriptionTool, resetsAt: Date?)
     /// Not a failure of the command: a plan window is fuller than `SUBSCRIPTION_HEADROOM_PERCENT`,
-    /// so Worklens leaves the rest of it to the person until `resetsAt` (`PlanHeadroom`).
+    /// so Daytrace leaves the rest of it to the person until `resetsAt` (`PlanHeadroom`).
     case headroom(SubscriptionTool, resetsAt: Date)
     /// No answer twice in a row within the timeout.
     case timedOut(SubscriptionTool)
@@ -51,7 +51,7 @@ public enum SubscriptionError: Error, Equatable, Sendable, CustomStringConvertib
 
 /// What `claude auth status` or `codex login status` said, plus whether the command is there.
 ///
-/// Worklens never reads either command's credentials, keychain item or config file: it asks the
+/// Daytrace never reads either command's credentials, keychain item or config file: it asks the
 /// command, the same way the person would in Terminal.
 public struct SubscriptionStatus: Sendable, Equatable {
     public enum Login: Sendable, Equatable {

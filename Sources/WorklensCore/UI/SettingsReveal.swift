@@ -20,7 +20,7 @@ import Foundation
 /// `settings` subcommand and `AppDelegate`) and none of them should own the spelling.
 public enum SettingsReveal {
     /// The notification name, keyed to the bundle identifier so a build of something else cannot
-    /// be mistaken for a Worklens asking to be shown.
+    /// be mistaken for a Daytrace asking to be shown.
     public static let notificationName = Notification.Name(
         "\(Config.bundleIdentifier).show-settings"
     )
@@ -54,7 +54,7 @@ public enum SettingsReveal {
         SettingsSection.target(named: text)
     }
 
-    /// Whether a running process is a Worklens that would hear one of these requests.
+    /// Whether a running process is a Daytrace that would hear one of these requests.
     ///
     /// A bundled app answers by identifier. One started straight from a checkout
     /// (`swift run Worklens run`) has no bundle identifier at all, yet it registers the same
@@ -68,7 +68,7 @@ public enum SettingsReveal {
     /// still work, but they are not advertised.
     public static var tabNames: [String] { SettingsSection.allCases.map(\.rawValue) }
 
-    /// Ask the running copy of Worklens — if there is one — to bring its window to the front on
+    /// Ask the running copy of Daytrace — if there is one — to bring its window to the front on
     /// Settings. Fire and forget: there is no reply, and nothing listening is not an error.
     public static func post(tab: SettingsSection? = nil) {
         DistributedNotificationCenter.default().postNotificationName(

@@ -1,6 +1,6 @@
 import Foundation
 
-/// One external system Worklens pulls the user's own activity from.
+/// One external system Daytrace pulls the user's own activity from.
 ///
 /// Naming note: `ContextSource` was already taken by the persisted enum on `context_events`
 /// (`granola | calendar`), so the protocol issue #19 sketches is spelled

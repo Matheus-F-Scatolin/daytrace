@@ -3,7 +3,7 @@ import Foundation
 // MARK: - The registry
 
 public extension Config {
-    /// Every key Worklens knows, in `.env.example` order, retired ones last.
+    /// Every key Daytrace knows, in `.env.example` order, retired ones last.
     ///
     /// This is the single list. `load(layers:cwd:)` dispatches over it, `dumpLines` is it,
     /// `retiredKeys` is its tail, `EnvExample.render()` prints it, and `SettingsStore` asks it
@@ -79,8 +79,8 @@ private extension Config {
                 plan, through the `claude` command), `codex` (your ChatGPT plan, through the `codex`
                 command) and `gemini` (the GEMINI_API_KEY). The first one that answers writes the
                 summary; one that is signed out or at its plan's limit is skipped for a while.
-                Empty means Gemini alone when its key is set, which is how Worklens worked before.
-                Worklens never signs either command in, and never reads their credentials.
+                Empty means Gemini alone when its key is set, which is how Daytrace worked before.
+                Daytrace never signs either command in, and never reads their credentials.
                 """,
             apply: { c, v, _ in c.summaryProviders = try SummaryProviders.parse(v) },
             read: { $0.summaryProviders.map(\.rawValue).joined(separator: ",") }
@@ -105,7 +105,7 @@ private extension Config {
             default: "sol",
             help: "The model family the codex command summarizes with: sol or luna.",
             docs: """
-                The model family the `codex` command summarizes with: `sol` or `luna`. Worklens asks
+                The model family the `codex` command summarizes with: `sol` or `luna`. Daytrace asks
                 the command which models it has (`codex debug models`) and takes the newest
                 `gpt-<version>-<family>` that reads images, once a day.
                 """,
@@ -120,7 +120,7 @@ private extension Config {
             help: "How many screenshots go into one summary request: each, every or app_switch.",
             docs: """
                 How many screenshots go into one summary request.
-                  each       - one screenshot per request, as Worklens always did
+                  each       - one screenshot per request, as Daytrace always did
                   every      - what was captured over SUMMARY_BATCH_MINUTES, in one request
                   app_switch - one request per stretch in one app; it closes when you switch apps,
                                go idle or the screen is redacted, or after SUMMARY_BATCH_MINUTES
@@ -170,7 +170,7 @@ private extension Config {
             default: String(PlanHeadroom.defaultPercent),
             help: "Stop summarizing through a Claude plan once a window is this full. 10 to 100.",
             docs: """
-                Worklens stops summarizing through your Claude plan once its five-hour or weekly
+                Daytrace stops summarizing through your Claude plan once its five-hour or weekly
                 window is this many percent used, and leaves the rest for your own work until the
                 window resets; the next way of summarizing in SUMMARY_PROVIDERS takes over. 100
                 uses the whole plan. 10 to 100.
@@ -351,7 +351,7 @@ private extension Config {
             docs: """
                 Delete screenshots, descriptions, window outlines and foreground sessions older than this many
                 days. Counting includes today, so 30 keeps this month and drops the rest; 0, the default, keeps
-                everything and is what Worklens did before this key existed. The quarter-hourly housekeeping
+                everything and is what Daytrace did before this key existed. The quarter-hourly housekeeping
                 pass does the deleting, and like the screenshot disk budget it never touches today or
                 yesterday, whatever the number says. Timelines, the calendar and Granola events and
                 the spend ledger survive a pass: see RETENTION_KEEP_REPORTS.
@@ -471,9 +471,9 @@ private extension Config {
             default: "4",
             help: "How often to remind you that capture is still paused, in hours. 0 turns the reminder off.",
             docs: """
-                Pausing (⌥⇧P, or the menu) outlives a quit, a crash and an auto-update: Worklens comes back
+                Pausing (⌥⇧P, or the menu) outlives a quit, a crash and an auto-update: Daytrace comes back
                 paused rather than capturing, and the automatic updater will not restart the app while you
-                are paused. Because a pause can now last a day, Worklens reminds you this often, in hours,
+                are paused. Because a pause can now last a day, Daytrace reminds you this often, in hours,
                 that it is still paused and recording nothing. 0 turns the reminder off.
                 """,
             apply: { c, v, _ in
@@ -534,11 +534,11 @@ private extension Config {
                 Where the SQLite DB, screenshots, timelines and reports live. Unset, it is ./data beside a
                 checkout and ~/Library/Application Support/Worklens/data for an installed app, whose working
                 directory is `/`. ~ and relative paths work; a relative path in a file means "next to that
-                file", and `make install-env` makes it absolute. Worklens never writes this key itself:
+                file", and `make install-env` makes it absolute. Daytrace never writes this key itself:
                 pinning the data directory is what `WORKLENS_ENV_FILE` is for, and a settings file the app
                 can rewrite must not be able to take that away (#34).
                 Keep it on this Mac's own disk. Point it at iCloud Drive, Dropbox, Google Drive, OneDrive or a
-                network share and Worklens refuses to capture: a file provider syncs the SQLite write-ahead log
+                network share and Daytrace refuses to capture: a file provider syncs the SQLite write-ahead log
                 out from under an open database, and the lock that keeps two Worklenses off one history is a
                 kernel lock this Mac cannot enforce on another one. Two Macs means two installs with two data
                 directories; the histories do not merge.
@@ -555,7 +555,7 @@ private extension Config {
             help: "Capture into a DATA_DIR that iCloud, Dropbox or a network share is syncing anyway.",
             docs: """
                 Capture into a DATA_DIR that iCloud Drive, Dropbox, Google Drive, OneDrive or a network share is
-                syncing anyway. Off, and Worklens refuses to capture there: reading, MCP and the CLI's
+                syncing anyway. Off, and Daytrace refuses to capture there: reading, MCP and the CLI's
                 query commands still work, so nothing you already have becomes unreachable. This is a safety
                 catch rather than a tuning knob (#87 deleted the knobs): the failure it prevents is a healthy
                 database being moved aside as corrupt and replaced by an empty one, which is not something to
@@ -592,7 +592,7 @@ private extension Config {
             section: .context,
             kind: .int,
             default: "15",
-            help: "How often Worklens pulls your meetings from Granola and Google Calendar, in minutes.",
+            help: "How often Daytrace pulls your meetings from Granola and Google Calendar, in minutes.",
             apply: { c, v, _ in
                 c.contextSyncMinutes = try Config.int("CONTEXT_SYNC_MINUTES", v, default: c.contextSyncMinutes)
             },
@@ -646,7 +646,7 @@ private extension Config {
                 reason macOS asks for your login keychain password after a rebuild: an item is authorised
                 per code *hash* unless the signature carries an Apple Developer Team ID, so every build is
                 a new partition and no ACL the app writes can pre-authorise it (docs/contributing/signing.md,
-                "The Keychain dialog after every rebuild"). Worklens has no Developer account, so no build
+                "The Keychain dialog after every rebuild"). Daytrace has no Developer account, so no build
                 of it carries a Team ID, which is why the radio group pre-selects `file` while this key
                 is unset.
                 `file` keeps it in DATA_DIR/google-token.json at mode 0600 instead: no dialog, ever, for any
@@ -671,7 +671,7 @@ private extension Config {
             docs: """
                 Keep a ledger of what you shipped on GitHub: your merged and closed PRs, the issues you
                 opened or closed, and your reviews on others' PRs, with their titles and links. Read through
-                the GitHub CLI's own login on every context sync; Worklens never sees the token. Without
+                the GitHub CLI's own login on every context sync; Daytrace never sees the token. Without
                 `gh`, or logged out, it is a status line and nothing else. false deletes the ledger and
                 stops syncing it. See docs/user/integrations/github.md.
                 """,
@@ -726,14 +726,14 @@ private extension Config {
             section: .updates,
             kind: .bool,
             default: "false",
-            help: "Poll origin/main and, when it moves, rebuild and relaunch Worklens. Off by default.",
+            help: "Poll origin/main and, when it moves, rebuild and relaunch Daytrace. Off by default.",
             docs: """
                 Poll origin/main and, when it moves, run the same pull -> build -> sign -> relaunch round
                 trip as Settings → General → Updates' "Update and restart…". Only ever touches the
                 checkout the running app was built from, and only when that checkout is clean, on main,
                 and this Mac has the "Worklens Dev" signing certificate (`make dev-cert`): an ad-hoc
                 signature would cost you Screen Recording and Accessibility.
-                Worklens quits and comes back about a minute later; nothing is captured in between.
+                Daytrace quits and comes back about a minute later; nothing is captured in between.
                 Off by default, so a new commit on main never rebuilds your app until you ask: "Check
                 now" and "Update and restart…" work either way.
                 What leaves your Mac while this is on: one `git ls-remote origin refs/heads/main`
@@ -769,7 +769,7 @@ private extension Config {
     /// `unknownKey` error that stops the app launching. Most moved next to their use (#87:
     /// `AXWalkLimits`, `GeminiClient`, `ImagePipeline`, `ForegroundContextCollector`, and the
     /// client that names itself in `llm_calls.provider`); `SLACK_USER_TOKEN` went with the Slack
-    /// source (#285); a copy Worklens saved in settings.json stays there, read as retired. The Anthropic
+    /// source (#285); a copy Daytrace saved in settings.json stays there, read as retired. The Anthropic
     /// key and the four report keys went with the reports on 2026-10-05 (#298).
     static let retiredEntries: [ConfigKey] = [
         .retired("DESCRIBE_PROVIDER"),

@@ -18,7 +18,7 @@ public enum DatabaseError: Error, CustomStringConvertible {
     }
 }
 
-/// The one way into `DATA_DIR/worklens.sqlite`. Everything else in Worklens goes through a
+/// The one way into `DATA_DIR/worklens.sqlite`. Everything else in Daytrace goes through a
 /// repository that holds one of these.
 ///
 /// The writer is a `DatabasePool` (WAL) for on-disk databases so the UI can read while workers

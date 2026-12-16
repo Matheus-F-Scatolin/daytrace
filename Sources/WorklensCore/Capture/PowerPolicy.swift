@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the Mac's power situation is, as far as Worklens cares (#145).
+/// What the Mac's power situation is, as far as Daytrace cares (#145).
 ///
 /// Two facts, not one. `onBattery` is the charger; `lowPowerMode` is the user having said, in
 /// System Settings, that they want less of everything — and a menu-bar app that screenshots the
@@ -23,7 +23,7 @@ public struct PowerState: Equatable, Sendable {
     public var wantsRestraint: Bool { onBattery || lowPowerMode }
 }
 
-/// What Worklens does on battery — `CAPTURE_ON_BATTERY`.
+/// What Daytrace does on battery — `CAPTURE_ON_BATTERY`.
 public enum BatteryCaptureMode: String, Sendable, CaseIterable, Codable {
     /// Battery changes nothing. For a Mac that never leaves a desk.
     case normal

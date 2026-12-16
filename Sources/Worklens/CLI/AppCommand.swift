@@ -16,7 +16,7 @@ import WorklensCore
 struct AppCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "app",
-        abstract: "Launch the Worklens menu-bar app (only from an installed Worklens.app).",
+        abstract: "Launch the Daytrace menu-bar app (only from an installed Worklens.app).",
         discussion: "The app captures, describes and builds the timeline; Claude reads the "
             + "record through the MCP tools that `worklens mcp install` connects."
     )

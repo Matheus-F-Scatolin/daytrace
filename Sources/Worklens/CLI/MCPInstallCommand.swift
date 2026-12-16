@@ -15,7 +15,7 @@ import WorklensCore
 struct MCPInstallCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "install",
-        abstract: "Add Worklens to an MCP client's configuration (asks first)."
+        abstract: "Add Daytrace to an MCP client's configuration (asks first)."
     )
 
     @Flag(name: .customLong("print"), help: "Print the JSON entry and change nothing.")
@@ -60,7 +60,7 @@ struct MCPInstallCommand: ParsableCommand {
         }
         if case .unparseable(let why) = health {
             throw ValidationError(
-                "\(url.path) \(why): Worklens will not overwrite a file it cannot merge into. "
+                "\(url.path) \(why): Daytrace will not overwrite a file it cannot merge into. "
                     + "Fix the file, or use `worklens mcp install --print` and paste the entry in."
             )
         }
@@ -119,7 +119,7 @@ struct MCPInstallCommand: ParsableCommand {
         case .pointsHere:
             return "\(url.lastPathComponent) already points at this binary."
         case .pointsElsewhere(let command):
-            return "\(url.lastPathComponent) points at \(command): another build of Worklens."
+            return "\(url.lastPathComponent) points at \(command): another build of Daytrace."
         case .outOfDate(let command):
             return "\(url.lastPathComponent) points at \(command) with different arguments or "
                 + "a different pinned environment."

@@ -1,13 +1,13 @@
 # Signing, and keeping macOS permissions across rebuilds
 
 Moved out of the README in #127, unchanged. This is build-from-source lore: nothing here is
-needed to *use* Worklens.
+needed to *use* Daytrace.
 
 ## Keeping Screen Recording permission across rebuilds
 
 macOS ties Screen Recording *and* Accessibility to the app's code signature, so an ad-hoc
 signature makes every rebuild look like a brand-new app and you have to grant both again. It is
-also why Worklens refuses to update itself without a certificate: an automatic update would cost
+also why Daytrace refuses to update itself without a certificate: an automatic update would cost
 you the grants silently. One self-signed code-signing certificate fixes all of that — the
 signature stops changing, so you grant once and it stays granted. It does **not** fix the
 Keychain dialog — see [below](#the-keychain-dialog-after-every-rebuild).
@@ -64,7 +64,7 @@ Accessibility in System Settings after each rebuild.
 ## The Keychain dialog after every rebuild
 
 If you have connected Google, the first read of the refresh token after a rebuild raises
-"Worklens wants to access key `dev.worklens.google` in your keychain" and asks for your **login
+"Daytrace wants to access key `dev.worklens.google` in your keychain" and asks for your **login
 keychain password**. The app reads it at launch (the context sync runs one round immediately), so
 in practice it arrives on the first launch of every new build.
 
@@ -81,14 +81,14 @@ Every build has a new hash, so every build is a new partition, so the password i
 clicking Always Allow appends that build's hash and buys you exactly that build. The partition
 list is written by `securityd` when the item is created and can only be changed with the keychain
 password (`security set-generic-password-partition-list -k …`, or Keychain Access), so no amount
-of code in Worklens can pre-authorise it. A Developer ID signature would be stamped
+of code in Daytrace can pre-authorise it. A Developer ID signature would be stamped
 `teamid:<TEAM>` instead — stable across rebuilds, and asked for exactly once.
 
 Three ways out:
 
 1. **Keep the token somewhere else** — `GOOGLE_TOKEN_STORE=file` in `.env` puts it in
    `DATA_DIR/google-token.json` at mode `0600`. No dialog, ever, for any build or worktree. The
-   keychain was the only place Worklens kept a credential *outside* `.env`, which already holds
+   keychain was the only place Daytrace kept a credential *outside* `.env`, which already holds
    `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY` and `GRANOLA_API_KEY` in plain
    text, so this makes the grant exactly as exposed as the rest: unreadable by other accounts on
    the Mac, readable by anything running as you. Switching stores does not move a grant, and only

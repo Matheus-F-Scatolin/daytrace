@@ -2,7 +2,7 @@ import Foundation
 
 /// Why a write was refused. Every case is something the person typing can act on.
 public enum SettingsStoreError: Error, CustomStringConvertible, Equatable {
-    /// The key exists but Worklens will not write it — `DATA_DIR` (see `ConfigKey.editableInApp`).
+    /// The key exists but Daytrace will not write it — `DATA_DIR` (see `ConfigKey.editableInApp`).
     case notEditable(key: String)
     /// The settings file could not be read as a flat `{"KEY": "value"}` object.
     case unreadable(path: String)
@@ -11,7 +11,7 @@ public enum SettingsStoreError: Error, CustomStringConvertible, Equatable {
     public var description: String {
         switch self {
         case let .notEditable(key):
-            return "\(key) is not a setting Worklens writes: set it in .env or in the environment"
+            return "\(key) is not a setting Daytrace writes: set it in .env or in the environment"
         case let .unreadable(path):
             return "\(path) is not a flat {\"KEY\": \"value\"} object, fix or delete it"
         case let .writeFailed(path, reason):
@@ -20,7 +20,7 @@ public enum SettingsStoreError: Error, CustomStringConvertible, Equatable {
     }
 }
 
-/// The one settings file Worklens owns: `~/Library/Application Support/Worklens/settings.json`,
+/// The one settings file Daytrace owns: `~/Library/Application Support/Worklens/settings.json`,
 /// mode 0600, a flat map of the same `KEY` names `.env` uses.
 ///
 /// It exists so the app can change a setting without editing a file the user also edits by hand —
@@ -45,7 +45,7 @@ public struct SettingsStore: Sendable {
     // MARK: Reading
 
     /// Everything in the file, unfiltered. An absent file is an empty map; an unparseable one
-    /// warns and reads as empty, because a broken settings file must not stop Worklens starting.
+    /// warns and reads as empty, because a broken settings file must not stop Daytrace starting.
     public func values() -> [String: String] {
         guard let data = try? Data(contentsOf: url) else { return [:] }
         guard let decoded = try? JSONDecoder().decode([String: String].self, from: data) else {
@@ -70,7 +70,7 @@ public struct SettingsStore: Sendable {
         }
         if !dropped.isEmpty {
             Log.config.warn(
-                "\(url.path) sets \(dropped.sorted().joined(separator: ", ")): Worklens does not read "
+                "\(url.path) sets \(dropped.sorted().joined(separator: ", ")): Daytrace does not read "
                     + "those from this file; set them in .env or in the environment"
             )
         }

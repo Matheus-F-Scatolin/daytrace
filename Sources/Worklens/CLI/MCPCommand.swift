@@ -19,7 +19,7 @@ import WorklensCore
 struct MCPCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "mcp",
-        abstract: "Serve your Worklens history to an MCP client (Claude Desktop) over stdio.",
+        abstract: "Serve your Daytrace history to an MCP client (Claude Desktop) over stdio.",
         subcommands: [MCPInstallCommand.self]
     )
 

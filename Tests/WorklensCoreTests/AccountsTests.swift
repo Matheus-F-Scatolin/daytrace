@@ -34,7 +34,7 @@ struct AccountsTests {
         #expect(!row.masked.contains("MNOP"))
         #expect(row.status == .ok)
         #expect(row.statusText == "Set")
-        // Worklens's own store supplies it: nothing to explain.
+        // Daytrace's own store supplies it: nothing to explain.
         #expect(row.sourceNote == nil)
         #expect(row.isEditable)
         #expect(row.isStored)
@@ -53,7 +53,7 @@ struct AccountsTests {
             #expect(!row.isStored)
         }
 
-        // #240: the Gemini key is what Worklens cannot record without, so its absence is a fault.
+        // #240: the Gemini key is what Daytrace cannot record without, so its absence is a fault.
         let gemini = try #require(rows.first { $0.provider == .gemini })
         #expect(gemini.status == .problem)
         #expect(gemini.statusText == "Missing")
@@ -195,7 +195,7 @@ struct AccountsTests {
     }
 
     /// **Verify** is for the key there was no paste to hook onto.
-    @Test("only a key from outside Worklens's own store keeps a Verify button")
+    @Test("only a key from outside Daytrace's own store keeps a Verify button")
     func verifyButtonIsForKeysFromElsewhere() {
         func row(_ source: ConfigLayer, isSet: Bool = true) -> AccountRow {
             AccountRow(provider: .gemini, masked: "AIzaSyQ…", isSet: isSet, source: source)

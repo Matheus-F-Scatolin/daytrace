@@ -1,8 +1,8 @@
 import Foundation
 
-/// Which Worklens this process is: the real app, or the install rehearsal (`make rehearse`).
+/// Which Daytrace this process is: the real app, or the install rehearsal (`make rehearse`).
 ///
-/// The rehearsal is a second app, "Worklens Rehearsal", that walks through everything a new
+/// The rehearsal is a second app, "Daytrace Rehearsal", that walks through everything a new
 /// person does on a fresh Mac (welcome window, Screen Recording prompt, connecting Claude or
 /// Codex, real summaries) without touching the real app. Everything that ties an install to
 /// this Mac hangs off the values here: the bundle identifier (and with it TCC grants,
@@ -58,8 +58,19 @@ public enum AppIdentity: String, Sendable, CaseIterable {
         }
     }
 
-    /// The name Finder, the Dock and the macOS permission prompts show.
+    /// The product's name, as the Dock, the menus and the macOS permission prompts show it
+    /// (`CFBundleName` and `CFBundleDisplayName`, which `scripts/bundle.sh` writes).
     public var displayName: String {
+        switch self {
+        case .main: return "Daytrace"
+        case .rehearsal: return "Daytrace Rehearsal"
+        }
+    }
+
+    /// The name the app goes by on disk, which predates the rename to Daytrace and stays so that
+    /// an existing install keeps its data, its `PATH` link and the `command` path an AI client
+    /// was given. Never shown as the product's name.
+    public var installName: String {
         switch self {
         case .main: return "Worklens"
         case .rehearsal: return "Worklens Rehearsal"
@@ -67,10 +78,10 @@ public enum AppIdentity: String, Sendable, CaseIterable {
     }
 
     /// `Worklens.app` / `Worklens Rehearsal.app`, in `build/` and in `/Applications`.
-    public var appBundleName: String { displayName + ".app" }
+    public var appBundleName: String { installName + ".app" }
 
     /// The folder under `~/Library/Application Support`.
-    public var appSupportFolderName: String { displayName }
+    public var appSupportFolderName: String { installName }
 
     /// `~/Library/Application Support/<folder>`, for a given home directory.
     public func appSupportDir(home: URL) -> URL {

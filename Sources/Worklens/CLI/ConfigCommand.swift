@@ -11,7 +11,7 @@ import WorklensCore
 struct ConfigCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "config",
-        abstract: "Read and write Worklens's own settings file.",
+        abstract: "Read and write Daytrace's own settings file.",
         subcommands: [Get.self, Set.self, Unset.self, Path.self]
     )
 
@@ -40,7 +40,7 @@ struct ConfigCommand: ParsableCommand {
 
     struct Set: ParsableCommand {
         static let configuration = CommandConfiguration(
-            abstract: "Write a key to Worklens's settings file."
+            abstract: "Write a key to Daytrace's settings file."
         )
 
         @Argument(help: "The key, e.g. DAILY_BUDGET_USD.")
@@ -66,7 +66,7 @@ struct ConfigCommand: ParsableCommand {
 
     struct Unset: ParsableCommand {
         static let configuration = CommandConfiguration(
-            abstract: "Remove a key from Worklens's settings file, so the layer below it wins again."
+            abstract: "Remove a key from Daytrace's settings file, so the layer below it wins again."
         )
 
         @Argument(help: "The key to remove.")
@@ -89,7 +89,7 @@ struct ConfigCommand: ParsableCommand {
 
     struct Path: ParsableCommand {
         static let configuration = CommandConfiguration(
-            abstract: "Print the path of Worklens's settings file."
+            abstract: "Print the path of Daytrace's settings file."
         )
 
         func run() {
@@ -106,11 +106,11 @@ struct ConfigCommand: ParsableCommand {
         let value = Config.key(named: key)?.read?(config) ?? ""
         if winner != .appSettings, winner != .fallback {
             print("note: \(winner.label) also sets \(key) and outranks the settings file, "
-                + "\(key)=\(value) is what Worklens will read.")
+                + "\(key)=\(value) is what Daytrace will read.")
         } else {
-            print("\(key)=\(value) is what Worklens will read.")
+            print("\(key)=\(value) is what Daytrace will read.")
         }
-        print("A running Worklens still has the old value: use Settings → General → "
+        print("A running Daytrace still has the old value: use Settings → General → "
             + "Reload configuration, or restart it.")
     }
 }

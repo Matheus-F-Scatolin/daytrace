@@ -4,7 +4,7 @@ import WorklensCore
 // MARK: - Page 1: light or dark
 
 /// The welcome window's first page (#357 second pass): light, dark or the Mac's own, as three
-/// large cards with a small drawing of Worklens on each.
+/// large cards with a small drawing of Daytrace on each.
 ///
 /// Light is first and already ringed in terracotta, and a new install is already showing it
 /// (`AppearanceChoice.firstRunDefault`), so the obvious answer costs one click or one Return.
@@ -118,7 +118,7 @@ struct SetupAppearanceCard: View {
     }
 }
 
-/// A small Worklens window in one appearance: the rail down the side, a heading and four bars
+/// A small Daytrace window in one appearance: the rail down the side, a heading and four bars
 /// in the Weeks page's app colours. System is the two cut on the diagonal. Drawn in fixed colours
 /// — `ReaderTheme`'s two sides — so each card shows its own appearance whatever the window is in.
 struct AppearancePreview: View {

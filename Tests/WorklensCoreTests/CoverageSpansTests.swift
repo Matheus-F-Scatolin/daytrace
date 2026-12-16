@@ -13,7 +13,7 @@ private func at(_ hour: Int, _ minute: Int) -> Date {
 struct CoverageSpansTests {
     // MARK: Deriving spans
 
-    @Test("a day Worklens watched from end to end has no spans")
+    @Test("a day Daytrace watched from end to end has no spans")
     func wholeDay() {
         // The only thing the table knows is that the app was already running yesterday.
         let events = [CoverageEvent(at: at(-4, 0), kind: .started)]
@@ -36,7 +36,7 @@ struct CoverageSpansTests {
         #expect(gaps.first?.end == dayRange.end)
         #expect(
             CoverageSpans.sentence(gaps, within: dayRange, timeZone: utc)
-                == "Worklens was not running all day"
+                == "Daytrace was not running all day"
         )
     }
 
@@ -53,7 +53,7 @@ struct CoverageSpansTests {
         #expect(gaps.map(\.reason) == [.notRunning, .paused, .notRunning])
         #expect(
             CoverageSpans.sentence(gaps, within: dayRange, timeZone: utc)
-                == "Worklens was not running until 09:12, paused 14:00-15:20, not running from 18:04"
+                == "Daytrace was not running until 09:12, paused 14:00-15:20, not running from 18:04"
         )
     }
 
@@ -68,7 +68,7 @@ struct CoverageSpansTests {
         #expect(gaps.count == 1)
         #expect(
             CoverageSpans.sentence(gaps, within: dayRange, timeZone: utc)
-                == "Worklens was without Screen Recording permission 11:00-12:30"
+                == "Daytrace was without Screen Recording permission 11:00-12:30"
         )
     }
 
@@ -120,7 +120,7 @@ struct CoverageSpansTests {
         #expect(gaps.first?.end == at(18, 0))
         #expect(
             CoverageSpans.sentence(gaps, within: dayRange, timeZone: utc)
-                == "Worklens was over the daily budget 16:00-18:00"
+                == "Daytrace was over the daily budget 16:00-18:00"
         )
     }
 
@@ -138,11 +138,11 @@ struct CoverageSpansTests {
         let gaps = try coverage.gaps(day: day, timeZone: utc, now: dayRange.end)
         #expect(
             CoverageSpans.sentence(gaps, within: dayRange, timeZone: utc)
-                == "Worklens was over the daily budget 16:00-18:00, not running from 18:00"
+                == "Daytrace was over the daily budget 16:00-18:00, not running from 18:00"
         )
     }
 
-    // MARK: Proof that Worklens was running (#313)
+    // MARK: Proof that Daytrace was running (#313)
 
     @Test("a capture five minutes after a stopped ends the gap there")
     func proofEndsGap() {
@@ -325,7 +325,7 @@ struct CoverageSpansTests {
         #expect(gaps.last?.end == at(17, 30))
     }
 
-    @Test("the menu's figure ignores the night before Worklens was started")
+    @Test("the menu's figure ignores the night before Daytrace was started")
     func uncoveredSinceStart() throws {
         let db = try Database.inMemory()
         let coverage = CoverageEventStore(db)

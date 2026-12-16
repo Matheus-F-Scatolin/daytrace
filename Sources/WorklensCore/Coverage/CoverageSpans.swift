@@ -2,7 +2,7 @@ import Foundation
 
 /// Why a stretch of a day is missing from the record (#146).
 public enum CoverageGapReason: String, Sendable, Equatable, CaseIterable {
-    /// You paused Worklens — the hotkey, or the menu.
+    /// You paused Daytrace — the hotkey, or the menu.
     case paused
     /// The app was not running: quit, crashed, or mid-update.
     case notRunning = "not_running"
@@ -23,7 +23,7 @@ public enum CoverageGapReason: String, Sendable, Equatable, CaseIterable {
     }
 }
 
-/// A stretch of one day Worklens has no record of, and why.
+/// A stretch of one day Daytrace has no record of, and why.
 public struct CoverageGap: Sendable, Equatable {
     public var start: Date
     public var end: Date
@@ -38,7 +38,7 @@ public struct CoverageGap: Sendable, Equatable {
     public var duration: TimeInterval { end.timeIntervalSince(start) }
 }
 
-/// Turns `coverage_events` — and the budget's own skip rows — into the spans of a day Worklens
+/// Turns `coverage_events` — and the budget's own skip rows — into the spans of a day Daytrace
 /// was not watching, and into the one sentence the timeline, the reports and the menu say about
 /// them.
 ///
@@ -49,7 +49,7 @@ public enum CoverageSpans {
     public static let minimumGap: TimeInterval = 60
 
     /// How long after a `stopped` a frame or a foreground session has to land before it counts as
-    /// proof that Worklens was running after all (#313). A straggler tick after a real quit, or
+    /// proof that Daytrace was running after all (#313). A straggler tick after a real quit, or
     /// the very frame `closeUnfinishedRun` dated its `stopped` to, falls inside it.
     public static let proofGrace: TimeInterval = minimumGap
 
@@ -58,9 +58,9 @@ public enum CoverageSpans {
     /// `events` must be ordered by time and should include the last event *before* `start` — that
     /// row is what says whether the day began with the app running. When there is no such row and
     /// no row inside the range, the answer is no gaps at all: a day from before this table
-    /// existed is unknown, and unknown must not be rendered as "Worklens was not watching".
+    /// existed is unknown, and unknown must not be rendered as "Daytrace was not watching".
     ///
-    /// `proofs` are times something only a running Worklens writes — a capture, the start of a
+    /// `proofs` are times something only a running Daytrace writes — a capture, the start of a
     /// foreground session — ascending, and should include the latest one at or before `start`.
     /// A proof more than `proofGrace` after a `notRunning` span began ends that span there: a
     /// stray `stopped` (a second copy quitting at launch, #313) must not erase a week. Proofs never
@@ -158,7 +158,7 @@ public enum CoverageSpans {
     /// The budget gate stops writing rows the moment the loop stops, so an open budget span would
     /// otherwise run to the end of the day and be told twice — "over the daily budget from 16:00,
     /// not running from 18:00" for the same evening. The transitions are the authority on whether
-    /// Worklens was up at all, so they win the overlap.
+    /// Daytrace was up at all, so they win the overlap.
     public static func clip(_ spans: [CoverageGap], outside blockers: [CoverageGap]) -> [CoverageGap] {
         guard !blockers.isEmpty else { return merge(spans) }
         var kept: [CoverageGap] = []
@@ -205,7 +205,7 @@ public enum CoverageSpans {
         return merged.filter { $0.duration >= minimumGap }
     }
 
-    /// `Worklens was not running until 09:12, paused 14:00–15:20`, or nil when the day is whole.
+    /// `Daytrace was not running until 09:12, paused 14:00–15:20`, or nil when the day is whole.
     ///
     /// One sentence, in the user's words, chronological. Only the first span carries the subject,
     /// so the line reads the way the issue asked for it rather than as a table.
@@ -214,7 +214,7 @@ public enum CoverageSpans {
             .sorted { $0.start < $1.start }
             .map { phrase($0, within: day, timeZone: timeZone) }
         guard !phrases.isEmpty else { return nil }
-        return "Worklens was " + phrases.joined(separator: ", ")
+        return "Daytrace was " + phrases.joined(separator: ", ")
     }
 
     /// One span in words: `paused 14:00–15:20`, `not running until 09:12`, `not running from

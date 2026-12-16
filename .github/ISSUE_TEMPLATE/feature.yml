@@ -1,11 +1,11 @@
 name: Feature request
-description: Something Worklens should do
+description: Something Daytrace should do
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Worklens is a personal optimization tool, not a surveillance or productivity-scoring
+        Daytrace is a personal optimization tool, not a surveillance or productivity-scoring
         tool. Requests that rank, grade or compare people — or that would let someone watch
         someone else's screen — will be closed, however well implemented.
 
@@ -43,7 +43,7 @@ body:
   - type: textarea
     id: privacy
     attributes:
-      label: What would this capture, keep or send that Worklens does not already?
+      label: What would this capture, keep or send that Daytrace does not already?
       description: |
         If the answer is "nothing", say so. If it is anything else, say what — that is usually the
         part of the decision that matters.
