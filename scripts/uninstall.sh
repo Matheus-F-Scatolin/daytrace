@@ -2,7 +2,7 @@
 # Removes what installing Daytrace put on this Mac: the mirror of scripts/bootstrap.sh and
 # scripts/setup.sh (with `make dev-cert`, `make install` and `Worklens mcp install` inside them).
 #
-#   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/worklens/main/scripts/uninstall.sh)"
+#   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/uninstall.sh)"
 #
 # It looks first and changes nothing until you have read the list and said yes once. What it can
 # remove: the running menu bar app, the `worklens` entry in Claude Desktop's, Claude Code's and

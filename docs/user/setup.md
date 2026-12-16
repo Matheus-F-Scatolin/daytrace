@@ -32,7 +32,7 @@ entries that belong to your Mac and your provider accounts. None of them can be 
 One line, on a Mac that has never seen Daytrace:
 
 ```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/worklens/main/scripts/bootstrap.sh)"
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)"
 ```
 
 It checks macOS and the Swift toolchain first, without changing anything. Then it names every
@@ -98,7 +98,7 @@ the script with a sentence and is left alone. To read the plan before any of it 
 `-- --dry-run` to the same line — it prints every step, asks nothing and changes nothing:
 
 ```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/worklens/main/scripts/bootstrap.sh)" -- --dry-run
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)" -- --dry-run
 ```
 
 ### Install with Claude Code
@@ -107,7 +107,7 @@ Paste the repository link into [Claude Code](https://claude.com/claude-code) and
 Daytrace up:
 
 ```text
-Set up Daytrace on this Mac: https://github.com/Matheus-F-Scatolin/worklens
+Set up Daytrace on this Mac: https://github.com/Matheus-F-Scatolin/daytrace
 Follow the "If someone asks you to install Daytrace" section of its CLAUDE.md.
 ```
 
@@ -125,7 +125,7 @@ run setup there instead — the one-line path leaves your checkout untouched, an
 built from the fixed path updates from it:
 
 ```bash
-git clone https://github.com/Matheus-F-Scatolin/worklens.git
+git clone https://github.com/Matheus-F-Scatolin/daytrace.git
 cd worklens
 make setup
 ```
@@ -250,7 +250,7 @@ them, and why `DATA_DIR` is the one key Daytrace never writes for itself, are in
 One line undoes the install. It lists everything it found, asks once, and keeps your data:
 
 ```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/worklens/main/scripts/uninstall.sh)"
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/uninstall.sh)"
 ```
 
 Add `-- --dry-run` to the same line to read the list and change nothing. From a checkout,

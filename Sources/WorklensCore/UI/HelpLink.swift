@@ -59,7 +59,7 @@ public enum HelpLink: String, CaseIterable, Sendable {
 
     /// Where a build with no stamp at all — `swift run`, or a bundle assembled outside a
     /// checkout — sends someone.
-    public static let fallbackRepositoryURL = "https://github.com/Matheus-F-Scatolin/worklens"
+    public static let fallbackRepositoryURL = "https://github.com/Matheus-F-Scatolin/daytrace"
 
     /// `https://github.com/<owner>/<repo>` — the same repository `AutoUpdater` polls.
     /// `scripts/bundle.sh` stamps the repository the build came from, so a fork's build links to

@@ -2539,7 +2539,7 @@ final class AppModel: ObservableObject {
         return "\(stamped ?? AppModel.fallbackRepositoryURL)/blob/main/PRIVACY.md"
     }
 
-    static let fallbackRepositoryURL = "https://github.com/Matheus-F-Scatolin/worklens"
+    static let fallbackRepositoryURL = "https://github.com/Matheus-F-Scatolin/daytrace"
 
     // MARK: - Updating in place
 

@@ -21,8 +21,8 @@ CONTRIBUTING.md and the rest of this file.
 - No checkout yet (the usual case): the one-line install. It clones into
   `~/Library/Application Support/Worklens/src`, the folder the app updates itself from.
   ```bash
-  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/worklens/main/scripts/bootstrap.sh)" -- --dry-run
-  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/worklens/main/scripts/bootstrap.sh)" -- --yes
+  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)" -- --dry-run
+  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)" -- --yes
   ```
 - Already inside a Daytrace checkout (there is a `Package.swift` and `scripts/setup.sh`):
   `make setup SETUP_ARGS="--dry-run --yes"`, then `make setup SETUP_ARGS=--yes`.

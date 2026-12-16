@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One pasteable line for a Mac that has never seen Daytrace (#243):
 #
-#   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/worklens/main/scripts/bootstrap.sh)"
+#   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)"
 #
 # It checks the toolchain, asks once — naming every write before the first one happens — installs
 # Apple's command line tools when they are missing (Apple's own dialog asks the person, and this
@@ -27,7 +27,7 @@
 #   --clone-only  clone or update the source and stop, without building or installing
 set -euo pipefail
 
-REPO_URL="https://github.com/Matheus-F-Scatolin/worklens.git"
+REPO_URL="https://github.com/Matheus-F-Scatolin/daytrace.git"
 SRC="$HOME/Library/Application Support/Worklens/src"
 
 DRY_RUN=0
@@ -86,7 +86,7 @@ CLT_POLL="${WORKLENS_CLT_POLL:-2}"
 CLT_NOTE="${WORKLENS_CLT_NOTE:-60}"
 CLT_UNSEEN="${WORKLENS_CLT_UNSEEN:-60}"
 CLT_TIMEOUT="${WORKLENS_CLT_TIMEOUT:-3600}"
-TROUBLE_URL="https://github.com/Matheus-F-Scatolin/worklens/blob/main/docs/user/troubleshooting.md#the-command-line-tools-are-broken"
+TROUBLE_URL="https://github.com/Matheus-F-Scatolin/daytrace/blob/main/docs/user/troubleshooting.md#the-command-line-tools-are-broken"
 
 clock() { printf '%d:%02d' $(($1 / 60)) $(($1 % 60)); }
 span() { if (( $1 >= 120 && $1 % 60 == 0 )); then echo "$(($1 / 60)) minutes"; else echo "$1 seconds"; fi; }

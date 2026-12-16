@@ -28,7 +28,7 @@ shopt -s extglob
 
 LABEL="Building Daytrace"
 DONE_LABEL="Built Daytrace"
-TROUBLESHOOTING="https://github.com/Matheus-F-Scatolin/worklens/blob/main/docs/user/troubleshooting.md"
+TROUBLESHOOTING="https://github.com/Matheus-F-Scatolin/daytrace/blob/main/docs/user/troubleshooting.md"
 
 LOG=""
 REPO=""

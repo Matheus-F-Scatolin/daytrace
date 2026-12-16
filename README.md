@@ -37,7 +37,7 @@ You need macOS 14+ and a Swift 6.1+ toolchain (`xcode-select --install` is enoug
 builds from source, so its signature, and the permissions macOS ties to it, survive updates.
 
 ```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/worklens/main/scripts/bootstrap.sh)"
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)"
 ```
 
 It names every step and asks once, then builds and installs Daytrace into
@@ -51,14 +51,14 @@ Or paste this into [Claude Code](https://claude.com/claude-code). It shows you t
 for your yes, and never asks for your Gemini key:
 
 ```text
-Set up Daytrace on this Mac: https://github.com/Matheus-F-Scatolin/worklens
+Set up Daytrace on this Mac: https://github.com/Matheus-F-Scatolin/daytrace
 Follow the "If someone asks you to install Daytrace" section of its CLAUDE.md.
 ```
 
 Or from a checkout of your own ([docs/user/setup.md](docs/user/setup.md)):
 
 ```bash
-git clone https://github.com/Matheus-F-Scatolin/worklens.git
+git clone https://github.com/Matheus-F-Scatolin/daytrace.git
 cd worklens
 make setup
 ```
