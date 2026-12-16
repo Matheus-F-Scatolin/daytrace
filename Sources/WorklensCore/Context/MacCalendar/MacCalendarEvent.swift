@@ -149,6 +149,8 @@ enum MacCalendarSync {
 
     /// The same row `CalendarSource.map` makes from the Calendar API, by the same rules.
     static func map(_ event: MacCalendarEvent) -> ContextEvent {
+        var event = event
+        event.attendees = sortedAttendees(event.attendees)
         let start = event.start
         let end = max(event.end, start)
         return ContextEvent(
@@ -167,6 +169,16 @@ enum MacCalendarSync {
                 && isConference(event),
             rawJson: GranolaSource.encode(raw(event))
         )
+    }
+
+    /// EventKit lists an event's attendees in a different order from one process to the next, so
+    /// without a fixed order every relaunch would rewrite each invite's row with the same content.
+    static func sortedAttendees(_ attendees: [MacCalendarEvent.Attendee]) -> [MacCalendarEvent.Attendee] {
+        attendees.sorted { lhs, rhs in
+            let left = (lhs.email ?? "", lhs.responseStatus ?? "", lhs.isYou ? 1 : 0)
+            let right = (rhs.email ?? "", rhs.responseStatus ?? "", rhs.isYou ? 1 : 0)
+            return left < right
+        }
     }
 
     /// A conferencing link in the event's URL, location or notes. Google writes the Meet link into

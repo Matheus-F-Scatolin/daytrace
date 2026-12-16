@@ -58,7 +58,15 @@ struct MacCalendarMappingTests {
         #expect(event.isMeeting)
         #expect(event.startAt == time("2026-09-07T10:00:00Z"))
         #expect(event.endAt == time("2026-09-07T11:00:00Z"))
-        #expect(event.participants == ["you@example.com (accepted)", "ana@acme.com (tentative)"])
+        #expect(event.participants == ["ana@acme.com (tentative)", "you@example.com (accepted)"])
+    }
+
+    @Test("attendees in another order make the same row, so a relaunch rewrites nothing")
+    func attendeeOrder() {
+        let one = MacCalendarSync.map(review(attendees: [you, ana]))
+        let other = MacCalendarSync.map(review(attendees: [ana, you]))
+        #expect(one.participantsJson == other.participantsJson)
+        #expect(one.rawJson == other.rawJson)
     }
 
     @Test("an all-day entry is a label on the day, never a meeting")
