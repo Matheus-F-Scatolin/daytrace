@@ -10,8 +10,9 @@ public enum ContextSources {
         // select is gone (#87): current Granola builds encrypt that cache.
         // Slack and Gmail were removed on 2026-09-23 (#285).
         var sources: [any ContextSyncSource] = [GranolaSource()]
-        // Calendar, through one Google OAuth grant (#22).
-        sources.append(CalendarSource(auth: GoogleAuth(config: config)))
+        // Calendar: this Mac's calendars through EventKit when Worklens may read them (a Google
+        // account in Internet Accounts), otherwise one Google OAuth grant.
+        sources.append(CalendarSource(auth: GoogleAuth(config: config), mac: EventKitCalendarReader()))
         return sources
     }
 

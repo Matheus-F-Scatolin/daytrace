@@ -46,8 +46,10 @@ public enum IntegrationSetup {
             ]
         case .calendar:
             return [
-                "Sent to www.googleapis.com: your Google access token and a request for your "
-                    + "primary calendar's events in a date window.",
+                "Read on this Mac, when you allow Calendar access: your own calendars, through "
+                    + "macOS. Nothing is sent anywhere to read them.",
+                "Sent to www.googleapis.com, only without Calendar access: your Google access "
+                    + "token and a request for your primary calendar's events in a date window.",
                 "Kept on this Mac: each event's title, time and attendees, so the timeline can "
                     + "say which call a screen belongs to.",
                 gmailGrantNote,

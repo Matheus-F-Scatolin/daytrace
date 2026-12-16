@@ -1,0 +1,140 @@
+import AppKit
+import EventKit
+import Foundation
+
+/// This Mac's calendars, through EventKit. A Google account added in System Settings → Internet
+/// Accounts with Calendars on lands here, signed in through Apple's own client: no Cloud project,
+/// no consent screen in Testing, no sign-in that runs out every seven days.
+///
+/// The one file that touches `EKEventStore`. Everything it returns is a `MacCalendarEvent`, so
+/// the mapping and the sync are tested without a Calendar permission.
+public struct EventKitCalendarReader: MacCalendarReader {
+    public init() {}
+
+    public var isAuthorized: Bool { MacCalendarAccess.isGranted }
+
+    public func events(in window: DateInterval) throws -> [MacCalendarEvent] {
+        guard isAuthorized else { throw ContextSyncError.notConfigured("Calendar access") }
+        // A fresh store per round: one made before access was granted keeps answering as if it
+        // had none, and `EKEventStore` is not `Sendable`, so it is not kept on this value.
+        let store = EKEventStore()
+        let calendars = store.calendars(for: .event).filter(Self.isYours)
+        guard !calendars.isEmpty else { return [] }
+        let predicate = store.predicateForEvents(
+            withStart: window.start, end: window.end, calendars: calendars
+        )
+        return store.events(matching: predicate).compactMap(Self.copy)
+    }
+
+    // MARK: Which calendars
+
+    /// Your own calendars: not a subscription (holidays, sports), not birthdays, and one you can
+    /// edit. A colleague's calendar shared with you read-only, and the read-only calendars macOS
+    /// adds itself (Siri Suggestions, Found in Mail), fail the last test.
+    static func isYours(_ calendar: EKCalendar) -> Bool {
+        switch calendar.type {
+        case .subscription, .birthday: return false
+        default: break
+        }
+        if calendar.isSubscribed { return false }
+        return calendar.allowsContentModifications
+    }
+
+    // MARK: Copying
+
+    static func copy(_ event: EKEvent) -> MacCalendarEvent? {
+        guard let identifier = (event.calendarItemExternalIdentifier ?? event.eventIdentifier)?.nonEmpty,
+              let start = event.startDate, let rawEnd = event.endDate else { return nil }
+        let end = event.isAllDay ? MacCalendarSync.allDayEnd(rawEnd, start: start) : rawEnd
+        // The addresses that mean "you" when EventKit's `isCurrentUser` does not say so: Google
+        // names your primary calendar, and usually the account, after your address.
+        let yourAddresses = Set(
+            [event.calendar?.title, event.calendar?.source?.title]
+                .compactMap { $0?.lowercased() }
+                .filter { $0.contains("@") }
+        )
+        let attendees = (event.attendees ?? []).map { participant in
+            let email = MacCalendarSync.email(fromParticipantURL: participant.url)
+            return MacCalendarEvent.Attendee(
+                email: email,
+                responseStatus: MacCalendarSync.responseStatus(participant.participantStatus.rawValue),
+                isYou: participant.isCurrentUser || email.map(yourAddresses.contains) == true
+            )
+        }
+        return MacCalendarEvent(
+            id: MacCalendarSync.externalId(
+                identifier: identifier,
+                occurrence: event.hasRecurrenceRules ? event.occurrenceDate : nil
+            ),
+            title: event.title,
+            start: start,
+            end: end,
+            isAllDay: event.isAllDay,
+            location: event.location,
+            notes: event.notes,
+            url: event.url?.absoluteString,
+            isCancelled: event.status == .canceled,
+            attendees: attendees
+        )
+    }
+}
+
+/// The macOS Calendar permission, in the shape of `AccessibilityPermission`.
+///
+/// Worklens asks for full access because reading is what it does; it never writes an event.
+/// Granting it is yours to do, in the macOS prompt or in System Settings → Privacy & Security →
+/// Calendars, and so is taking it back: no app can revoke its own grant.
+public enum MacCalendarAccess {
+    public enum State: String, Sendable, Equatable {
+        case notDetermined
+        case granted
+        case denied
+        /// Parental controls or a profile forbid it; nothing in System Settings will change that.
+        case restricted
+        /// Add-only access, which cannot read. Only an app that asked for less gets this.
+        case writeOnly
+    }
+
+    /// Where the grant stands. Cheap, no prompt.
+    public static var state: State {
+        switch EKEventStore.authorizationStatus(for: .event) {
+        case .notDetermined: return .notDetermined
+        case .restricted: return .restricted
+        case .denied: return .denied
+        case .fullAccess: return .granted
+        case .writeOnly: return .writeOnly
+        @unknown default: return .denied
+        }
+    }
+
+    public static var isGranted: Bool { state == .granted }
+
+    /// Shows the macOS prompt the first time; after a refusal macOS answers on its own and only
+    /// System Settings can change it. Returns the state once the prompt is answered.
+    @discardableResult
+    public static func request() async -> State {
+        do {
+            _ = try await EKEventStore().requestFullAccessToEvents()
+        } catch {
+            Log.ui.warn("Calendar access request failed")
+        }
+        return state
+    }
+
+    /// System Settings → Privacy & Security → Calendars.
+    public static let privacySettingsURL =
+        URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!
+
+    /// System Settings → Internet Accounts, where the Google account is added.
+    public static let internetAccountsURL =
+        URL(string: "x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension")!
+
+    public static func openPrivacySettings() { open(privacySettingsURL) }
+
+    public static func openInternetAccounts() { open(internetAccountsURL) }
+
+    private static func open(_ url: URL) {
+        // NSWorkspace is AppKit: hop to the main thread rather than whatever thread called us.
+        DispatchQueue.main.async { NSWorkspace.shared.open(url) }
+    }
+}

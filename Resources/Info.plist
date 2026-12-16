@@ -34,6 +34,10 @@
 	<string>NSApplication</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Worklens reads the current browser tab URL to label your timeline.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Worklens reads your own calendar events to name the meetings on your timeline. It never changes them.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Worklens reads your own calendar events to name the meetings on your timeline. It never changes them.</string>
 	<key>NSSupportsAutomaticTermination</key>
 	<false/>
 	<key>NSSupportsSuddenTermination</key>

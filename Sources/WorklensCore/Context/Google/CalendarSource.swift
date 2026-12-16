@@ -6,6 +6,12 @@ import Foundation
 /// call". And it is the only source that knows about a meeting *before* it happens, which is what
 /// lets `MeetingDetector` drop the capture cadence the moment a call with a Meet link starts —
 /// Granola only publishes a note once the meeting is over.
+///
+/// Two ways to read it. When Worklens may read this Mac's calendars, it reads them through
+/// EventKit: a Google account added in System Settings → Internet Accounts keeps a local copy,
+/// signed in through Apple's own client, so there is no OAuth client to make and no sign-in that
+/// runs out every seven days. Otherwise it reads the Calendar API with your own OAuth grant.
+/// Both make the same rows, so nothing downstream knows which one ran.
 public struct CalendarSource: ContextSyncSource {
     public let id: ContextSource = .calendar
     public let displayName = "Google Calendar"
@@ -31,19 +37,47 @@ public struct CalendarSource: ContextSyncSource {
 
     private let auth: GoogleAuth
     private let http: ContextHTTP
+    private let mac: any MacCalendarReader
 
-    public init(auth: GoogleAuth, http: ContextHTTP = ContextHTTP(minimumSpacing: 0.2)) {
+    public init(
+        auth: GoogleAuth,
+        mac: any MacCalendarReader = NoMacCalendar(),
+        http: ContextHTTP = ContextHTTP(minimumSpacing: 0.2)
+    ) {
         self.auth = auth
+        self.mac = mac
         self.http = http
     }
 
+    /// Which of the two ways a round reads, decided again every round so allowing or revoking
+    /// Calendar access takes effect without a relaunch.
+    public enum Backend: String, Sendable, Equatable {
+        case thisMac
+        case googleAPI
+    }
+
+    /// This Mac's calendars whenever Worklens may read them: they never need a reconnect, and an
+    /// app only has the grant because you allowed it. The Calendar API otherwise.
+    public var backend: Backend? {
+        if mac.isAuthorized { return .thisMac }
+        if auth.isConfigured && auth.hasStoredGrant { return .googleAPI }
+        return nil
+    }
+
     public func isConfigured(_ config: Config) -> Bool {
-        auth.isConfigured && auth.hasStoredGrant
+        backend != nil
     }
 
     // MARK: Sync
 
     public func sync(window: DateInterval, into store: ContextEventStore, config: Config) async throws -> SyncResult {
+        if backend == .thisMac {
+            return try MacCalendarSync.sync(reader: mac, window: window, into: store, config: config)
+        }
+        return try await syncGoogleAPI(window: window, into: store, config: config)
+    }
+
+    private func syncGoogleAPI(window: DateInterval, into store: ContextEventStore, config: Config) async throws -> SyncResult {
         let token = try await auth.token()
         var result = SyncResult()
         var pageToken: String?
