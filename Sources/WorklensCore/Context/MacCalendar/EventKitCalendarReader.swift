@@ -26,7 +26,26 @@ public struct EventKitCalendarReader: MacCalendarReader {
         let predicate = store.predicateForEvents(
             withStart: window.start, end: window.end, calendars: calendars
         )
-        return store.events(matching: predicate).compactMap(Self.copy)
+        let events = store.events(matching: predicate)
+        let yours = MacCalendarSync.yourAddresses(Self.accounts(calendars, events: events))
+        return events.compactMap { Self.copy($0, yourAddresses: yours) }
+    }
+
+    /// Each account the read calendars belong to, with what it says about who you are.
+    static func accounts(_ calendars: [EKCalendar], events: [EKEvent]) -> [MacCalendarSync.AccountNames] {
+        var byAccount: [String: MacCalendarSync.AccountNames] = [:]
+        for calendar in calendars {
+            let key = calendar.source?.sourceIdentifier ?? ""
+            byAccount[key, default: .init(title: calendar.source?.title ?? "", calendarTitles: [])]
+                .calendarTitles.append(calendar.title)
+        }
+        for event in events {
+            let key = event.calendar?.source?.sourceIdentifier ?? ""
+            let marked = (event.attendees ?? []).filter(\.isCurrentUser)
+                .compactMap { MacCalendarSync.email(fromParticipantURL: $0.url) }
+            byAccount[key]?.markedAsYou.formUnion(marked)
+        }
+        return Array(byAccount.values)
     }
 
     // MARK: Which calendars
@@ -69,17 +88,12 @@ public struct EventKitCalendarReader: MacCalendarReader {
 
     // MARK: Copying
 
-    static func copy(_ event: EKEvent) -> MacCalendarEvent? {
+    /// `yourAddresses` comes from every account read this round, never from the event's own
+    /// calendar: on a colleague's calendar that is named after them, they are not you.
+    static func copy(_ event: EKEvent, yourAddresses: Set<String>) -> MacCalendarEvent? {
         guard let identifier = (event.calendarItemExternalIdentifier ?? event.eventIdentifier)?.nonEmpty,
               let start = event.startDate, let rawEnd = event.endDate else { return nil }
         let end = event.isAllDay ? MacCalendarSync.allDayEnd(rawEnd, start: start) : rawEnd
-        // The addresses that mean "you" when EventKit's `isCurrentUser` does not say so: Google
-        // names your primary calendar, and usually the account, after your address.
-        let yourAddresses = Set(
-            [event.calendar?.title, event.calendar?.source?.title]
-                .compactMap { $0?.lowercased() }
-                .filter { $0.contains("@") }
-        )
         let attendees = (event.attendees ?? []).map { participant in
             let email = MacCalendarSync.email(fromParticipantURL: participant.url)
             return MacCalendarEvent.Attendee(

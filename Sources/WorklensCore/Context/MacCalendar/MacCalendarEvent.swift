@@ -15,7 +15,7 @@ public struct MacCalendarEvent: Sendable, Equatable {
         /// Google's spelling (`accepted`, `declined`, `tentative`, `needsAction`), so a row from
         /// this Mac reads exactly like one from the Calendar API and nothing downstream branches.
         public var responseStatus: String?
-        /// EventKit's `isCurrentUser`, or an address that matches the calendar's own.
+        /// EventKit's `isCurrentUser`, or one of your addresses (`MacCalendarSync.yourAddresses`).
         public var isYou: Bool
 
         public init(email: String?, responseStatus: String?, isYou: Bool) {
@@ -242,6 +242,38 @@ enum MacCalendarSync {
         case 7: return "inProcess"
         default: return nil
         }
+    }
+
+    /// What one account on this Mac tells about who you are: its name, the names of its calendars
+    /// that are read, and the addresses EventKit's `isCurrentUser` marked on their events.
+    struct AccountNames: Sendable, Equatable {
+        var title: String
+        var calendarTitles: [String]
+        var markedAsYou: Set<String> = []
+    }
+
+    /// Your own addresses, for the attendees EventKit's `isCurrentUser` leaves unmarked.
+    ///
+    /// An account named after an address (Exchange, most CalDAV) is named after yours. Google's is
+    /// named "Google", but it names your primary calendar after your address, so a calendar name
+    /// counts too, only when it is the account's one calendar named that way: a colleague's
+    /// calendar shared with you, edits allowed, sits in the same account under *their* address,
+    /// and when two names compete neither is trusted. Names are only a fallback: an account where
+    /// EventKit already marked someone as you adds no calendar name at all.
+    static func yourAddresses(_ accounts: [AccountNames]) -> Set<String> {
+        var yours = Set<String>()
+        for account in accounts {
+            yours.formUnion(account.markedAsYou.map { $0.lowercased() })
+            let title = account.title.lowercased()
+            if title.contains("@") {
+                yours.insert(title)
+                continue
+            }
+            guard account.markedAsYou.isEmpty else { continue }
+            let named = Set(account.calendarTitles.map { $0.lowercased() }.filter { $0.contains("@") })
+            if named.count == 1, let only = named.first { yours.insert(only) }
+        }
+        return yours
     }
 
     /// The address in a `mailto:` URL, lowercased, or nil.

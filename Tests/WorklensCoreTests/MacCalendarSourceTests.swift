@@ -144,6 +144,30 @@ struct MacCalendarMappingTests {
         #expect(review(attendees: [you, ana]).isYours)
         #expect(!review(attendees: [ana]).isYours)
     }
+
+    typealias Account = MacCalendarSync.AccountNames
+
+    @Test("Google names your primary calendar after you, and that name counts")
+    func googlePrimaryName() {
+        let google = Account(title: "Google", calendarTitles: ["You@Example.com", "Holidays"])
+        let icloud = Account(title: "iCloud", calendarTitles: ["Work", "Home"])
+        #expect(MacCalendarSync.yourAddresses([google, icloud]) == ["you@example.com"])
+    }
+
+    @Test("a colleague's calendar shared with you under their address never makes them you")
+    func colleagueCalendarName() {
+        // Beside yours in the same account: two names compete, so neither is trusted.
+        let both = Account(title: "Google", calendarTitles: ["you@example.com", "ana@example.com"])
+        #expect(MacCalendarSync.yourAddresses([both]).isEmpty)
+        // An account named after you says who you are; its other calendar names do not.
+        let exchange = Account(title: "you@example.com", calendarTitles: ["Calendar", "ana@example.com"])
+        #expect(MacCalendarSync.yourAddresses([exchange]) == ["you@example.com"])
+        // EventKit already knows you in this account, so no calendar name is needed.
+        let marked = Account(
+            title: "Google", calendarTitles: ["ana@example.com"], markedAsYou: ["You@example.com"]
+        )
+        #expect(MacCalendarSync.yourAddresses([marked]) == ["you@example.com"])
+    }
 }
 
 // MARK: - Sync
