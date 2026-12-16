@@ -32,7 +32,7 @@ permissions:
 
 env:
   # Bump to discard every cached SwiftPM build directory; see the restore step below.
-  CACHE_VERSION: 1
+  CACHE_VERSION: 2
 
 jobs:
   build:
