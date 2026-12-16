@@ -594,6 +594,9 @@ private struct SourcesGroup: View {
         switch integrations.google {
         case .notConfigured:
             EmptyView()
+        case .disconnected where integrations.macCalendar == .granted:
+            // Calendar reads this Mac's calendars, so there is nothing to connect here.
+            EmptyView()
         case .disconnected:
             SettingsRow(
                 String(localized: "Google account", comment: "Setting"),

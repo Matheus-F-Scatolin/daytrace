@@ -34,6 +34,10 @@
 	<string>NSApplication</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Daytrace reads the current browser tab URL to label your timeline.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Daytrace reads your own calendar events to name the meetings on your timeline. It never changes them.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Daytrace reads your own calendar events to name the meetings on your timeline. It never changes them.</string>
 	<key>NSSupportsAutomaticTermination</key>
 	<false/>
 	<key>NSSupportsSuddenTermination</key>

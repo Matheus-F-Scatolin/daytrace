@@ -731,3 +731,14 @@
 "Your %@ sign-in ran out, so nothing is summarized until you run %@ in Terminal." = "Your %@ sign-in ran out, so nothing is summarized until you run %@ in Terminal.";
 "Your Claude sign-in ends soon: run claude auth login before then to keep your screenshots summarized." = "Your Claude sign-in ends soon: run claude auth login before then to keep your screenshots summarized.";
 "The rehearsal never updates itself. Run make rehearse again for a newer build." = "The rehearsal never updates itself. Run make rehearse again for a newer build.";
+"Add your Google account in System Settings → Internet Accounts with only Calendars on, then allow Daytrace to read calendars. No Google Cloud project, and no sign-in that expires every 7 days." = "Add your Google account in System Settings → Internet Accounts with only Calendars on, then allow Daytrace to read calendars. No Google Cloud project, and no sign-in that expires every 7 days.";
+"Allow Calendar access…" = "Allow Calendar access…";
+"Any Google account in Internet Accounts with Calendars on is read from here. No sign-in to renew." = "Any Google account in Internet Accounts with Calendars on is read from here. No sign-in to renew.";
+"Calendar access is off for Daytrace. Turn it on in System Settings, then come back here." = "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here.";
+"Open Calendar privacy settings" = "Open Calendar privacy settings";
+"Open Internet Accounts" = "Open Internet Accounts";
+"Or connect through Google Cloud" = "Or connect through Google Cloud";
+"Reading this Mac's calendars" = "Reading this Mac's calendars";
+"This Mac does not allow apps to read calendars. Use Google Cloud below instead." = "This Mac does not allow apps to read calendars. Use Google Cloud below instead.";
+"Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars." = "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars.";
+"Use this Mac's calendars" = "Use this Mac's calendars";

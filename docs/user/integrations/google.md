@@ -1,10 +1,35 @@
 # Google Calendar
 
-**Settings → Connections → Google Calendar → Connect…** walks through all of this with the
-console pages linked, checks the shape of both credentials as you paste them, and connects in the same
-sheet.
+There are two ways in. **Settings → Connections → Google Calendar → Connect…** offers both, the
+easy one first.
 
-## Let an agent do the Google Cloud part
+## Use this Mac's calendars (the easy way)
+
+1. Open System Settings → **Internet Accounts**, add your Google account, and leave only
+   **Calendars** on.
+2. In the Calendar setup sheet, press **Allow Calendar access…** and allow it in the macOS prompt.
+
+That is all. macOS keeps a copy of your Google calendars on this Mac, signed in through Apple's
+own client, and Daytrace reads that copy. There is no Google Cloud project, no OAuth client and no
+sign-in that expires every 7 days, and reading it sends nothing anywhere. Any app you have already
+allowed under Privacy & Security → Calendars can read those events too.
+
+Daytrace reads calendars you can edit (your Google calendars, iCloud, On My Mac). It skips
+subscriptions such as holidays, birthdays and calendars shared with you read-only, and keeps an
+event only if nobody is on it or you are. It never writes an event.
+
+While Daytrace has Calendar access, Calendar reads this Mac and the Google sign-in below is not
+used. The first round after you allow it replaces the rows the Calendar API stored for the last
+few days with the same meetings read from this Mac. To stop, turn Daytrace off under Privacy &
+Security → Calendars; **Disconnect** opens that page, because no app can take back its own grant.
+
+## Or use your own Google Cloud client
+
+Use this when your Google Workspace admin blocks adding the account to Internet Accounts. The
+sheet walks through it with the console pages linked, checks the shape of both credentials as you
+paste them, and connects in the same place.
+
+### Let an agent do the Google Cloud part
 
 The sheet opens on **Copy setup prompt**. Paste the prompt into Claude Code, Codex or any agent
 that can use your browser, and it creates the project, enables the Calendar API, sets up the
@@ -13,7 +38,7 @@ whenever Google wants you to sign in, accept terms or confirm something, and it 
 client id or secret into its chat: it leaves Google's dialog open and tells you to paste both
 into the sheet yourself. Then **Connect Google…** is yours, as below.
 
-## Or do it yourself
+### Or do it yourself
 
 **Or do it yourself**, under the prompt, opens the same steps:
 
@@ -25,7 +50,7 @@ into the sheet yourself. Then **Connect Google…** is yours, as below.
    secret in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
 5. **Connect** on the Google Calendar row in Settings → Connections.
 
-## The sign-in expires every 7 days
+### The sign-in expires every 7 days
 
 Google expires a refresh token issued by a consent screen that is still in **Testing** after
 seven days, and Daytrace's screen stays in Testing on purpose: publishing one that asks for
@@ -109,7 +134,8 @@ meeting minutes to its `byProject` row as `meetingMinutes`, leaving the screen `
 |---|---|
 | Stored | calendar events as meeting blocks (title, attendees, their responses) |
 | Sent to a model | those blocks, as timeline context |
-| Sent to Google | the OAuth exchange (client id and secret, the authorisation code, a refresh token on renewal), then read-only Calendar requests for your own account |
+| Read on this Mac | with Calendar access, your own calendars through macOS; nothing is sent to read them |
+| Sent to Google | only without Calendar access: the OAuth exchange (client id and secret, the authorisation code, a refresh token on renewal), then read-only Calendar requests for your own account |
 | Where the grant lives | your **Keychain** under `dev.worklens.google`, or `DATA_DIR/google-token.json` at 0600 on a build with no Team ID; Settings → Advanced changes it (`GOOGLE_TOKEN_STORE`) |
 | How long it lasts | 7 days, while the consent screen is in Testing — then the card reads "Paused until you reconnect" and **Reconnect** starts it again |
 | To turn it off | **Disconnect** in Settings → Connections, which revokes at Google and deletes the token |

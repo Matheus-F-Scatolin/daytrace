@@ -39,6 +39,12 @@ struct IntegrationSetupSheet: View {
                     if let requirement = IntegrationSetup.requirement(for: source) {
                         SettingsNote(text: requirement, level: .attention)
                     }
+                    if isGoogle {
+                        MacCalendarControls(model: model, integrations: integrations)
+                        Divider()
+                        Text(String(localized: "Or connect through Google Cloud", comment: "Label"))
+                            .font(Theme.Text.sectionHeader).foregroundStyle(.secondary)
+                    }
                     if let prompt = IntegrationSetup.agentPrompt(for: source) {
                         agentSetup(prompt)
                         DisclosureGroup(
@@ -65,7 +71,7 @@ struct IntegrationSetupSheet: View {
             footer
         }
         .padding(Theme.Space.pane)
-        .frame(width: 520, height: isGoogle ? 680 : 560)
+        .frame(width: 520, height: isGoogle ? 760 : 560)
     }
 
     // MARK: Pieces
@@ -314,6 +320,68 @@ struct IntegrationSetupSheet: View {
 }
 
 
+// MARK: - This Mac's calendars
+
+/// The way in that needs no Google Cloud at all: the Google account added in System Settings →
+/// Internet Accounts with Calendars on, then one macOS Calendar permission. Shown first on the
+/// Calendar sheet, above the OAuth client steps, which stay as the way in for an account whose
+/// admin blocks Internet Accounts.
+struct MacCalendarControls: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var integrations: IntegrationsModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.row) {
+            Text(String(localized: "Use this Mac's calendars", comment: "Label"))
+                .font(Theme.Text.sectionHeader).foregroundStyle(.secondary)
+            switch integrations.macCalendar {
+            case .granted:
+                HStack {
+                    StatusBadge(level: .ok, text: String(localized: "Reading this Mac's calendars", comment: "Status"), subject: "Calendar")
+                    Button(String(localized: "Open Internet Accounts", comment: "Button")) {
+                        MacCalendarAccess.openInternetAccounts()
+                    }
+                }
+                Text(String(localized: "Any Google account in Internet Accounts with Calendars on is read from here. No sign-in to renew.", comment: "Label"))
+                    .font(Theme.Text.rowBody)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            case .notDetermined:
+                explanation
+                HStack {
+                    Button(String(localized: "Open Internet Accounts", comment: "Button")) {
+                        MacCalendarAccess.openInternetAccounts()
+                    }
+                    Button(String(localized: "Allow Calendar access\u{2026}", comment: "Button")) {
+                        Task { await integrations.allowMacCalendar() }
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            case .denied, .writeOnly:
+                explanation
+                SettingsNote(
+                    text: String(localized: "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here.", comment: "Label"),
+                    level: .attention
+                )
+                Button(String(localized: "Open Calendar privacy settings", comment: "Button")) {
+                    MacCalendarAccess.openPrivacySettings()
+                }
+            case .restricted:
+                SettingsNote(
+                    text: String(localized: "This Mac does not allow apps to read calendars. Use Google Cloud below instead.", comment: "Label"),
+                    level: .attention
+                )
+            }
+        }
+    }
+
+    private var explanation: some View {
+        Text(String(localized: "Add your Google account in System Settings \u{2192} Internet Accounts with only Calendars on, then allow Daytrace to read calendars. No Google Cloud project, and no sign-in that expires every 7 days.", comment: "Label"))
+            .font(Theme.Text.rowBody)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 // MARK: - The Google connect flow (#139)
 
 /// Connect, cancel, reconnect and disconnect. Where the sign-in is kept is not asked here: the
@@ -443,6 +511,9 @@ final class IntegrationsModel: ObservableObject {
     @Published var tokenStore: GoogleTokenStorage = .keychain
     @Published private(set) var isSwitchingStore = false
     @Published private(set) var storeError: String?
+    /// Whether Worklens may read this Mac's calendars. When it may, Calendar reads them instead
+    /// of the Calendar API (`CalendarSource.backend`).
+    @Published private(set) var macCalendar: MacCalendarAccess.State = .notDetermined
 
     /// The `GoogleAuth` of the flow that is running, so Cancel and "Open the consent page again"
     /// reach the receiver that is actually listening — a fresh `GoogleAuth(config:)` holds none.
@@ -486,6 +557,7 @@ final class IntegrationsModel: ObservableObject {
     var syncMinutes: Int { config.contextSyncMinutes }
 
     func refresh() async {
+        macCalendar = MacCalendarAccess.state
         await refreshGoogle()
         var statuses: [SourceStatus] = []
         if let scheduler = app?.contextSync {
@@ -615,6 +687,23 @@ final class IntegrationsModel: ObservableObject {
         await refresh()
     }
 
+    // MARK: This Mac's calendars
+
+    /// The macOS prompt, then a sync so the Calendar card fills in straight away. A menu-bar app
+    /// is not frontmost on its own, and a prompt behind another app's window looks like nothing
+    /// happened, so Worklens comes forward first.
+    func allowMacCalendar() async {
+        NSApp.activate(ignoringOtherApps: true)
+        macCalendar = await MacCalendarAccess.request()
+        guard macCalendar == .granted else {
+            await refresh()
+            return
+        }
+        // The Calendar source is rebuilt with the configuration; the grant itself is read every
+        // round, so a sync is all it takes.
+        await syncNow(.calendar)
+    }
+
     // MARK: Taking a source back out (#141)
 
     /// What "Delete synced data…" would remove, counted before it is offered.
@@ -661,6 +750,15 @@ final class IntegrationsModel: ObservableObject {
     /// `GoogleAuth.disconnect()` already revokes it and removes the stored token.
     func disconnect(_ source: ContextSource) async {
         guard let app, let db = app.db else { return }
+        if source == .calendar && MacCalendarAccess.isGranted {
+            // No app can take back its own Calendar grant: only System Settings can. Say so, and
+            // open the page, rather than a Disconnect that leaves Calendar connected.
+            MacCalendarAccess.openPrivacySettings()
+            app.note(notice: String(localized: "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars.", comment: "Notice"))
+            if GoogleAuth(config: config(storing: tokenStore)).hasStoredGrant { await disconnectGoogle() }
+            await refresh()
+            return
+        }
         if source == .calendar {
             await disconnectGoogle()
             try? IntegrationRemoval.clearState(source: source, db: db)

@@ -28,6 +28,12 @@ and opening a fresh empty one above it.
   icon pinned to `Worklens.app` has to be pinned again.
 
 ### Added
+- **Google Calendar without Google Cloud.** Add your Google account in System Settings → Internet
+  Accounts with only Calendars on, then press **Allow Calendar access…** at the top of the
+  Calendar setup sheet. Daytrace reads this Mac's calendars through macOS: no OAuth client to
+  make, and no sign-in that expires every 7 days. With the grant, Calendar reads this Mac instead
+  of the Calendar API; the Google Cloud steps stay underneath for an account whose admin blocks
+  Internet Accounts.
 - **The install rehearsal.** `make rehearse` installs a second app, Worklens Rehearsal, with its
   own bundle identifier, folder, keychain item, `worklens-rehearsal` command and MCP entry, and
   walks you through a new person's first install with it: the real welcome window, Screen

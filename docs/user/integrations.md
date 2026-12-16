@@ -14,7 +14,7 @@ anyone who would rather use a text file and the CLI.
 | Source | What it adds | What it needs | Page |
 |---|---|---|---|
 | Granola | meeting titles and summaries; transcripts stay on disk and never reach a prompt | a personal API key (Granola Business plan) | [granola.md](integrations/granola.md) |
-| Google Calendar | meetings as blocks: title, attendees, responses | `calendar.readonly` on your own OAuth client | [google.md](integrations/google.md) |
+| Google Calendar | meetings as blocks: title, attendees, responses | your Google account in System Settings → Internet Accounts and Calendar access for Daytrace, or `calendar.readonly` on your own OAuth client | [google.md](integrations/google.md) |
 | GitHub | what you shipped: PRs merged or closed, issues opened or closed, reviews on others' PRs, and the company memos your merged PRs published or updated in the repos `MEMO_REPOS` lists | the GitHub CLI, logged in (`gh auth login`); on by default, `GITHUB_SHIPPED=false` turns it off; memos also need `MEMO_REPOS` (empty by default) | [github.md](integrations/github.md) |
 | Claude Code and Codex | your agent sessions per repo: your prompts, your minutes and the agents' minutes kept apart, and the PRs each session linked | nothing: it reads the agents' own logs on this Mac; on by default, `AGENT_SESSIONS=false` turns it off | [agents.md](integrations/agents.md) |
 
