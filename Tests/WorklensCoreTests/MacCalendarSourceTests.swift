@@ -233,7 +233,7 @@ struct CalendarBackendTests {
         let grant = GoogleAuth(
             config: config,
             tokens: InMemoryTokenStore(GoogleAuth.Tokens(
-                accessToken: "ya29.x", refreshToken: "1//r", expiresAt: Date(), email: nil, scope: nil
+                accessToken: "ya29.x", refreshToken: "1//r", expiresAt: Date(), email: "me@example.com", scope: nil
             ))
         )
         #expect(CalendarSource(auth: grant).backend == .googleAPI)
