@@ -1,6 +1,7 @@
 import AppKit
 import EventKit
 import Foundation
+import os
 
 /// This Mac's calendars, through EventKit. A Google account added in System Settings → Internet
 /// Accounts with Calendars on lands here, signed in through Apple's own client: no Cloud project,
@@ -18,7 +19,9 @@ public struct EventKitCalendarReader: MacCalendarReader {
         // A fresh store per round: one made before access was granted keeps answering as if it
         // had none, and `EKEventStore` is not `Sendable`, so it is not kept on this value.
         let store = EKEventStore()
-        let calendars = store.calendars(for: .event).filter(Self.isYours)
+        let all = store.calendars(for: .event)
+        let calendars = all.filter(Self.isYours)
+        Self.noteSelection(all, kept: calendars.count)
         guard !calendars.isEmpty else { return [] }
         let predicate = store.predicateForEvents(
             withStart: window.start, end: window.end, calendars: calendars
@@ -38,6 +41,30 @@ public struct EventKitCalendarReader: MacCalendarReader {
         }
         if calendar.isSubscribed { return false }
         return calendar.allowsContentModifications
+    }
+
+    private static let lastSelection = OSAllocatedUnfairLock<String?>(initialState: nil)
+
+    /// One log line, counts only, whenever the set of calendars read changes: why a holiday or a
+    /// shared calendar is missing from the timeline, without naming any calendar.
+    private static func noteSelection(_ calendars: [EKCalendar], kept: Int) {
+        var birthdays = 0, subscriptions = 0, readOnly = 0
+        for calendar in calendars where !isYours(calendar) {
+            if calendar.type == .birthday {
+                birthdays += 1
+            } else if calendar.type == .subscription || calendar.isSubscribed {
+                subscriptions += 1
+            } else {
+                readOnly += 1
+            }
+        }
+        let line = "Calendar: reading \(kept) of this Mac's \(calendars.count) calendars; skipped "
+            + "\(readOnly) read-only, \(subscriptions) subscribed, \(birthdays) birthdays"
+        let changed = lastSelection.withLock { last in
+            defer { last = line }
+            return last != line
+        }
+        if changed { Log.net.info(line) }
     }
 
     // MARK: Copying
