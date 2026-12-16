@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Renders Resources/AppIcon.icns, the glyph previews and docs/media/social-preview.png from
+# Renders Resources/AppIcon.icns, the glyph previews, docs/media/social-preview.png and
+# docs/media/demo-thumbnail.png from
 # Sources/.../WorklensMark.swift.
 #
 # `swiftc` over two files rather than `swift run`: the mark is a leaf with no dependencies, so
 # the renderer needs no package build, and compiling it *with* the app's own copy is what keeps
 # the icon, the menu-bar glyphs and the social card one shape instead of three that look alike.
 #
-# `--banner` renders the social card alone and `--candidates` the two icon candidates alone;
+# `--banner` renders the social card and the demo thumbnail alone and `--candidates` the two icon candidates alone;
 # both skip the icns step.
 set -euo pipefail
 
@@ -21,7 +22,9 @@ swiftc -O Sources/WorklensCore/UI/WorklensMark.swift scripts/render-icon.swift \
 "$BUILD/render-icon" "$ROOT" "$@"
 
 if [[ " $* " == *" --banner "* ]]; then
-  echo "rendered docs/media/social-preview.png ($(du -h docs/media/social-preview.png | cut -f1))"
+  for image in social-preview demo-thumbnail; do
+    echo "rendered docs/media/$image.png ($(du -h docs/media/$image.png | cut -f1))"
+  done
   exit 0
 fi
 

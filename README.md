@@ -49,7 +49,7 @@ To remove it, the same line with `uninstall.sh` in place of `bootstrap.sh` lists
 asks once and keeps your data unless you say to delete it ([Uninstall](docs/user/setup.md#uninstall)).
 
 Or paste this into [Claude Code](https://claude.com/claude-code). It shows you the plan, waits
-for your yes, and never asks for your Gemini key:
+for your yes, and never signs you in or asks for a key:
 
 ```text
 Set up Daytrace on this Mac: https://github.com/Matheus-F-Scatolin/daytrace
@@ -60,26 +60,37 @@ Or from a checkout of your own ([docs/user/setup.md](docs/user/setup.md)):
 
 ```bash
 git clone https://github.com/Matheus-F-Scatolin/daytrace.git
-cd worklens
+cd daytrace
 make setup
 ```
 
 ## First run
 
 Daytrace opens on a welcome window and captures nothing until you finish it. Take the tour to
-look around the sample week, allow Screen Recording when macOS asks, then paste a key from
-<https://aistudio.google.com/apikey>. Use a billing-enabled project: on Google's free tier your
-prompts and images may be used to train their models.
+look around the sample week, allow Screen Recording when macOS asks, then connect one way to
+summarize screenshots. Any one is enough:
+
+- **Your Claude plan.** Run `claude auth login` in Terminal, then press **Connect**.
+- **Your ChatGPT plan.** Run `codex login` in Terminal, then press **Connect**.
+- **A Gemini API key** from <https://aistudio.google.com/apikey>, pasted in. Use a
+  billing-enabled project: on Google's free tier your prompts and images may be used to train
+  their models.
+
+You sign in yourself; Daytrace never reads those credentials
+([Summaries](docs/user/setup.md#summaries)).
 
 ## Cost
 
-About $0.10 a day, roughly $2 a month at the defaults, paid to Google for your own key, with a
-hard daily cap ([docs/user/cost.md](docs/user/cost.md)).
+Daytrace never bills you. With a Claude or ChatGPT plan there is nothing per screenshot: the
+summaries count against your plan's usage limits. With a Gemini key it is about $0.10 a day,
+roughly $2 a month at the defaults, paid to Google, with a hard daily cap
+([docs/user/cost.md](docs/user/cost.md)).
 
 ## Privacy
 
-Everything stays in one folder on your Mac, apart from what Gemini needs to describe a frame and
-the update check or integrations you turn on. No analytics, no account, no server.
+Everything stays in one folder on your Mac, apart from what the service you connect
+(Anthropic, OpenAI or Google) needs to summarize a screenshot, and the update check or
+integrations you turn on. No analytics, no account, no server.
 [PRIVACY.md](PRIVACY.md) lists every host the code can reach and how to delete anything.
 
 ## Docs
