@@ -20,7 +20,7 @@ worklens --help
 worklens version                              # --json for {version, commit, pr, builtAt, dirty}
 worklens config-dump                          # resolved config: value, source layer, secrets masked
 
-worklens app                                  # launch the menu-bar app (installed Worklens.app only)
+worklens app                                  # launch the menu-bar app (installed Daytrace.app only)
 worklens capture-once --out frame.png         # one screenshot; --display main|mouse
 worklens settings [--tab capture]             # front the running app's window on Settings
 
@@ -79,7 +79,7 @@ headless scheduler (formerly `run --headless`) was removed in #300: the app
 is the one capture loop.
 
 `worklens app` refuses to run from a checkout build (`swift run Worklens app`, `.build/debug`) and
-tells you to use `make run` instead. That binary is not Worklens.app: it has no `Info.plist`, so a
+tells you to use `make run` instead. That binary is not Daytrace.app: it has no `Info.plist`, so a
 Dock icon appears and the browser-URL probe has no automation permission, and macOS ties every
 Screen Recording and Accessibility grant to the signature, so none of the real app's grants apply
 to it.
@@ -100,7 +100,7 @@ Daytrace: the Ask window was removed in #95. The task list is a frozen, hand-edi
 
 `capture-once` needs Screen Recording permission and exits 3 with instructions when it is
 missing. macOS grants that to whatever *runs* the binary, not to the binary, so a `worklens`
-typed at a prompt is asking on behalf of your terminal and `Worklens.app` asks for itself —
+typed at a prompt is asking on behalf of your terminal and `Daytrace.app` asks for itself —
 neither grant counts for the other, and the first of either only takes effect after a relaunch.
 In the app that relaunch is one click: **Relaunch Daytrace**, in the menu and in
 Settings → Capture → Access. Reading a browser tab URL additionally needs Automation permission for

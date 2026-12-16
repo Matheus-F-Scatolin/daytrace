@@ -955,9 +955,8 @@ an existing install keeps its data, its grants and its connections:
 
 - the bundle identifier `dev.worklens.app` (Screen Recording, Accessibility and Automation grants,
   UserDefaults and login items hang off it) and the keychain services under `dev.worklens`;
-- `Worklens.app` and `~/Library/Application Support/Worklens`, both from
-  `AppIdentity.installName` (`WL_APP_NAME` in `scripts/app-identity.sh`), which `displayName`
-  (`WL_DISPLAY_NAME`) no longer feeds;
+- `~/Library/Application Support/Worklens`, from `AppIdentity.legacyName` (`WL_APP_NAME` in
+  `scripts/app-identity.sh`), which `displayName` (`WL_DISPLAY_NAME`) no longer feeds;
 - the "Worklens Dev" signing certificate, whose name the code signature's requirement carries;
 - the `worklens` command, the `worklens` MCP key an AI client was given, the executable inside
   the bundle and the `WORKLENS_*` variables;
@@ -965,6 +964,20 @@ an existing install keeps its data, its grants and its connections:
 
 Renaming those is its own change, with a migration: moving the data folder, re-pointing the
 `command` path in every MCP client's configuration and asking for each grant again.
+
+**The bundle followed (2026-12-16).** Finder, Spotlight and Launchpad name an app by its file,
+so `Worklens.app` became `Daytrace.app` (`AppIdentity.appBundleName`, `WL_APP_BUNDLE`). The
+executable inside it is still `Worklens`, so the `worklens` link and process matching are
+unchanged. The first install of a build with the new name, from setup, `make install` or an
+update, quits the menu bar running from the old `Worklens.app` beside it, removes that bundle
+once it checks its bundle identifier is this identity's, and links `worklens` into the new one
+(`scripts/install.sh`). `scripts/installed-app.sh` still finds an old `Worklens.app`, because the
+first update across the rename runs the old `update.sh` from memory, and that one asks it which
+app to quit. An MCP client entry that launched the binary in the old bundle is repointed by the
+app's link sweep, keeping its arguments and environment (`MCPClientConfig.repointLegacyEntry`),
+except Claude Desktop's while it is open, which it would write back over; the next sweep after
+it quits fixes it. Grants survive because TCC keys them to the bundle identifier and the
+signature's requirement, not the path; a Dock icon pinned to the old bundle does not.
 
 ## Things only the user can do
 
@@ -1010,7 +1023,7 @@ below is the owner's own to-do list and the reasons behind it.
   still to be revoked.
 - Grant **Accessibility** (System Settings → Privacy & Security → Accessibility) to whatever
   launches the binary: Terminal or iTerm for `worklens ax-snapshot` and for
-  `swift run Worklens ax-snapshot`, Worklens.app for the app. TCC attributes the request to the
+  `swift run Worklens ax-snapshot`, Daytrace.app for the app. TCC attributes the request to the
   launching app, and the grant is bound to the code signature, so an ad-hoc rebuild loses it —
   the same "Worklens Dev" certificate that keeps Screen Recording is what keeps this. The
   `worklens` symlink `make install` creates (#119) does not change this: it runs the installed
@@ -1018,7 +1031,7 @@ below is the owner's own to-do list and the reasons behind it.
   so the installed bundle and a terminal need their grants separately.
 - After `make install` (#119), re-grant **Screen Recording** and **Accessibility** to the copy in
   `/Applications` and relaunch once — the first grant of either only takes effect on the next
-  launch. A grant made to a bundle at `<repo>/build/Worklens.app` does carry over, because both
+  launch. A grant made to a bundle at `<repo>/build/Daytrace.app` does carry over, because both
   copies share one signature, but only while the certificate does; an ad-hoc build does not.
 - **Confirm the write to `claude_desktop_config.json`, then quit and reopen Claude Desktop**
   (#140). The app no longer asks anyone to hand-edit that file: Settings → Integrations →

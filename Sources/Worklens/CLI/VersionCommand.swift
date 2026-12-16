@@ -54,7 +54,7 @@ struct VersionCommand: ParsableCommand {
         // number a script can compare (#130).
         print(WorklensVersion.short)
         // Only a bundle carries a stamp, so this line appears for
-        // `build/Worklens.app/Contents/MacOS/Worklens version` and not for `swift run`.
+        // `build/Daytrace.app/Contents/MacOS/Worklens version` and not for `swift run`.
         // `buildLine` rather than `menuLine`, which would repeat the version just printed.
         let build = stamp.buildLine()
         if !build.isEmpty { print(build) }

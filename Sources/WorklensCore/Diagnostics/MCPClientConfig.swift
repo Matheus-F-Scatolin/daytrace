@@ -158,13 +158,13 @@ public struct MCPClientConfig: Sendable, Equatable {
     /// Codex's file, which is edited as TOML rather than JSON.
     static func isTOML(_ url: URL) -> Bool { url.pathExtension == "toml" }
 
-    /// `/…/Worklens.app/Contents/MacOS/Worklens` → `/…/Worklens.app`, so a configured command
+    /// `/…/Daytrace.app/Contents/MacOS/Worklens` → `/…/Daytrace.app`, so a configured command
     /// can be compared with the bundle the user actually runs. Nil for a bare binary path.
     public static func bundle(forCommand command: String) -> URL? {
         let url = URL(fileURLWithPath: command)
         let bundle = url.deletingLastPathComponent()  // MacOS
             .deletingLastPathComponent()              // Contents
-            .deletingLastPathComponent()              // Worklens.app
+            .deletingLastPathComponent()              // Daytrace.app
         return bundle.pathExtension == "app" ? bundle : nil
     }
 
@@ -228,6 +228,45 @@ public struct MCPClientConfig: Sendable, Equatable {
             command: executable.resolvingSymlinksInPath().path,
             args: ["mcp"],
             env: envFile.map { ["WORKLENS_ENV_FILE": $0.path] } ?? [:]
+        )
+    }
+
+    // MARK: - The bundle's rename
+
+    /// Whether `command` is `executable` as an older build was installed: the same path with
+    /// `Daytrace.app` where `Daytrace.app` is now. Only that exact twin counts, so an entry for
+    /// another checkout or a hand-made path is never touched.
+    public static func isLegacyPath(
+        _ command: String, of executable: String, identity: AppIdentity = .current
+    ) -> Bool {
+        let current = "/\(identity.appBundleName)/"
+        guard executable.contains(current) else { return false }
+        return command == executable.replacingOccurrences(
+            of: current, with: "/\(identity.legacyAppBundleName)/")
+    }
+
+    /// Repoints an entry that still launches the binary inside the pre-rename bundle, which
+    /// `scripts/install.sh` has removed, at `executable`. Its arguments, its pinned environment
+    /// and the key it is filed under are kept, and the file is backed up first, as `install`
+    /// always does. Nil when the entry is anything else: missing, working, or another build's.
+    ///
+    /// The person already connected this client, and only the bundle's name moved, so this asks
+    /// nobody. The caller leaves Claude Desktop alone while it is open: it writes its own file
+    /// back over any edit, and the entry is fixed at the next sweep after it quits.
+    @discardableResult
+    public static func repointLegacyEntry(
+        at url: URL,
+        executable: String,
+        identity: AppIdentity = .current,
+        now: Date = Date(),
+        isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
+    ) throws -> Installation? {
+        guard case .configured(let command, let args, let env) = read(at: url),
+              !isExecutable(command),
+              isLegacyPath(command, of: executable, identity: identity)
+        else { return nil }
+        return try install(
+            Plan(command: executable, args: args, env: env), at: url, now: now, identity: identity
         )
     }
 
@@ -314,7 +353,7 @@ public struct MCPClientConfig: Sendable, Equatable {
     ) -> LinkState {
         // Only a binary that is gone is a broken link. `unparseable` is somebody else's file and
         // is never written; `outOfDate` still launches a server that works, and so does
-        // `pointsElsewhere`: the usual "elsewhere" is this checkout's `build/Worklens.app` while
+        // `pointsElsewhere`: the usual "elsewhere" is this checkout's `build/Daytrace.app` while
         // the menu bar runs the copy `make install` put in /Applications, and Claude Desktop
         // writes its own file back from memory, so a Reconnect made while it runs is undone
         // within minutes and the notice came straight back (2026-10-09). The Settings card

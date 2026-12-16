@@ -31,7 +31,7 @@ struct MCPRemoveTests {
     private let both = """
         {
           "mcpServers": {
-            "worklens": {"command": "/Applications/Worklens.app/Contents/MacOS/Worklens", "args": ["mcp"]},
+            "worklens": {"command": "/Applications/Daytrace.app/Contents/MacOS/Worklens", "args": ["mcp"]},
             "notes": {"command": "/opt/notes/server"}
           },
           "globalShortcut": "Alt+Space"
@@ -52,7 +52,7 @@ struct MCPRemoveTests {
     func findsARenamedKey() throws {
         let url = try write(
             """
-            {"mcpServers": {"my-day": {"command": "/Applications/Worklens.app/Contents/MacOS/Worklens"}}}
+            {"mcpServers": {"my-day": {"command": "/Applications/Daytrace.app/Contents/MacOS/Worklens"}}}
             """,
             in: try temporaryDirectory()
         )
@@ -98,7 +98,7 @@ struct MCPRemoveTests {
     func leavesTheContainer() throws {
         let url = try write(
             """
-            {"mcpServers": {"worklens": {"command": "/Applications/Worklens.app/Contents/MacOS/Worklens"}}}
+            {"mcpServers": {"worklens": {"command": "/Applications/Daytrace.app/Contents/MacOS/Worklens"}}}
             """,
             in: try temporaryDirectory()
         )
@@ -181,7 +181,7 @@ struct MCPRemoveClaudeCodeTests {
           "numStartups": 12,
           "projects": {"/Users/someone/code": {"allowedTools": []}},
           "mcpServers": {
-            "worklens": {"command": "/Applications/Worklens.app/Contents/MacOS/Worklens", "args": ["mcp"]},
+            "worklens": {"command": "/Applications/Daytrace.app/Contents/MacOS/Worklens", "args": ["mcp"]},
             "other": {"command": "/usr/bin/other"}
           }
         }

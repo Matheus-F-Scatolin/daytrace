@@ -12,11 +12,11 @@ struct MCPClientConfigTests {
     func documented() {
         let entry = parse("""
             {"mcpServers": {"worklens": {
-              "command": "/Applications/Worklens.app/Contents/MacOS/Worklens", "args": ["mcp"]
+              "command": "/Applications/Daytrace.app/Contents/MacOS/Worklens", "args": ["mcp"]
             }}}
             """)
         #expect(entry == .configured(
-            command: "/Applications/Worklens.app/Contents/MacOS/Worklens", args: ["mcp"], env: [:]
+            command: "/Applications/Daytrace.app/Contents/MacOS/Worklens", args: ["mcp"], env: [:]
         ))
     }
 
@@ -24,11 +24,11 @@ struct MCPClientConfigTests {
     @Test("an entry under another name is found by its command")
     func otherName() {
         let entry = parse("""
-            {"mcpServers": {"my-day": {"command": "/x/Worklens.app/Contents/MacOS/Worklens",
+            {"mcpServers": {"my-day": {"command": "/x/Daytrace.app/Contents/MacOS/Worklens",
               "args": ["mcp"]}}}
             """)
         #expect(entry == .configured(
-            command: "/x/Worklens.app/Contents/MacOS/Worklens", args: ["mcp"], env: [:]
+            command: "/x/Daytrace.app/Contents/MacOS/Worklens", args: ["mcp"], env: [:]
         ))
     }
 
@@ -71,8 +71,8 @@ struct MCPClientConfigTests {
     @Test("a command inside a bundle names its bundle")
     func bundleForCommand() {
         #expect(MCPClientConfig.bundle(
-            forCommand: "/Applications/Worklens.app/Contents/MacOS/Worklens"
-        )?.lastPathComponent == "Worklens.app")
+            forCommand: "/Applications/Daytrace.app/Contents/MacOS/Worklens"
+        )?.lastPathComponent == "Daytrace.app")
         #expect(MCPClientConfig.bundle(forCommand: "/usr/local/bin/worklens") == nil)
     }
 }

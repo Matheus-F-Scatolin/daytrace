@@ -24,7 +24,7 @@ first if you would rather it be clean.
 Settings → General → **Updates** has the same thing as **Update and restart…** (#136 moved it out
 of the menu, where it sat above Quit) — it runs
 `scripts/update.sh --gui`, which logs to `build/update.log` and opens that log if any step
-fails. An installed `/Applications/Worklens.app` gets the item too: `make bundle` stamps the
+fails. An installed `/Applications/Daytrace.app` gets the item too: `make bundle` stamps the
 checkout's path into the bundle, so the copy knows where it came from, and `make update` quits,
 rebuilds, re-installs and relaunches *that* copy rather than leaving you on the old one. A bundle
 with no checkout behind it any more — moved by hand from another Mac, or built from a repository

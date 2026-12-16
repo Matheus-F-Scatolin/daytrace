@@ -7,14 +7,14 @@
 #   --yes   remove it
 #   --all   the rehearsal reports too (~/Library/Application Support/Worklens Rehearsal/rehearsals)
 #
-# What it removes: Worklens Rehearsal.app (in /Applications, ~/Applications and this checkout's
+# What it removes: Daytrace Rehearsal.app (in /Applications, ~/Applications and this checkout's
 # build/), the worklens-rehearsal command, ~/Library/Application Support/Worklens Rehearsal
 # except its reports, the dev.worklens.rehearsal keychain item, Launch Services registration,
 # preferences and caches, its Screen Recording, Accessibility and Automation answers, and its
 # "worklens-rehearsal" entry in Claude Desktop (only while Claude Desktop is not open).
 #
 # Every path it would touch passes scripts/app-identity.sh's guard first: one that is the real
-# app's (Worklens.app, Application Support/Worklens, the worklens command, dev.worklens.app)
+# app's (Daytrace.app, Application Support/Worklens, the worklens command, dev.worklens.app)
 # stops the script before anything is removed.
 set -euo pipefail
 
@@ -85,7 +85,7 @@ is_rehearsal_app() {
 }
 
 # The rehearsal's menu bar app, matched like scripts/app-process-pattern.sh matches the real one.
-# It cannot match Worklens.app: the bundle name differs.
+# It cannot match Daytrace.app: the bundle name differs.
 APP_PATTERN='^/.*/Worklens Rehearsal\.app/Contents/MacOS/Worklens( (app|run)( .*)?)?$'
 app_running() { pgrep -a -f "$APP_PATTERN" >/dev/null 2>&1; }
 
@@ -125,14 +125,17 @@ if (( DRY_RUN )); then
 fi
 
 APPS=()
+# Both names: the rehearsal was Worklens Rehearsal.app before the rename to Daytrace.
 for dir in "${APP_DIRS[@]}" "$REPO/build"; do
-  app="$dir/$WL_APP_BUNDLE"
-  wl_guard "$app"
-  if is_rehearsal_app "$app"; then
-    APPS+=("$app")
-  elif [[ -e "$app" ]]; then
-    detail "$app is not the rehearsal's ($WL_BUNDLE_ID), so it stays"
-  fi
+  for bundle in "$WL_APP_BUNDLE" "$WL_LEGACY_APP_BUNDLE"; do
+    app="$dir/$bundle"
+    wl_guard "$app"
+    if is_rehearsal_app "$app"; then
+      APPS+=("$app")
+    elif [[ -e "$app" ]]; then
+      detail "$app is not the rehearsal's ($WL_BUNDLE_ID), so it stays"
+    fi
+  done
 done
 
 LINKS=()

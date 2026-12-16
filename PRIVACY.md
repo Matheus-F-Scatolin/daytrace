@@ -103,7 +103,7 @@ HTTP status and nothing else — never the key, never the provider's own wording
 (`Config/KeyProbe.swift`, `Config/Accounts.swift`)
 
 **The update check asks a question; it does not answer one.** `git ls-remote` sends no data about
-you, and it only happens at all when the running app sits in `<repo>/build/Worklens.app` with an
+you, and it only happens at all when the running app sits in `<repo>/build/Daytrace.app` with an
 executable `scripts/update.sh` and a `Package.swift` two directories above it — which is what
 `AppModel.repoRoot` tests for. A bundle you dragged to `/Applications` fails that test, gets no
 updater and no "Update and restart…" button in Settings → General → Updates, and never talks to

@@ -10,7 +10,7 @@ criterion restated, an hour soaked, and the half of it that still needs a person
 
 > **Read this as one provisional run on one Mac.** Every figure below was measured in a single
 > session on **2026-09-16**, on one Apple-silicon MacBook, on the installed
-> `/Applications/Worklens.app` at the shipped defaults (`CAPTURE_INTERVAL_SECONDS=60`,
+> `/Applications/Daytrace.app` at the shipped defaults (`CAPTURE_INTERVAL_SECONDS=60`,
 > `CAPTURE_SOURCE=both`, `CAPTURE_MAX_EDGE_PX=1024`, screenshots kept). It is not an average over
 > machines, and two of the four figures the issue asked for could not be measured at all — they
 > say so below rather than carrying a guess. The methods are written out so anyone can re-measure.

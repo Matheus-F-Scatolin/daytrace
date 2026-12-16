@@ -30,8 +30,9 @@ your day actually went.**
 
 ## Install
 
-Daytrace was called Worklens until December 2026. The app on disk (`Worklens.app`), its data
-folder and the `worklens` command keep that name, so an existing install updates in place.
+Daytrace was called Worklens until December 2026. Its data folder
+(`~/Library/Application Support/Worklens`) and the `worklens` command keep that name, and an
+update replaces an installed `Worklens.app` with `Daytrace.app`.
 
 You need macOS 14+ and a Swift 6.1+ toolchain (`xcode-select --install` is enough). Daytrace
 builds from source, so its signature, and the permissions macOS ties to it, survive updates.

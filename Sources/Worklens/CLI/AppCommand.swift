@@ -8,7 +8,7 @@ import WorklensCore
 /// a person should type is `app`.
 ///
 /// The refusal is the reason the new verb is worth having. The GUI started from
-/// `.build/debug/Worklens` is not Worklens.app: it has no `Info.plist`, so no `LSUIElement`
+/// `.build/debug/Worklens` is not Daytrace.app: it has no `Info.plist`, so no `LSUIElement`
 /// (a Dock icon appears) and no `NSAppleEventsUsageDescription` (the browser-URL probe dies on
 /// first use), and it carries a different signature, so every Screen Recording and Accessibility
 /// grant made for the real app does nothing for it. That is a long afternoon of confusion, and
@@ -16,7 +16,7 @@ import WorklensCore
 struct AppCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "app",
-        abstract: "Launch the Daytrace menu-bar app (only from an installed Worklens.app).",
+        abstract: "Launch the Daytrace menu-bar app (only from an installed Daytrace.app).",
         discussion: "The app captures, describes and builds the timeline; Claude reads the "
             + "record through the MCP tools that `worklens mcp install` connects."
     )
@@ -25,9 +25,9 @@ struct AppCommand: ParsableCommand {
     static var refusal: CLIFailure? {
         guard !BundleLayout.isBundled else { return nil }
         return .permission(
-            "this is the development binary, not Worklens.app: launching the menu bar from it "
+            "this is the development binary, not Daytrace.app: launching the menu bar from it "
                 + "gives you a Dock icon, no automation permission and none of the screen-recording "
-                + "grants the real app has. Run `make run` (or open the installed Worklens.app) "
+                + "grants the real app has. Run `make run` (or open the installed Daytrace.app) "
                 + "instead."
         )
     }

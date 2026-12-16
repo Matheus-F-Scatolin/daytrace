@@ -17,10 +17,15 @@ and opening a fresh empty one above it.
 ### Changed
 - **Worklens is now Daytrace.** The menus, Settings, the welcome window, notifications, the
   macOS permission prompts, the CLI's messages, the timeline's heading and the docs all say
-  Daytrace. The app on disk is still `Worklens.app`, its data is still in
-  `~/Library/Application Support/Worklens`, and the command is still `worklens`, so an existing
-  install updates in place and keeps its data, its Screen Recording grant and its Claude
-  connection ([docs/decisions.md](docs/decisions.md)).
+  Daytrace. Its data is still in `~/Library/Application Support/Worklens` and the command is
+  still `worklens`, so an existing install updates in place and keeps its data and its Screen
+  Recording grant ([docs/decisions.md](docs/decisions.md)).
+- **The app is `Daytrace.app`.** Finder, Spotlight and Launchpad now say Daytrace too. The
+  first install or update of this build quits the app running from the old `Worklens.app`,
+  removes that bundle and links `worklens` into the new one. A Claude Desktop, Claude Code or
+  Codex connection that pointed into `Worklens.app` is repointed by the app on its next launch;
+  Claude Desktop's only once it is quit, because while open it writes its settings back. A Dock
+  icon pinned to `Worklens.app` has to be pinned again.
 
 ### Added
 - **The install rehearsal.** `make rehearse` installs a second app, Worklens Rehearsal, with its

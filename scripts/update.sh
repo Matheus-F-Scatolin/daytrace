@@ -6,7 +6,7 @@
 # nobody asked for should put a text editor in front of somebody mid-sentence.
 #
 # Order matters. The build happens while the old app is still running, so a compile error costs
-# nothing: bundle.sh deletes build/Worklens.app, and the app only quits once there is a new
+# nothing: bundle.sh deletes build/Daytrace.app, and the app only quits once there is a new
 # binary to replace it with.
 #
 # Everything lives in main(), called from the last line, because `git pull` below can rewrite
@@ -19,7 +19,7 @@ set -Eeuo pipefail
 main() {
   cd "$(dirname "$0")/.."
   REPO="$PWD"
-  APP="build/Worklens.app"
+  APP="build/Daytrace.app"
   LOG="build/update.log"
   APP_BIN="$REPO/$APP/Contents/MacOS/Worklens"
   GUI=0
@@ -86,7 +86,7 @@ main() {
   scripts/sign.sh
 
   # An installed copy is the one the user actually opens, so a rebuild that stopped at
-  # build/Worklens.app would leave them on the old app for good (#119). Only ever the copy
+  # build/Daytrace.app would leave them on the old app for good (#119). Only ever the copy
   # stamped with this checkout — scripts/installed-app.sh does not name anyone else's — and back
   # into the directory it is already in, so an app installed to ~/Applications (because
   # /Applications was not writable that day) is replaced rather than duplicated.
@@ -148,7 +148,7 @@ refresh_icon_caches() {
 # recovers the WAL, and frames that were never described stay pending — but quitting from the
 # menu first is the clean way if something long is running.
 #
-# Both bundles this checkout owns, not just build/Worklens.app (#119). An app running from
+# Both bundles this checkout owns, not just build/Daytrace.app (#119). An app running from
 # /Applications matches neither the checkout path nor a pkill for it, so before `make install`
 # existed this step would print "not running.", the rebuild would land, and `open` would merely
 # re-activate the old process — an update that silently did nothing. scripts/installed-app.sh
@@ -212,7 +212,7 @@ on_error() {
   echo
   echo "update failed (exit $code) — nothing else will be replaced"
   # Put the user back where they were: `open` on an app that never quit just activates it.
-  # Either bundle will do — if bundle.sh deleted build/Worklens.app and then failed, the
+  # Either bundle will do — if bundle.sh deleted build/Daytrace.app and then failed, the
   # installed copy is the intact one and the one the user was running (#119).
   if [[ -d "$APP" || -n "$(scripts/installed-app.sh || true)" ]]; then launch || true; fi
   if (( GUI )); then open "$REPO/$LOG" || true; fi

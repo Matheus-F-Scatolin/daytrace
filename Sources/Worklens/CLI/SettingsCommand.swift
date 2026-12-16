@@ -43,7 +43,7 @@ struct SettingsCommand: ParsableCommand {
         }
         guard let app = running.first else {
             FileHandle.standardError.write(Data(
-                ("Daytrace is not running. Open Worklens.app: from Spotlight, or "
+                ("Daytrace is not running. Open Daytrace.app: from Spotlight, or "
                     + "/Applications, and it will show this window itself.\n").utf8
             ))
             throw ExitCode.failure

@@ -13,7 +13,7 @@ struct MCPInstallTests {
         return url
     }
 
-    private func plan(_ command: String = "/Applications/Worklens.app/Contents/MacOS/Worklens")
+    private func plan(_ command: String = "/Applications/Daytrace.app/Contents/MacOS/Worklens")
         -> MCPClientConfig.Plan
     {
         MCPClientConfig.Plan(command: command)
@@ -35,7 +35,7 @@ struct MCPInstallTests {
         #expect(json.contains("\"worklens\""))
         #expect(json.contains("\"mcp\""))
         // Pretty-printed JSON escapes nothing in a path that a reader would have to undo.
-        #expect(json.contains("/Applications/Worklens.app/Contents/MacOS/Worklens"))
+        #expect(json.contains("/Applications/Daytrace.app/Contents/MacOS/Worklens"))
         #expect(!json.contains("\"env\""))
     }
 
@@ -65,7 +65,7 @@ struct MCPInstallTests {
 
         let servers = try #require(try object(at: url)["mcpServers"] as? [String: Any])
         let entry = try #require(servers["worklens"] as? [String: Any])
-        #expect(entry["command"] as? String == "/Applications/Worklens.app/Contents/MacOS/Worklens")
+        #expect(entry["command"] as? String == "/Applications/Daytrace.app/Contents/MacOS/Worklens")
         #expect(entry["args"] as? [String] == ["mcp"])
     }
 
@@ -89,7 +89,7 @@ struct MCPInstallTests {
         let other = try #require(servers["filesystem"] as? [String: Any])
         #expect(other["command"] as? String == "/usr/bin/npx")
         let entry = try #require(servers["worklens"] as? [String: Any])
-        #expect(entry["command"] as? String == "/Applications/Worklens.app/Contents/MacOS/Worklens")
+        #expect(entry["command"] as? String == "/Applications/Daytrace.app/Contents/MacOS/Worklens")
         #expect(entry["args"] as? [String] == ["mcp"])
 
         // The old file is still readable, byte for byte.
@@ -147,7 +147,7 @@ struct MCPInstallTests {
         let dir = try temporaryDirectory()
         let url = dir.appendingPathComponent("claude_desktop_config.json")
         let before = """
-            {"mcpServers":{"my-day":{"command":"/old/Worklens.app/Contents/MacOS/Worklens",\
+            {"mcpServers":{"my-day":{"command":"/old/Daytrace.app/Contents/MacOS/Worklens",\
             "args":["mcp"]},"other":{"command":"/usr/bin/true"}}}
             """
         try before.write(to: url, atomically: true, encoding: .utf8)
@@ -357,7 +357,7 @@ struct MCPClientTests {
         return url
     }
 
-    private func plan(_ command: String = "/Applications/Worklens.app/Contents/MacOS/Worklens")
+    private func plan(_ command: String = "/Applications/Daytrace.app/Contents/MacOS/Worklens")
         -> MCPClientConfig.Plan
     {
         MCPClientConfig.Plan(command: command)
@@ -442,7 +442,7 @@ struct MCPClientTests {
         let servers = try #require(object["mcpServers"] as? [String: Any])
         #expect(servers["other"] != nil)
         let entry = try #require(servers["worklens"] as? [String: Any])
-        #expect(entry["command"] as? String == "/Applications/Worklens.app/Contents/MacOS/Worklens")
+        #expect(entry["command"] as? String == "/Applications/Daytrace.app/Contents/MacOS/Worklens")
     }
 
     /// The one failure this feature must not have, now that it writes a file a person's whole
@@ -540,7 +540,7 @@ struct MCPClientTests {
         let elsewhere = [
             MCPClientConfig.Reading(
                 client: .claudeDesktop,
-                health: .pointsElsewhere(command: "/repo/build/Worklens.app/Contents/MacOS/Worklens")),
+                health: .pointsElsewhere(command: "/repo/build/Daytrace.app/Contents/MacOS/Worklens")),
             MCPClientConfig.Reading(client: .claudeCode, health: .pointsHere),
         ]
         #expect(

@@ -9,7 +9,7 @@ per action, second person, and never a number formatted by hand. It governs disp
 column values, enum raw values, config keys and `--json` keys are named for the machine.
 
 ```
-┌──────────────────────────── Worklens.app (single process) ────────────────────────────┐
+┌──────────────────────────── Daytrace.app (single process) ────────────────────────────┐
 │                                                                                       │
 │  MenuBarExtra UI ──▶ CaptureScheduler (timer, idle/lock/meeting/pause/blocklist)      │
 │                          │                                                            │
@@ -643,7 +643,7 @@ strings from `Identifiers.new()` — except `ax_snapshots`, whose primary key *i
 | `WorklensCore/Util/RelaunchPlan.swift` | the shell one-liner that quits and comes back (#117): wait out this process's own pid with `kill -0`, then `open` the bundle. `scripts/update.sh`'s order, and the only one that survives `SingleInstance`; the wait is on a pid because `update.sh`'s `pgrep -a -f "$APP_BIN"` would match the helper's own command line |
 | `WorklensCore/Util/CheckoutLocator.swift` | which checkout a bundle came from — `WLRepoPath` first, the bundle's grandparent second (#119); `AppModel.repoRoot` is one call to it |
 | `WorklensCore/Config/AppIdentity.swift` | which app this is: `.main` (`dev.worklens.app`) or `.rehearsal` (`dev.worklens.rehearsal`, the install rehearsal of [rehearsal.md](rehearsal.md)), read only from the running bundle's identifier (`Bundle.main`, else the bundle the executable resolves into), never from the environment. Every name that ties an install to this Mac follows from it: `Config.bundleIdentifier`, `Config.appSupportDir()` (and so `settings.json`, `blocklists.json`, `.launch-env` and the default `DATA_DIR`), the Google keychain service, the CLI's command name, the MCP server name and which client entries it may claim (`claimsMCPEntry`), and whether the updater runs (`updatesInPlace`). `scripts/app-identity.sh` is its shell twin and `wl_guard` there refuses any rehearsal path that is the real app's |
-| `WorklensCore/Util/BundleLayout.swift` | whether the running binary is the one inside `Worklens.app` or the loose development build, and that bundle's `Info.plist` — both asked of the resolved executable path rather than of `Bundle.main`, which is the symlink's directory when the CLI is reached through `worklens` (#119) |
+| `WorklensCore/Util/BundleLayout.swift` | whether the running binary is the one inside `Daytrace.app` or the loose development build, and that bundle's `Info.plist` — both asked of the resolved executable path rather than of `Bundle.main`, which is the symlink's directory when the CLI is reached through `worklens` (#119) |
 | `WorklensCore/Capture/ImagePipeline.swift` | `FrameFingerprint`, downscale, JPEG, `changeScore`, `hamming`; `ScreenshotPaths` for on-disk layout |
 | `WorklensCore/Capture/SystemStateMonitor.swift` | `SystemStateProviding` (locked / asleep / idle seconds) and `SystemStateHandlers` — `onWake`, `onLock`, `onSleep`. Several observers may register; `start(owner:handlers:)` installs the OS observers once and `stop(owner:)` removes only that owner's |
 | `WorklensCore/Capture/ForegroundSessionRecorder.swift` | `AppActivationObserving` + `ActivatedApp` (the `NSWorkspace.didActivateApplicationNotification` seam) and the recorder that turns switches into `foreground_sessions` rows |
@@ -717,7 +717,7 @@ reports (#298), and `friction` with the ledger (#299). Every result is one
 os_log and `FileLog`, never stdout, and `WorklensCore` contains no `print`); and the command is
 **takes no instance lock** on purpose, because the MCP client launches it
 while the menu-bar app is running. Opening the database still runs `Migrations.migrator`, exactly
-as `search` does — the client launches the binary inside `Worklens.app`, so its schema is
+as `search` does — the client launches the binary inside `Daytrace.app`, so its schema is
 the app's own. No new table, no new config key: the server reads what is already stored.
 `serve(_:trace:)` hands every request's `MCPServer.traceLine` — method, tool name, outcome,
 milliseconds, never arguments or results — to a closure `MCPCommand` points at stderr, which is
@@ -1834,7 +1834,7 @@ value written to the database — and nothing else. Every window is localizable,
 and the reader's empty states included. A localized timeline would change its
 meaning to the golden fixtures; a localized `--json` key or
 column value would break the schema. All but the CLI are English by construction — no localized string is ever in reach. The
-CLI is not: `scripts/install.sh` symlinks `worklens` into `Worklens.app/Contents/MacOS/Worklens`,
+CLI is not: `scripts/install.sh` symlinks `worklens` into `Daytrace.app/Contents/MacOS/Worklens`,
 so `Bundle.main` for the installed CLI is the app bundle and its `.lproj` catalogs answer. A
 command that names a pane, a setting or a tab prints its stable `rawValue`, never a localized
 `title` — `worklens settings --tab` does exactly that. `REPORT_LANGUAGE` (#157) is the unrelated knob that tells the *describe model*
@@ -1910,7 +1910,7 @@ the app) prefers the stamped checkout and falls back to the bundle's grandparent
 `AppModel.repoRoot` is one call to it. Without the stamp an installed copy had no repository
 beside it, so the menu's "Update and restart…" and every auto-update silently disappeared.
 `BundleLayout` (also `WorklensCore/Util`) answers the other half — is the running binary the one
-inside `Worklens.app` or the loose development build — and the CLI prints one stderr line when it
+inside `Daytrace.app` or the loose development build — and the CLI prints one stderr line when it
 is the latter, because the two carry different signatures and therefore different TCC grants.
 Neither `Bundle.main.bundleIdentifier` nor a `.app` suffix on `bundlePath` can tell: through the
 `worklens` symlink `Bundle.main` is `/usr/local/bin` and the identifier is nil, so the test is
@@ -1925,7 +1925,7 @@ copy as well as the one in `build/` (a `pkill` for the checkout path never match
 rebuild landed and `open` merely re-activated the old process), re-install after signing, and
 relaunch the right one. `scripts/launch.sh` holds that last rule for `make run` and
 `update.sh` alike, and the one about configuration: it points `WORKLENS_ENV_FILE` at the
-checkout's `.env` only for `build/Worklens.app` on a Mac with no installed `.env`. An installed
+checkout's `.env` only for `build/Daytrace.app` on a Mac with no installed `.env`. An installed
 copy is always opened plainly, so a fresh one-line install writes its own Application Support
 `.env` instead of reading the clone's.
 

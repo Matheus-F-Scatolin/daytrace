@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-/// Whether the running binary is the one inside `Worklens.app`, or the loose development build
+/// Whether the running binary is the one inside `Daytrace.app`, or the loose development build
 /// (#119).
 ///
 /// It matters because macOS treats them as two different applications: they carry different code

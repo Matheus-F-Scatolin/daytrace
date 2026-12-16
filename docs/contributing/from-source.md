@@ -7,7 +7,7 @@ toolchain, the make targets and the conventions; this page is the parts that wer
 
 ```bash
 make build bundle sign
-open build/Worklens.app
+open build/Daytrace.app
 ```
 
 That puts a small lens ring in the menu bar — its centre says what Daytrace is doing, and
@@ -114,7 +114,7 @@ its own. It says so once on stderr, and `make install` is the way out of that.
 `.github/workflows/ci.yml` runs on every pull request: release build, `make test`, bundle,
 ad-hoc sign, `codesign --verify` with an assertion that the Apple Events entitlement survived,
 the version and `config-dump` subcommands with no configuration at all, and `swift-format` lint.
-It uploads `build/Worklens.app` so a reviewer can run the change, and nothing else — never
+It uploads `build/Daytrace.app` so a reviewer can run the change, and nothing else — never
 `data/`, never a `.env`. A second job scans the full git history with gitleaks. What CI cannot do
 is the part that needs a real Mac: a Developer ID signature, notarization, or whether TCC grants
 survive a rebuild.

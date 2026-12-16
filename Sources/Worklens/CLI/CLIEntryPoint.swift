@@ -21,7 +21,7 @@ enum CLIEntryPoint {
     ]
 
     /// One line on stderr when this is the loose `.build/release/Worklens` rather than the
-    /// binary inside `Worklens.app` (#119).
+    /// binary inside `Daytrace.app` (#119).
     ///
     /// Worth saying because the two are different applications as far as macOS is concerned:
     /// they carry different signatures, so a Screen Recording or Accessibility grant made for
@@ -39,7 +39,7 @@ enum CLIEntryPoint {
     static func noteIfUnbundled() {
         guard !BundleLayout.isBundled else { return }
         let note = """
-            note: this is the development binary, not Worklens.app; macOS treats them as \
+            note: this is the development binary, not Daytrace.app; macOS treats them as \
             different apps, so screen-recording and automation permissions granted here do not \
             carry over. `make install` gives you a `worklens` command that runs the app's own \
             binary.
