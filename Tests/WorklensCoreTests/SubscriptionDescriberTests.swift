@@ -620,10 +620,12 @@ struct SubscriptionCLIRunnerTests {
         let started = Date()
         await #expect(throws: CLIRunError.timedOut) {
             _ = try await runner.run(CLIInvocation(
-                executable: "/bin/sleep", arguments: ["30"], workingDirectory: dir, timeout: 0.5
+                executable: "/bin/sleep", arguments: ["600"], workingDirectory: dir, timeout: 0.5
             ))
         }
-        #expect(Date().timeIntervalSince(started) < 10)
+        // Proof of the kill is finishing far short of the sleep, not a tight wall-clock bound:
+        // a busy CI runner has taken 17 s to get here.
+        #expect(Date().timeIntervalSince(started) < 120)
     }
 
     @Test("a missing executable is launchFailed")
