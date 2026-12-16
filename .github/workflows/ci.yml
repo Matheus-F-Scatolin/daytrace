@@ -14,17 +14,25 @@ on:
   push:
     branches: [main]
   pull_request:
+  # GitHub evicts a cache entry nobody has read for 7 days, and only main writes one. After a
+  # quiet week every run went cold (about 11 minutes instead of 5) until something merged. A
+  # weekly run on main reads the entry, which keeps it alive, and saves a fresh one when the
+  # runner image has moved on.
+  schedule:
+    - cron: "17 6 * * 1"
 
+# Cancelling is for pull requests only. A run on main is the only one that saves the build cache,
+# so cancelling it when the next merge lands can leave every pull request building cold.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
 
 env:
   # Bump to discard every cached SwiftPM build directory; see the restore step below.
-  CACHE_VERSION: 1
+  CACHE_VERSION: 2
 
 jobs:
   build:
@@ -93,13 +101,12 @@ jobs:
       - name: Test
         run: make test
 
-      - name: Script checks
-        run: make test-scripts
-
-      # Right after the last compiling step rather than at the end of the job: if signing or the
-      # lint below fails, the next run should still start warm.
+      # Right after the last compiling step rather than at the end of the job: if the script
+      # checks, signing or the lint below fail, the next run should still start warm.
       - name: Save the SwiftPM build directory
-        if: github.ref == 'refs/heads/main'
+        # An exact hit means this commit's entry already exists (a weekly run with nothing new
+        # merged), and cache keys cannot be overwritten.
+        if: github.ref == 'refs/heads/main' && steps.build-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
@@ -108,6 +115,9 @@ jobs:
             !.build/out/SDKStatCaches.noindex
             ~/Library/Caches/org.swift.swiftpm
           key: ${{ steps.build-cache.outputs.cache-primary-key }}
+
+      - name: Script checks
+        run: make test-scripts
 
       - name: Bundle
         run: make bundle
