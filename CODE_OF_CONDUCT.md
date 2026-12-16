@@ -51,7 +51,7 @@ as an appointed representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the
-maintainer of this repository. Worklens is maintained by one person; the private channel is the
+maintainer of this repository. Daytrace is maintained by one person; the private channel is the
 same one used for security reports — this repository's **Security** tab → **Advisories** →
 **Report a vulnerability** — or a direct message to the repository owner on GitHub.
 

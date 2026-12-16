@@ -17,7 +17,7 @@ import WorklensCore
 struct InstallEnvCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "install-env",
-        abstract: "Merge this checkout's .env into the one an installed Worklens reads.",
+        abstract: "Merge this checkout's .env into the one an installed Daytrace reads.",
         discussion: """
             Merges ./.env into ~/Library/Application Support/Worklens/.env, which is where a
             bundled app looks. Keys only the installed file sets are kept, keys only this
@@ -126,7 +126,7 @@ struct InstallEnvCommand: ParsableCommand {
         print("re-run with --force to take this checkout's values instead.")
     }
 
-    /// 0600 in a 0700 directory, the same as every other file Worklens writes there: the
+    /// 0600 in a 0700 directory, the same as every other file Daytrace writes there: the
     /// destination is where API keys live.
     private func write(_ text: String, to url: URL) throws {
         let fm = FileManager.default

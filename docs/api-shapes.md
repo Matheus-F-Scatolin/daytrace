@@ -1,8 +1,8 @@
-# Worklens — Verified API shapes
+# Daytrace — Verified API shapes
 
 Moved from `docs/PLAN.md` §2 on 2026-09-08. Do not re-derive these from memory; they were
 checked with live calls on 2026-09-07. Read this when touching `GeminiClient`. The Anthropic
-Messages API shape went with the reports on 2026-10-05. Worklens still calls no Anthropic or
+Messages API shape went with the reports on 2026-10-05. Daytrace still calls no Anthropic or
 OpenAI endpoint itself: a Claude or ChatGPT plan is reached through the person's own signed-in
 `claude` and `codex` commands, whose shapes are at the end of this page.
 
@@ -51,7 +51,7 @@ screenshot's properties in an array, each entry with an `id` enum of the batch's
 `claude -p` gets the same label-then-image blocks on stdin; `codex exec` gets one `--image=` per
 picture, in prompt order.
 
-**MCP** — what Worklens' own server speaks, checked against the 2025-06-18 revision on
+**MCP** — what Daytrace' own server speaks, checked against the 2025-06-18 revision on
 2026-09-18 and the 2025-11-25 lifecycle page on 2026-09-24. `initialize` echoes the client's
 `protocolVersion` when it is one of those two and answers `2025-11-25` otherwise, and returns
 `capabilities: {"tools": {}, "prompts": {}}`, an `instructions` string naming the data directory
@@ -76,7 +76,7 @@ version; an older client ignores it):
 
 A `tools/list` entry carries `name`, `title`, `description`, `inputSchema` and
 `annotations: {"readOnlyHint": true, "openWorldHint": false, "idempotentHint": true}` — the three
-hints a client reads to show a read-only badge. Worklens sets the same three on every tool.
+hints a client reads to show a read-only badge. Daytrace sets the same three on every tool.
 
 **`claude -p`, the Claude summarizer** (`LLM/ClaudeDescriber.swift`). Checked with live calls
 against Claude Code 2.1.326 on a team plan on 2026-11-27. The argv carries no screen content:
@@ -102,11 +102,11 @@ LANG and TMPDIR only: without USER the command reads no sign-in and answers "Not
   matching `--json-schema`), `usage.{input_tokens, cache_creation_input_tokens,
   cache_read_input_tokens, output_tokens}`, `modelUsage.{<model id>: {outputTokens, …}}`,
   `api_error_status`. `total_cost_usd` is what the call would have cost on the API; on a plan
-  Worklens records $0.
+  Daytrace records $0.
 - `rate_limit_event.rate_limit_info`: `status` (`allowed`/`rejected`), `resetsAt` (epoch seconds),
   `unifiedWindows.{five_hour, seven_day}.{utilization 0–1, resetsAt, status}`.
 - `claude auth status --json`: `loggedIn`, `authMethod` (`claude.ai` for a plan, `api_key`
-  otherwise), `subscriptionType`, `loginExpiresAt` (ISO 8601). Worklens reads nothing else from
+  otherwise), `subscriptionType`, `loginExpiresAt` (ISO 8601). Daytrace reads nothing else from
   it, and never the keychain or a credentials file.
 - The `project_key` enum is stripped from the `--json-schema` argument, because argv is visible to
   every process on the Mac; the descriptions name no project, and the taxonomy resolves the key.

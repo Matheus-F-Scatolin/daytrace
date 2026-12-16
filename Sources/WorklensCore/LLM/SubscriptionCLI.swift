@@ -1,6 +1,6 @@
 import Foundation
 
-/// The two commands Worklens can summarize through with a person's own plan instead of an API key.
+/// The two commands Daytrace can summarize through with a person's own plan instead of an API key.
 public enum SubscriptionTool: String, Sendable, CaseIterable, Codable {
     /// Claude Code, signed in with a Claude plan.
     case claude
@@ -9,7 +9,7 @@ public enum SubscriptionTool: String, Sendable, CaseIterable, Codable {
 
     public var binaryName: String { rawValue }
 
-    /// The command the person runs to sign in. Worklens shows it and never runs it.
+    /// The command the person runs to sign in. Daytrace shows it and never runs it.
     public var loginCommand: String {
         switch self {
         case .claude: "claude auth login"
@@ -241,7 +241,7 @@ enum SpawnedProcess {
         guard pipe(&inPipe) == 0, pipe(&outPipe) == 0, pipe(&errPipe) == 0 else {
             throw CLIRunError.launchFailed("pipe: errno \(errno)")
         }
-        // A command that exits before reading its prompt must not take Worklens down with it.
+        // A command that exits before reading its prompt must not take Daytrace down with it.
         _ = fcntl(inPipe[1], F_SETNOSIGPIPE, 1)
 
         var attributes: posix_spawnattr_t?

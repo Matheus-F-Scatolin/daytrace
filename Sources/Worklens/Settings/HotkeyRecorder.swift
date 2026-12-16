@@ -14,7 +14,7 @@ import WorklensCore
 struct HotkeyRecorder: NSViewRepresentable {
     var spec: HotkeySpec?
     @Binding var isRecording: Bool
-    /// What VoiceOver calls it: "Pause or resume shortcut", "Open Worklens shortcut".
+    /// What VoiceOver calls it: "Pause or resume shortcut", "Open Daytrace shortcut".
     var label = "Pause or resume shortcut"
     var onRecord: (HotkeySpec) -> Void
 

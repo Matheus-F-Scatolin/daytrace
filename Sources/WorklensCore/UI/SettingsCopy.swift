@@ -20,7 +20,7 @@ public enum SettingsCopy {
     public static func lockNote(_ layer: ConfigLayer) -> String? {
         switch layer {
         case .process:
-            return L10n.string("Set in the environment Worklens was launched with, which wins. Remove it there to change this here.")
+            return L10n.string("Set in the environment Daytrace was launched with, which wins. Remove it there to change this here.")
         case .explicitFile:
             return L10n.string("Set in the settings file this run was pointed at, which wins. Remove it there, then press Reload in Advanced.")
         case .appSettings, .appSupport, .cwd, .fallback:
@@ -36,7 +36,7 @@ public enum AccessCopy {
     /// once, allowed first, and never a browser that is closed, since macOS will not say.
     public static func browsersLine(_ browsers: [AutomationPermission.BrowserStatus]) -> String {
         guard !browsers.isEmpty else {
-            return L10n.string("Optional. No browser Worklens can read an address from is installed.")
+            return L10n.string("Optional. No browser Daytrace can read an address from is installed.")
         }
         func names(_ status: AutomationPermission.Status) -> [String] {
             browsers.filter { $0.status == status }.map(\.name)

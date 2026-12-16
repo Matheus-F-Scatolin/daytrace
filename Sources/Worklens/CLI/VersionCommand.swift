@@ -5,7 +5,7 @@ import WorklensCore
 struct VersionCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "version",
-        abstract: "Print the Worklens version, and which commit a bundled build is."
+        abstract: "Print the Daytrace version, and which commit a bundled build is."
     )
 
     @OptionGroup var output: JSONOutputOptions

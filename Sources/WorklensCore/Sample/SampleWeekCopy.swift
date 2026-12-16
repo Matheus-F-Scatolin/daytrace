@@ -21,7 +21,7 @@ public enum SampleWeekCopy {
     /// The one notification, on your first real summary.
     public static var startedTitle: String { L10n.string("Your day has started.") }
     public static var startedBody: String {
-        L10n.string("The sample week is gone. Your own day is on the Today page: choose Open Worklens in the menu bar.")
+        L10n.string("The sample week is gone. Your own day is on the Today page: choose Open Daytrace in the menu bar.")
     }
 
     /// The same notification's body when there is a summary to quote: the proof that capture,
@@ -30,7 +30,7 @@ public enum SampleWeekCopy {
     /// body above.
     public static func startedBody(quoting summary: String?) -> String {
         guard let quote = quotable(summary) else { return startedBody }
-        return L10n.format("Worklens summarized your first screenshot: “%@” Click to open the Today page.", quote)
+        return L10n.format("Daytrace summarized your first screenshot: “%@” Click to open the Today page.", quote)
     }
 
     /// The longest summary a banner quotes. macOS cuts a banner at a few lines anyway; this keeps

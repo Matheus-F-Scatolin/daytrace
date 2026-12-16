@@ -25,7 +25,7 @@ public actor TimelineWriter {
     /// #51: the day's exact foreground intervals, so a block can begin at the switch rather than
     /// at the frame after it.
     private let sessions: ForegroundSessionStore
-    /// #146: when Worklens was not watching, for the footer.
+    /// #146: when Daytrace was not watching, for the footer.
     private let coverage: CoverageEventStore
     /// #314: what you shipped, for `## Shipped`.
     private let outputs: OutputStore

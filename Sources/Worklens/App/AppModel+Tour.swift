@@ -24,7 +24,7 @@ extension AppModel {
     /// Which tour is running: the welcome window's always takes the sample down when it ends.
     private static var tourRun: TourRun = .again
 
-    /// `app_state` key: a tour from the welcome window is running. A Worklens that quits in the
+    /// `app_state` key: a tour from the welcome window is running. A Daytrace that quits in the
     /// middle of it resumes on Screen Recording without saying the grant is still off, since
     /// nothing was asked for.
     static let welcomeTourKey = "setup_tour_running"
@@ -56,7 +56,7 @@ extension AppModel {
     /// again on the Screen Recording page. Part of setting up since #357, so it has no Skip;
     /// closing the reader window under it is the one other way it ends.
     ///
-    /// The page is written before the tour starts rather than after it ends, so a Worklens that
+    /// The page is written before the tour starts rather than after it ends, so a Daytrace that
     /// quits halfway through the tour still comes back to Screen Recording.
     func takeTourFromWelcome() {
         guard let next = SetupPage.tour.next else { return }

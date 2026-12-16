@@ -58,7 +58,7 @@ struct WorklensApp: App {
     }
 }
 
-/// What the top menu bar says while Worklens is a Dock app. SwiftUI's default Help menu would open
+/// What the top menu bar says while Daytrace is a Dock app. SwiftUI's default Help menu would open
 /// a Help book this bundle does not have; it goes where the menu-bar icon's own rows go instead.
 private struct WorklensCommands: Commands {
     let model: AppModel
@@ -88,10 +88,10 @@ private struct WorklensCommands: Commands {
 
 /// The menu-bar icon itself: the drawn mark, the SF Symbol if drawing ever fails, and — either
 /// way — a name and a value for VoiceOver, because an icon whose whole job is to say what
-/// Worklens is doing should say it to VoiceOver too.
+/// Daytrace is doing should say it to VoiceOver too.
 ///
 /// #132 split those in two. The label is `MenuModel.iconLabel`, a sentence written for speech
-/// ("Worklens, capturing every 60 seconds") rather than the menu row's abbreviated `every 60 s`;
+/// ("Daytrace, capturing every 60 seconds") rather than the menu row's abbreviated `every 60 s`;
 /// the value is today's tally, which is the next thing anyone asks and the only other fact the
 /// item can offer without being opened.
 private struct MenuBarLabel: View {
@@ -139,7 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             NSApp.terminate(nil)
             return
         }
-        Log.ui.info("Worklens \(WorklensVersion.short) starting (menu bar)")
+        Log.ui.info("Daytrace \(WorklensVersion.short) starting (menu bar)")
         DevAppIcon.applyWhenUnbundled()
         if Bundle.main.bundleIdentifier != nil {
             UNUserNotificationCenter.current().delegate = self
@@ -223,7 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     static let shutdownGrace: TimeInterval = 5
 
-    /// A banner while Worklens is frontmost would otherwise be swallowed.
+    /// A banner while Daytrace is frontmost would otherwise be swallowed.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification

@@ -19,7 +19,7 @@ build/
 *.app
 *.dmg
 
-# Worklens runtime data (screenshots, descriptions, DB, reports)
+# Daytrace runtime data (screenshots, descriptions, DB, reports)
 data/
 captures/
 screenshots/

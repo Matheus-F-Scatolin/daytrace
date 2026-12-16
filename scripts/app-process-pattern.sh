@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Print the `pgrep -f`/`pkill -f` pattern that matches the Worklens *menu bar* running from one
+# Print the `pgrep -f`/`pkill -f` pattern that matches the Daytrace *menu bar* running from one
 # binary, and nothing else running from it.
 #
 # usage: scripts/app-process-pattern.sh /path/to/Worklens.app/Contents/MacOS/Worklens

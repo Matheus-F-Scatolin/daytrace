@@ -31,7 +31,7 @@ extension AppModel {
         return line
     }
 
-    // MARK: - The shortcut that opens Worklens (#252)
+    // MARK: - The shortcut that opens Daytrace (#252)
 
     /// The second global hotkey. A menu-bar app that feels native answers a key press, and until
     /// this the only way into the reader was click-the-icon-then-⌘O.
@@ -47,7 +47,7 @@ extension AppModel {
         }
         openHotkey = ok ? spec : nil
         if !ok {
-            note(error: "The shortcut \(spec.display) for opening Worklens is taken by another "
+            note(error: "The shortcut \(spec.display) for opening Daytrace is taken by another "
                 + "app: pick a different one in Settings → Privacy.")
         }
     }
@@ -57,7 +57,7 @@ extension AppModel {
         return (try? AppStateStore(db).getCodable(HotkeySpec.openKey)) ?? nil
     }
 
-    /// Stores the shortcut that opens Worklens and registers it. Passing nil restores `⌥⇧W`.
+    /// Stores the shortcut that opens Daytrace and registers it. Passing nil restores `⌥⇧W`.
     ///
     /// A combination the pause shortcut already holds is not stored at all: it could never be
     /// registered, and persisting it would lose the working binding on the next launch too.
@@ -72,7 +72,7 @@ extension AppModel {
         objectWillChange.send()
     }
 
-    /// True when `spec` is what Worklens's *other* shortcut is already registered with.
+    /// True when `spec` is what Daytrace's *other* shortcut is already registered with.
     ///
     /// `RegisterEventHotKey` answers a combination this same process owns with
     /// `eventHotKeyExistsErr` — the same code another app's claim produces — and by then
@@ -91,7 +91,7 @@ extension AppModel {
         }
     }
 
-    /// What the open shortcut does: bring Worklens forward and put the home window in front of
+    /// What the open shortcut does: bring Daytrace forward and put the home window in front of
     /// whatever you were in. The same thing clicking the Dock tile does.
     func frontHomeWindow() {
         openWindow(id: AppModel.readerWindowID)

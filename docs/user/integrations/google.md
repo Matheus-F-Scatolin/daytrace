@@ -28,11 +28,11 @@ into the sheet yourself. Then **Connect Google…** is yours, as below.
 ## The sign-in expires every 7 days
 
 Google expires a refresh token issued by a consent screen that is still in **Testing** after
-seven days, and Worklens's screen stays in Testing on purpose: publishing one that asks for
+seven days, and Daytrace's screen stays in Testing on purpose: publishing one that asks for
 `calendar.readonly`, a sensitive scope, means Google's verification review, and this is a tool you
 run for yourself.
 
-So about once a week Calendar pauses. Worklens says so where you would look: the row reads
+So about once a week Calendar pauses. Daytrace says so where you would look: the row reads
 **Paused until you reconnect**, the menu carries one line about it, and one
 notification goes out per expiry — not one per sync round. **Reconnect** on the Google account
 row in Settings → Connections is the whole fix; it is the same browser flow as the first connect,
@@ -43,7 +43,7 @@ consent page again** brings back a tab you closed without starting a second flow
 
 That opens your own browser, runs Authorization Code + PKCE against a loopback redirect on
 `http://127.0.0.1:<random port>/callback`, and stores the refresh token in your **Keychain**
-under `dev.worklens.google` — you can see it in Keychain Access and revoke Worklens at
+under `dev.worklens.google` — you can see it in Keychain Access and revoke Daytrace at
 myaccount.google.com/permissions like any other app. Nothing lands in `DATA_DIR`, so a backup of
 your data folder carries no credentials — unless you pick the **data folder** instead, which puts
 the grant in `DATA_DIR/google-token.json` at mode 0600 and makes a backup of that folder worth
@@ -72,7 +72,7 @@ time. An event its organizer deletes leaves your timeline at the next sync.
 
 **If you connected Google before 23 September 2026**, that sign-in also granted `gmail.metadata`
 for the Gmail source, which was removed then (#285). Nothing forces a reconnect: the same grant
-keeps working for Calendar, and Worklens no longer asks for mail. To take the mail access back,
+keeps working for Calendar, and Daytrace no longer asks for mail. To take the mail access back,
 remove it at [myaccount.google.com/permissions](https://myaccount.google.com/permissions) and
 press **Reconnect**, which asks for `calendar.readonly` alone.
 

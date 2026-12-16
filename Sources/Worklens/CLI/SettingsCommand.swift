@@ -5,13 +5,13 @@ import WorklensCore
 /// `worklens settings [--tab <section>]` — bring the running app's window to the front on Settings.
 ///
 /// The developer's door back in when the menu-bar icon cannot be found (#147). It never starts a
-/// second Worklens: a second one would capture on its own timer and split the budget in two, so
+/// second Daytrace: a second one would capture on its own timer and split the budget in two, so
 /// this only asks the one that is already running, over `SettingsReveal`, and exits. With nothing
 /// running it says so rather than launching anything.
 struct SettingsCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "settings",
-        abstract: "Bring the running Worklens to the front on Settings."
+        abstract: "Bring the running Daytrace to the front on Settings."
     )
 
     @Option(name: .long, help: "Which section to open on: \(SettingsReveal.tabNames.joined(separator: ", ")).")
@@ -43,7 +43,7 @@ struct SettingsCommand: ParsableCommand {
         }
         guard let app = running.first else {
             FileHandle.standardError.write(Data(
-                ("Worklens is not running. Open Worklens.app: from Spotlight, or "
+                ("Daytrace is not running. Open Worklens.app: from Spotlight, or "
                     + "/Applications, and it will show this window itself.\n").utf8
             ))
             throw ExitCode.failure
@@ -58,6 +58,6 @@ struct SettingsCommand: ParsableCommand {
         // English, and the installed `worklens` is a symlink into the app bundle — so
         // `Bundle.main` there *is* the bundle with the `.lproj` catalogs in it and a title would
         // come back translated. `rawValue` is also the spelling `--tab` takes.
-        print("Asked Worklens (pid \(app.processIdentifier)) to show Settings\(section.map { " → \($0.rawValue)" } ?? "").")
+        print("Asked Daytrace (pid \(app.processIdentifier)) to show Settings\(section.map { " → \($0.rawValue)" } ?? "").")
     }
 }

@@ -95,14 +95,14 @@ public struct MCPServer: Sendable {
             ]
             // A wrong path and a wrong DATA_DIR fail the same way from the client's side —
             // silently. This is the one sentence that makes the second one answerable: ask the
-            // assistant what Worklens says it is reading and compare it with Settings (#140).
+            // assistant what Daytrace says it is reading and compare it with Settings (#140).
             //
             // The second sentence points a model at the timeline and the stats once, at connect
             // time (#241). It rides on the registry.
             var sentences: [String] = []
             if let dataDir {
                 sentences.append(
-                    "Worklens is answering from \(dataDir.path). Every tool here reads that "
+                    "Daytrace is answering from \(dataDir.path). Every tool here reads that "
                         + "directory and nothing else; there are no write tools."
                 )
             }

@@ -39,7 +39,7 @@ struct GeneralSection: View {
         SettingsGroup(String(localized: "Launching", comment: "Settings group")) {
             SettingsRow(
                 String(localized: "Launch at login", comment: "Setting"),
-                detail: String(localized: "Worklens opens in the menu bar when you log in.", comment: "Setting detail"),
+                detail: String(localized: "Daytrace opens in the menu bar when you log in.", comment: "Setting detail"),
                 note: model.launchAtLogin.explanation.map {
                     SettingsRowNote(text: $0, tone: model.launchAtLogin == .requiresApproval ? .attention : .muted)
                 }
@@ -61,33 +61,33 @@ struct GeneralSection: View {
                 .disabled(!LaunchAtLogin.isAvailable)
             }
             SettingsRow(
-                String(localized: "Capture when Worklens opens", comment: "Setting"),
+                String(localized: "Capture when Daytrace opens", comment: "Setting"),
                 detail: String(localized: "Otherwise it opens paused until you press Capture.", comment: "Setting detail")
             ) {
                 SettingsSwitch(
-                    label: String(localized: "Capture when Worklens opens", comment: "Setting"),
+                    label: String(localized: "Capture when Daytrace opens", comment: "Setting"),
                     isOn: Binding(
                         get: { startOnLaunch },
                         set: {
                             startOnLaunch = $0
                             model.setStartCapturingOnLaunch($0)
-                            model.settingsToast(SettingsCopy.saved(String(localized: "Capture when Worklens opens", comment: "Setting")))
+                            model.settingsToast(SettingsCopy.saved(String(localized: "Capture when Daytrace opens", comment: "Setting")))
                         }
                     )
                 )
             }
             // #147: the second door, for a menu-bar item a notch or a dozen others can hide.
             SettingsRow(
-                String(localized: "Keep Worklens in the Dock", comment: "Setting"),
+                String(localized: "Keep Daytrace in the Dock", comment: "Setting"),
                 detail: String(localized: "It always stays in the menu bar.", comment: "Setting detail")
             ) {
                 SettingsSwitch(
-                    label: String(localized: "Keep Worklens in the Dock", comment: "Setting"),
+                    label: String(localized: "Keep Daytrace in the Dock", comment: "Setting"),
                     isOn: Binding(
                         get: { model.showInDock },
                         set: {
                             model.setShowInDock($0)
-                            model.settingsToast(SettingsCopy.saved(String(localized: "Keep Worklens in the Dock", comment: "Setting")))
+                            model.settingsToast(SettingsCopy.saved(String(localized: "Keep Daytrace in the Dock", comment: "Setting")))
                         }
                     )
                 )
@@ -147,14 +147,14 @@ struct GeneralSection: View {
                 .disabled(storedPauseHotkey == nil)
             }
             SettingsRow(
-                String(localized: "Open Worklens", comment: "Label"),
+                String(localized: "Open Daytrace", comment: "Label"),
                 detail: String(localized: "Brings this window to the front.", comment: "Setting detail"),
                 note: openNote
             ) {
                 HotkeyRecorder(
                     spec: model.openHotkey ?? storedOpenHotkey,
                     isRecording: $recordingOpen,
-                    label: String(localized: "Open Worklens shortcut", comment: "VoiceOver")
+                    label: String(localized: "Open Daytrace shortcut", comment: "VoiceOver")
                 ) { spec in
                     model.setOpenHotkey(spec)
                     storedOpenHotkey = spec
@@ -175,7 +175,7 @@ struct GeneralSection: View {
 
     private var pauseNote: SettingsRowNote? {
         if model.pauseHotkeyClashesWithOpen {
-            return SettingsRowNote(text: String(localized: "Worklens already uses this to open Worklens. Pick another.", comment: "Label"), tone: .attention)
+            return SettingsRowNote(text: String(localized: "Daytrace already uses this to open Daytrace. Pick another.", comment: "Label"), tone: .attention)
         }
         if model.pauseHotkey == nil {
             return SettingsRowNote(text: String(localized: "Another app already uses this combination. Pick another.", comment: "Label"), tone: .attention)
@@ -185,7 +185,7 @@ struct GeneralSection: View {
 
     private var openNote: SettingsRowNote? {
         if model.openHotkeyClashesWithPause {
-            return SettingsRowNote(text: String(localized: "Worklens already uses this to pause and resume. Pick another.", comment: "Label"), tone: .attention)
+            return SettingsRowNote(text: String(localized: "Daytrace already uses this to pause and resume. Pick another.", comment: "Label"), tone: .attention)
         }
         if model.openHotkey == nil {
             return SettingsRowNote(text: String(localized: "Another app already uses this combination. Pick another.", comment: "Label"), tone: .attention)
@@ -196,12 +196,12 @@ struct GeneralSection: View {
     // MARK: Updates
 
     /// One row: the version, what the last check said, and Check now. "Update and restart…" only
-    /// when Worklens runs out of the checkout it was built from — there is nothing to pull for a
+    /// when Daytrace runs out of the checkout it was built from — there is nothing to pull for a
     /// copy that was moved.
     private var updates: some View {
         SettingsGroup(String(localized: "Updates", comment: "Label")) {
             SettingsRow(
-                L10n.format("Worklens %@", WorklensVersion.short),
+                L10n.format("Daytrace %@", WorklensVersion.short),
                 detail: updateLine
             ) {
                 Button(model.checkingForUpdates
@@ -226,7 +226,7 @@ struct GeneralSection: View {
         if let checked = model.updateCheckLine { return checked }
         return model.config.autoUpdateEnabled
             ? L10n.format("Checks for a new version every %@", Format.cadence(model.config.autoUpdatePollMinutes * 60, locale: .autoupdatingCurrent))
-            : String(localized: "Worklens checks only when you press Check now.", comment: "Setting detail")
+            : String(localized: "Daytrace checks only when you press Check now.", comment: "Setting detail")
     }
 }
 

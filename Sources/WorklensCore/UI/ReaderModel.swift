@@ -162,7 +162,7 @@ public struct ReaderDocument: Equatable, Sendable {
 
 /// The reader's own strings, kept beside the model so a test reads the same words the window does.
 public enum ReaderCopy {
-    public static let windowTitle = L10n.string("Worklens")
+    public static let windowTitle = L10n.string("Daytrace")
 }
 
 // MARK: - Reaching the whole history (#244)
@@ -198,7 +198,7 @@ public struct ReaderPaging: Equatable, Sendable {
     /// The next page back, when there is one.
     public var earlier: ReaderPage?
     public var isLoadingEarlier = false
-    /// The first day Worklens ever recorded, whether or not it is loaded.
+    /// The first day Daytrace ever recorded, whether or not it is loaded.
     public var oldestRecordedDay: String?
 
     public init() {}

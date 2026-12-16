@@ -1,4 +1,4 @@
-// Renders every image Worklens ships, from `WorklensMark` and nothing else.
+// Renders every image Daytrace ships, from `WorklensMark` and nothing else.
 //
 // Not part of the package: `scripts/render-icon.sh` compiles this file together with
 // `Sources/WorklensCore/UI/WorklensMark.swift`, so the icon and the menu bar cannot drift
@@ -131,7 +131,7 @@ struct RenderIcon {
         let ink = WorklensMark.Palette.ink
         let dimmed = WorklensMark.Palette.ink.copy(alpha: 0.80)!
         let faint = WorklensMark.Palette.muted
-        text("Worklens", font(104, bold: true), ink, at: CGPoint(x: 110, y: 356), in: ctx)
+        text("Daytrace", font(104, bold: true), ink, at: CGPoint(x: 110, y: 356), in: ctx)
         text(
             "Where your day actually went,",
             font(38, bold: false), dimmed, at: CGPoint(x: 114, y: 272), in: ctx

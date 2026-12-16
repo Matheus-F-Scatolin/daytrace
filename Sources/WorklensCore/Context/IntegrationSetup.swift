@@ -65,19 +65,19 @@ public enum IntegrationSetup {
 
     /// Said once, on the Google card (#285). A sign-in made while the Gmail source existed also
     /// granted `gmail.metadata`; that grant still works for Calendar, so nothing forces a
-    /// reconnect, and taking the mail scope away is Google's page to do, not Worklens's.
+    /// reconnect, and taking the mail scope away is Google's page to do, not Daytrace's.
     public static let gmailGrantNote =
-        "Worklens no longer reads Gmail. If you connected Google before, that sign-in also allows "
+        "Daytrace no longer reads Gmail. If you connected Google before, that sign-in also allows "
         + "mail metadata; you can remove it at myaccount.google.com/permissions."
 
     /// What a Testing consent screen costs you, said once and plainly (#139). Google expires a
     /// refresh token issued by an unpublished screen after seven days, so Calendar stops on its
-    /// own about weekly and Worklens asks you to press Reconnect. Publishing the screen would end
+    /// own about weekly and Daytrace asks you to press Reconnect. Publishing the screen would end
     /// that, and publishing a screen that asks for `calendar.readonly`, a sensitive scope, means
-    /// Google's verification review — which is why Worklens does not ask you to.
+    /// Google's verification review — which is why Daytrace does not ask you to.
     public static var googleTestingNote: String {
         L10n.string(
-            "While your consent screen stays in Testing, Google expires the sign-in every 7 days. Worklens then pauses Calendar and shows a Reconnect button: one click, no terminal."
+            "While your consent screen stays in Testing, Google expires the sign-in every 7 days. Daytrace then pauses Calendar and shows a Reconnect button: one click, no terminal."
         )
     }
 
@@ -113,7 +113,7 @@ public enum IntegrationSetup {
             texts = [
                 ("In Granola, open Settings → API keys and create a personal key.", nil),
                 ("Copy the key. It starts with grn_.", nil),
-                ("Paste it below and press Test: Worklens asks Granola for one note and stores "
+                ("Paste it below and press Test: Daytrace asks Granola for one note and stores "
                     + "nothing.", nil),
             ]
         case .calendar:
@@ -139,7 +139,7 @@ public enum IntegrationSetup {
     /// What the Calendar sheet's **Copy setup prompt** puts on the clipboard, for you to paste
     /// into Claude Code, Codex or any agent that can drive your browser: the Google Cloud half of
     /// `steps(for: .calendar)`, done for you, ending with the values to paste here and the steps
-    /// that stay yours. Nil for a source that has nothing to set up outside Worklens.
+    /// that stay yours. Nil for a source that has nothing to set up outside Daytrace.
     ///
     /// It is a prompt, so it stays English like every other one. It leaves sign-in, terms and
     /// every confirmation to you, and keeps the client secret out of the agent's chat: Google
@@ -147,38 +147,38 @@ public enum IntegrationSetup {
     public static func agentPrompt(for source: ContextSource) -> String? {
         guard source == .calendar else { return nil }
         return """
-            Help me connect Google Calendar to Worklens, a Mac app that reads my own calendar. \
+            Help me connect Google Calendar to Daytrace, a Mac app that reads my own calendar. \
             Use my web browser to do the Google Cloud part for me. Whenever Google asks me to \
             sign in, accept terms or confirm something, stop and let me do it: those steps are \
             mine.
 
             In my Google account, at \(Links.googleCloud.absoluteString), set up:
-            1. A Google Cloud project named Worklens, or the one I already use for it. No \
+            1. A Google Cloud project named Daytrace, or the one I already use for it. No \
             billing account is needed; do not add one.
             2. The Google Calendar API, enabled in that project.
-            3. The OAuth consent screen (Google Auth Platform): app name Worklens, audience \
+            3. The OAuth consent screen (Google Auth Platform): app name Daytrace, audience \
             External, my own email as the support and developer contact email. Add my own \
             Google address as a test user. Leave the app in Testing: do not publish it and do \
             not submit it for verification.
-            4. An OAuth client ID of type Desktop app, named Worklens.
+            4. An OAuth client ID of type Desktop app, named Daytrace.
 
             When the client is created, Google shows its client ID and client secret. Leave \
             that dialog open and do not copy either value into this chat. Tell me to paste \
-            them into Worklens myself: Settings → Connections → Google Calendar → Connect…, \
+            them into Daytrace myself: Settings → Connections → Google Calendar → Connect…, \
             the "OAuth client id" and "OAuth client secret" fields, then Save.
 
             Then tell me the steps left for me:
-            - In Worklens, press Connect Google… and pick the same Google account.
+            - In Daytrace, press Connect Google… and pick the same Google account.
             - Google says it has not verified this app. That is expected for my own project: \
-            choose Advanced, then Go to Worklens, then allow it to see my calendar.
+            choose Advanced, then Go to Daytrace, then allow it to see my calendar.
             - While the app stays in Testing, Google ends the sign-in every 7 days, and \
-            Worklens shows a Reconnect button when it does.
+            Daytrace shows a Reconnect button when it does.
 
             Change nothing else in my Google account.
             """
     }
 
-    /// The two pages a setup step sends you to. They open in your browser; Worklens itself sends
+    /// The two pages a setup step sends you to. They open in your browser; Daytrace itself sends
     /// them nothing, which is what `PRIVACY.md`'s setup-links row says.
     public enum Links {
         public static let googleCloud = URL(string: "https://console.cloud.google.com")!
@@ -533,7 +533,7 @@ public enum IntegrationCards {
 // MARK: - Which layer won
 
 public extension ConfigLayer {
-    /// False when this layer outranks Worklens's own settings file, so writing the key in the app
+    /// False when this layer outranks Daytrace's own settings file, so writing the key in the app
     /// would change a file nobody reads (#108). `AccountRow.isEditable` draws the same line; a
     /// control on the wrong side of it shows itself disabled rather than lying about the edit.
     var isWritableInApp: Bool {
@@ -547,7 +547,7 @@ public extension ConfigLayer {
     var lockedNote: String? {
         switch self {
         case .process:
-            return "Set in the environment Worklens was launched with: that wins, so there is "
+            return "Set in the environment Daytrace was launched with: that wins, so there is "
                 + "nothing to change here."
         case .explicitFile:
             return "Set in the file WORKLENS_ENV_FILE names: that wins, so there is nothing to "

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pull, rebuild, re-sign and relaunch Worklens: the whole "main moved and I want to be running
+# Pull, rebuild, re-sign and relaunch Daytrace: the whole "main moved and I want to be running
 # it" round trip in one step. Run it as `make update`, or from the menu's "Update and restart…"
 # item, which runs it with --gui (output to build/update.log, opened if anything fails), or from
 # the app's own auto-update poll, which runs it with --log: same log, no window — nothing
@@ -45,7 +45,7 @@ main() {
   if (( LOG_TO_FILE )); then exec > "$LOG" 2>&1; fi
   trap on_error ERR
 
-  echo "Worklens update — $(date '+%Y-%m-%d %H:%M:%S')"
+  echo "Daytrace update — $(date '+%Y-%m-%d %H:%M:%S')"
   echo "checkout: $REPO"
 
   if (( PULL )); then
@@ -74,7 +74,7 @@ main() {
   fi
   swift build -c release
 
-  step "Quitting the running Worklens"
+  step "Quitting the running Daytrace"
   quit_running_app
 
   local old_icon; old_icon="$(icon_digest "$APP")"
@@ -104,7 +104,7 @@ main() {
   step "Launching"
   launch
   echo
-  echo "Worklens is running the new build."
+  echo "Daytrace is running the new build."
 }
 
 step() { echo; echo "==> $*"; }
@@ -116,7 +116,7 @@ step() { echo; echo "==> $*"; }
 #
 # `--restore` is the difference between the two callers (#129): an update quits an app that was
 # already reading some configuration and has to put it back on that same file, which it knows
-# only because Worklens wrote it down at launch. `make run` starts the app from this checkout
+# only because Daytrace wrote it down at launch. `make run` starts the app from this checkout
 # and has no such history to honour.
 launch() {
   scripts/launch.sh --restore
@@ -152,7 +152,7 @@ refresh_icon_caches() {
 # /Applications matches neither the checkout path nor a pkill for it, so before `make install`
 # existed this step would print "not running.", the rebuild would land, and `open` would merely
 # re-activate the old process — an update that silently did nothing. scripts/installed-app.sh
-# only names an installed copy stamped with *this* checkout, so a Worklens running from another
+# only names an installed copy stamped with *this* checkout, so a Daytrace running from another
 # worktree is still left alone.
 # `-a` is load-bearing: BSD pgrep/pkill silently exclude their own ancestors, and when the
 # menu's "Update and restart…" runs this script the app *is* one (app → bash → pkill). Without
@@ -171,7 +171,7 @@ quit_running_app() {
 
   for binary in "${binaries[@]}"; do
     # The menu bar only: `Worklens mcp` runs from the same binary, and killing it leaves Claude
-    # failing every Worklens call until it is restarted (scripts/app-process-pattern.sh).
+    # failing every Daytrace call until it is restarted (scripts/app-process-pattern.sh).
     pattern="$(scripts/app-process-pattern.sh "$binary")"
     pkill -a -f "$pattern" || continue
     quit=1

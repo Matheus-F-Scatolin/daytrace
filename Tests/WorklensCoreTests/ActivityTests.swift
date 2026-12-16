@@ -39,7 +39,7 @@ struct MenuActivityTests {
     @Test("busy travels beside the state rather than replacing it (#252)")
     func iconPrecedence() {
         // Busy used to overwrite the state, so the minute a long job took was the one minute
-        // the menu bar stopped answering "is Worklens watching?".
+        // the menu bar stopped answering "is Daytrace watching?".
         #expect(rendered([syncing]).icon == .capturing)
         #expect(rendered([syncing]).isBusy)
         #expect(rendered([syncing], scheduler: .paused(until: nil)).icon == .paused)
@@ -62,7 +62,7 @@ struct UpdatePendingTests {
     func notice() {
         #expect(
             UpdatePending.notice(pending: "0ae882e1234", running: "9f3c1aa5678")
-                == "Worklens is back: now on 9f3c1aa"
+                == "Daytrace is back: now on 9f3c1aa"
         )
         // No update was started.
         #expect(UpdatePending.notice(pending: nil, running: "9f3c1aa") == nil)

@@ -123,7 +123,7 @@ public struct BuildStamp: Equatable, Sendable {
     /// build date; it just has no commit to name.
     public func menuLine(now: Date = Date()) -> String {
         let build = buildLine(now: now)
-        guard !build.isEmpty else { return "Worklens \(WorklensVersion.short) · unstamped build" }
+        guard !build.isEmpty else { return "Daytrace \(WorklensVersion.short) · unstamped build" }
         return "\(WorklensVersion.short) · \(build)"
     }
 

@@ -1,6 +1,6 @@
-# Worklens — notes for AI coding agents
+# Daytrace — notes for AI coding agents
 
-Worklens is a macOS menu-bar app (Swift, SwiftPM, no Xcode project) that screenshots the
+Daytrace is a macOS menu-bar app (Swift, SwiftPM, no Xcode project) that screenshots the
 user's own screen, describes frames with Gemini 3.5 Flash-Lite, and lays each day out as a
 timeline. It is a personal optimization tool, not surveillance.
 Each GitHub issue is the spec for one unit of work.
@@ -10,7 +10,7 @@ It has the toolchain, the make targets, the Command Line Tools traps, the two-ta
 privacy and voice conventions — everything a human contributor needs, which is everything you
 need too. This file is only the part that is specific to working through an agent session.
 
-## If someone asks you to install Worklens
+## If someone asks you to install Daytrace
 
 They pasted the repository link and said *set it up*, or something like it. You may be reading
 this from GitHub before any clone exists; that is expected. Installing touches no code, so skip
@@ -24,7 +24,7 @@ CONTRIBUTING.md and the rest of this file.
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/worklens/main/scripts/bootstrap.sh)" -- --dry-run
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/worklens/main/scripts/bootstrap.sh)" -- --yes
   ```
-- Already inside a Worklens checkout (there is a `Package.swift` and `scripts/setup.sh`):
+- Already inside a Daytrace checkout (there is a `Package.swift` and `scripts/setup.sh`):
   `make setup SETUP_ARGS="--dry-run --yes"`, then `make setup SETUP_ARGS=--yes`.
 
 **The steps.**
@@ -49,7 +49,7 @@ CONTRIBUTING.md and the rest of this file.
 4. If it fails, the script prints the last error lines, the path of the whole build log and a
    `docs/user/troubleshooting.md` section. Read those, say what went wrong in a sentence, and
    offer to run it again. Re-running is safe: every step checks whether it already happened.
-5. When it finishes, Worklens is open on its welcome window. Pass on the script's last block,
+5. When it finishes, Daytrace is open on its welcome window. Pass on the script's last block,
    *What is left for you*, and stop there.
 
 **Never do these.**
@@ -71,13 +71,13 @@ CONTRIBUTING.md and the rest of this file.
 
 **The person's own steps**, which you name and leave to them:
 
-- Allowing **Screen Recording** when macOS asks, then **Relaunch Worklens** in the welcome window.
-- Connecting one way to summarize screenshots on the welcome window's *How Worklens summarizes*
+- Allowing **Screen Recording** when macOS asks, then **Relaunch Daytrace** in the welcome window.
+- Connecting one way to summarize screenshots on the welcome window's *How Daytrace summarizes*
   page; any one is enough, in this order: their Claude plan (they run `claude auth login` in
   Terminal themselves, then press **Connect**), their ChatGPT plan (`codex login`, then
   **Connect**), or a Gemini key created at <https://aistudio.google.com/apikey> on a paid,
   billing-enabled project and pasted in. Or looking around the sample week first: it needs none.
-- Optionally, adding Worklens to Claude Desktop: quit Claude Desktop first (while it is open it
+- Optionally, adding Daytrace to Claude Desktop: quit Claude Desktop first (while it is open it
   puts its old settings back), then **Connect** on the welcome window's last page, then open
   Claude Desktop again. If this session runs inside Claude Desktop, quitting it ends the session,
   so leave this step for last and say so.

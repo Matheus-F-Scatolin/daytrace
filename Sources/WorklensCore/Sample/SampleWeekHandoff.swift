@@ -122,7 +122,7 @@ public enum SampleWeekHandoff {
         return Decision(leave: isShowingSample, notify: true, record: true)
     }
 
-    /// The summary the one notification quotes, so its banner says what Worklens saw rather
+    /// The summary the one notification quotes, so its banner says what Daytrace saw rather
     /// than only that something arrived: your earliest real summary, exactly as stored (already
     /// written from a redacted screenshot, never a window title or a URL). Nil when there is
     /// none yet, when only the offline fake wrote one, or when the model marked that screenshot

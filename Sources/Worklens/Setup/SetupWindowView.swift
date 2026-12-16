@@ -4,7 +4,7 @@ import WorklensCore
 /// The welcome window: the first six pages of a new install (#131, #232, #352, #357).
 ///
 /// Before it, a new install's first act was a notifications dialog nobody had asked for, and
-/// capture started by default before anything had said what is recorded. Now Worklens starts
+/// capture started by default before anything had said what is recorded. Now Daytrace starts
 /// nothing of its own accord: the launch gate in `AppModel.startSetupIfNeeded()` holds the
 /// scheduler, and it is released when the last page's **Done** is pressed — or by the menu's
 /// "Start capturing", which does the same thing from the other side.
@@ -13,11 +13,11 @@ import WorklensCore
 /// three cards with light ringed. A click applies it and goes on; Return is Continue, which
 /// picks the ringed card.
 ///
-/// **What #352 changed.** A fifth page, *See a sample week*, between what Worklens does and
+/// **What #352 changed.** A fifth page, *See a sample week*, between what Daytrace does and
 /// Screen Recording: the tour over made-up days. Since #357 it has one button, **Take the tour**,
 /// and no Skip: the tour is part of setting up.
 ///
-/// **What #232 changed.** Five pages became four — what Worklens does, Screen Recording, your
+/// **What #232 changed.** Five pages became four — what Daytrace does, Screen Recording, your
 /// keys, ready — and none of them is a `Form` any more: a grouped settings form is what you show
 /// somebody who already uses the app, not somebody meeting it. The optional grants that were
 /// page 4 are one sentence on the last page now, pointing at Settings → Permissions. Page 3

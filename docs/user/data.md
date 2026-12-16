@@ -15,9 +15,9 @@ data/
 ```
 
 The folder and everything in it are readable by your macOS account only: folders are 0700 and
-files 0600, and Worklens tightens anything looser each time it starts.
+files 0600, and Daytrace tightens anything looser each time it starts.
 
-To wipe everything Worklens knows about you:
+To wipe everything Daytrace knows about you:
 
 ```bash
 rm -rf data
@@ -51,19 +51,19 @@ The activity blocks stay as the record of a day whose screenshots have gone — 
 rebuilds a timeline from frames it just deleted. If you want the summaries gone too, set
 `RETENTION_KEEP_REPORTS=false`, which also removes those days' activity blocks, and any timeline
 files or friction rows an older version wrote for them. Reports written before 2026-10-05, when
-Worklens stopped writing them, stay either way.
+Daytrace stopped writing them, stay either way.
 
 ### Keep it on this Mac's own disk
 
 Pointing `DATA_DIR` at iCloud Drive, Dropbox, Google Drive, OneDrive or a network share is the
 natural thing to try — "then my history follows me" — and it is the one way to lose the history
-outright. Worklens keeps a SQLite database there with a write-ahead log, and takes a lock on
+outright. Daytrace keeps a SQLite database there with a write-ahead log, and takes a lock on
 `.lock` in the same folder so two Worklenses can never capture into one history. A file provider
-breaks both: it can sync a `-wal` out from under an open database, which Worklens reads as
+breaks both: it can sync a `-wal` out from under an open database, which Daytrace reads as
 corruption and answers by moving the file aside and starting an empty one; and the lock is a
 kernel lock on *this* Mac, which another Mac syncing the same folder never sees.
 
-So Worklens checks. If `DATA_DIR` is inside one of those folders, on a `~/Library/CloudStorage`
+So Daytrace checks. If `DATA_DIR` is inside one of those folders, on a `~/Library/CloudStorage`
 mount, or on a volume that is not local, it says so in the menu and does not start capturing —
 reading, the MCP tools and `search` all still work, so nothing you already have
 becomes unreachable. The writing CLI subcommands (`capture-once`, `describe-pending`,
@@ -81,7 +81,7 @@ never reaches the service that summarizes.
 
 Moving to a new Mac is a folder copy, not a merge:
 
-1. Quit Worklens on **both** Macs — the old one must not be capturing mid-copy.
+1. Quit Daytrace on **both** Macs — the old one must not be capturing mid-copy.
 2. Copy the whole `DATA_DIR` across, `worklens.sqlite` and its `-wal`/`-shm` sidecars included.
 3. Point the new Mac's `DATA_DIR` at the copy (edit its `.env`, then `make install-env`).
-4. Start Worklens there. It will say the folder came from the other Mac, once.
+4. Start Daytrace there. It will say the folder came from the other Mac, once.

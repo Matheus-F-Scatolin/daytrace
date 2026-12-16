@@ -1,6 +1,6 @@
 import Foundation
 
-/// One way Worklens can summarize a screenshot.
+/// One way Daytrace can summarize a screenshot.
 public enum SummaryProvider: String, CaseIterable, Codable, Sendable {
     /// The person's Claude plan, through their signed-in `claude` command.
     case claude
@@ -29,7 +29,7 @@ public enum SummaryProviders {
     public static let defaultOrder: [SummaryProvider] = [.claude, .codex, .gemini]
 
     /// Parses `claude,codex,gemini`. Repeats are dropped; an unknown name is an error, like any
-    /// other value Worklens does not know.
+    /// other value Daytrace does not know.
     static func parse(_ value: String?) throws -> [SummaryProvider] {
         guard let parts = Config.list(value, separators: [",", ";"]) else { return [] }
         var seen: [SummaryProvider] = []

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Days in Worklens are local calendar days written `YYYY-MM-DD`; timestamps in the database are
+/// Days in Daytrace are local calendar days written `YYYY-MM-DD`; timestamps in the database are
 /// absolute. These helpers are the only place that conversion happens.
 public enum DayBoundaries {
     public static func formatter(_ timeZone: TimeZone) -> DateFormatter {

@@ -17,7 +17,7 @@ public struct AutoUpdateFacts: Equatable, Sendable {
     /// `sign.sh` would fall back to an ad-hoc signature, which macOS reads as a different app
     /// and answers with a revoked Screen Recording grant.
     public var signsAdHoc: Bool
-    /// Worklens is in the middle of something the user started — a report, a sync, a
+    /// Daytrace is in the middle of something the user started — a report, a sync, a
     /// configuration reload, an erase (#150). Restarting through any of them throws the work
     /// away, and through an erase it would leave the deletion half done.
     public var activityRunning: Bool
@@ -83,7 +83,7 @@ public enum AutoUpdatePolicy {
         if let running = facts.runningCommit, running == remote { return .upToDate }
         if facts.lastAttempted == remote { return .wait("already attempted \(remote.prefix(7))") }
         if facts.updateInFlight { return .wait("an update is already running") }
-        if facts.activityRunning { return .wait("Worklens is in the middle of something") }
+        if facts.activityRunning { return .wait("Daytrace is in the middle of something") }
         if facts.capturePaused { return .wait("capture is paused") }
 
         // Everything from here is a reason main moved and this Mac cannot follow it on its own.
@@ -122,7 +122,7 @@ extension AutoUpdatePolicy {
         }
         switch decide(facts, mainBranch: mainBranch) {
         case .upToDate:
-            return "Worklens is up to date."
+            return "Daytrace is up to date."
         case .update, .wait:
             return "A new version is available."
         case .blocked:
@@ -137,8 +137,8 @@ extension AutoUpdatePolicy {
     /// it went. Before this line existed the check ran `git` in the vanished folder, which could
     /// not even start, and reported the failure as being offline.
     public static func noCheckoutLine(stampedPath: String?) -> String {
-        guard stampedPath != nil else { return "This copy of Worklens can't update itself." }
-        return "Worklens can't find the folder it was built from. Run make update from where it is now."
+        guard stampedPath != nil else { return "This copy of Daytrace can't update itself." }
+        return "Daytrace can't find the folder it was built from. Run make update from where it is now."
     }
 
     /// What a new version this copy cannot install by itself reads as, in Settings.

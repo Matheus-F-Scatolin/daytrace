@@ -9,7 +9,7 @@ make update
 ```
 
 It pulls (skipping the pull when the checkout is dirty or the branch has no upstream), builds,
-quits the running Worklens, re-bundles, re-signs and launches the new one. The build happens
+quits the running Daytrace, re-bundles, re-signs and launches the new one. The build happens
 while the old app is still running, so a compile error costs you nothing: nothing is replaced
 and the app you had keeps going.
 
@@ -33,7 +33,7 @@ that has since been deleted — has no repository to pull and gets no item.
 ## Doing that by itself
 
 With `AUTO_UPDATE_ENABLED=true` (off by default; turn it on in Settings → General → Updates or the
-`.env`), Worklens asks the remote every
+`.env`), Daytrace asks the remote every
 `AUTO_UPDATE_POLL_MINUTES` what `main` points at, and when it has moved it runs the same round
 trip on its own — build, quit, re-bundle, re-sign, relaunch, about a minute in which nothing is
 captured. So a merge on GitHub is enough; nothing on this Mac needs clicking.

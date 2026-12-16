@@ -3,7 +3,7 @@ import Foundation
 /// The launch-environment handshake: which configuration file the running app actually read
 /// (#129).
 ///
-/// `scripts/launch.sh` has to relaunch Worklens into the configuration it is already running,
+/// `scripts/launch.sh` has to relaunch Daytrace into the configuration it is already running,
 /// and it cannot work that out by itself — `WORKLENS_ENV_FILE` belongs to whoever opened the
 /// app, and a Finder or login-item launch passes no environment at all. So the app writes the
 /// answer down at startup and the script reads it back.
@@ -25,7 +25,7 @@ public enum LaunchEnv {
     }
 
     static let header = """
-        # Written by Worklens each time it launches: the configuration file this app was told
+        # Written by Daytrace each time it launches: the configuration file this app was told
         # to read, through WORKLENS_ENV_FILE. scripts/launch.sh relaunches with exactly this
         # file, so an update does not silently move the app onto another configuration (#129).
         # Deleting it is safe: the next launch writes it again, and a launch without it reads
@@ -78,7 +78,7 @@ public enum LaunchEnv {
     ///
     /// Nil for a missing handshake *and* for a stale one — the app that wrote it may have been
     /// run from a worktree that has since been deleted, and relaunching into a file that is no
-    /// longer there would start Worklens on defaults instead of on the installed configuration.
+    /// longer there would start Daytrace on defaults instead of on the installed configuration.
     public static func resolved(
         at url: URL = LaunchEnv.defaultURL,
         fileManager: FileManager = .default

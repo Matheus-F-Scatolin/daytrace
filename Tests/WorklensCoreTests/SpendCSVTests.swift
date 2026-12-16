@@ -58,7 +58,7 @@ struct SpendCSVTests {
         #expect(!SpendCSV.money(1).contains("$"))
     }
 
-    /// Nothing Worklens writes here needs quoting today — a day is `YYYY-MM-DD` — which is
+    /// Nothing Daytrace writes here needs quoting today — a day is `YYYY-MM-DD` — which is
     /// exactly why the escaping is worth a test rather than an assumption.
     @Test("a field with a comma, a quote or a newline is quoted")
     func escaping() {

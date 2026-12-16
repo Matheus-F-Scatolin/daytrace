@@ -9,7 +9,7 @@ public protocol CostGate: Sendable {
     var isOverBudget: Bool { get async }
 
     /// Whether one call may go out. `userInitiated` marks a call a person just clicked for, as
-    /// opposed to the work Worklens does on its own.
+    /// opposed to the work Daytrace does on its own.
     func allows(_ purpose: LLMPurpose, userInitiated: Bool) async -> Bool
 
     /// Tells the gate that a row was just written to `llm_calls`, so a cached total cannot lag
@@ -38,7 +38,7 @@ public extension CostGate {
 
 /// What the daily budget actually stops, in one place.
 ///
-/// The budget is a **hard** stop on the work Worklens does by itself: describing frames and the
+/// The budget is a **hard** stop on the work Daytrace does by itself: describing frames and the
 /// scheduled taxonomy review keep spending forever if nothing stops them, and a runaway there is
 /// exactly the failure the budget exists to prevent.
 ///

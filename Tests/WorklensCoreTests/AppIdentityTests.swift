@@ -62,7 +62,8 @@ struct AppIdentityTests {
     func mainNames() {
         let main = AppIdentity.main
         #expect(main.bundleIdentifier == "dev.worklens.app")
-        #expect(main.displayName == "Worklens")
+        #expect(main.displayName == "Daytrace")
+        #expect(main.installName == "Worklens")
         #expect(main.appBundleName == "Worklens.app")
         #expect(main.appSupportDir(home: home).path == "/Users/someone/Library/Application Support/Worklens")
         #expect(main.keychainService("google") == "dev.worklens.google")
@@ -75,7 +76,8 @@ struct AppIdentityTests {
     func rehearsalNames() {
         let rehearsal = AppIdentity.rehearsal
         #expect(rehearsal.bundleIdentifier == "dev.worklens.rehearsal")
-        #expect(rehearsal.displayName == "Worklens Rehearsal")
+        #expect(rehearsal.displayName == "Daytrace Rehearsal")
+        #expect(rehearsal.installName == "Worklens Rehearsal")
         #expect(rehearsal.appBundleName == "Worklens Rehearsal.app")
         #expect(rehearsal.appSupportDir(home: home).path
             == "/Users/someone/Library/Application Support/Worklens Rehearsal")

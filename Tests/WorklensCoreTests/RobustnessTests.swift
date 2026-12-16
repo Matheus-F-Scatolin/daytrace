@@ -67,7 +67,7 @@ struct FileLogRotationTests {
     }
 
     /// This function deletes files, and a name it cannot parse is not grounds for that.
-    @Test("anything that is not a dated Worklens log is left alone")
+    @Test("anything that is not a dated Daytrace log is left alone")
     func leavesStrangersAlone() {
         let names = [
             "worklens-2026-01-01.log",
@@ -346,7 +346,7 @@ struct InstanceLockTests {
         #expect(FileManager.default.fileExists(atPath: first.url.path))
 
         // Same process, same file: `flock` is per open descriptor, so this is genuinely the
-        // same question a second Worklens would ask.
+        // same question a second Daytrace would ask.
         #expect(InstanceLock.acquire(dataDir: dataDir) == nil)
     }
 

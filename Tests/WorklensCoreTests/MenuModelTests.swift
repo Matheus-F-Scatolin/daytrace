@@ -323,7 +323,7 @@ struct MenuModelTests {
         #expect(model(.paused(until: midnight)).statusLine == "Paused until tomorrow")
         #expect(
             MenuModel.iconLabel(MenuState(scheduler: .paused(until: midnight)), timeZone: utc)
-                == "Worklens, paused until tomorrow"
+                == "Daytrace, paused until tomorrow"
         )
         // An ordinary deadline still says the time.
         let tenish = dayStart.addingTimeInterval(10 * 3600 + 15 * 60)
@@ -359,7 +359,7 @@ struct MenuModelTests {
             MenuModel.iconLabel(
                 MenuState(scheduler: .paused(until: dayStart.addingTimeInterval(12 * 60))),
                 now: dayStart, timeZone: utc
-            ) == "Worklens, paused, 12 minutes left"
+            ) == "Daytrace, paused, 12 minutes left"
         )
     }
 
@@ -397,7 +397,7 @@ struct MenuModelTests {
     func storageDegraded() {
         let broken = model(
             .running,
-            storageError: "Worklens could not open its data folder at /Volumes/gone/data"
+            storageError: "Daytrace could not open its data folder at /Volumes/gone/data"
         )
         #expect(broken.degraded == .storage)
         #expect(broken.statusLine == "Data folder problem")
@@ -429,7 +429,7 @@ struct MenuModelTests {
         // #239: the missing Gemini key is the one thing raised at launch.
         let keys = [Notice(.noSummarizer, at: dayStart)]
         let fresh = model(.running, notices: keys, firstRun: true)
-        #expect(fresh.firstRunLine == "Pick how Worklens summarizes to get started")
+        #expect(fresh.firstRunLine == "Pick how Daytrace summarizes to get started")
         // The key warning says the same thing twice to someone who has not started yet.
         #expect(fresh.problemLine == nil)
         // #239: a setup step is not a fault, so the first icon a new install shows is the
@@ -853,7 +853,7 @@ struct MenuSymbolsTests {
             state(.running, notices: [Notice(kind: .info, message: "Sync skipped", at: dayStart)]),
             state(.running, describeHealth: .failing(message: "Gemini rejected the key", httpStatus: 403)),
             state(.running, configError: "DAILY_BUDGET_USD is not a number"),
-            state(.running, storageError: "Worklens could not open its data folder at /Volumes/gone/data"),
+            state(.running, storageError: "Daytrace could not open its data folder at /Volumes/gone/data"),
         ]
         all.append(contentsOf: [state(.running), state(.stopped)].map {
             var copy = $0
@@ -961,31 +961,31 @@ struct MenuSymbolsTests {
         func label(_ scheduler: SchedulerState, meeting: Bool = false) -> String {
             MenuModel(state: state(scheduler, meeting: meeting), now: dayStart, timeZone: utc).iconLabel
         }
-        #expect(label(.running) == "Worklens, capturing every 60 seconds")
-        #expect(label(.running, meeting: true) == "Worklens, capturing every 5 minutes, meeting cadence")
-        #expect(label(.paused(until: until)) == "Worklens, paused until 15:30")
-        #expect(label(.paused(until: nil)) == "Worklens, paused until you resume")
-        #expect(label(.permissionMissing) == "Worklens, Screen Recording permission needed")
-        #expect(label(.budgetExceeded) == "Worklens, daily budget reached, screenshots on hold")
-        #expect(label(.idle) == "Worklens, idle, nothing to record")
-        #expect(label(.locked) == "Worklens, screen locked")
-        #expect(label(.asleep) == "Worklens, asleep")
-        #expect(label(.stopped) == "Worklens, stopped")
+        #expect(label(.running) == "Daytrace, capturing every 60 seconds")
+        #expect(label(.running, meeting: true) == "Daytrace, capturing every 5 minutes, meeting cadence")
+        #expect(label(.paused(until: until)) == "Daytrace, paused until 15:30")
+        #expect(label(.paused(until: nil)) == "Daytrace, paused until you resume")
+        #expect(label(.permissionMissing) == "Daytrace, Screen Recording permission needed")
+        #expect(label(.budgetExceeded) == "Daytrace, daily budget reached, screenshots on hold")
+        #expect(label(.idle) == "Daytrace, idle, nothing to record")
+        #expect(label(.locked) == "Daytrace, screen locked")
+        #expect(label(.asleep) == "Daytrace, asleep")
+        #expect(label(.stopped) == "Daytrace, stopped")
 
         let degraded = MenuModel(
             state: state(.running, configError: "DAILY_BUDGET_USD is not a number"),
             now: dayStart, timeZone: utc
         )
-        #expect(degraded.iconLabel == "Worklens, configuration error")
+        #expect(degraded.iconLabel == "Daytrace, configuration error")
         let storage = MenuModel(
             state: state(.running, storageError: "no such folder"), now: dayStart, timeZone: utc
         )
-        #expect(storage.iconLabel == "Worklens, data folder problem")
+        #expect(storage.iconLabel == "Daytrace, data folder problem")
 
         // Every one of them names the app first: it is the only thing on screen that says which
         // app this is.
         for scheduler in [SchedulerState.running, .idle, .stopped, .permissionMissing] {
-            #expect(label(scheduler).hasPrefix("Worklens, "))
+            #expect(label(scheduler).hasPrefix("Daytrace, "))
         }
     }
 

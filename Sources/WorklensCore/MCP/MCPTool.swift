@@ -7,7 +7,7 @@ public struct MCPToolError: Error, Equatable, CustomStringConvertible {
     public init(_ description: String) { self.description = description }
 }
 
-/// One `tools/call` answer. Every Worklens tool returns text — a timeline, a JSON blob, a table —
+/// One `tools/call` answer. Every Daytrace tool returns text — a timeline, a JSON blob, a table —
 /// so the content array is always one `text` block.
 public struct MCPToolResult: Sendable, Equatable {
     public var text: String
@@ -29,7 +29,7 @@ public struct MCPToolResult: Sendable, Equatable {
 /// The three hints `tools/list` carries beside a tool, so a client can show what it is allowed to
 /// do before anybody runs it (#241).
 ///
-/// Every Worklens tool is the same: it reads the local database, it reaches no network, and
+/// Every Daytrace tool is the same: it reads the local database, it reaches no network, and
 /// calling it twice changes nothing — there is not a write tool in this process. So the values are
 /// set once, in `MCPToolAnnotations.read`, rather than per tool.
 public struct MCPToolAnnotations: Sendable, Equatable {
@@ -59,7 +59,7 @@ public struct MCPToolAnnotations: Sendable, Equatable {
 
 /// A declared tool: what `tools/list` says about it, and the closure `tools/call` runs.
 ///
-/// The handler is synchronous and throwing. Every Worklens tool is a database read, and a thrown
+/// The handler is synchronous and throwing. Every Daytrace tool is a database read, and a thrown
 /// error becomes `isError: true` content rather than a JSON-RPC failure — the client is supposed
 /// to show the model what went wrong, not fail the turn.
 public struct MCPTool: Sendable {

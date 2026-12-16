@@ -131,7 +131,7 @@ struct AdvancedSection: View {
             SettingsRow(
                 String(localized: "Use a Claude plan up to", comment: "Setting"),
                 detail: String(
-                    localized: "Past this share of a usage window, Worklens leaves the rest for your own work until it resets.",
+                    localized: "Past this share of a usage window, Daytrace leaves the rest for your own work until it resets.",
                     comment: "Setting detail"),
                 note: model.settingNote("SUBSCRIPTION_HEADROOM_PERCENT")
             ) {
@@ -376,7 +376,7 @@ struct AdvancedSection: View {
             }
             SettingsRow(
                 String(localized: "Log level", comment: "Label"),
-                detail: String(localized: "How much Worklens writes to its log file.", comment: "Setting detail"),
+                detail: String(localized: "How much Daytrace writes to its log file.", comment: "Setting detail"),
                 note: model.settingNote("LOG_LEVEL")
             ) {
                 SettingsMenu(
@@ -394,7 +394,7 @@ struct AdvancedSection: View {
 
 // MARK: - Every value and where it comes from
 
-/// The files Worklens read, highest precedence first, then every key, its value and the layer
+/// The files Daytrace read, highest precedence first, then every key, its value and the layer
 /// that supplied it — the one place Settings names a configuration key (#286). Secrets arrive
 /// masked from `dumpLines`, the same strings `worklens config dump` prints.
 private struct ProvenanceTable: View {

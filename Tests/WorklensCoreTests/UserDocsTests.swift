@@ -154,7 +154,7 @@ struct UserDocsTests {
         #expect(text.contains("codex login"))
     }
 
-    /// #127's deliverable was a README aimed at someone who wants to *use* Worklens. The word
+    /// #127's deliverable was a README aimed at someone who wants to *use* Daytrace. The word
     /// count is the crudest possible proxy for that, and it is the one the issue names: the
     /// developer-machine material was ~2 340 of the original 3 849 words.
     ///

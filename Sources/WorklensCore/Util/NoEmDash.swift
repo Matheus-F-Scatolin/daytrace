@@ -1,6 +1,6 @@
 import Foundation
 
-/// Worklens shows no em dash and no en dash anywhere, and the models that write its reports and
+/// Daytrace shows no em dash and no en dash anywhere, and the models that write its reports and
 /// summaries reach for both constantly. Their prompts forbid it; this is what catches the ones that slip through,
 /// on the way to disk and again on the way to the screen, so a report written before the rule
 /// reads the same as one written after it.

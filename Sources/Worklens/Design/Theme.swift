@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import WorklensCore
 
-/// The one place Worklens decides what a status looks like and how wide a column is (#109).
+/// The one place Daytrace decides what a status looks like and how wide a column is (#109).
 ///
 /// Rules for anything added here:
 /// * A token earns its place by having call sites. This file is a vocabulary, not a wish list —

@@ -39,7 +39,7 @@ public enum ConfigError: Error, CustomStringConvertible, Equatable {
         case let .unknownKey(key):
             return Config.retiredKeys.contains(key)
                 ? "\(key) is no longer a setting: `worklens config-dump` lists the ones that are"
-                : "\(key) is not a Worklens setting: `worklens config-dump` lists every key"
+                : "\(key) is not a Daytrace setting: `worklens config-dump` lists every key"
         case let .emptyValue(key):
             return "\(key): an empty value means \"not set\", use `worklens config unset \(key)` instead"
         case let .located(inner, layer, file):
@@ -143,7 +143,7 @@ public enum ConfigError: Error, CustomStringConvertible, Equatable {
 public enum ConfigWarning: Sendable, Equatable, CustomStringConvertible {
     /// A model id that is in no price-table row, so its calls are costed at $0.
     case unknownModel(key: String, model: String)
-    /// A key nothing in Worklens reads. Non-fatal by long-standing decision (#87,
+    /// A key nothing in Daytrace reads. Non-fatal by long-standing decision (#87,
     /// `docs/decisions.md`): named, never applied, never a reason to refuse a launch.
     case unknownKey(name: String, suggestion: String?, file: URL?)
     /// A regex list whose value has a comma and no semicolon — probably the wrong separator.
@@ -162,7 +162,7 @@ public enum ConfigWarning: Sendable, Equatable, CustomStringConvertible {
         case let .unknownKey(name, suggestion, file):
             let did = suggestion.map { ", did you mean \($0)?" } ?? ""
             let place = file.map { " in \($0.path)" } ?? ""
-            return "\(name)\(place) is not a Worklens setting, so nothing reads it\(did)"
+            return "\(name)\(place) is not a Daytrace setting, so nothing reads it\(did)"
         case let .listSeparator(key):
             return "\(key) is separated by semicolons, so the comma in its value is being read as "
                 + "part of one pattern"
@@ -199,7 +199,7 @@ public enum CaptureSourceMode: String, Sendable, CaseIterable, Codable {
 ///
 /// Not a matter of taste: a login-keychain item is authorised per code *hash* when the signature
 /// carries no Apple Developer Team ID, so every rebuild raises the access dialog again and
-/// nothing Worklens writes can pre-authorise it (`docs/decisions.md`, "The Keychain dialog after
+/// nothing Daytrace writes can pre-authorise it (`docs/decisions.md`, "The Keychain dialog after
 /// a rebuild cannot be fixed in code").
 public enum GoogleTokenStorage: String, Sendable, CaseIterable, Codable {
     /// The login keychain, `dev.worklens.google` — visible and revocable in Keychain Access, and
@@ -223,7 +223,7 @@ public enum GoogleTokenStorage: String, Sendable, CaseIterable, Codable {
         switch self {
         case .keychain:
             return "Visible and revocable in Keychain Access. Asks for your login password the "
-                + "first time each new build of Worklens reads it."
+                + "first time each new build of Daytrace reads it."
         case .file:
             return "DATA_DIR/google-token.json, readable only by you (0600). No password "
                 + "dialogs, and it is in the folder your backups already copy."
@@ -266,7 +266,7 @@ public enum ConfigLayer: String, Sendable, CaseIterable, Codable {
     case process = "env"
     /// The file `$WORKLENS_ENV_FILE` names.
     case explicitFile = "WORKLENS_ENV_FILE"
-    /// `~/Library/Application Support/Worklens/settings.json` — the layer Worklens itself
+    /// `~/Library/Application Support/Worklens/settings.json` — the layer Daytrace itself
     /// writes, from Settings and from `worklens config set`. Below `WORKLENS_ENV_FILE` on
     /// purpose: that variable is how worktrees, tests and scripts pin `DATA_DIR`, and a file
     /// the GUI rewrites must not be able to outrank it (#34). It still beats both `.env` files.
@@ -325,7 +325,7 @@ public struct ConfigProvenance: Sendable, Equatable {
     public var appSupportOverrides: [String]
     /// The files that were consulted, highest precedence first.
     public var files: [File]
-    /// Keys some layer set that Worklens no longer reads (#87), in `Config.retiredKeys` order.
+    /// Keys some layer set that Daytrace no longer reads (#87), in `Config.retiredKeys` order.
     /// Nothing breaks — they are simply dead lines the developer can delete from their `.env`.
     public var retiredKeys: [String]
     /// The three blocklists as the layers supplied them, *before* the app's own overlay, keyed
@@ -341,7 +341,7 @@ public struct ConfigProvenance: Sendable, Equatable {
     /// lenient load dropped. Key names and model ids only — a value could be an API key.
     public var warnings: [ConfigWarning]
 
-    /// One name no layer of Worklens knows, with the closest key it does know (#126).
+    /// One name no layer of Daytrace knows, with the closest key it does know (#126).
     public struct UnknownKey: Sendable, Equatable {
         public let name: String
         /// The nearest known key within an edit distance of three, or nil when nothing is close.
@@ -446,7 +446,7 @@ public struct Config: Sendable, Equatable {
     public var summaryBatchMinutes: Int = SummaryBatching.defaultMinutes
     /// `SUMMARY_BATCH_MAX`: at most this many screenshots in one call, 1 to 20.
     public var summaryBatchMax: Int = SummaryBatching.defaultMaxSize
-    /// `SUBSCRIPTION_HEADROOM_PERCENT`: how full a Claude plan window may get before Worklens
+    /// `SUBSCRIPTION_HEADROOM_PERCENT`: how full a Claude plan window may get before Daytrace
     /// leaves the rest to the person, 10 to 100 (`PlanHeadroom`).
     public var subscriptionHeadroomPercent: Int = PlanHeadroom.defaultPercent
 
@@ -479,7 +479,7 @@ public struct Config: Sendable, Equatable {
     /// access dialog, which a rebuild re-raises no matter how the item was stored.
     public var googleTokenStore: GoogleTokenStorage
     /// How many days of history to keep, today included. 0 keeps everything, which is what
-    /// Worklens did before #144. Older screenshots, descriptions, window outlines and
+    /// Daytrace did before #144. Older screenshots, descriptions, window outlines and
     /// foreground sessions are deleted by the quarter-hourly pass; see `Retention`.
     public var retentionDays: Int
     /// Whether a retention pass leaves the derived record — the activity blocks, any
@@ -745,19 +745,19 @@ public struct Config: Sendable, Equatable {
 
     /// Every key `config-dump` prints, in that order. Derived from `dumpLines` so the two
     /// cannot drift, and it is the set provenance is tracked over — the process environment
-    /// holds hundreds of variables that are none of Worklens's business.
+    /// holds hundreds of variables that are none of Daytrace's business.
     public static var knownKeys: [String] {
         Config
             .defaults(cwd: URL(fileURLWithPath: "/", isDirectory: true), isBundledApp: false)
             .dumpLines.map(\.key)
     }
 
-    /// Keys some layer may still set that Worklens no longer reads (#87), in registry order.
+    /// Keys some layer may still set that Daytrace no longer reads (#87), in registry order.
     /// The entries themselves live in `Config.keys`; this is the tail of it.
     public static let retiredKeys: [String] = Config.keys.filter(\.retired).map(\.name)
 
     /// Which retired keys the `.env` layers still set. The process environment is not searched:
-    /// it holds hundreds of variables that are none of Worklens's business, and a shell that
+    /// it holds hundreds of variables that are none of Daytrace's business, and a shell that
     /// exported one of these is not a file anyone can clean up.
     static func retiredKeysSet(
         namedLayers: [ConfigSource]
@@ -940,7 +940,7 @@ public struct Config: Sendable, Equatable {
     /// looks applied until something names it.
     ///
     /// The process environment is not searched, for the same reason `retiredKeysSet` does not:
-    /// a shell holds hundreds of variables that are none of Worklens's business, and flagging
+    /// a shell holds hundreds of variables that are none of Daytrace's business, and flagging
     /// `PATH` would bury the one line worth reading. Retired keys are excluded too — they have
     /// their own #87 sentence, which says more than "unknown" would.
     static func unknownKeysSet(sources: [ConfigSource]) -> [ConfigProvenance.UnknownKey] {

@@ -1,6 +1,6 @@
-# Worklens — Implementation Plan
+# Daytrace — Implementation Plan
 
-Worklens is a macOS menu-bar app that periodically screenshots the user's own screen,
+Daytrace is a macOS menu-bar app that periodically screenshots the user's own screen,
 turns each screenshot into a short markdown description with a cheap vision model,
 and coalesces those into a daily timeline of where time went and where the day
 fragmented. (It also wrote daily and weekly reports with a strong model until they were
@@ -21,7 +21,7 @@ below should make that obvious to anyone reading the code.
 3. **Text is the product; images are evidence.** Screenshots are kept locally as
    evidence, but every downstream feature works from the text descriptions. Frames
    flagged sensitive by the describer are deleted.
-4. **Second person, no judgment.** Worklens says "you spent 2h in Slack", never
+4. **Second person, no judgment.** Daytrace says "you spent 2h in Slack", never
    "the subject". No productivity scores, no comparisons to other people.
 5. **Cheap by construction.** Change detection + OS metadata avoid most vision
    calls; the vision model is the cheapest one that works. A hard daily USD budget

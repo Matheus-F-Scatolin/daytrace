@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 524" width="960" height="524"
      role="img" aria-labelledby="title desc">
-  <title id="title">What Worklens keeps on your Mac and what it sends away</title>
+  <title id="title">What Daytrace keeps on your Mac and what it sends away</title>
   <desc id="desc">Capture, describe and timeline all run in one folder on your Mac.
     Only one thing leaves it: per frame, the focused window's redacted text and metadata (and a
     JPEG only when that text did not cover the screen) go to Google's Gemini, which returns one

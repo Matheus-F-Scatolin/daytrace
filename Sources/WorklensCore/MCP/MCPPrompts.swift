@@ -76,7 +76,7 @@ public struct MCPPrompt: Sendable {
     }
 }
 
-/// The five Worklens prompts, built once per registry.
+/// The five Daytrace prompts, built once per registry.
 public enum WorklensMCPPrompts {
     /// The rules the answer is written under.
     static let houseRules =
@@ -174,7 +174,7 @@ public enum WorklensMCPPrompts {
             return """
                 Find when I last touched \(subject).
 
-                Call `vocabulary` first so you use the project and app names Worklens actually \
+                Call `vocabulary` first so you use the project and app names Daytrace actually \
                 knows, then `search` for it over all days, narrowing with the `project` or `app` \
                 filter when one of those names fits. Take the most recent hit, then call \
                 `timeline` for that day so you can say what I was doing around it.
@@ -198,7 +198,7 @@ public enum WorklensMCPPrompts {
 
             \(weekLine(arguments))
 
-            Call `vocabulary` for the projects Worklens knows, then `span` over that week's first \
+            Call `vocabulary` for the projects Daytrace knows, then `span` over that week's first \
             and last day with `by` set to "project": every project with its screen, meeting and \
             agent minutes per day, the time no project claimed and the time nothing was recorded. \
             Call `timeline` on the day with the most minutes across the rows' perDay if \

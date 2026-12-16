@@ -163,7 +163,7 @@ public struct LLMUsage: Sendable, Codable, Equatable {
 // MARK: - Pricing
 
 /// USD per million tokens, per model. The single source of truth for what a call costs —
-/// nothing else in Worklens should hardcode a price.
+/// nothing else in Daytrace should hardcode a price.
 public struct ModelPricing: Sendable {
     public struct Rate: Sendable, Equatable {
         public let inputPerM: Double

@@ -175,7 +175,7 @@ public struct DescribeQueries: Sendable {
 
     /// Puts back the frames a rejected key threw away (#125).
     ///
-    /// `describe_status = 'failed'` is terminal — nothing in Worklens ever resets it — so before
+    /// `describe_status = 'failed'` is terminal — nothing in Daytrace ever resets it — so before
     /// the refusal branch in `DescribeWorker.recordFailure` existed, a day spent with a mistyped
     /// key marked every frame it touched `failed`, and correcting the key did not bring them
     /// back. This is the one-time repair for a database in that state, and it runs on every

@@ -13,7 +13,7 @@ import IOKit.ps
 public struct SystemStateHandlers {
     /// The machine woke or the screen unlocked.
     public var onWake: (() -> Void)?
-    /// The screen locked, or the displays went to sleep — same thing as far as Worklens is
+    /// The screen locked, or the displays went to sleep — same thing as far as Daytrace is
     /// concerned, since neither can be photographed honestly.
     public var onLock: (() -> Void)?
     public var onSleep: (() -> Void)?
@@ -204,7 +204,7 @@ public final class SystemStateMonitor: SystemStateProviding {
     }
 
     /// Re-reads both power facts and tells the handlers only when something actually moved — the
-    /// power-source source fires for battery percentage too, which is none of Worklens's business.
+    /// power-source source fires for battery percentage too, which is none of Daytrace's business.
     private func refreshPower() {
         let fresh = SystemStateMonitor.readPower()
         guard fresh != power else { return }

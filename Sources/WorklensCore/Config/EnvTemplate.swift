@@ -1,6 +1,6 @@
 import Foundation
 
-/// The `.env` Worklens writes for itself on a first run (#116).
+/// The `.env` Daytrace writes for itself on a first run (#116).
 ///
 /// `.env.example` lives in the repository; someone who installed the app rather than the
 /// checkout has no copy of it, so the same content is generated from `Config.keys` here and
@@ -17,9 +17,9 @@ import Foundation
 /// constant like every other seed in the project.
 public enum EnvTemplate {
     public static let preamble = """
-        # Worklens configuration: written by Worklens itself on its first run.
+        # Daytrace configuration: written by Daytrace itself on its first run.
         #
-        # Fill in GEMINI_API_KEY below, the one Worklens needs to describe your screenshots,
+        # Fill in GEMINI_API_KEY below, the one Daytrace needs to describe your screenshots,
         # then choose "Reload configuration" in the menu. Nothing else here has to change: every key that is not a credential is commented out at its built-in
         # default, so a line you delete gives you the default back rather than an empty value.
         #

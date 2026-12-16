@@ -15,7 +15,7 @@ import WorklensCore
 struct WorklensCLI: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: AppIdentity.current.commandName,
-        abstract: "Worklens: see where your day actually went.",
+        abstract: "Daytrace: see where your day actually went.",
         // The prose paragraphs are single lines because the help screen rewraps them; the exit
         // table is the one place newlines are meant, and its rows are short enough to survive.
         discussion: "Most days you only need `worklens app` (the menu bar); Claude reads the record "

@@ -29,7 +29,7 @@ extension AppModel {
         readerLoading && readerDocument != nil && readerDocument?.selection != readerSelection
     }
 
-    /// The menu's "Open Worklens".
+    /// The menu's "Open Daytrace".
     func openReader(_ selection: ReaderSelection? = nil) {
         // #286: Settings shares this window now; a day asked for is a reading page.
         closeSettings()

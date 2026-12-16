@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import WorklensCore
 
-/// Stops a second Worklens from running against the same data.
+/// Stops a second Daytrace from running against the same data.
 ///
 /// Two Worklenses is not a cosmetic problem: both would capture on their own timers, both would
 /// drain the describe queue, and the budget each of them enforces would only know about half the
@@ -34,7 +34,7 @@ enum SingleInstance {
         // tile and ⌥⇧W land (#279). It used to ask for Settings, before the reader was home.
         first.activate(options: [])
         SettingsReveal.postHome()
-        Log.ui.warn("another Worklens is already running (pid \(first.processIdentifier)); exiting")
+        Log.ui.warn("another Daytrace is already running (pid \(first.processIdentifier)); exiting")
         return true
     }
 }

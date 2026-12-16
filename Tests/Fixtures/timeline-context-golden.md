@@ -1,4 +1,4 @@
-# Worklens timeline: 2026-09-07 (Monday)
+# Daytrace timeline: 2026-09-07 (Monday)
 
 Tracked 1h 30m · Active 1h 30m · Idle 0m · Meetings 1h · 2 frames described, 0 inherited
 

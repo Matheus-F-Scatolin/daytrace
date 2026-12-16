@@ -1,6 +1,6 @@
 import Foundation
 
-/// What became of the newest frame Worklens wrote (#151).
+/// What became of the newest frame Daytrace wrote (#151).
 ///
 /// The menu rows that drew this went with #299; the MCP `now` tool still reads `at` to say how
 /// long ago the last screenshot was taken.

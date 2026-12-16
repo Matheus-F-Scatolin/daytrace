@@ -1,6 +1,6 @@
 import Foundation
 
-/// What Worklens is allowed to do with the frame in front of it.
+/// What Daytrace is allowed to do with the frame in front of it.
 ///
 /// `redact` is not a silent skip: the tick still writes a row, so the timeline shows honest
 /// elapsed time, but the row carries no image and no title or URL. `reason` is exactly what
@@ -19,7 +19,7 @@ public enum PrivacyDecision: Equatable, Sendable {
     public var isRedacted: Bool { self != .allow }
 }
 
-/// The apps, windows and sites Worklens must never look at, and the one place that decision is
+/// The apps, windows and sites Daytrace must never look at, and the one place that decision is
 /// made. Moved here from `Capture/Blocklist.swift` in #16, which added hosts and the reason.
 ///
 /// Three lists, checked in this order — the earliest match wins, so the reason a frame was

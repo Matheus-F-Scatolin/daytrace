@@ -1,6 +1,6 @@
 import Foundation
 
-/// The taxonomy Worklens ships with, embedded as a string rather than as an SPM resource
+/// The taxonomy Daytrace ships with, embedded as a string rather than as an SPM resource
 /// (`Bundle.module` is unreliable inside a hand-assembled .app — see CLAUDE.md).
 ///
 /// On first run `TaxonomyStore` writes this text verbatim to `DATA_DIR/taxonomy.json`, so the
@@ -88,7 +88,7 @@ public enum TaxonomySeed {
     {"key": "telegram", "name": "Telegram", "category": "communication", "bundle_ids": ["ru.keepcoder.Telegram"], "tasks": [{"key": "messaging", "description": ""}]},
     {"key": "spotify", "name": "Spotify", "category": "media", "bundle_ids": ["com.spotify.client"], "tasks": [{"key": "music", "description": ""}]},
     {"key": "system_settings", "name": "System Settings", "category": "admin", "bundle_ids": ["com.apple.systempreferences"], "tasks": [{"key": "configuring", "description": ""}]},
-    {"key": "worklens", "name": "Worklens", "category": "reading", "bundle_ids": ["dev.worklens.app"], "tasks": [{"key": "reading_timeline", "description": "Reading your own timeline"}, {"key": "configuring", "description": ""}]}
+    {"key": "worklens", "name": "Daytrace", "category": "reading", "bundle_ids": ["dev.worklens.app"], "tasks": [{"key": "reading_timeline", "description": "Reading your own timeline"}, {"key": "configuring", "description": ""}]}
   ],
   "projects": [],
   "universal_tasks": [

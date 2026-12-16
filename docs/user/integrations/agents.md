@@ -1,6 +1,6 @@
 # Agent sessions (Claude Code and Codex)
 
-Worklens reads the logs your coding agents already keep on this Mac and keeps a ledger of each
+Daytrace reads the logs your coding agents already keep on this Mac and keeps a ledger of each
 session: which repo it worked in, when you typed a prompt, when the agent was working, and the PRs
 it linked. From that it tells two numbers apart for every repo and every session:
 
@@ -22,7 +22,7 @@ The ledger fills on the next context sync (every `CONTEXT_SYNC_MINUTES`), or now
 `worklens agents sync --days 30`. The first read looks back 30 days and reads at most 256 MB a
 round; every later one reads only what the logs gained since.
 
-Worklens's own summary calls, when you summarize with a Claude or ChatGPT plan, run with
+Daytrace's own summary calls, when you summarize with a Claude or ChatGPT plan, run with
 `--no-session-persistence` (`claude`) and `--ephemeral` (`codex exec`), so they write no session
 log and never show up here as an agent's minutes.
 
@@ -51,7 +51,7 @@ a Claude Code worktree counts toward the Claude session it overlapped.
   it. See [cli.md](../cli.md).
 
 If a tool changes its log format, the sync says "format not recognized" for that store and stores
-nothing from it until a Worklens that understands it.
+nothing from it until a Daytrace that understands it.
 
 ## What is stored, and what is sent
 

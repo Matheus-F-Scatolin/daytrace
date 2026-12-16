@@ -479,7 +479,7 @@ extension ProjectsCommand {
             abstract: "Add a rule, printing the minutes it moves before saving.",
             discussion: """
                 A URL prefix beats a repo, a repo beats a domain, and any rule beats what \
-                Worklens worked out on its own, including a meeting's company. Idle, locked and \
+                Daytrace worked out on its own, including a meeting's company. Idle, locked and \
                 asleep time never moves. --dry-run prints the same minutes and saves nothing.
                 """
         )

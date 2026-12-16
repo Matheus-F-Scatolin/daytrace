@@ -55,7 +55,7 @@ public enum ContextBlocks {
     /// App key every away block carries. One of `StatsAggregator.inactiveKeys`, so away time is
     /// tracked and never counted as active.
     public static let awayAppKey = StatsAggregator.awayAppKey
-    /// Task key: the calendar is the only thing that can tell Worklens you were away.
+    /// Task key: the calendar is the only thing that can tell Daytrace you were away.
     public static let awayTaskKey = "calendar"
     /// An event whose span is covered by screen frames for at least this much of it was worked
     /// through, not spent away.

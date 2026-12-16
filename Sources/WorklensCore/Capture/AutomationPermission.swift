@@ -58,7 +58,7 @@ public enum AutomationPermission {
     /// Raises the macOS Automation consent dialog for one browser, and answers with what TCC
     /// recorded — the same read `status(forBundleID:)` does, one moment later.
     ///
-    /// This is the only call in Worklens that can prompt, and it exists because nothing else
+    /// This is the only call in Daytrace that can prompt, and it exists because nothing else
     /// can (#79). System Settings → Privacy & Security → Automation lists only applications that
     /// have already asked and been answered, so a browser at `.notAsked` has no row there to
     /// switch on; and the URL probe's own first Apple event raises the dialog but times out
@@ -169,6 +169,6 @@ public enum AutomationPermission {
     /// keyboard. Names no browser: the caller knows which one, and this is the sentence after it.
     public static let settingsHint = """
         Open System Settings → Privacy & Security → Automation and switch the browser on under \
-        Worklens. Without it the timeline says "Chrome" where it could say "GitHub".
+        Daytrace. Without it the timeline says "Chrome" where it could say "GitHub".
         """
 }

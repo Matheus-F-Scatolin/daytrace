@@ -3,12 +3,12 @@
 # certificate that keeps its permissions, install it, and say what is left for a person to do
 # (#119).
 #
-# Before this, an installed Worklens took seven steps spread across the README, two of them
+# Before this, an installed Daytrace took seven steps spread across the README, two of them
 # GUI-only. Every one of those steps is still its own make target — nothing here is magic, and
 # each is printed before it runs — this just puts them in order and says plainly what is left
 # that only you can do: pasting your API keys, and answering macOS's permission dialogs.
 #
-# It never blocks on either. Since #116 a Worklens with no configuration writes its own and asks
+# It never blocks on either. Since #116 a Daytrace with no configuration writes its own and asks
 # for the keys in the menu, so a setup that refused to finish without them would be inventing a
 # requirement the app does not have.
 #
@@ -26,10 +26,10 @@
 #                        checkout?", which stays at its N default (see step 5)
 #   --no-link-checkout   leave that one question at N even on an interactive run
 #   --rehearsal          the install rehearsal (docs/rehearsal.md): the same steps for
-#                        "Worklens Rehearsal", a second app with its own bundle identifier,
+#                        "Daytrace Rehearsal", a second app with its own bundle identifier,
 #                        folder, keychain item and command, built from this checkout. The
 #                        download and the command line tools install are simulated; it refuses
-#                        to go on if any step would touch the real Worklens
+#                        to go on if any step would touch the real Daytrace
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -41,7 +41,7 @@ DRY_RUN=0
 ASSUME_YES=0
 # Step 5 is the one question --yes must not answer: it runs `make install-env`, which pins
 # DATA_DIR to this checkout's absolute path in the file that outranks every other layer. That is
-# right while working on Worklens and wrong for an unattended install — scripts/bootstrap.sh
+# right while working on Daytrace and wrong for an unattended install — scripts/bootstrap.sh
 # clones into a directory it later pulls into, and a database inside a git checkout is not a
 # thing to arrange behind someone's back. So --yes leaves it at N.
 LINK_CHECKOUT=1
@@ -145,7 +145,7 @@ ask() {
   [[ "$reply" == [Yy]* ]]
 }
 
-echo "${BOLD}$WL_APP_NAME setup${PLAIN} — $REPO"
+echo "${BOLD}$WL_DISPLAY_NAME setup${PLAIN} — $REPO"
 if (( DRY_RUN )); then echo "${DIM}dry run: nothing will be created, copied, signed or launched${PLAIN}"; fi
 if (( REHEARSAL )); then
   echo "${DIM}rehearsal: every step a new person sees, for $WL_APP_BUNDLE. The download and the${PLAIN}"
@@ -156,7 +156,7 @@ if (( REHEARSAL )); then
 
   # scripts/bootstrap.sh clones into Application Support/Worklens/src before it runs this script.
   # The rehearsal builds this checkout instead, so the real app's src is never pulled into.
-  step "Downloading Worklens (simulated: download)"
+  step "Downloading Daytrace (simulated: download)"
   detail "a new person's one-line install clones the repository first; the rehearsal uses this"
   detail "checkout as it is: $REPO"
   if [[ -n "$(git -C "$REPO" status --porcelain 2>/dev/null)" ]]; then
@@ -193,7 +193,7 @@ detail "Swift $swift_version"
 
 macos_major="$(sw_vers -productVersion | cut -d. -f1)"
 if (( macos_major < 14 )); then
-  echo "error: Worklens needs macOS 14 or later, this is $(sw_vers -productVersion)" >&2
+  echo "error: Daytrace needs macOS 14 or later, this is $(sw_vers -productVersion)" >&2
   exit 1
 fi
 detail "macOS $(sw_vers -productVersion)"
@@ -204,7 +204,7 @@ step "Configuration"
 # A checkout keeps its configuration in the checkout. The app itself needs none — since #116 it
 # writes ~/Library/Application Support/Worklens/.env on its first launch and says "Add your API
 # keys to get started" in the menu — so this creates the file and reports what is missing rather
-# than refusing to continue. A Worklens with no key still captures; it just describes nothing,
+# than refusing to continue. A Daytrace with no key still captures; it just describes nothing,
 # and the menu says so.
 #
 # An unattended run (--yes, which is what scripts/bootstrap.sh passes) makes no checkout .env at
@@ -214,7 +214,7 @@ checkout_env=1
 if (( REHEARSAL )) || { (( LINK_CHECKOUT == 0 )) && [[ ! -f "$REPO/.env" ]]; }; then
   checkout_env=0
   detail "no checkout .env — the app writes its own on first launch, and its welcome window"
-  detail "asks how Worklens summarizes your screenshots"
+  detail "asks how Daytrace summarizes your screenshots"
 elif [[ -f "$REPO/.env" ]]; then
   detail "$REPO/.env exists"
   # It holds the API key: owner-only, whatever mode an earlier copy or editor left it with.
@@ -282,10 +282,10 @@ elif (( ${#missing[@]} )) && (( plan_signed_in )); then
   detail "welcome window and it summarizes your screenshots."
 elif (( ${#missing[@]} )); then
   detail "not set yet: ${missing[*]}"
-  detail "connect a way to summarize in the welcome window when Worklens opens: a Claude or"
+  detail "connect a way to summarize in the welcome window when Daytrace opens: a Claude or"
   detail "ChatGPT plan you sign in to yourself, or a Gemini key (or put the key in"
   detail "$REPO/.env, if you point the app at this checkout in step 5)."
-  detail "Worklens captures without one; it just summarizes nothing until one is there, and the"
+  detail "Daytrace captures without one; it just summarizes nothing until one is there, and the"
   detail "menu says so. Setup carries on."
 else
   detail "GEMINI_API_KEY is set (this script never reads its value)"
@@ -319,7 +319,7 @@ fi
 
 # ------------------------------------------------------------------ 4. build, bundle, sign
 
-step "Building Worklens (release)"
+step "Building Daytrace (release)"
 # One live line instead of the compiler's wall of output (#353). The whole log goes beside the
 # app's own logs, where it outlives a closed terminal, and is replaced on every run.
 BUILD_LOG="$(data_dir)/logs/build.log"
@@ -360,7 +360,7 @@ cat <<EOF
 
     'make install-env' is the other choice — it merges this checkout's .env into that file with
     DATA_DIR rewritten to this checkout's absolute path, which is what you want while working on
-    Worklens and not what you want if you are only running it. Nothing already in that file is
+    Daytrace and not what you want if you are only running it. Nothing already in that file is
     lost: a key the two set differently is printed and left alone. The merged file outranks the
     .env of every checkout on this Mac, so it decides where an app launched from Spotlight
     writes.
@@ -443,13 +443,13 @@ fi
 
 # ------------------------------------------------------------------ 9. run it
 
-step "Opening $WL_APP_NAME"
+step "Opening $WL_DISPLAY_NAME"
 cat <<EOF
-    The first time Worklens opens, it opens to its welcome window and captures nothing until you
-    finish it. On a Mac where Worklens is already set up, it just comes back to the menu bar.
+    The first time Daytrace opens, it opens to its welcome window and captures nothing until you
+    finish it. On a Mac where Daytrace is already set up, it just comes back to the menu bar.
 EOF
 launched=0
-if ask "Open $WL_APP_NAME now?"; then
+if ask "Open $WL_DISPLAY_NAME now?"; then
   if (( REHEARSAL )); then
     # launch.sh knows only the real app. The rehearsal starts like a first launch from Finder.
     run open "${installed:-$REPO/$WL_BUILD_APP}"
@@ -467,13 +467,13 @@ fi
 # can take for you, so they are the last thing on screen.
 step "What is left for you"
 if (( launched )); then
-  echo "    $WL_APP_NAME is open. Two steps in its welcome window are yours:"
+  echo "    $WL_DISPLAY_NAME is open. Two steps in its welcome window are yours:"
 else
-  echo "    When you open $WL_APP_NAME, two steps in its welcome window are yours:"
+  echo "    When you open $WL_DISPLAY_NAME, two steps in its welcome window are yours:"
 fi
 cat <<EOF
 
-    1. Allow Screen Recording when macOS asks, then choose Relaunch Worklens. macOS only hands
+    1. Allow Screen Recording when macOS asks, then choose Relaunch Daytrace. macOS only hands
        the answer to a copy that starts afterwards, and a grant you gave a terminal does not
        count for the app.
     2. Connect a way to summarize your screenshots. Any one is enough:
@@ -483,7 +483,7 @@ cat <<EOF
          billing-enabled project, and paste it in.
        Or look around the sample week first, nothing to connect.
 
-    Closed the window? Finish setting up Worklens, in the menu, brings it back.
+    Closed the window? Finish setting up Daytrace, in the menu, brings it back.
 EOF
 
 # install.sh says this too, but mid-output, where it scrolls away: on a clean Apple-silicon Mac

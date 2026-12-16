@@ -168,7 +168,7 @@ struct DataEraserTests {
         #expect(after > 0)
     }
 
-    @Test("context_events survive: a meeting you attended is not something Worklens watched")
+    @Test("context_events survive: a meeting you attended is not something Daytrace watched")
     func contextEventsSurvive() async throws {
         let harness = try Harness()
         defer { harness.cleanUp() }

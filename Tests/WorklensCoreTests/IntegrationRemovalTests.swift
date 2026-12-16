@@ -140,7 +140,7 @@ struct IntegrationRemovalTests {
         #expect(try ContextEventStore(db).count(source: .granola) == 2, "disconnecting keeps history")
     }
 
-    @Test("Worklens only offers to remove the credentials it can write")
+    @Test("Daytrace only offers to remove the credentials it can write")
     func credentials() {
         #expect(IntegrationRemoval.credentialKeys(for: .granola) == ["GRANOLA_API_KEY"])
         // Google's connection is the OAuth grant, which `GoogleAuth.disconnect()` revokes; the

@@ -3,13 +3,13 @@ import GRDB
 
 /// Taking an integration back out (#141).
 ///
-/// Worklens promises you can remove what it collected, and until now only Google could be
+/// Daytrace promises you can remove what it collected, and until now only Google could be
 /// disconnected: Granola left a key and a folder of transcripts behind with nothing in the app or
 /// the CLI that could remove any of it.
 ///
 /// Two separate acts, deliberately:
 ///
-/// * **Disconnect** stops the syncing. It removes the credential Worklens itself wrote, forgets
+/// * **Disconnect** stops the syncing. It removes the credential Daytrace itself wrote, forgets
 ///   and the stored sync status. It leaves the meetings already on your timeline alone, because
 ///   disconnecting a source is not a request to rewrite your own history.
 /// * **Delete synced data** removes that history: the rows, the transcript files under
@@ -17,7 +17,7 @@ import GRDB
 ///   the caller redraws each day it touched.
 ///
 /// `PRIVACY.md` records the deliberate choice that `context_events` survive the time-range
-/// eraser — "a meeting you attended is not something Worklens watched you do". That is about
+/// eraser — "a meeting you attended is not something Daytrace watched you do". That is about
 /// erasing a *stretch of time*, and this is about removing one *source* entirely, which you asked
 /// for by name; both rules can be true, and `PRIVACY.md` now says so.
 public enum IntegrationRemoval {
@@ -106,13 +106,13 @@ public enum IntegrationRemoval {
         return planned
     }
 
-    /// Forgets what Worklens cached about the connection itself: the stored sync status. Not the
+    /// Forgets what Daytrace cached about the connection itself: the stored sync status. Not the
     /// events — those are `deleteSyncedData`'s, and only when you ask for them.
     public static func clearState(source: ContextSource, db: Database) throws {
         try AppStateStore(db).delete(SourceStatus.statusKey(source))
     }
 
-    /// The credentials Worklens itself can remove for this source — the same keys its setup sheet
+    /// The credentials Daytrace itself can remove for this source — the same keys its setup sheet
     /// writes. Google's pair is deliberately absent: its Disconnect revokes the OAuth *grant*
     /// through `GoogleAuth.disconnect()` and leaves the client id and secret, which are the app
     /// registration rather than the connection.
@@ -123,7 +123,7 @@ public enum IntegrationRemoval {
         }
     }
 
-    /// Where you go to take the grant away at the other end. Worklens cannot do this for you, so
+    /// Where you go to take the grant away at the other end. Daytrace cannot do this for you, so
     /// the card links to the page that can.
     public static func revokeURL(for source: ContextSource) -> URL {
         switch source {

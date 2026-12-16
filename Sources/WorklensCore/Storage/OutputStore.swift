@@ -4,7 +4,7 @@ import GRDB
 /// Reads and writes `outputs`, the shipped ledger (#314).
 ///
 /// Neither `DataEraser` nor `Retention` touches this table, the same way they leave
-/// `context_events` alone: a merged PR is not something Worklens watched you do. `deleteAll` is
+/// `context_events` alone: a merged PR is not something Daytrace watched you do. `deleteAll` is
 /// what `worklens shipped forget` and `GITHUB_SHIPPED=false` call.
 public struct OutputStore: Sendable {
     private let db: Database

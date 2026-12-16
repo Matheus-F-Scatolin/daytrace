@@ -3,7 +3,7 @@ import Testing
 
 @testable import WorklensCore
 
-/// #149: banners are the only sentences Worklens says to somebody who is not looking at it, so
+/// #149: banners are the only sentences Daytrace says to somebody who is not looking at it, so
 /// the rules about them are tested rather than remembered — no ISO date, no price, no commit SHA,
 /// a title of at most four words, a body of one sentence.
 @Suite("Notification copy (#149)")
@@ -71,7 +71,7 @@ struct NotificationCopyTests {
             NotificationCopy.updatingTitle,
         ]
         for title in everyTitle where !allowed.contains(title) {
-            #expect(!title.contains("Worklens"), "says the app name: \(title)")
+            #expect(!title.contains("Daytrace"), "says the app name: \(title)")
         }
     }
 
@@ -128,16 +128,16 @@ struct NotificationCopyTests {
                 == "The token was refused."
         )
         // Nothing to pass through is a whole sentence of its own rather than a blank line.
-        #expect(NotificationCopy.integrationAttentionBody("   ") == "Worklens could not sync it.")
+        #expect(NotificationCopy.integrationAttentionBody("   ") == "Daytrace could not sync it.")
         #expect(
             NotificationCopy.describeStalledBody(nil)
-                == "Worklens is not summarizing your screenshots."
+                == "Daytrace is not summarizing your screenshots."
         )
     }
 
     @Test("The integration banner lets the source name itself")
     func integrationTitle() {
         #expect(NotificationCopy.integrationAttentionTitle("Granola") == "Granola needs attention")
-        #expect(!NotificationCopy.integrationAttentionTitle("Granola").contains("Worklens"))
+        #expect(!NotificationCopy.integrationAttentionTitle("Granola").contains("Daytrace"))
     }
 }

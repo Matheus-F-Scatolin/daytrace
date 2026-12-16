@@ -5,7 +5,7 @@ import WorklensCore
 struct SummariesCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "summaries",
-        abstract: "How Worklens summarizes screenshots: Claude Code, Codex or Gemini.",
+        abstract: "How Daytrace summarizes screenshots: Claude Code, Codex or Gemini.",
         subcommands: [SummariesCheckCommand.self]
     )
 }
@@ -75,7 +75,7 @@ struct SummariesCheckCommand: AsyncParsableCommand {
         case .notInstalled: return "not installed"
         case .signedOut: return "not signed in"
         case let .notSubscription(method):
-            return "signed in with \(method), not a plan; Worklens will not use it"
+            return "signed in with \(method), not a plan; Daytrace will not use it"
         case .subscription:
             guard let plan = status.plan else { return "signed in with a plan" }
             return "signed in with a plan (\(plan))"

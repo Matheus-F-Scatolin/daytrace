@@ -232,7 +232,7 @@ enum MCPTOML {
 
         /// Why a line edit would not be safe here, or nil when it would.
         var unsupported: String? {
-            let form = "Codex's mcp_servers are written in a form Worklens does not edit"
+            let form = "Codex's mcp_servers are written in a form Daytrace does not edit"
             if root.contains(where: { $0.key.first == "mcp_servers" }) { return form }
             for table in tables {
                 if table.path == ["mcp_servers"], !table.pairs.isEmpty { return form }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Summarizes through the person's own `codex` command (Codex CLI), signed in with their
-/// ChatGPT plan. No API key: the call uses the plan's allowance, and costs Worklens $0.
+/// ChatGPT plan. No API key: the call uses the plan's allowance, and costs Daytrace $0.
 ///
 /// The command shape was checked on `codex-cli` 0.159.3 on 2026-11-27 and is quoted in
 /// `docs/api-shapes.md`. Every flag in `arguments` keeps the call isolated, because a screenshot
@@ -327,7 +327,7 @@ public final class CodexDescriber: VisionDescriber {
 }
 
 /// Turns a family name (`sol`, `luna`) into the newest model of that family the person's
-/// `codex` lists, so a new release needs no change in Worklens.
+/// `codex` lists, so a new release needs no change in Daytrace.
 ///
 /// From `codex debug models` it keeps the entries with `visibility == "list"` and image input,
 /// takes the slugs shaped `gpt-<version>-<family>`, and picks the highest version numerically

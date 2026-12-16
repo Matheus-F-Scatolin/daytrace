@@ -1,13 +1,13 @@
-# What Worklens costs
+# What Daytrace costs
 
-Worklens never bills you. It summarizes through something you already pay for, and there is no
-Worklens subscription, no account and no margin in the middle.
+Daytrace never bills you. It summarizes through something you already pay for, and there is no
+Daytrace subscription, no account and no margin in the middle.
 
-- **A Claude or ChatGPT plan.** No bill from Worklens and nothing per screenshot: summaries count
+- **A Claude or ChatGPT plan.** No bill from Daytrace and nothing per screenshot: summaries count
   against your plan's usage limits, the same limits your own use of Claude or ChatGPT does.
   Anthropic says calls through `claude -p` with your Claude plan draw from your subscription's
   limits ([Use the Claude Agent SDK with your Claude plan](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)).
-  When a plan reaches its limit, Worklens waits for the reset, or uses the next way you connected
+  When a plan reaches its limit, Daytrace waits for the reset, or uses the next way you connected
   ([troubleshooting](troubleshooting.md#your-plan-hit-its-limit)). Settings → Usage shows these
   calls at $0.
 - **A Gemini API key.** You pay Google directly, per screenshot; the rest of this page is that
@@ -23,7 +23,7 @@ change and metadata filters and are actually described (≈ 200 calls).
 | Describing frames — Gemini 3.5 Flash-Lite | ≈ 200 calls × ~$0.0005 measured per frame | ≈ $0.10 |
 | **Total** | | **≈ $0.10 / day ≈ $2 / month** |
 
-That is the whole bill: describing frames is the only call Worklens makes for you. The daily and
+That is the whole bill: describing frames is the only call Daytrace makes for you. The daily and
 weekly reports, which used to be most of it, were cut on 2026-10-05.
 
 The describe figure is measured rather than estimated: a text-first frame costs $0.00043 (537
@@ -46,18 +46,18 @@ for budget back in the queue, so they are described rather than dropped. Setting
 carries the same raise while summarizing is on hold, beside the **Daily budget** field that changes
 the budget for good.
 
-Nothing raises the budget on its own, and Worklens can only spend against a key you put in `.env`
+Nothing raises the budget on its own, and Daytrace can only spend against a key you put in `.env`
 yourself. The budget counts Gemini's spend; a Claude or ChatGPT plan is held by its own usage
 limits instead.
 
 ### With a Claude or ChatGPT plan
 
-A summary through your plan costs Worklens nothing: it is recorded at $0 with its tokens, never
+A summary through your plan costs Daytrace nothing: it is recorded at $0 with its tokens, never
 counts toward `DAILY_BUDGET_USD`, and never puts the day over budget. The budget stops only
 Gemini: past it, Gemini is passed over and the plan keeps summarizing. With Gemini alone, the
 hard stop above is unchanged.
 
-What a plan spends is its own usage window. Worklens leaves the last part of it for your own work:
+What a plan spends is its own usage window. Daytrace leaves the last part of it for your own work:
 once Claude says a five-hour or weekly window is 80% used (`SUBSCRIPTION_HEADROOM_PERCENT`,
 Settings → Advanced → **Summaries**), it stops summarizing through Claude until that window resets.
 ChatGPT does not report its windows, so it is used until it hits its limit. Settings → Usage →

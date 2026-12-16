@@ -258,7 +258,7 @@ struct TimelineWriterTests {
         try harness.addFrame(minute: 0)
 
         let markdown = try harness.writer.markdown(day: day)
-        #expect(markdown.contains("Worklens timeline"))
+        #expect(markdown.contains("Daytrace timeline"))
         #expect(try harness.blocks.fetch(day: day).isEmpty)
         #expect(!FileManager.default.fileExists(atPath: harness.config.timelineDir.path))
     }

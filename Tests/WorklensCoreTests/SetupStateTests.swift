@@ -39,7 +39,7 @@ struct GeminiOnlySetupTests {
     @Test("the counter counts three steps")
     func counter() {
         let midway = SetupProgress(screenRecording: true, summaries: true)
-        #expect(midway.menuLine == "Finish setting up Worklens (2 of 3)")
+        #expect(midway.menuLine == "Finish setting up Daytrace (2 of 3)")
         #expect(midway.remaining == [.welcome])
     }
 }
@@ -47,7 +47,7 @@ struct GeminiOnlySetupTests {
 /// The six pages, as the window steps through them.
 @Suite("The six welcome pages (#232, #352, #357)")
 struct SetupPageOrderTests {
-    @Test("light or dark, what Worklens does, a sample week, Screen Recording, your keys, ready")
+    @Test("light or dark, what Daytrace does, a sample week, Screen Recording, your keys, ready")
     func order() {
         #expect(SetupPage.allCases == [.appearance, .privacy, .tour, .screenRecording, .keys, .ready])
         #expect(SetupPage.count == 6)
@@ -83,7 +83,7 @@ struct SetupPageOrderTests {
         #expect(SetupPage.tour.title == "See a sample week")
         #expect(SetupStep.allCases == [.screenRecording, .summaries, .welcome])
         let started = SetupProgress(screenRecording: false, summaries: false)
-        #expect(started.menuLine == "Finish setting up Worklens (0 of 3)")
+        #expect(started.menuLine == "Finish setting up Daytrace (0 of 3)")
     }
 
     /// Walking forwards from the first page reaches the last, and no further.

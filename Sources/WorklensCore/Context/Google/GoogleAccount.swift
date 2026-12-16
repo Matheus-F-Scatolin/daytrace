@@ -4,7 +4,7 @@ import Foundation
 ///
 /// The address is not a secret, and `app_state` can be read without decrypting the grant. That
 /// matters because Keychain access is tied to the reading binary's code signature: after an
-/// ad-hoc `make sign` the first decrypt of `dev.worklens.google` raises "Worklens wants to use
+/// ad-hoc `make sign` the first decrypt of `dev.worklens.google` raises "Daytrace wants to use
 /// your confidential information" and blocks until someone clicks it (#36). Status surfaces name
 /// the account from here instead, so only paths that actually need the token ever prompt.
 public protocol GoogleAccountRecord: Sendable {

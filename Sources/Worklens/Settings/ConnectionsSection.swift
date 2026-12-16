@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import WorklensCore
 
-/// Settings → Connections (#286): the ways of summarizing, Claude and Codex as clients of Worklens,
+/// Settings → Connections (#286): the ways of summarizing, Claude and Codex as clients of Daytrace,
 /// and the context sources — Granola and Google Calendar since #285.
 ///
 /// From the old window: `AccountsSection` (the keys, never shown masked here), the Claude pane's
@@ -27,7 +27,7 @@ struct ConnectionsSection: View {
         VStack(alignment: .leading, spacing: 30) {
             SettingsGroup(
                 String(localized: "Summaries", comment: "Settings group"),
-                note: String(localized: "How each screenshot gets its one-line summary. Worklens tries the connected ones in this order.", comment: "Settings note")
+                note: String(localized: "How each screenshot gets its one-line summary. Daytrace tries the connected ones in this order.", comment: "Settings note")
             ) {
                 ForEach(model.summaryRowOrder, id: \.self) { provider in
                     if provider.tool == nil {
@@ -42,8 +42,8 @@ struct ConnectionsSection: View {
             .settingsAnchor(.providers, model: model, cornerRadius: ReaderTheme.Radius.field)
 
             SettingsGroup(
-                String(localized: "Use Worklens from Claude or Codex", comment: "Settings group"),
-                note: String(localized: "Ask about your day. They read your Worklens data on this Mac and never change it.", comment: "Settings note")
+                String(localized: "Use Daytrace from Claude or Codex", comment: "Settings group"),
+                note: String(localized: "Ask about your day. They read your Daytrace data on this Mac and never change it.", comment: "Settings note")
             ) {
                 AssistantRow(client: desktop)
                 AssistantRow(client: code)
@@ -110,7 +110,7 @@ struct ConnectionGlyph: View {
 
 // MARK: - Summaries
 
-/// The up and down arrows beside a connected provider: the order Worklens tries them in. Shown
+/// The up and down arrows beside a connected provider: the order Daytrace tries them in. Shown
 /// only when two or more are listed, and only on a listed row.
 private struct SummaryOrderArrows: View {
     @ObservedObject var model: AppModel
@@ -381,9 +381,9 @@ private struct ProviderRow: View {
     }
 }
 
-// MARK: - Use Worklens from Claude or Codex
+// MARK: - Use Daytrace from Claude or Codex
 
-/// Claude Desktop, Claude Code or Codex: whether Worklens is in its MCP configuration, and Connect
+/// Claude Desktop, Claude Code or Codex: whether Daytrace is in its MCP configuration, and Connect
 /// or Disconnect. Each writes the client's own file after copying it aside, so each asks first.
 private struct AssistantRow: View {
     @ObservedObject var client: MCPClientModel
@@ -430,22 +430,22 @@ private struct AssistantRow: View {
         }
         .task { client.refresh() }
         .confirmationDialog(
-            L10n.format("Connect Worklens to %@?", client.client.title),
+            L10n.format("Connect Daytrace to %@?", client.client.title),
             isPresented: $confirmingConnect
         ) {
             Button(String(localized: "Connect", comment: "Button")) { Task { await client.install() } }
             Button(String(localized: "Cancel", comment: "Button"), role: .cancel) {}
         } message: {
-            Text(String(localized: "Worklens copies that app's settings file aside, then adds only its own entry. Nothing else in it changes.", comment: "Alert body"))
+            Text(String(localized: "Daytrace copies that app's settings file aside, then adds only its own entry. Nothing else in it changes.", comment: "Alert body"))
         }
         .confirmationDialog(
-            L10n.format("Disconnect Worklens from %@?", client.client.title),
+            L10n.format("Disconnect Daytrace from %@?", client.client.title),
             isPresented: $confirmingDisconnect
         ) {
             Button(String(localized: "Disconnect", comment: "Button")) { Task { await client.disconnect() } }
             Button(String(localized: "Cancel", comment: "Button"), role: .cancel) {}
         } message: {
-            Text(String(localized: "Worklens copies that app's settings file aside, then takes out only its own entry.", comment: "Alert body"))
+            Text(String(localized: "Daytrace copies that app's settings file aside, then takes out only its own entry.", comment: "Alert body"))
         }
     }
 
@@ -456,11 +456,11 @@ private struct AssistantRow: View {
         case (.claudeCode, true), (.codex, true):
             return String(localized: "Available in every new session.", comment: "Setting detail")
         case (.claudeDesktop, false):
-            return String(localized: "Adds Worklens to Claude Desktop's settings.", comment: "Setting detail")
+            return String(localized: "Adds Daytrace to Claude Desktop's settings.", comment: "Setting detail")
         case (.claudeCode, false):
-            return String(localized: "Adds Worklens to your Claude Code settings.", comment: "Setting detail")
+            return String(localized: "Adds Daytrace to your Claude Code settings.", comment: "Setting detail")
         case (.codex, false):
-            return String(localized: "Adds Worklens to your Codex settings.", comment: "Setting detail")
+            return String(localized: "Adds Daytrace to your Codex settings.", comment: "Setting detail")
         }
     }
 
@@ -501,7 +501,7 @@ private struct SourcesGroup: View {
             IntegrationSetupSheet(model: model, integrations: integrations, source: source)
         }
         .confirmationDialog(
-            String(localized: "Delete everything Worklens synced from this source?", comment: "Alert"),
+            String(localized: "Delete everything Daytrace synced from this source?", comment: "Alert"),
             isPresented: Binding(get: { deletePlan != nil }, set: { if !$0 { deletePlan = nil } }),
             presenting: deletePlan
         ) { plan in
@@ -607,7 +607,7 @@ private struct SourcesGroup: View {
         case .connecting:
             SettingsRow(
                 String(localized: "Google account", comment: "Setting"),
-                detail: String(localized: "Approve Worklens in your browser. Google shows an unverified-app screen first: Advanced, then continue.", comment: "Setting detail"),
+                detail: String(localized: "Approve Daytrace in your browser. Google shows an unverified-app screen first: Advanced, then continue.", comment: "Setting detail"),
                 leading: { ConnectionGlyph(systemName: "person.crop.circle") }
             ) {
                 ProgressView().controlSize(.small)

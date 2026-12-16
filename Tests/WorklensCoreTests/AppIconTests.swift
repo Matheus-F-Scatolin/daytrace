@@ -6,7 +6,7 @@ import Testing
 /// Notification Center caches an app's icon per *bundle identifier*, for the life of that daemon.
 /// One launch of a `dev.worklens.app` whose bundle had no `AppIcon.icns` — which is what a
 /// `make bundle` run against a checkout missing the file used to produce, with a warning nobody
-/// reads — leaves every Worklens banner drawing a blank white tile, on every later build, until
+/// reads — leaves every Daytrace banner drawing a blank white tile, on every later build, until
 /// the user restarts `NotificationCenter`. The bundle that caused it is long gone by then and
 /// nothing about the app being blamed is wrong, which is why the file is checked rather than
 /// assumed: `scripts/bundle.sh` now refuses to build without it, and this keeps it present.

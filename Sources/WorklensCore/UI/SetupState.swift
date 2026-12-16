@@ -11,7 +11,7 @@ import Foundation
 /// one line that they live in Settings → Permissions, which is where they were always changed.
 ///
 /// #352 put a fifth page back, before the first grant: a sample week and the tour over it, so
-/// what Worklens gives you is on screen before macOS is asked for anything. It is not a
+/// what Daytrace gives you is on screen before macOS is asked for anything. It is not a
 /// `SetupStep`: the page has one button, **Take the tour** (#357), until a tour has ended once
 /// and Continue joins it, so there is nothing on it to leave unfinished and "Finish setting up" still counts the same three steps.
 ///
@@ -21,14 +21,14 @@ import Foundation
 public enum SetupPage: String, Sendable, CaseIterable, Equatable, Hashable, Identifiable {
     /// Light, dark or following the Mac, before anything else is said (#357 second pass).
     case appearance
-    /// What Worklens does to this Mac, in three lines — and what it never does, in full, for
+    /// What Daytrace does to this Mac, in three lines — and what it never does, in full, for
     /// whoever wants it before anything is captured.
     case privacy
     /// See a sample week: the tour over made-up days (#352), which every first run takes (#357).
     case tour
     /// Screen Recording: the one grant without which there is nothing to describe.
     case screenRecording
-    /// How Worklens summarizes: a Claude or ChatGPT plan, or a Gemini key. One is enough. The
+    /// How Daytrace summarizes: a Claude or ChatGPT plan, or a Gemini key. One is enough. The
     /// raw value stays `keys`, so a window left on this page before it was renamed resumes here.
     case keys
     /// Where your days show up: Claude Desktop, or the window this one hands over to.
@@ -40,10 +40,10 @@ public enum SetupPage: String, Sendable, CaseIterable, Equatable, Hashable, Iden
     public var title: String {
         switch self {
         case .appearance: return "Light or dark"
-        case .privacy: return "What Worklens does"
+        case .privacy: return "What Daytrace does"
         case .tour: return "See a sample week"
         case .screenRecording: return "Screen Recording"
-        case .keys: return "How Worklens summarizes"
+        case .keys: return "How Daytrace summarizes"
         case .ready: return "Ready"
         }
     }
@@ -52,13 +52,13 @@ public enum SetupPage: String, Sendable, CaseIterable, Equatable, Hashable, Iden
     public var summary: String {
         switch self {
         case .appearance:
-            return "Pick how Worklens looks. You can change it any time in Settings → General."
+            return "Pick how Daytrace looks. You can change it any time in Settings → General."
         case .privacy:
             return "Read this before anything is captured. Nothing has been recorded yet."
         case .tour:
-            return "See what you get before Worklens asks macOS for anything."
+            return "See what you get before Daytrace asks macOS for anything."
         case .screenRecording:
-            return "macOS has to grant this before Worklens can see a single pixel."
+            return "macOS has to grant this before Daytrace can see a single pixel."
         case .keys:
             return "Pick one way to summarize your screenshots. One is enough, and you can add another later."
         case .ready:
@@ -102,7 +102,7 @@ public enum SetupPage: String, Sendable, CaseIterable, Equatable, Hashable, Iden
     }
 }
 
-/// One thing that has to be true before Worklens is doing the job it was installed for (#131).
+/// One thing that has to be true before Daytrace is doing the job it was installed for (#131).
 ///
 /// Three, and no more: everything else the welcome window offers is optional by construction and
 /// says so on its own page. The order is the order the window asks for them in, which is also
@@ -168,12 +168,12 @@ public struct SetupProgress: Equatable, Sendable {
     /// already been asked once, and a permanent counter would be a nag for a decision made.
     public var onboarded: Bool { onboardedAt != nil }
 
-    /// `Finish setting up Worklens (2 of 3)`, or nil once the window has been finished.
+    /// `Finish setting up Daytrace (2 of 3)`, or nil once the window has been finished.
     ///
     /// Stands without its glyph and carries no emoji, like every other menu row (#132).
     public var menuLine: String? {
         guard !onboarded else { return nil }
-        return "Finish setting up Worklens (\(done.count) of \(SetupStep.allCases.count))"
+        return "Finish setting up Daytrace (\(done.count) of \(SetupStep.allCases.count))"
     }
 }
 

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The `mcpServers` entry an MCP client holds for Worklens, read back so the app can say why the
+/// The `mcpServers` entry an MCP client holds for Daytrace, read back so the app can say why the
 /// server never appeared (#118).
 ///
 /// The setup step in docs/user/claude-desktop.md is four lines of JSON with three ways to get it
@@ -11,7 +11,7 @@ import Foundation
 /// environment, no shell and no working directory — `~/Library/Application Support/Worklens/.env`
 /// has to exist, since it is the only configuration layer that process will ever find.
 public struct MCPClientConfig: Sendable, Equatable {
-    /// An MCP client on this Mac whose configuration Worklens can write (#248).
+    /// An MCP client on this Mac whose configuration Daytrace can write (#248).
     ///
     /// There is one writer for all of them, not one each: `install` and `remove` take a URL, the
     /// rules about the backup, the merge and a file that does not parse are the same rules, and
@@ -102,7 +102,7 @@ public struct MCPClientConfig: Sendable, Equatable {
         }
     }
 
-    /// What the file said about Worklens.
+    /// What the file said about Daytrace.
     public enum Entry: Sendable, Equatable {
         /// No file at that path. Not an error: most people do not use an MCP client.
         case noFile
@@ -127,7 +127,7 @@ public struct MCPClientConfig: Sendable, Equatable {
             return .notConfigured
         }
         // docs/user/claude-desktop.md names the server `worklens`; anything else is the user's
-        // own name for it, so fall back to whichever entry launches a binary called Worklens.
+        // own name for it, so fall back to whichever entry launches a binary called Daytrace.
         // The install rehearsal reads `worklens-rehearsal` and only its own bundle's binary, and
         // the real app never takes the rehearsal's entry for its own (`AppIdentity`).
         let named = servers[identity.mcpServerName] as? [String: Any]
@@ -174,7 +174,7 @@ public struct MCPClientConfig: Sendable, Equatable {
     /// hard-coding a path. Verified against the copy on this machine, 2026-09.
     public static let claudeDesktopBundleID = "com.anthropic.claudefordesktop"
 
-    /// The `mcpServers.worklens` entry Worklens would write for itself.
+    /// The `mcpServers.worklens` entry Daytrace would write for itself.
     ///
     /// `env` is the half that is easy to miss. Claude Desktop launches the command with a
     /// minimal environment and no working directory, so `Config.loadWithProvenance` sees only
@@ -201,7 +201,7 @@ public struct MCPClientConfig: Sendable, Equatable {
 
         /// `{"mcpServers": {"worklens": …}}`, pretty-printed — what Copy JSON puts on the
         /// pasteboard and what `worklens mcp install --print` writes to stdout, for a client
-        /// whose file Worklens does not write (Cowork).
+        /// whose file Daytrace does not write (Cowork).
         public var json: String {
             let object: [String: Any] = ["mcpServers": [serverName: entry]]
             guard let data = try? JSONSerialization.data(
@@ -235,7 +235,7 @@ public struct MCPClientConfig: Sendable, Equatable {
 
     /// What the card says about the entry that is there now.
     public enum Health: Sendable, Equatable {
-        /// No file, or a file with no Worklens entry.
+        /// No file, or a file with no Daytrace entry.
         case notInstalled
         /// The entry is exactly what this app would write.
         case pointsHere
@@ -247,7 +247,7 @@ public struct MCPClientConfig: Sendable, Equatable {
         /// The command is not on disk any more, which is the normal outcome after a checkout
         /// moves or a worktree is deleted.
         case stalePath(command: String)
-        /// There is a file and it is not JSON Worklens can merge into. Never overwritten.
+        /// There is a file and it is not JSON Daytrace can merge into. Never overwritten.
         case unparseable(String)
     }
 
@@ -346,7 +346,7 @@ public struct MCPClientConfig: Sendable, Equatable {
     }
 
     public enum InstallError: Error, CustomStringConvertible, Equatable {
-        /// The existing file is not something Worklens can merge into. It is left untouched:
+        /// The existing file is not something Daytrace can merge into. It is left untouched:
         /// overwriting a file somebody hand-edited is the one failure this feature must not have.
         case unmergeable(String)
         case write(String)
@@ -452,7 +452,7 @@ public struct MCPClientConfig: Sendable, Equatable {
 
     /// Copies the file aside and returns where. The name is second-granular, so two writes in the
     /// same second want the same path. The copy worth keeping is the first — the user's own file;
-    /// the second would only preserve what Worklens itself wrote a moment earlier. So an existing
+    /// the second would only preserve what Daytrace itself wrote a moment earlier. So an existing
     /// backup is left exactly as it is rather than replaced.
     private static func keepBackup(of data: Data, beside url: URL, now: Date) throws -> URL {
         let candidate = backupURL(for: url, now: now)
@@ -483,8 +483,8 @@ public struct MCPClientConfig: Sendable, Equatable {
         }
     }
 
-    /// The `mcpServers` key that holds Worklens in this file, under whatever name it was given.
-    /// Nil when the file is missing, unparseable, or simply has no Worklens entry.
+    /// The `mcpServers` key that holds Daytrace in this file, under whatever name it was given.
+    /// Nil when the file is missing, unparseable, or simply has no Daytrace entry.
     ///
     /// Connections asks this before it removes anything, so it can name the key it is about to
     /// take out instead of promising to remove something that may not be there.

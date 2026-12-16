@@ -239,7 +239,7 @@ struct BlocklistsTests {
         #expect(sites.map(\.source) == [.file(.cwd), .app])
         #expect(sites.map(\.source.label) == [".env", "yours"])
 
-        // Nothing set BLOCKED_BUNDLE_IDS, so the two that came with Worklens say so.
+        // Nothing set BLOCKED_BUNDLE_IDS, so the two that came with Daytrace say so.
         let apps = Blocklist.apps.rows(
             config: loaded.config, overlay: overlay, provenance: loaded.provenance
         )

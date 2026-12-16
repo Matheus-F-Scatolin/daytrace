@@ -1,11 +1,11 @@
 name: Bug report
-description: Something Worklens does that it should not, or does not do that it should
+description: Something Daytrace does that it should not, or does not do that it should
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        **Before you paste anything:** Worklens handles screenshots, window titles and browser
+        **Before you paste anything:** Daytrace handles screenshots, window titles and browser
         URLs. `worklens config-dump` masks API keys, but nothing masks a screenshot or a window
         title. Redact before pasting, and if the report only reproduces with real screen
         contents, send it privately instead — `SECURITY.md` in this repository says how.
@@ -24,7 +24,7 @@ body:
       label: Steps to reproduce
       description: |
         The smallest sequence that shows it. A CLI reproduction is worth ten GUI ones —
-        `swift run Worklens capture-once`, `describe-pending`, `timeline --date …`.
+        `swift run Daytrace capture-once`, `describe-pending`, `timeline --date …`.
       placeholder: |
         1. …
         2. …
@@ -42,8 +42,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Worklens version
-      description: The version row in the menu, or `build/Worklens.app/Contents/MacOS/Worklens version`.
+      label: Daytrace version
+      description: The version row in the menu, or `build/Daytrace.app/Contents/MacOS/Daytrace version`.
       placeholder: "#105 · 0ae882e · updated 3 hours ago"
     validations:
       required: true
@@ -52,9 +52,9 @@ body:
     id: signing
     attributes:
       label: How is it signed?
-      description: '`codesign -dv build/Worklens.app` says, or `make sign` prints it.'
+      description: '`codesign -dv build/Daytrace.app` says, or `make sign` prints it.'
       options:
-        - '"Worklens Dev" certificate'
+        - '"Daytrace Dev" certificate'
         - Ad-hoc (no certificate on this Mac)
         - Not signed / not bundled: running from `swift run`
         - Not sure

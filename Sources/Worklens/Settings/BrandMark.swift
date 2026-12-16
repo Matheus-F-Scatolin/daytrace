@@ -48,7 +48,7 @@ enum BrandMark: String, CaseIterable {
         }
     }
 
-    /// No `xmlns`: `NSImage` draws the same without it, and it is not an address Worklens reaches.
+    /// No `xmlns`: `NSImage` draws the same without it, and it is not an address Daytrace reaches.
     private func document(_ body: String) -> String {
         #"<svg viewBox="0 0 24 24" width="24" height="24">"# + body + "</svg>"
     }

@@ -17,7 +17,7 @@ import WorklensCore
 ///    problem. It is a set rather than a flag so that one client going stale is still noticed
 ///    while the other still points here.
 /// 2. **Only `stalePath` raises.** `outOfDate` and `pointsElsewhere` still launch a server that
-///    works, and the pane's **Reconnect** is enough for them; `unparseable` is a file Worklens
+///    works, and the pane's **Reconnect** is enough for them; `unparseable` is a file Daytrace
 ///    never writes and never will.
 /// 3. **No timer work while nothing is connected.** The loop stops itself on an install with no
 ///    link, and a connect from the pane starts it again.

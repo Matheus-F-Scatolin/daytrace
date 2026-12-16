@@ -81,7 +81,7 @@ struct SettingsRevealTests {
 
     /// #147: `swift run Worklens settings` has to find an app started the same way, which has
     /// no bundle identifier for `runningApplications(withBundleIdentifier:)` to match on.
-    @Test("a Worklens is recognised bundled or straight from a checkout")
+    @Test("a Daytrace is recognised bundled or straight from a checkout")
     func recognisesBundledAndUnbundled() {
         #expect(SettingsReveal.isWorklens(
             bundleIdentifier: Config.bundleIdentifier, executableName: "Worklens"
