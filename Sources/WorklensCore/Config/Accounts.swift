@@ -1,6 +1,6 @@
 import Foundation
 
-/// The two API keys Worklens cannot run without, as the Settings window shows them (#124).
+/// The two API keys Daytrace cannot run without, as the Settings window shows them (#124).
 ///
 /// Everything here is pure: a row is a function of the loaded `Config` and its `ConfigProvenance`,
 /// so the view draws it and the tests assert it. The secret itself never appears — a row carries
@@ -45,7 +45,7 @@ public enum Accounts {
 
     /// What a pasted key becomes before anything else looks at it. Whitespace and newlines go —
     /// a key copied out of a console or a web page arrives with both — and nothing else is
-    /// touched: a key is an opaque string and Worklens is not in a position to correct it.
+    /// touched: a key is an opaque string and Daytrace is not in a position to correct it.
     public static func normalize(_ typed: String) -> String {
         typed.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -212,7 +212,7 @@ public struct AccountRow: Sendable, Equatable {
     /// One line under the label: what this key buys.
     public var purpose: String { provider.purpose }
 
-    /// False when a layer Worklens cannot write past supplies the value. Editing then would
+    /// False when a layer Daytrace cannot write past supplies the value. Editing then would
     /// change a file nobody reads, which is worse than saying so.
     public var isEditable: Bool {
         switch source {
@@ -221,7 +221,7 @@ public struct AccountRow: Sendable, Equatable {
         }
     }
 
-    /// True when Worklens's own settings file is what holds this key — the only case where
+    /// True when Daytrace's own settings file is what holds this key — the only case where
     /// "Remove" has anything to remove.
     public var isStored: Bool { isSet && source == .appSettings }
 
@@ -238,7 +238,7 @@ public struct AccountRow: Sendable, Equatable {
     public var statusText: String { isSet ? "Set" : "Missing" }
 
     /// Where the winning value comes from, in words — the row's honest answer to "did my paste
-    /// take?". Nil when Worklens's own store supplies it and there is nothing to explain.
+    /// take?". Nil when Daytrace's own store supplies it and there is nothing to explain.
     public var sourceNote: String? {
         guard isSet else { return provider.missingNote }
         switch source {
@@ -246,12 +246,12 @@ public struct AccountRow: Sendable, Equatable {
             return nil
         case .appSupport:
             return "Coming from ~/Library/Application Support/Worklens/.env. Saving here writes "
-                + "Worklens's own settings file, which outranks it."
+                + "Daytrace's own settings file, which outranks it."
         case .cwd:
-            return "Coming from the .env beside this checkout. Saving here writes Worklens's own "
+            return "Coming from the .env beside this checkout. Saving here writes Daytrace's own "
                 + "settings file, which outranks it."
         case .process:
-            return "Set in the environment Worklens was launched with: that wins, so there is "
+            return "Set in the environment Daytrace was launched with: that wins, so there is "
                 + "nothing to change here."
         case .explicitFile:
             return "Set in the file WORKLENS_ENV_FILE names: that wins, so there is nothing to "
@@ -281,7 +281,7 @@ public extension KeyProvider {
         case .gemini:
             // One key per provider rather than a translated frame around an English clause:
             // the interpolated half never reached a translator (#240 review).
-            return L10n.string("Worklens cannot describe your screenshots until this is set.")
+            return L10n.string("Daytrace cannot describe your screenshots until this is set.")
         }
     }
 
@@ -333,7 +333,7 @@ public struct AccountVerification: Sendable, Equatable {
 ///
 /// It goes through `KeyProbing`, so `make test` makes no network call — not once, not behind a
 /// flag. Nothing is generated: both endpoints are `GET`s that bill no tokens, so the ledger row is
-/// $0 and exists only so that a key check is as auditable as every other call Worklens makes.
+/// $0 and exists only so that a key check is as auditable as every other call Daytrace makes.
 public struct AccountVerifier: Sendable {
     /// Where a row goes. `CostTracker.record(_:)` in the app; a closure so the verifier needs no
     /// database to be tested, and so an actor's isolation stays the caller's problem.

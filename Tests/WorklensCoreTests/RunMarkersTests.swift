@@ -100,7 +100,7 @@ struct RunMarkersTests {
         let message = RunOutcomeCopy.unexpectedExitNotice(
             startedAt: now.addingTimeInterval(-3600), now: now
         )
-        #expect(message.hasPrefix("Worklens stopped without shutting down"))
+        #expect(message.hasPrefix("Daytrace stopped without shutting down"))
         #expect(message.contains("pending"))
         #expect(message.contains("write-ahead log"))
         #expect(message.contains("1 hour ago"))

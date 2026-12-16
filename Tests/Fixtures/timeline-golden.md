@@ -1,4 +1,4 @@
-# Worklens timeline: 2026-09-07 (Monday)
+# Daytrace timeline: 2026-09-07 (Monday)
 
 Tracked 1h 23m · Active 1h 21m · Idle 2m · Meetings 1h 12m · 7 frames described, 3 inherited
 
@@ -31,4 +31,4 @@ Window: Payroll - Gmail
 - Quarterly portfolio review.
 
 ---
-Worklens was not running until 09:00, paused 11:45-13:30 · 1m redacted (blocked app or title) · 1 frame flagged sensitive
+Daytrace was not running until 09:00, paused 11:45-13:30 · 1m redacted (blocked app or title) · 1 frame flagged sensitive

@@ -229,11 +229,11 @@ struct SetupProgressTests {
 
     @Test("the menu line counts the steps that are green")
     func menuLine() {
-        #expect(progress().menuLine == "Finish setting up Worklens (0 of 3)")
-        #expect(progress(screenRecording: true).menuLine == "Finish setting up Worklens (1 of 3)")
+        #expect(progress().menuLine == "Finish setting up Daytrace (0 of 3)")
+        #expect(progress(screenRecording: true).menuLine == "Finish setting up Daytrace (1 of 3)")
         #expect(
             progress(screenRecording: true, gemini: true).menuLine
-                == "Finish setting up Worklens (2 of 3)"
+                == "Finish setting up Daytrace (2 of 3)"
         )
     }
 
@@ -390,7 +390,7 @@ struct SetupCopyTests {
 
     /// The menu keeps its own "Start capturing" while this window is open, so the standing
     /// promise in the footer has to stay true after somebody presses it.
-    @Test("the standing promise is about what Worklens does on its own")
+    @Test("the standing promise is about what Daytrace does on its own")
     func nothingCapturedYetSurvivesAStartFromTheMenu() {
         let lowered = SetupCopy.nothingCapturedYet.lowercased()
         #expect(SetupCopy.nothingCapturedYet.contains(SetupCopy.startLabel))
@@ -427,7 +427,7 @@ struct SetupMenuTests {
     func setupRow() {
         let setup = SetupProgress(screenRecording: true)
         let menu = MenuModel(state: state(setup, firstRun: true), now: now)
-        #expect(menu.setupLine == "Finish setting up Worklens (1 of 3)")
+        #expect(menu.setupLine == "Finish setting up Daytrace (1 of 3)")
         #expect(menu.setupRow?.kind == .advisory)
         #expect(menu.setupRow?.glyph == .info)
         #expect(menu.firstRunLine == nil)

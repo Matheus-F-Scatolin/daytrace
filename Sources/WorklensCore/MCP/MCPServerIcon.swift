@@ -1,7 +1,7 @@
 import Foundation
 
 /// The app icon, as the `icons` entry of `serverInfo` in `initialize` (MCP 2025-11-25), so a
-/// client that draws server icons shows the Worklens mark instead of a letter badge.
+/// client that draws server icons shows the Daytrace mark instead of a letter badge.
 ///
 /// Inlined as a `data:` URI rather than read from the bundle: `worklens mcp` also runs from a bare
 /// `swift run` binary with no `Resources/`, and a client should not have to fetch anything. It is

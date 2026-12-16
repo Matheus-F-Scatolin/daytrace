@@ -49,7 +49,7 @@ final class AppModel: ObservableObject {
     /// package-wide rather than `private(set)` only because the code that registers it lives in
     /// `AppModel+Menu.swift`, and Swift scopes `private(set)` to the file.
     @Published var openHotkey: HotkeySpec?
-    /// #252: true when the combination last asked for in this row is the one Worklens's *other*
+    /// #252: true when the combination last asked for in this row is the one Daytrace's *other*
     /// shortcut already holds. The window server answers that with the same error another app's
     /// claim produces, so it is checked before registering and said in its own words.
     @Published private(set) var pauseHotkeyClashesWithOpen = false
@@ -127,7 +127,7 @@ final class AppModel: ObservableObject {
     var summaryChain: DescriberChain?
     /// What `claude auth status` and `codex login status` last said. Asked when the welcome
     /// window or Settings comes forward, on Connect, and now and then while a sign-in is failing.
-    /// Worklens never signs either command in or out.
+    /// Daytrace never signs either command in or out.
     @Published var subscriptionStatuses: [SubscriptionTool: SubscriptionStatus] = [:]
     /// When the status commands were last asked, so a failing sign-in is re-checked every few
     /// minutes rather than on every refresh.
@@ -183,7 +183,7 @@ final class AppModel: ObservableObject {
     private var wakeObserver: NSObjectProtocol?
     /// Nil when auto-update is off, or when this app has no checkout to update from.
     private var autoUpdater: AutoUpdater?
-    /// `DATA_DIR/.lock`, held for the life of the app so a second Worklens on the same data
+    /// `DATA_DIR/.lock`, held for the life of the app so a second Daytrace on the same data
     /// directory cannot capture the same screen twice.
     private var instanceLock: InstanceLock?
     /// #122: `DATA_DIR` is somewhere capture must not write. Held rather than re-derived so the
@@ -224,7 +224,7 @@ final class AppModel: ObservableObject {
     static let startOnLaunchKey = "start_capturing_on_launch"
     /// `app_state` key holding the Settings section the user last looked at (#112). The spelling
     /// predates #286, so a stored old pane name is folded into its section on the way back in.
-    /// `app_state` key behind Settings → General → "Show Worklens in the Dock" (#147). Absent —
+    /// `app_state` key behind Settings → General → "Show Daytrace in the Dock" (#147). Absent —
     /// every install until someone turns it on — means no Dock icon, which is what
     /// `LSUIElement=true` in `Resources/Info.plist` gives on its own.
     static let dockIconKey = "show_dock_icon"
@@ -293,7 +293,7 @@ final class AppModel: ObservableObject {
         recordLaunchEnvironment()
         // #131: `Notifier.requestAuthorization()` used to be the first statement of this method,
         // which made an unexplained notifications dialog the very first thing a new install did
-        // — before anything had said what Worklens records. It is page 4 of the welcome window
+        // — before anything had said what Daytrace records. It is page 4 of the welcome window
         // now, behind a button, and Settings → Permissions has the same button for an install
         // that skipped it.
         recheckPermissions()
@@ -325,7 +325,7 @@ final class AppModel: ObservableObject {
         if dataDirBlocked {
             Log.ui.info("not starting capture: DATA_DIR is not on this Mac's own disk")
         } else if instanceLock == nil {
-            note(error: "Another Worklens is capturing into \(config.dataDir.lastPathComponent) "
+            note(error: "Another Daytrace is capturing into \(config.dataDir.lastPathComponent) "
                 + "(it holds .lock). Not starting capture.")
         } else if setupPending {
             // #131: the welcome window is on screen. Nothing is captured until its last page is
@@ -430,7 +430,7 @@ final class AppModel: ObservableObject {
 
     /// Stops everything and flushes what is in flight, in the order that loses least: the
     /// scheduler first (so nothing new starts), then the in-flight describe call, then the
-    /// timeline, then the write-ahead log, and the log file last — so the line saying Worklens
+    /// timeline, then the write-ahead log, and the log file last — so the line saying Daytrace
     /// stopped is itself on disk.
     ///
     /// Bounded by the 5 s watchdog in `AppDelegate`: whatever has not finished by then is
@@ -462,7 +462,7 @@ final class AppModel: ObservableObject {
         // #156: last, and after the checkpoint, because the marker claims everything above
         // finished. Anything that ends the app before this line is what the next launch reports.
         markCleanExit()
-        Log.ui.info("Worklens stopped")
+        Log.ui.info("Daytrace stopped")
         FileLog.shared.stop()
         instanceLock = nil
     }
@@ -577,7 +577,7 @@ final class AppModel: ObservableObject {
             if case let .replacedCorrupt(movedTo, _)? = db.recoveredFrom {
                 let name = URL(fileURLWithPath: movedTo).lastPathComponent
                 note(error: "The database could not be opened and was moved to \(name). "
-                    + "Worklens is recording into a new, empty one.")
+                    + "Daytrace is recording into a new, empty one.")
                 postBanner(
                     title: NotificationCopy.databaseRecoveredTitle,
                     body: NotificationCopy.databaseRecoveredBody(movedTo: name),
@@ -641,7 +641,7 @@ final class AppModel: ObservableObject {
             // #126: a data directory that will not open is not a bad value, and telling somebody
             // to fix their `.env` when every value in it is fine sends them looking in the wrong
             // place. Its own field, its own sentence, its own remedy.
-            state.storageError = "Worklens could not open its data folder at \(config.dataDir.path): \(error)"
+            state.storageError = "Daytrace could not open its data folder at \(config.dataDir.path): \(error)"
             Log.ui.error("could not open the data directory: \(error)")
         }
         render()
@@ -676,7 +676,7 @@ final class AppModel: ObservableObject {
             notifyPermissionLost()
         }
         // "Idle" for the weekly VACUUM means the scheduler has nothing to do — the user is away
-        // or the Mac is locked — not that Worklens is stopped. A stopped scheduler is somebody
+        // or the Mac is locked — not that Daytrace is stopped. A stopped scheduler is somebody
         // deliberately not recording, and taking the write lock then is just as rude.
         switch state.scheduler {
         case .idle, .locked, .asleep:
@@ -910,7 +910,7 @@ final class AppModel: ObservableObject {
             self.screenRecording = state
             self.refreshAccessibility()
             // The stamp that makes "lost" true later. Written the first time the grant is seen,
-            // whether it was granted before Worklens existed or a moment ago in the dialog.
+            // whether it was granted before Daytrace existed or a moment ago in the dialog.
             if state == .granted { self.markScreenRecordingGranted() }
 
             // macOS re-asks for Screen Recording roughly monthly, and a denial is silent: the
@@ -982,7 +982,7 @@ final class AppModel: ObservableObject {
     /// when the answer is still no.
     ///
     /// Opening the pane was the whole of the old affordance, and on a Mac that has never been
-    /// asked that pane has no Worklens row to switch on: macOS lists an app there once it has
+    /// asked that pane has no Daytrace row to switch on: macOS lists an app there once it has
     /// requested the permission. `CGRequestScreenCaptureAccess()` is what creates the row, and
     /// `ScreenCaptureService` calls it at most once per launch, so a second click after a denial
     /// silently does nothing — which is exactly when the pane is the right place to send someone.
@@ -1017,7 +1017,7 @@ final class AppModel: ObservableObject {
     /// the wait is on this process's pid rather than on `update.sh`'s `pgrep` pattern.
     func relaunch() {
         guard let bundle = AppModel.bundlePathForRelaunch() else {
-            note(error: "This copy of Worklens was not started from an app bundle, so it cannot "
+            note(error: "This copy of Daytrace was not started from an app bundle, so it cannot "
                 + "relaunch itself. Quit and start it again.")
             return
         }
@@ -1316,7 +1316,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// #150: says "Worklens is back" on the first launch after an update, and only then.
+    /// #150: says "Daytrace is back" on the first launch after an update, and only then.
     ///
     /// The key is cleared whatever the comparison decides, so an update that failed and relaunched
     /// the same build says nothing — once, rather than at every launch afterwards.
@@ -1525,7 +1525,7 @@ final class AppModel: ObservableObject {
         // #145: the setting half of the battery policy; the live half arrives from the scheduler.
         state.batteryMode = config.captureOnBattery
         // #131: nil until the launch gate has run, so the half-second between `init()` and
-        // `start()` cannot put "Finish setting up Worklens (0 of 4)" in front of an install that
+        // `start()` cannot put "Finish setting up Daytrace (0 of 4)" in front of an install that
         // has been capturing for months.
         state.setup = setupDecided ? setupProgress : nil
         menu = MenuModel(state: state)
@@ -1823,7 +1823,7 @@ final class AppModel: ObservableObject {
 
     // MARK: Settings writes (#108)
 
-    /// Writes one key to Worklens's own settings file and rebuilds the stack around it.
+    /// Writes one key to Daytrace's own settings file and rebuilds the stack around it.
     ///
     /// The settings file is the app's layer: it is validated before it is written, it outranks
     /// both `.env` files, and it loses to the process environment and `WORKLENS_ENV_FILE`, so a
@@ -1889,7 +1889,7 @@ final class AppModel: ObservableObject {
     func setCredential(_ provider: KeyProvider, _ typed: String) throws {
         let value = Accounts.normalize(typed)
         if let problem = Accounts.entryError(value) { throw AccountEntryError(problem) }
-        // A key saved beside a Claude or ChatGPT plan joins the list Worklens tries; with nothing
+        // A key saved beside a Claude or ChatGPT plan joins the list Daytrace tries; with nothing
         // listed, the key alone is how it works, exactly as before.
         if provider == .gemini, !config.summaryProviders.isEmpty, !config.summaryProviders.contains(.gemini) {
             try settings.set(
@@ -1899,7 +1899,7 @@ final class AppModel: ObservableObject {
         try applySetting(provider.envKey, value)
     }
 
-    /// Forgets a key Worklens stored. Whatever a `.env` sets then wins again — which is why the
+    /// Forgets a key Daytrace stored. Whatever a `.env` sets then wins again — which is why the
     /// row re-reads its source rather than assuming the key is now missing.
     func clearCredential(_ provider: KeyProvider) throws {
         if provider == .gemini, config.summaryProviders.contains(.gemini) {
@@ -2344,7 +2344,7 @@ final class AppModel: ObservableObject {
     private func togglePauseFromHotkey() {
         guard let scheduler else { return }
         switch scheduler.state {
-        // #149: two answers, not three. "Worklens resumed" and "Worklens started"
+        // #149: two answers, not three. "Daytrace resumed" and "Daytrace started"
         // described the same outcome under one notification identifier, so pressing
         // the key twice replaced one banner with the other and read as two events.
         case .paused, .stopped:
@@ -2403,8 +2403,8 @@ final class AppModel: ObservableObject {
     func eraseDays(from: String, to: String, confirmed: Bool = false) {
         guard let eraser else { return note(error: "No data directory is open.") }
         guard let range = eraser.dayRange(from: from, to: to) else {
-            // docs/copy.md: Worklens is never "I".
-            return note(error: "Worklens could not read \(from)-\(to) as a pair of dates.")
+            // docs/copy.md: Daytrace is never "I".
+            return note(error: "Daytrace could not read \(from)-\(to) as a pair of dates.")
         }
         erase(range: range, label: from == to ? from : "\(from) to \(to)", eraser: eraser, confirmed: confirmed)
     }
@@ -2477,7 +2477,7 @@ final class AppModel: ObservableObject {
     /// The bundled copy is the point of the change. This used to look in the *process working
     /// directory*, which for an app launched from the Finder is `/` — so the local branch never
     /// matched for the only kind of install that has no checkout, and the document that says what
-    /// Worklens does with your screen was reachable only through a URL on a private repository.
+    /// Daytrace does with your screen was reachable only through a URL on a private repository.
     func openPrivacyDoc() { openHelp(.privacy) }
 
     /// Any of the documents `scripts/bundle.sh` ships, resolved bundle → checkout → GitHub.
@@ -2539,7 +2539,7 @@ final class AppModel: ObservableObject {
         return "\(stamped ?? AppModel.fallbackRepositoryURL)/blob/main/PRIVACY.md"
     }
 
-    static let fallbackRepositoryURL = "https://github.com/Matheus-F-Scatolin/worklens"
+    static let fallbackRepositoryURL = "https://github.com/Matheus-F-Scatolin/daytrace"
 
     // MARK: - Updating in place
 
@@ -2601,7 +2601,7 @@ final class AppModel: ObservableObject {
                 try? AppStateStore(db).set(UpdatePending.key, commit)
             }
             try process.run()
-            if announce { note(notice: "Updating: Worklens will quit and come back on its own.") }
+            if announce { note(notice: "Updating: Daytrace will quit and come back on its own.") }
         } catch {
             note(error: "Could not start the update: \(error.localizedDescription)")
         }
@@ -2665,9 +2665,9 @@ final class AppModel: ObservableObject {
 
     private func confirmUpdate(repo: URL) -> Bool {
         confirm(
-            title: String(localized: "Update Worklens and restart?", comment: "Alert"),
+            title: String(localized: "Update Daytrace and restart?", comment: "Alert"),
             message: String(
-                localized: "Worklens closes and opens again by itself in about a minute.",
+                localized: "Daytrace closes and opens again by itself in about a minute.",
                 comment: "Alert body"),
             confirmTitle: String(localized: "Update", comment: "Alert button")
         )
@@ -2697,7 +2697,7 @@ final class AppModel: ObservableObject {
         applyDockIcon()
     }
 
-    /// Settings → General → "Keep Worklens in the Dock".
+    /// Settings → General → "Keep Daytrace in the Dock".
     func setShowInDock(_ value: Bool) {
         guard showInDock != value else { return }
         showInDock = value
@@ -2866,7 +2866,7 @@ final class AppModel: ObservableObject {
     /// How long to wait before asking for the window again while it has not appeared.
     static let setupOpenRetryDelay: TimeInterval = 0.4
 
-    /// Opens the welcome window on page 1, light or dark — the menu's "Set up Worklens…", Settings → General's
+    /// Opens the welcome window on page 1, light or dark — the menu's "Set up Daytrace…", Settings → General's
     /// "Show welcome again", and a first launch with nothing behind it all come here. Whoever
     /// asked for it asked to be walked through, so the stored page goes with it: "show me the
     /// welcome again" means from the beginning (#246).

@@ -27,7 +27,7 @@ public enum Format {
     /// `$0.19`, `$0.0042` — two decimals down to a cent, four below it, because one describe call
     /// costs a fraction of a cent and rounding a morning of them to `$0.00` reads as free.
     ///
-    /// Always USD: Worklens is billed in dollars wherever it runs, so a Brazilian user sees
+    /// Always USD: Daytrace is billed in dollars wherever it runs, so a Brazilian user sees
     /// `US$ 0,19` rather than a number that looks like reais.
     public static func money(_ usd: Double, locale: Locale = Format.fixed) -> String {
         let subCent = usd > 0 && usd < 0.01

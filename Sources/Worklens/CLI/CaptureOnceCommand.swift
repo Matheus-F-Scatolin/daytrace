@@ -54,7 +54,7 @@ struct CaptureOnceCommand: AsyncParsableCommand {
             Screen Recording permission is not granted for this process.
 
             Open System Settings > Privacy & Security > Screen Recording and enable whatever runs
-            Worklens (Terminal/iTerm for `swift run`, Worklens.app for the bundle), then run this
+            Daytrace (Terminal/iTerm for `swift run`, Daytrace.app for the bundle), then run this
             command again: the first grant only takes effect after the process restarts. macOS
             re-asks roughly monthly; declining that dialog lands here too.
 

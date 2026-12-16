@@ -4,7 +4,7 @@
 # `genstrings` and `xcstringstool` are both absent under the Command Line Tools, so this is a
 # regex over `Sources/`, and the call shapes it knows are the only ones allowed to carry a key:
 #
-#   String(localized: "…")        the Worklens target's SwiftUI strings
+#   String(localized: "…")        the Daytrace target's SwiftUI strings
 #   L10n.string("…")              WorklensCore, which cannot import SwiftUI
 #   L10n.format("…", …)           the same, with %@/%lld holes
 #   L10n.plural(count:one:other:) a counted noun — `other` is the stringsdict key

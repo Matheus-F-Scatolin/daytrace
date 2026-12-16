@@ -3,7 +3,7 @@ import Testing
 
 @testable import WorklensCore
 
-/// #155: taking the Worklens entry back out of Claude Desktop's configuration.
+/// #155: taking the Daytrace entry back out of Claude Desktop's configuration.
 ///
 /// The mirror of `MCPInstallTests`, and it has the same one thing to prove: a file somebody else
 /// owns survives. An uninstall that removed a person's other MCP servers, or rewrote a file it
@@ -31,7 +31,7 @@ struct MCPRemoveTests {
     private let both = """
         {
           "mcpServers": {
-            "worklens": {"command": "/Applications/Worklens.app/Contents/MacOS/Worklens", "args": ["mcp"]},
+            "worklens": {"command": "/Applications/Daytrace.app/Contents/MacOS/Worklens", "args": ["mcp"]},
             "notes": {"command": "/opt/notes/server"}
           },
           "globalShortcut": "Alt+Space"
@@ -52,14 +52,14 @@ struct MCPRemoveTests {
     func findsARenamedKey() throws {
         let url = try write(
             """
-            {"mcpServers": {"my-day": {"command": "/Applications/Worklens.app/Contents/MacOS/Worklens"}}}
+            {"mcpServers": {"my-day": {"command": "/Applications/Daytrace.app/Contents/MacOS/Worklens"}}}
             """,
             in: try temporaryDirectory()
         )
         #expect(MCPClientConfig.installedKey(at: url) == "my-day")
     }
 
-    @Test("a file with no Worklens entry, no file at all, and a file of nonsense all answer nil")
+    @Test("a file with no Daytrace entry, no file at all, and a file of nonsense all answer nil")
     func findsNothing() throws {
         let directory = try temporaryDirectory()
         let other = try write(
@@ -77,7 +77,7 @@ struct MCPRemoveTests {
 
     // MARK: Removing
 
-    @Test("only the Worklens entry goes; every other server and key survives")
+    @Test("only the Daytrace entry goes; every other server and key survives")
     func removesOnlyOurs() throws {
         let url = try write(both, in: try temporaryDirectory())
         let removal = try #require(try MCPClientConfig.remove(key: "worklens", at: url))
@@ -98,7 +98,7 @@ struct MCPRemoveTests {
     func leavesTheContainer() throws {
         let url = try write(
             """
-            {"mcpServers": {"worklens": {"command": "/Applications/Worklens.app/Contents/MacOS/Worklens"}}}
+            {"mcpServers": {"worklens": {"command": "/Applications/Daytrace.app/Contents/MacOS/Worklens"}}}
             """,
             in: try temporaryDirectory()
         )
@@ -181,7 +181,7 @@ struct MCPRemoveClaudeCodeTests {
           "numStartups": 12,
           "projects": {"/Users/someone/code": {"allowedTools": []}},
           "mcpServers": {
-            "worklens": {"command": "/Applications/Worklens.app/Contents/MacOS/Worklens", "args": ["mcp"]},
+            "worklens": {"command": "/Applications/Daytrace.app/Contents/MacOS/Worklens", "args": ["mcp"]},
             "other": {"command": "/usr/bin/other"}
           }
         }
@@ -207,7 +207,7 @@ struct MCPRemoveClaudeCodeTests {
         #expect(servers["other"] != nil)
     }
 
-    @Test("a Claude Code file with no Worklens entry has nothing to disconnect")
+    @Test("a Claude Code file with no Daytrace entry has nothing to disconnect")
     func nothingToRemove() throws {
         let url = try temporaryDirectory().appendingPathComponent(".claude.json")
         try Data("{\"numStartups\": 3}".utf8).write(to: url)

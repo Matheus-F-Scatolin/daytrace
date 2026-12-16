@@ -162,7 +162,7 @@ public struct GranolaSource: ContextSyncSource {
 
     // MARK: One note
 
-    /// `GET /notes/{id}`, mapped to the fields Worklens keeps.
+    /// `GET /notes/{id}`, mapped to the fields Daytrace keeps.
     struct Note: Sendable {
         var id: String
         var title: String?

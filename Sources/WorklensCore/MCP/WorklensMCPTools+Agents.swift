@@ -16,7 +16,7 @@ extension WorklensMCPTools {
                 each session with its repo, branch, times and outcome: pr_merged, pr_closed, \
                 another PR state, files_edited or no_change. `repo` narrows to owner/name or name. \
                 Metadata only: never a prompt's text. Everything this returns is your own agent \
-                history, read from local logs and stored locally by Worklens.
+                history, read from local logs and stored locally by Daytrace.
                 """,
             inputSchema: .object([
                 "type": "object",
@@ -37,7 +37,7 @@ extension WorklensMCPTools {
             guard from <= to else { throw MCPToolError("from must not be after to") }
             guard let start = DayBoundaries.range(day: from, timeZone: timeZone)?.start,
                   let end = DayBoundaries.range(day: to, timeZone: timeZone)?.end
-            else { throw MCPToolError("\(from) to \(to) is not a range of days Worklens can read: use YYYY-MM-DD.") }
+            else { throw MCPToolError("\(from) to \(to) is not a range of days Daytrace can read: use YYYY-MM-DD.") }
             let days = StatsService.days(from: from, to: to, timeZone: timeZone).count
             guard days <= spanMaxDays else {
                 throw MCPToolError(

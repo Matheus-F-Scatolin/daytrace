@@ -1,6 +1,6 @@
-# Contributing to Worklens
+# Contributing to Daytrace
 
-Worklens is a personal optimization tool that happens to be open source: a macOS menu-bar app
+Daytrace is a personal optimization tool that happens to be open source: a macOS menu-bar app
 that screenshots your own screen, describes each frame with a cheap vision model, and lays your
 day out as a timeline. It is not a surveillance product, and the conventions below exist
 mostly to keep it from drifting into one.
@@ -33,14 +33,14 @@ These are all of them — `make help` prints the same list.
 | `make setup` | The whole first run on a new Mac, one consented step at a time (`SETUP_ARGS=--dry-run` prints it and changes nothing) |
 | `make build` | Release build of the `Worklens` binary |
 | `make dev` | Debug build |
-| `make bundle` | Assemble `build/Worklens.app` from the release binary and stamp the build into its `Info.plist` |
+| `make bundle` | Assemble `build/Daytrace.app` from the release binary and stamp the build into its `Info.plist` |
 | `make sign` | Codesign the app (the "Worklens Dev" certificate if present, ad-hoc otherwise) |
 | `make dev-cert` | Create that certificate — once per Mac, asks for your login password |
 | `make install` | Copy the app to `/Applications` and symlink `worklens` onto your `PATH` |
 | `make uninstall` | Remove what setup put on this Mac and keep the data (`UNINSTALL_ARGS=--dry-run` prints the list; `--delete-data` deletes the data too) |
-| `make rehearse` | Rehearse a new person's first install with a second app, Worklens Rehearsal, that never touches your real one, then a pass/fail checklist and a report ([docs/rehearsal.md](docs/rehearsal.md); `REHEARSE_ARGS=--dry-run` prints the plan) |
+| `make rehearse` | Rehearse a new person's first install with a second app, Daytrace Rehearsal, that never touches your real one, then a pass/fail checklist and a report ([docs/rehearsal.md](docs/rehearsal.md); `REHEARSE_ARGS=--dry-run` prints the plan) |
 | `make rehearse-clean` | List what the rehearsal added; `REHEARSE_CLEAN_ARGS=--yes` removes it |
-| `make run` | Launch the installed app if there is one, else `build/Worklens.app` |
+| `make run` | Launch the installed app if there is one, else `build/Daytrace.app` |
 | `make install-env` | Point an installed app at this checkout: `./.env` merged into `~/Library/Application Support/Worklens/.env` with `DATA_DIR` pinned here, keeping every key that file already sets unless `ARGS=--force` (optional — the app writes its own `.env` and uses Application Support when there is none) |
 | `make update` | Pull, rebuild, re-sign, re-install and relaunch — what Settings → General → Updates' "Update and restart…" runs |
 | `make test` | Run the test suite; `make test FILTER=<pattern>` runs a subset |
@@ -183,7 +183,7 @@ machine.
   formatted by hand: `Format` (`WorklensCore/Util/Format.swift`) is the only place those become
   words. Display strings only — renaming a column value or a `--json` key breaks the schema.
 - **No scores, rankings, grades or comparisons** — not between days, not against anyone else.
-  Worklens describes where your time went; it does not judge it.
+  Daytrace describes where your time went; it does not judge it.
 - Anything that changes what is captured, kept, or sent must be reflected in `PRIVACY.md` in the
   same pull request.
 - **A new network destination is a new row in `PRIVACY.md`'s "What leaves your machine" table** —
@@ -210,7 +210,7 @@ Three things worth knowing:
   ID signature and no notarization. Both branches of `scripts/sign.sh` pass `--options runtime`
   and the same entitlements, so the hardened-runtime flags *are* exercised; what is not is whether
   TCC grants survive a rebuild, which needs a real signing identity on a real Mac.
-- **The artifact is `build/Worklens.app` and nothing else.** Never `data/`, never a `.env`, never
+- **The artifact is `build/Daytrace.app` and nothing else.** Never `data/`, never a `.env`, never
   `~/Library/Application Support/Worklens/`. The `config-dump` step is safe to print because
   `ConfigDumpCommand` masks every secret.
 

@@ -2,7 +2,7 @@ import Foundation
 
 /// Every sentence the welcome window says (#131), in the target that has tests.
 ///
-/// `SetupCopy.Privacy` is the part that matters most: page 1 tells the user what Worklens
+/// `SetupCopy.Privacy` is the part that matters most: page 1 tells the user what Daytrace
 /// records **before** a single frame is captured, and those sentences are the ones in
 /// `PRIVACY.md` rather than a second set that can drift away from it. There is no SPM resource
 /// bundle in this package (`Bundle.module` is unreliable in a hand-built `.app`, see
@@ -17,10 +17,10 @@ import Foundation
 public enum SetupCopy {
     /// The window's title, and the id of its scene. The title doubles as the Settings button's
     /// subject ("Show welcome again") and as what the System Events check reads back.
-    public static let windowTitle = L10n.string("Welcome to Worklens")
+    public static let windowTitle = L10n.string("Welcome to Daytrace")
 
     /// The menu item that re-opens the window, and the Settings → General button.
-    public static let menuItem = L10n.string("Set up Worklens\u{2026}")
+    public static let menuItem = L10n.string("Set up Daytrace\u{2026}")
     public static let settingsButton = L10n.string("Show welcome again")
 
     public static let backLabel = L10n.string("Back")
@@ -34,18 +34,18 @@ public enum SetupCopy {
     public static let doneLabel = L10n.string("Done")
     /// What the window says about itself while it is open, on every page.
     ///
-    /// Deliberately a statement about what Worklens does *on its own*, not "nothing is being
+    /// Deliberately a statement about what Daytrace does *on its own*, not "nothing is being
     /// captured right now": the menu keeps its own "Start capturing" while this window is open,
     /// so a sentence claiming nothing is captured goes stale the moment somebody presses it.
     /// This one stays true in every state, including that one — the label it names is the label
     /// on both buttons.
     public static var nothingCapturedYet: String {
         L10n.format(
-            "Worklens does not start capturing on its own. Capture starts when you finish this window, or when you press \u{201C}%@\u{201D} in the menu.",
+            "Daytrace does not start capturing on its own. Capture starts when you finish this window, or when you press \u{201C}%@\u{201D} in the menu.",
             startLabel)
     }
 
-    // MARK: - Page 1: what Worklens does
+    // MARK: - Page 1: what Daytrace does
 
     /// The three lines page 1 now opens with (#232): what it records, where it stays, what you
     /// get. A condensation, not a replacement — the four lists under `Privacy` are still the
@@ -65,7 +65,7 @@ public enum SetupCopy {
         /// wants more than the four lists under it.
         public static let privacyLink = L10n.string("Privacy\u{2026}")
         /// The disclosure the four lists sit behind, collapsed.
-        public static let fullDetail = L10n.string("What Worklens records, in full")
+        public static let fullDetail = L10n.string("What Daytrace records, in full")
     }
 
     // MARK: - Page 1: what this app does to your Mac
@@ -87,7 +87,7 @@ public enum SetupCopy {
 
         /// `PRIVACY.md` \u{00A7} "What it never records".
         public static let neverRecords = [
-            L10n.string("Audio. Nothing in Worklens opens a microphone."),
+            L10n.string("Audio. Nothing in Daytrace opens a microphone."),
             L10n.string("Keystrokes. The only thing it asks the input system is how long ago you last touched the keyboard or mouse, so it can tell whether you are there. Not what you pressed."),
             L10n.string("Other people's screens or accounts. Only the frontmost window of your own session."),
             L10n.string("Anything at all while paused, locked, asleep, idle, or in front of a blocked app."),
@@ -140,7 +140,7 @@ public enum SetupCopy {
 
     /// The one sentence on what the tour shows, before anything is asked of macOS.
     public static let tourWhy = L10n.string(
-        "The tour opens Worklens over a week of made-up days and points at each part of it, one card at a time.")
+        "The tour opens Daytrace over a week of made-up days and points at each part of it, one card at a time.")
     /// Where the tour hands back to, said before it starts, so leaving this window is not a
     /// leap in the dark. The tour has no Skip here (#357), so the sentence offers none.
     public static let tourComesBack = L10n.string(
@@ -155,31 +155,31 @@ public enum SetupCopy {
     // MARK: - Page 3: Screen Recording
 
     public static let screenRecordingWhy = L10n.string(
-        "Worklens captures the frontmost window of your own screen and describes it. Without this grant it records which app you were in and nothing of what was on screen.")
+        "Daytrace captures the frontmost window of your own screen and describes it. Without this grant it records which app you were in and nothing of what was on screen.")
     /// The catch that costs people their first ten minutes: the answer reaches the *next*
     /// process, not this one. `ScreenRecordingCopy` owns every other sentence about the grant.
     /// Since #246 the launch gate brings the window back to the page it was left on, with one
     /// line saying whether the grant arrived — so this promises the page, which is what somebody
     /// about to lose their place needs to hear.
     public static let screenRecordingRelaunch = L10n.string(
-        "macOS hands a new answer only to a copy of Worklens that starts afterwards, so allow it and then relaunch. This window comes back to this page when Worklens returns.")
+        "macOS hands a new answer only to a copy of Daytrace that starts afterwards, so allow it and then relaunch. This window comes back to this page when Daytrace returns.")
     public static let screenRecordingGranted = L10n.string(
-        "Granted. Worklens can capture your screen.")
+        "Granted. Daytrace can capture your screen.")
     /// The plain button beside Continue: the grant can be given later, from the menu or from
     /// Settings → Permissions, and a page nobody can leave is a page people force-quit.
     public static let screenRecordingSkip = L10n.string("Skip for now")
 
-    // MARK: - Page 4: how Worklens summarizes
+    // MARK: - Page 4: how Daytrace summarizes
 
     public static let keysWhy = L10n.string(
-        "Each screenshot gets a one-line summary, which is what makes your day searchable. Worklens has no server and no account: it summarizes through a plan or a key you already have. Connect one; you can add the others later in Settings \u{2192} Connections.")
-    /// Under the three cards: Worklens never signs anything in for you.
+        "Each screenshot gets a one-line summary, which is what makes your day searchable. Daytrace has no server and no account: it summarizes through a plan or a key you already have. Connect one; you can add the others later in Settings \u{2192} Connections.")
+    /// Under the three cards: Daytrace never signs anything in for you.
     public static let signInIsYours = L10n.string(
-        "You sign in yourself, in Terminal. Worklens never runs the sign-in or reads it, and Disconnect never signs you out.")
+        "You sign in yourself, in Terminal. Daytrace never runs the sign-in or reads it, and Disconnect never signs you out.")
 
     /// The Gemini card's lines.
     public static let geminiWhy = L10n.string(
-        "A key from Google AI Studio, billed to you per screenshot. Without any way to summarize, Worklens still captures, and summarizes what it kept once you connect one.")
+        "A key from Google AI Studio, billed to you per screenshot. Without any way to summarize, Daytrace still captures, and summarizes what it kept once you connect one.")
     /// From `docs/user/cost.md`. A figure, not a promise: the ledger under Settings →
     /// Usage is what says what you actually spent.
     public static let geminiCost = L10n.string(
@@ -188,7 +188,7 @@ public enum SetupCopy {
 
     /// The subscription cards' lines.
     public static let subscriptionCost = L10n.string(
-        "No bill from Worklens: summaries count against your plan's usage limits, like your own use does.")
+        "No bill from Daytrace: summaries count against your plan's usage limits, like your own use does.")
     public static let installClaudeLabel = L10n.string("Install Claude Code")
     public static let installCodexLabel = L10n.string("Install Codex")
     public static let copyLabel = L10n.string("Copy")
@@ -205,22 +205,22 @@ public enum SetupCopy {
     // MARK: - Page 5: ready
 
     /// What the last page opens with, in the two states it can be in.
-    public static let readyCapturing = L10n.string("Worklens is capturing.")
+    public static let readyCapturing = L10n.string("Daytrace is capturing.")
     public static let readyStartsOnClose = L10n.string(
-        "Worklens starts capturing when you close this window.")
+        "Daytrace starts capturing when you close this window.")
     public static let startWithoutScreenRecording = L10n.string(
         "Screen Recording is not granted, so nothing will be captured until it is. You can start anyway: the menu keeps offering the grant, and Settings \u{2192} Capture has it too.")
 
     /// The first card: the way a Gemini-only install reads its days.
     public static let readyClaudeHeading = L10n.string("Read your days in Claude Desktop")
     public static let readyClaudeBody = L10n.string(
-        "Worklens can add itself to Claude Desktop in one click, and then you ask Claude what you worked on yesterday. It reads your days; it cannot capture, pause or delete anything.")
+        "Daytrace can add itself to Claude Desktop in one click, and then you ask Claude what you worked on yesterday. It reads your days; it cannot capture, pause or delete anything.")
 
     /// The second card: this app's own window.
-    public static let readyReaderHeading = L10n.string("Open Worklens")
+    public static let readyReaderHeading = L10n.string("Open Daytrace")
     public static let readyReaderBody = L10n.string(
-        "Your day and your week, drawn from what Worklens recorded, live in one window. The menu-bar icon opens it whenever you like.")
-    public static let readyReaderButton = L10n.string("Open Worklens")
+        "Your day and your week, drawn from what Daytrace recorded, live in one window. The menu-bar icon opens it whenever you like.")
+    public static let readyReaderButton = L10n.string("Open Daytrace")
 
     /// What replaced the old page 4: the optional grants, named once, where they live.
     public static let readyPermissionsFooter = L10n.string(

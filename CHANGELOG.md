@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Worklens are recorded here.
+All notable changes to Daytrace (called Worklens until December 2026) are recorded here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version a build
@@ -14,10 +14,23 @@ and opening a fresh empty one above it.
 
 ## [Unreleased]
 
+### Changed
+- **Worklens is now Daytrace.** The menus, Settings, the welcome window, notifications, the
+  macOS permission prompts, the CLI's messages, the timeline's heading and the docs all say
+  Daytrace. Its data is still in `~/Library/Application Support/Worklens` and the command is
+  still `worklens`, so an existing install updates in place and keeps its data and its Screen
+  Recording grant ([docs/decisions.md](docs/decisions.md)).
+- **The app is `Daytrace.app`.** Finder, Spotlight and Launchpad now say Daytrace too. The
+  first install or update of this build quits the app running from the old `Worklens.app`,
+  removes that bundle and links `worklens` into the new one. A Claude Desktop, Claude Code or
+  Codex connection that pointed into `Worklens.app` is repointed by the app on its next launch;
+  Claude Desktop's only once it is quit, because while open it writes its settings back. A Dock
+  icon pinned to `Worklens.app` has to be pinned again.
+
 ### Added
 - **Google Calendar without Google Cloud.** Add your Google account in System Settings → Internet
   Accounts with only Calendars on, then press **Allow Calendar access…** at the top of the
-  Calendar setup sheet. Worklens reads this Mac's calendars through macOS: no OAuth client to
+  Calendar setup sheet. Daytrace reads this Mac's calendars through macOS: no OAuth client to
   make, and no sign-in that expires every 7 days. With the grant, Calendar reads this Mac instead
   of the Calendar API; the Google Cloud steps stay underneath for an account whose admin blocks
   Internet Accounts.

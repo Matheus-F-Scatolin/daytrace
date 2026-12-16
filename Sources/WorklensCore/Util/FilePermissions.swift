@@ -1,6 +1,6 @@
 import Foundation
 
-/// Owner-only modes for everything Worklens keeps about a day: 0700 folders, 0600 files.
+/// Owner-only modes for everything Daytrace keeps about a day: 0700 folders, 0600 files.
 ///
 /// The data folder holds screenshots, transcripts and the database, and it may sit somewhere
 /// another account can traverse (a checkout under `/Users/Shared`, a `DATA_DIR` the person

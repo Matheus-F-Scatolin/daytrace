@@ -65,7 +65,7 @@ public enum ConfigDumpText {
         if !config.allowNonLocalDataDir, let location = DataDirLocation.check(config.dataDir) {
             lines.append("")
             lines.append("warning: DATA_DIR is in \(location.provider): \(location.path).")
-            lines.append("         Worklens will not capture into it: a file provider can sync the "
+            lines.append("         Daytrace will not capture into it: a file provider can sync the "
                 + "SQLite write-ahead log")
             lines.append("         out from under an open database, and .lock is a kernel lock this Mac "
                 + "cannot enforce")

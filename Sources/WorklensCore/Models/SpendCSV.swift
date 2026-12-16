@@ -43,7 +43,7 @@ public enum SpendCSV {
     }
 
     /// RFC 4180: quote a field that contains a comma, a quote or a newline, and double the
-    /// quotes inside it. Nothing Worklens puts in this table needs it today — a day is
+    /// quotes inside it. Nothing Daytrace puts in this table needs it today — a day is
     /// `YYYY-MM-DD` — but a CSV writer that assumes its own input is the one that breaks later.
     static func escape(_ field: String) -> String {
         guard field.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" }) else {

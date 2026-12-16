@@ -3,14 +3,14 @@ import GRDB
 import Testing
 @testable import WorklensCore
 
-/// #312: Codex, cmux and Worklens reach existing installs, and past frames move to them.
+/// #312: Codex, cmux and Daytrace reach existing installs, and past frames move to them.
 @Suite("App label repair")
 struct AppLabelRepairTests {
     private static let codex = "com.openai.codex"
     private static let cmux = "com.cmuxterm.app"
     private static let worklens = "dev.worklens.app"
 
-    /// The seed as it shipped before revision 2: no Codex, no Worklens, no cmux under Terminal.
+    /// The seed as it shipped before revision 2: no Codex, no Daytrace, no cmux under Terminal.
     private static var oldSeedJSON: String {
         let lines = TaxonomySeed.json.components(separatedBy: "\n")
             .filter { !$0.contains("\"key\": \"codex_desktop\"") && !$0.contains("\"key\": \"worklens\"") }
@@ -51,7 +51,7 @@ struct AppLabelRepairTests {
 
     // MARK: Merge
 
-    @Test("the old seed gains Codex and Worklens, cmux joins Terminal, nothing else moves")
+    @Test("the old seed gains Codex and Daytrace, cmux joins Terminal, nothing else moves")
     func oldSeedMerges() throws {
         let old = try Taxonomy.decode(Data(Self.oldSeedJSON.utf8))
         #expect(old.validationProblems().isEmpty)
@@ -127,7 +127,7 @@ struct AppLabelRepairTests {
     func keyTakenByWebAppIsSkipped() throws {
         var file = try Taxonomy.decode(Data(Self.oldSeedJSON.utf8))
         let web = WebAppEntry(
-            key: "worklens", name: "Worklens site", category: "reading",
+            key: "worklens", name: "Daytrace site", category: "reading",
             urlPatterns: ["worklens.example"], tasks: [TaskEntry(key: "reading", description: "")]
         )
         let host = try #require(file.apps.firstIndex { !($0.webApps ?? []).isEmpty })
@@ -231,7 +231,7 @@ struct AppLabelRepairTests {
         }
     }
 
-    @Test("past Codex, Worklens and cmux frames take their keys; ChatGPT keeps its own")
+    @Test("past Codex, Daytrace and cmux frames take their keys; ChatGPT keeps its own")
     func relabelMovesPastFrames() async throws {
         let db = try seededDB()
         let taxonomy = try store(json: Self.oldSeedJSON)

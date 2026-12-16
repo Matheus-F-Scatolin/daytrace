@@ -508,8 +508,8 @@ struct ConfigTests {
         #expect(ConfigError.note(unknown) == unknown.description)
         // A colon, but what precedes it is prose rather than a key.
         struct Sentence: Error, CustomStringConvertible {
-            var description: String { "Worklens could not write the file: it is read-only" }
+            var description: String { "Daytrace could not write the file: it is read-only" }
         }
-        #expect(ConfigError.note(Sentence()) == "Worklens could not write the file: it is read-only")
+        #expect(ConfigError.note(Sentence()) == "Daytrace could not write the file: it is read-only")
     }
 }

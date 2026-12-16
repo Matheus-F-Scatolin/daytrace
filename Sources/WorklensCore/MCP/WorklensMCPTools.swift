@@ -32,7 +32,7 @@ public enum WorklensMCPTools {
     public static let vocabularyMaxDays = 90
 
     private static let ownership =
-        "Everything this returns is your own recorded screen history on this Mac, stored locally by Worklens."
+        "Everything this returns is your own recorded screen history on this Mac, stored locally by Daytrace."
 
     public static func registry(
         config: Config,
@@ -676,7 +676,7 @@ public enum WorklensMCPTools {
                 guard by == "project" else { throw MCPToolError("project works only with by: \"project\"") }
                 guard let entry = taxonomy.resolveProject(hint: name) else {
                     throw MCPToolError(
-                        "no project is called \"\(name)\": call `vocabulary` for the names Worklens knows"
+                        "no project is called \"\(name)\": call `vocabulary` for the names Daytrace knows"
                     )
                 }
                 project = entry.key
@@ -769,7 +769,7 @@ public enum WorklensMCPTools {
     static func vocabularyTool(db: Database, taxonomy: TaxonomyStore, timeZone: TimeZone) -> MCPTool {
         MCPTool(
             name: "vocabulary",
-            title: "The names Worklens knows",
+            title: "The names Daytrace knows",
             description: """
                 The projects, categories and app keys this install actually knows, each with the \
                 most recent day it was seen on and how many days it was seen. Call it before \

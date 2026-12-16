@@ -201,7 +201,7 @@ public actor LoopbackReceiver {
     /// What the tab says when the redirect arrives. Three sentences, one template (#139).
     ///
     /// The old page was a bare `<p>` in an inline font: no name on it, no dark mode, and nothing
-    /// to tell "Worklens has your grant" from "some other program answered this port". This is
+    /// to tell "Daytrace has your grant" from "some other program answered this port". This is
     /// the last thing the connect flow shows, and in a browser theme it used to be a white flash
     /// with a line of text on it.
     static func page(for callback: Callback?) -> String {
@@ -209,19 +209,19 @@ public actor LoopbackReceiver {
             return page(
                 title: "Not connected",
                 message: "Authorization was declined (\(error)). Nothing was stored. "
-                    + "You can close this tab and try again from Worklens."
+                    + "You can close this tab and try again from Daytrace."
             )
         }
         if callback?.code != nil {
             return page(
-                title: "Worklens is connected",
-                message: "You can close this tab: Worklens is finishing up on your Mac."
+                title: "Daytrace is connected",
+                message: "You can close this tab: Daytrace is finishing up on your Mac."
             )
         }
         return page(
             title: "That was not a Google callback",
             message: "Something else answered this address. Nothing was stored. You can close "
-                + "this tab and try again from Worklens."
+                + "this tab and try again from Daytrace."
         )
     }
 
@@ -231,7 +231,7 @@ public actor LoopbackReceiver {
         """
         <!doctype html><html lang="en"><meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
-        <title>Worklens</title>
+        <title>Daytrace</title>
         <style>
           :root { color-scheme: light dark; --ink: #1c1c1e; --dim: #6b6b70; --card: #ffffff; --bg: #f5f5f7; }
           @media (prefers-color-scheme: dark) {
@@ -248,7 +248,7 @@ public actor LoopbackReceiver {
           p { margin: 0; color: var(--dim); }
         </style>
         <body><main>
-        <p class="mark">Worklens</p>
+        <p class="mark">Daytrace</p>
         <h1>\(title)</h1>
         <p>\(message)</p>
         </main></body></html>

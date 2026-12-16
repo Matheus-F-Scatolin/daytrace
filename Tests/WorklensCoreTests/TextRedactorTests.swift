@@ -343,7 +343,7 @@ struct TextRedactorTests {
             "host 10.0.0.5 and 2001:db8::8a2e:370:7334",
             "NF-e 35240611222333000181550010000012341000012345",
             "34191.79001 01043.510047 91020.150008 9 98120000012345",
-            "2026-09-08 — R$ 1.499,90 — Worklens 1.2.3",
+            "2026-09-08 — R$ 1.499,90 — Daytrace 1.2.3",
             "https://docs.google.com/document/d/1a2b3c/edit",
         ].joined(separator: " | ")
 

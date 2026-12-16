@@ -5,7 +5,7 @@ import Foundation
 ///
 /// Why this exists: a login-keychain item is authorised per *partition*, and for code signed
 /// without an Apple Developer Team ID macOS stamps that partition with the binary's exact hash,
-/// so every rebuild asks for the login keychain password again and no ACL Worklens can write
+/// so every rebuild asks for the login keychain password again and no ACL Daytrace can write
 /// changes that (`docs/decisions.md`). This trades the dialog for a file, and the file is exactly
 /// as exposed as `.env` — which already holds `GOOGLE_CLIENT_SECRET` and every API key in plain
 /// text. Mode `0600`, so other accounts on the Mac cannot read it; any process running as you

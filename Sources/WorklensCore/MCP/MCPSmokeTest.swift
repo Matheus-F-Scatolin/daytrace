@@ -1,6 +1,6 @@
 import Foundation
 
-/// The `initialize` → `tools/list` round trip Worklens runs against itself after writing a
+/// The `initialize` → `tools/list` round trip Daytrace runs against itself after writing a
 /// client's configuration (#140).
 ///
 /// The point is not that the protocol works — `MCPServerTests` already says so — but *which

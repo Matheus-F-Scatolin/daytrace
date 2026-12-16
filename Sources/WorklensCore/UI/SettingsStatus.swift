@@ -123,7 +123,7 @@ extension SettingsStatus {
         }
         if state.accessibilityMissing, !state.accessibilityAdvisorySkipped {
             needs.append(SettingsNeed(
-                sentence: L10n.string("Accessibility is off, so Worklens reads no window text"),
+                sentence: L10n.string("Accessibility is off, so Daytrace reads no window text"),
                 remedy: .review(SettingsTarget(.access))
             ))
         }
@@ -238,7 +238,7 @@ extension SettingsStatus {
 
     /// The names a notice can start with.
     static let names: Set<String> = [
-        "Worklens", "Gemini", "Claude", "Anthropic", "Google", "Granola", "Screen", "Accessibility",
+        "Daytrace", "Gemini", "Claude", "Anthropic", "Google", "Granola", "Screen", "Accessibility",
         "Chrome", "Safari", "Arc", "Brave", "Edge", "Firefox",
     ]
 

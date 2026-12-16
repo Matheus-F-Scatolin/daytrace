@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run a build and show one line for it instead of a wall of compiler output (#353):
 #
-#   Building Worklens · 212 of 480 · 1:42
+#   Building Daytrace · 212 of 480 · 1:42
 #
 # The counts are SwiftPM's own: every `[n/m]` (classic build system) or `[n / m]` (swift-build)
 # progress line it prints. The total grows while SwiftPM plans, so the second number can rise
@@ -26,9 +26,9 @@
 set -uo pipefail
 shopt -s extglob
 
-LABEL="Building Worklens"
-DONE_LABEL="Built Worklens"
-TROUBLESHOOTING="https://github.com/Matheus-F-Scatolin/worklens/blob/main/docs/user/troubleshooting.md"
+LABEL="Building Daytrace"
+DONE_LABEL="Built Daytrace"
+TROUBLESHOOTING="https://github.com/Matheus-F-Scatolin/daytrace/blob/main/docs/user/troubleshooting.md"
 
 LOG=""
 REPO=""

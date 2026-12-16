@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Assembles build/Worklens.app from the release binary. Run `make build` first.
+# Assembles build/Daytrace.app from the release binary. Run `make build` first.
 #
 # usage: scripts/bundle.sh [--rehearsal]
-#   --rehearsal  assemble build/Worklens Rehearsal.app instead: the same binary under the
+#   --rehearsal  assemble build/Daytrace Rehearsal.app instead: the same binary under the
 #                install rehearsal's name and bundle identifier (docs/rehearsal.md)
 set -euo pipefail
 
@@ -35,7 +35,7 @@ fi
 # Missing used to be a warning, on the grounds that an app with a placeholder icon still runs.
 # It does, but the damage outlives the bundle: Notification Center caches an app's icon per
 # *bundle identifier* and holds it for the life of that daemon, so one launch of an icon-less
-# `dev.worklens.app` leaves every Worklens banner drawing a blank white tile — on every later
+# `dev.worklens.app` leaves every Daytrace banner drawing a blank white tile — on every later
 # build, however correct its icon — until the user restarts NotificationCenter. The Finder and
 # System Settings keep showing the real icon throughout, so nothing points at the cause.
 #
@@ -47,6 +47,9 @@ if [[ ! -f Resources/AppIcon.icns ]]; then
 fi
 
 rm -rf "$APP"
+# The bundle's name before the rename to Daytrace: a leftover there would be the one a stale
+# `open build/Worklens.app` or Spotlight finds.
+rm -rf "build/$WL_LEGACY_APP_BUNDLE"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 cp "$BIN" "$APP/Contents/MacOS/Worklens"
@@ -58,8 +61,8 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 # name. The executable keeps its name, so `Contents/MacOS/Worklens` is the same path in both.
 if [[ "$WL_IDENTITY" == rehearsal ]]; then
   plutil -replace CFBundleIdentifier -string "$WL_BUNDLE_ID" "$APP/Contents/Info.plist"
-  plutil -replace CFBundleName -string "$WL_APP_NAME" "$APP/Contents/Info.plist"
-  plutil -replace CFBundleDisplayName -string "$WL_APP_NAME" "$APP/Contents/Info.plist"
+  plutil -replace CFBundleName -string "$WL_DISPLAY_NAME" "$APP/Contents/Info.plist"
+  plutil -replace CFBundleDisplayName -string "$WL_DISPLAY_NAME" "$APP/Contents/Info.plist"
 fi
 
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
@@ -76,7 +79,7 @@ done
 shopt -u nullglob
 
 # #153: the documents the app links to, carried inside the bundle under the same repo-relative
-# paths the enum in `HelpDoc` spells. An installed Worklens has no checkout beside it — and
+# paths the enum in `HelpDoc` spells. An installed Daytrace has no checkout beside it — and
 # `Config.currentDirectory` is `/` for a Finder launch — so without these the privacy document,
 # the troubleshooting page and every "Learn more" resolved to a github.com URL on a repository
 # that is private. README.md comes along because docs/user/index.md links sideways to it and to

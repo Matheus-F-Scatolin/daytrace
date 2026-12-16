@@ -6,7 +6,7 @@ import Foundation
 /// Everything here is a pure function of the configuration and of what `claude auth status` or
 /// `codex login status` last said, so the four states of a card, the order sentence and the
 /// edits Connect, Disconnect and the arrows make to `SUMMARY_PROVIDERS` are all testable without
-/// a window. Worklens never signs either command in or out: Connect adds a name to the list once
+/// a window. Daytrace never signs either command in or out: Connect adds a name to the list once
 /// the command says it is signed in with a plan, and Disconnect takes the name out again.
 public struct SummaryConnection: Sendable, Equatable, Identifiable {
     /// Where a provider stands, in the order a person moves through them.
@@ -23,13 +23,13 @@ public struct SummaryConnection: Sendable, Equatable, Identifiable {
         case needsKey
         /// Ready to connect: signed in with a plan, or Gemini with a key it is not using.
         case ready(plan: String?)
-        /// In `SUMMARY_PROVIDERS` and usable: Worklens summarizes with it.
+        /// In `SUMMARY_PROVIDERS` and usable: Daytrace summarizes with it.
         case connected(plan: String?)
     }
 
     public let provider: SummaryProvider
     public let state: State
-    /// Whether the provider is in the list Worklens tries, usable or not. A connected Claude whose
+    /// Whether the provider is in the list Daytrace tries, usable or not. A connected Claude whose
     /// sign-in ran out is still listed: its row keeps Disconnect and says what went wrong.
     public let listed: Bool
     /// When the sign-in runs out. Only `claude` reports one.
@@ -130,9 +130,9 @@ public struct SummaryConnection: Sendable, Equatable, Identifiable {
         guard let tool = provider.tool else {
             switch state {
             case .ready:
-                return L10n.string("Your key is saved, but Worklens is not using it.")
+                return L10n.string("Your key is saved, but Daytrace is not using it.")
             case .connected:
-                return L10n.string("Connected. Worklens summarizes with your Gemini key.")
+                return L10n.string("Connected. Daytrace summarizes with your Gemini key.")
             default:
                 return L10n.string("Paste a key from a billing-enabled Gemini project.")
             }
@@ -161,11 +161,11 @@ public struct SummaryConnection: Sendable, Equatable, Identifiable {
         let planName = DescribeHealth.planName(tool)
         if let label = planLabel(plan) {
             return connected
-                ? L10n.format("Connected. Worklens summarizes with your %@ %@ plan.", planName, label)
+                ? L10n.format("Connected. Daytrace summarizes with your %@ %@ plan.", planName, label)
                 : L10n.format("Signed in with your %@ %@ plan.", planName, label)
         }
         return connected
-            ? L10n.format("Connected. Worklens summarizes with your %@ plan.", planName)
+            ? L10n.format("Connected. Daytrace summarizes with your %@ plan.", planName)
             : L10n.format("Signed in with your %@ plan.", planName)
     }
 
@@ -239,7 +239,7 @@ extension SummaryProviders {
     }
 
     /// The list after Disconnect: the name taken out, and nothing else changed. The command
-    /// stays signed in; Worklens only stops using it.
+    /// stays signed in; Daytrace only stops using it.
     public static func disconnecting(_ provider: SummaryProvider, config: Config) -> [SummaryProvider] {
         listed(config).filter { $0 != provider }
     }
@@ -265,18 +265,18 @@ extension SummaryProviders {
         return positions == positions.sorted()
     }
 
-    /// The ready page's sentence when two or more are connected: `Worklens tries Claude first,
+    /// The ready page's sentence when two or more are connected: `Daytrace tries Claude first,
     /// then ChatGPT. Settings → Connections changes the order.` Nil for one or none.
     public static func orderSentence(_ order: [SummaryProvider]) -> String? {
         let names = order.map(SummaryConnection.name)
         switch names.count {
         case 2:
             return L10n.format(
-                "Worklens tries %@ first, then %@. Settings \u{2192} Connections changes the order.",
+                "Daytrace tries %@ first, then %@. Settings \u{2192} Connections changes the order.",
                 names[0], names[1])
         case 3...:
             return L10n.format(
-                "Worklens tries %@ first, then %@, then %@. Settings \u{2192} Connections changes the order.",
+                "Daytrace tries %@ first, then %@, then %@. Settings \u{2192} Connections changes the order.",
                 names[0], names[1], names[2])
         default:
             return nil
@@ -358,7 +358,7 @@ public enum SummaryNotices {
         return issues
     }
 
-    /// `Worklens is leaving the rest of your Claude plan for your own work; ChatGPT is
+    /// `Daytrace is leaving the rest of your Claude plan for your own work; ChatGPT is
     /// summarizing until 15:40.` (`SUBSCRIPTION_HEADROOM_PERCENT`)
     public static func headroomMessage(
         _ tool: SubscriptionTool, summarizing: SummaryProvider?, until: Date, now: Date = Date(),
@@ -368,11 +368,11 @@ public enum SummaryNotices {
         let when = Format.clockOrDay(until, now: now, timeZone: timeZone, locale: locale)
         if let summarizing {
             return L10n.format(
-                "Worklens is leaving the rest of your %@ plan for your own work; %@ is summarizing until %@.",
+                "Daytrace is leaving the rest of your %@ plan for your own work; %@ is summarizing until %@.",
                 plan, SummaryConnection.name(summarizing), when)
         }
         return L10n.format(
-            "Worklens is leaving the rest of your %@ plan for your own work; nothing is summarized until %@.",
+            "Daytrace is leaving the rest of your %@ plan for your own work; nothing is summarized until %@.",
             plan, when)
     }
 
@@ -425,7 +425,7 @@ public enum SummaryNotices {
         let summarizing = others.first
         guard let tool = provider.tool else {
             guard skip.until > now else { return nil }
-            return (L10n.string("Google did not take the last summary request. Worklens tries again in a few minutes."), nil)
+            return (L10n.string("Google did not take the last summary request. Daytrace tries again in a few minutes."), nil)
         }
         switch skip.kind {
         case .signedOut, .notSubscription:
@@ -451,7 +451,7 @@ public enum SummaryNotices {
             guard skip.until > now else { return nil }
             return (
                 L10n.format(
-                    "The last summary through %@ did not work. Worklens tries again in a few minutes.",
+                    "The last summary through %@ did not work. Daytrace tries again in a few minutes.",
                     DescribeHealth.commandName(tool)),
                 nil
             )

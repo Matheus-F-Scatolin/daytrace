@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// The Worklens mark, drawn in code: one ring — the lens — that the app icon and every
+/// The Daytrace mark, drawn in code: one ring — the lens — that the app icon and every
 /// menu-bar glyph are cut from.
 ///
 /// Nothing here is an image asset. The package ships no SPM resources (`Bundle.module` is
@@ -81,7 +81,7 @@ public enum WorklensMark {
     /// The caller owns the colour: a menu-bar template image is drawn in opaque black and
     /// tinted by AppKit, so the alpha channel is the shape.
     /// `busy` is a treatment over the badge, not a badge of its own (#252): a sync or a reload
-    /// in progress must not replace the answer to "is Worklens watching?" for the minute it takes.
+    /// in progress must not replace the answer to "is Daytrace watching?" for the minute it takes.
     /// Static, like everything else here — `MenuBarGlyph` draws once per `(badge, busy)` and
     /// keeps it, and nothing in the menu bar animates.
     public static func drawGlyph(

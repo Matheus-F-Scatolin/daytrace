@@ -220,7 +220,7 @@ struct DayTitleTests {
     func titles() {
         // The date itself is localized — `setLocalizedDateFormatFromTemplate` puts the comma and
         // the day/month order where the reader's own locale wants them — so the assertions are on
-        // the words Worklens chose and the day it named, not on en_GB's punctuation.
+        // the words Daytrace chose and the day it named, not on en_GB's punctuation.
         let day = DayTitle.of(kind: .daily, periodStart: "2026-09-08", periodEnd: "2026-09-08",
                               timeZone: utc, locale: english)
         #expect(day.hasPrefix("Your day: "))

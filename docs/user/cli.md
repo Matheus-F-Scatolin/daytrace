@@ -1,4 +1,4 @@
-# The Worklens command line
+# The Daytrace command line
 
 Moved out of the README in #127; tidied in #158.
 
@@ -20,7 +20,7 @@ worklens --help
 worklens version                              # --json for {version, commit, pr, builtAt, dirty}
 worklens config-dump                          # resolved config: value, source layer, secrets masked
 
-worklens app                                  # launch the menu-bar app (installed Worklens.app only)
+worklens app                                  # launch the menu-bar app (installed Daytrace.app only)
 worklens capture-once --out frame.png         # one screenshot; --display main|mouse
 worklens settings [--tab capture]             # front the running app's window on Settings
 
@@ -64,7 +64,7 @@ Failures are numbered, so a script can tell a typo from a broken run:
 |---|---|
 | 0 | success |
 | 1 | the run failed — a model call, the database, an unwritable file |
-| 3 | macOS has not granted a permission, or `DATA_DIR` is somewhere Worklens will not write |
+| 3 | macOS has not granted a permission, or `DATA_DIR` is somewhere Daytrace will not write |
 | 4 | the configuration is unusable |
 | 64 | the command line was wrong |
 
@@ -79,7 +79,7 @@ headless scheduler (formerly `run --headless`) was removed in #300: the app
 is the one capture loop.
 
 `worklens app` refuses to run from a checkout build (`swift run Worklens app`, `.build/debug`) and
-tells you to use `make run` instead. That binary is not Worklens.app: it has no `Info.plist`, so a
+tells you to use `make run` instead. That binary is not Daytrace.app: it has no `Info.plist`, so a
 Dock icon appears and the browser-URL probe has no automation permission, and macOS ties every
 Screen Recording and Accessibility grant to the signature, so none of the real app's grants apply
 to it.
@@ -87,22 +87,22 @@ to it.
 `timeline --rebuild` is the one way to repair a day older than yesterday: the app rebuilds only
 today and yesterday at launch, and the Week page draws whatever activity blocks a day has.
 
-`settings` never starts a second Worklens: it asks the copy that is already running to bring its
+`settings` never starts a second Daytrace: it asks the copy that is already running to bring its
 window to the front on Settings, and says so when none is. `--tab` names the section to open on:
 `general`, `capture`, `privacy`, `projects`, `connections`, `usage` or `advanced`. It is the developer's way back in when
 the menu-bar icon cannot be found — for everyone else, re-opening the app does the same thing,
-and Settings → General → **Keep Worklens in the Dock** is the permanent version
+and Settings → General → **Keep Daytrace in the Dock** is the permanent version
 ([troubleshooting.md](troubleshooting.md#i-cannot-find-the-menu-bar-icon)).
 
 Asking questions about your own day happens in Claude Desktop over `worklens mcp`, not in
-Worklens: the Ask window was removed in #95. The task list is a frozen, hand-edited
-`taxonomy.json`; an update may add apps Worklens ships, never removing or renaming yours.
+Daytrace: the Ask window was removed in #95. The task list is a frozen, hand-edited
+`taxonomy.json`; an update may add apps Daytrace ships, never removing or renaming yours.
 
 `capture-once` needs Screen Recording permission and exits 3 with instructions when it is
 missing. macOS grants that to whatever *runs* the binary, not to the binary, so a `worklens`
-typed at a prompt is asking on behalf of your terminal and `Worklens.app` asks for itself —
+typed at a prompt is asking on behalf of your terminal and `Daytrace.app` asks for itself —
 neither grant counts for the other, and the first of either only takes effect after a relaunch.
-In the app that relaunch is one click: **Relaunch Worklens**, in the menu and in
+In the app that relaunch is one click: **Relaunch Daytrace**, in the menu and in
 Settings → Capture → Access. Reading a browser tab URL additionally needs Automation permission for
 that browser; capture only reads from a browser you have already allowed, so ask for it with
 **Ask macOS for <browser>…** in Settings → Capture → Access, and the next tick has it.

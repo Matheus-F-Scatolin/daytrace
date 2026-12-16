@@ -3,7 +3,7 @@ import Foundation
 /// One stop of the spotlight tour (#351), in the order the tour visits them.
 ///
 /// The tour walks somebody through the reader over the sample week: the day, one bar of it, the
-/// rail button you click to open the week, the week, the two keys that stop Worklens looking,
+/// rail button you click to open the week, the week, the two keys that stop Daytrace looking,
 /// Claude, and the ring in the menu bar. The
 /// order, the words and the question of where each stop points live here, in the target with
 /// tests; `Sources/Worklens/Tour` only draws them.
@@ -24,7 +24,7 @@ public enum TourStop: String, Sendable, CaseIterable, Equatable, Hashable, Ident
     /// either inside the window to point at.
     case pauseAndDelete
     /// Asking Claude about your day, over the MCP server. Points at the Settings gear, where
-    /// Connections adds Worklens to Claude Desktop.
+    /// Connections adds Daytrace to Claude Desktop.
     case askClaude
     /// The ring in the menu bar, which is outside the window: a small panel under the status
     /// item, or a card that says how to get back in when the item cannot be found.
@@ -112,18 +112,18 @@ public enum TourStop: String, Sendable, CaseIterable, Equatable, Hashable, Ident
                 pause)
         case .askClaude:
             return L10n.string(
-                "Settings \u{2192} Connections adds Worklens to Claude Desktop. Then ask Claude what you worked on yesterday; it reads your days and changes nothing.")
+                "Settings \u{2192} Connections adds Daytrace to Claude Desktop. Then ask Claude what you worked on yesterday; it reads your days and changes nothing.")
         case .menuBar:
             guard !menuBarFound else {
                 return L10n.string(
-                    "Pause, delete and this window all start from the ring. Click it whenever you want Worklens.")
+                    "Pause, delete and this window all start from the ring. Click it whenever you want Daytrace.")
             }
             guard let open = keys.open else {
                 return L10n.string(
-                    "Worklens cannot see its ring in your menu bar right now: the notch or a full bar can hide it. Open Worklens again from Finder to bring this window back.")
+                    "Daytrace cannot see its ring in your menu bar right now: the notch or a full bar can hide it. Open Daytrace again from Finder to bring this window back.")
             }
             return L10n.format(
-                "Worklens cannot see its ring in your menu bar right now: the notch or a full bar can hide it. %@ brings this window back from any app.",
+                "Daytrace cannot see its ring in your menu bar right now: the notch or a full bar can hide it. %@ brings this window back from any app.",
                 open)
         }
     }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// How Worklens starts itself again, as a string rather than as an action, so the one part of it
+/// How Daytrace starts itself again, as a string rather than as an action, so the one part of it
 /// that is easy to get wrong can be unit-tested without quitting anything.
 ///
 /// **The order matters more than the mechanism.** The obvious call —

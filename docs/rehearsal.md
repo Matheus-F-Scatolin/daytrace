@@ -1,7 +1,7 @@
 # The install rehearsal
 
 `make rehearse` lets you go through a new person's first install on your own Mac without
-touching your real Worklens. It installs a second app, **Worklens Rehearsal**, walks you through
+touching your real Daytrace. It installs a second app, **Daytrace Rehearsal**, walks you through
 its welcome window one step at a time, and writes down what passed and what did not.
 
 ## A second app, not a second copy
@@ -10,9 +10,9 @@ The rehearsal is the same binary under its own bundle identifier, `dev.worklens.
 The binary reads that identifier back (`AppIdentity`, in `WorklensCore/Config/AppIdentity.swift`)
 and takes every name that ties an install to this Mac from it:
 
-| | Worklens | Worklens Rehearsal |
+| | Daytrace | Daytrace Rehearsal |
 |---|---|---|
-| App | `/Applications/Worklens.app` | `/Applications/Worklens Rehearsal.app` |
+| App | `/Applications/Daytrace.app` | `/Applications/Daytrace Rehearsal.app` |
 | Bundle identifier | `dev.worklens.app` | `dev.worklens.rehearsal` |
 | Folder | `~/Library/Application Support/Worklens` | `~/Library/Application Support/Worklens Rehearsal` |
 | Command | `worklens` | `worklens-rehearsal` |
@@ -34,7 +34,7 @@ rehearsal refuses a `DATA_DIR` inside the real app's folder, whatever a file say
 | Step | In the rehearsal |
 |---|---|
 | The download (`bootstrap.sh` cloning into Application Support) | Simulated: it builds this checkout as it is, uncommitted changes included |
-| Apple's command line tools install | Simulated when they are already there, which they are on a Mac that builds Worklens |
+| Apple's command line tools install | Simulated when they are already there, which they are on a Mac that builds Daytrace |
 | The "Worklens Dev" certificate | Real, and shared: the rehearsal reuses yours |
 | Build, bundle, sign, install, the command on your `PATH` | Real, under the rehearsal's names |
 | The welcome window, Screen Recording, Relaunch | Real |
@@ -55,7 +55,7 @@ make rehearse                           # the real thing
 
 It runs `scripts/setup.sh --rehearsal`, which is the same flow a new person sees, then a
 numbered checklist: the welcome window, the sample week, Screen Recording and Relaunch, how
-Worklens summarizes, Connect for each plan (`worklens-rehearsal summaries check` before and
+Daytrace summarizes, Connect for each plan (`worklens-rehearsal summaries check` before and
 after), the first screenshots, their summaries (`worklens-rehearsal describe-pending --provider
 claude --limit 3`), the timeline, Claude Desktop, notifications, and a last check that the real
 `worklens` command and Claude Desktop entry are as they were. You answer each step pass, fail or
@@ -75,7 +75,7 @@ make rehearse-clean REHEARSE_CLEAN_ARGS=--yes    # remove it
 make rehearse-clean REHEARSE_CLEAN_ARGS="--yes --all"   # the reports too
 ```
 
-It quits the rehearsal app and removes `Worklens Rehearsal.app` (installed and in `build/`), the
+It quits the rehearsal app and removes `Daytrace Rehearsal.app` (installed and in `build/`), the
 `worklens-rehearsal` command, the rehearsal's folder (its reports stay unless `--all`), its
 keychain item, Launch Services registration, preferences and caches, its Screen Recording,
 Accessibility and Automation answers, and its Claude Desktop entry while Claude Desktop is
@@ -84,7 +84,7 @@ closed. A Claude Code or Codex entry it names for you to remove with their own c
 ## The guard
 
 Every rehearsal script passes each path, link and identifier it is about to use through
-`wl_guard` in `scripts/app-identity.sh`. Anything that is the real app's (`Worklens.app`,
+`wl_guard` in `scripts/app-identity.sh`. Anything that is the real app's (`Daytrace.app`,
 `~/Library/Application Support/Worklens`, the `worklens` command, `dev.worklens.app`) stops the
 script before it does anything. One case worth knowing: a checkout inside
 `~/Library/Application Support/Worklens/src`, the one the one-line install makes, cannot run the

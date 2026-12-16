@@ -1,11 +1,11 @@
 # Claude, Codex and other MCP clients (asking about your own day)
 
 The one integration that goes the other way: instead of pulling context in, it lets an assistant
-you already use read what Worklens recorded. `worklens mcp` is a
+you already use read what Daytrace recorded. `worklens mcp` is a
 [Model Context Protocol](https://modelcontextprotocol.io) server over stdin/stdout, inside the same
 binary — no separate install, no port, no network.
 
-**Settings → Connections → Use Worklens from Claude or Codex** is where it lives: a row for each client on
+**Settings → Connections → Use Daytrace from Claude or Codex** is where it lives: a row for each client on
 this Mac, with **Connect** or **Disconnect**. The entry to paste anywhere else is under
 Settings → Advanced → **Another MCP client**.
 
@@ -24,7 +24,7 @@ Two things are still yours: saying yes to the dialog, and **quitting Claude Desk
 connect, then opening it again**. It reads that file only at launch, and while it is open it
 writes its own settings back over the file, which would undo the entry within minutes — so
 **Connect** writes nothing while Claude Desktop is running and says so, and so does
-`worklens mcp install`. Worklens will not quit it for you.
+`worklens mcp install`. Daytrace will not quit it for you.
 
 Then ask it *"what did I work on yesterday?"*. It should call `timeline` and answer from the
 day's blocks rather than guessing.
@@ -49,7 +49,7 @@ the same question.
 
 **Settings → Connections → Codex → Connect** adds a `[mcp_servers.worklens]` table to
 `~/.codex/config.toml`, the file the Codex CLI, its IDE extension and the ChatGPT app share. The
-file is TOML, so Worklens edits it as lines: it copies the file aside first, replaces or appends
+file is TOML, so Daytrace edits it as lines: it copies the file aside first, replaces or appends
 only its own table, and leaves every other line exactly as it was. Servers written some other way —
 an inline `mcp_servers = { … }` or dotted keys — are refused rather than rewritten; use
 `worklens mcp install --client codex --print` and add the table yourself. From a terminal the whole
@@ -59,21 +59,21 @@ connect is `worklens mcp install --client codex`. Start a new Codex session afte
 
 Moving the app, reinstalling it or deleting the checkout it ran from leaves the client pointing at
 a binary that is not there, and from the client's side that fails silently — the server simply
-never appears. Worklens checks the link at launch and about once an hour, and when one that used
+never appears. Daytrace checks the link at launch and about once an hour, and when one that used
 to work has gone stale it says so in the menu and on Settings → General's status line:
 
-> An assistant on this Mac can no longer reach Worklens — reconnect it in Settings → Connections.
+> An assistant on this Mac can no longer reach Daytrace — reconnect it in Settings → Connections.
 
 **Disconnect**, then **Connect**, on that client's row repoints the entry, with the same backup. An install that never
 connected a client is never told anything: there is nothing to have broken. An entry that still
-launches *another* copy of Worklens — this checkout's `build/Worklens.app` beside the one in
+launches *another* copy of Daytrace — this checkout's `build/Daytrace.app` beside the one in
 `/Applications`, say — still works, so it shows as "Connected to another build" on its row and
 raises nothing.
 
 Every request the server answers is one line in the client's log of it — for Claude Desktop,
 `~/Library/Logs/Claude/mcp-server-worklens.log` — naming the method, the tool, how it ended and
 how long it took, never what was asked or answered. A call the client says failed that has no
-line there never reached Worklens.
+line there never reached Daytrace.
 
 ## Another client, or by hand
 
@@ -85,7 +85,7 @@ this Mac's own path already in it:
   "mcpServers": {
     "worklens": {
       "args": [ "mcp" ],
-      "command": "/Applications/Worklens.app/Contents/MacOS/Worklens"
+      "command": "/Applications/Daytrace.app/Contents/MacOS/Worklens"
     }
   }
 }
@@ -97,7 +97,7 @@ there and add this one beside them.
 
 **`command` must be the absolute path to the binary you actually run.** The path above is the one
 `make install` creates; without it the bundle stays in the checkout and the path is
-`/Users/you/path/to/worklens/build/Worklens.app/Contents/MacOS/Worklens` instead. `which worklens`
+`/Users/you/path/to/worklens/build/Daytrace.app/Contents/MacOS/Worklens` instead. `which worklens`
 will not help, and neither will `~` or the `worklens` symlink: the client launches the command
 with a minimal environment and no shell, so nothing expands and nothing is looked up on `PATH`. A
 wrong path fails silently — the server simply never appears — which is why the button resolves
@@ -112,11 +112,11 @@ from a checkout, run `make install-env` once, or the server will answer from an 
 without complaining. The smoke test after an install is what catches this: it reports the
 directory the *client's* process would read, and says so when that is not the one this app is
 using. From inside Claude Desktop the same answer is in the server's `initialize` — ask it what
-directory Worklens says it is answering from.
+directory Daytrace says it is answering from.
 
 ## The prompts in the "+" menu
 
-Claude Desktop lists Worklens under its "+" menu, with five things worth asking. Pick one and it
+Claude Desktop lists Daytrace under its "+" menu, with five things worth asking. Pick one and it
 fills the conversation in for you, including which tools to call and in which order:
 
 | Prompt | What it asks for |

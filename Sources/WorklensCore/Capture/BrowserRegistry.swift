@@ -1,6 +1,6 @@
 import Foundation
 
-/// The browsers Worklens knows how to read a URL from, and how to normalize what comes back.
+/// The browsers Daytrace knows how to read a URL from, and how to normalize what comes back.
 ///
 /// One table, because the taxonomy (#7) needs the same "is this a browser?" answer and the same
 /// title-suffix list that the collector uses.

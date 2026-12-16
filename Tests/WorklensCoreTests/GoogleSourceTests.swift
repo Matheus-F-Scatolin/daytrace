@@ -117,7 +117,7 @@ struct LoopbackReceiverTests {
             LoopbackReceiver.page(for: .init(code: nil, state: nil, error: "access_denied")),
             LoopbackReceiver.page(for: nil),
         ] {
-            #expect(page.contains("Worklens"))
+            #expect(page.contains("Daytrace"))
             #expect(page.contains("prefers-color-scheme: dark"))
             #expect(page.contains("<!doctype html>"))
             // Nothing is fetched to render it: no script, no network font, no image.

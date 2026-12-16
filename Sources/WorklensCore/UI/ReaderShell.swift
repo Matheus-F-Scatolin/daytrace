@@ -80,7 +80,7 @@ public enum ReaderShellCopy {
     /// Under an empty Today or this week's empty Weeks while capture is running: nothing is
     /// asked of you, so the page says so rather than leaving you to look for a step.
     public static let fillsInByItself = L10n.string(
-        "There is nothing else to do here. Worklens records on its own from now on, and what you work on shows up in about a minute.")
+        "There is nothing else to do here. Daytrace records on its own from now on, and what you work on shows up in about a minute.")
 
     /// The line under an empty page: that it fills in by itself, or the one thing in the way.
     /// Nil for a day or a week that is over, where nothing more is coming. A nil selection is

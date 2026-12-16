@@ -199,7 +199,7 @@ struct IntegrationEntryTests {
 
     @Test("the token store is a choice with two sentences, pre-selected by the signature (#139)")
     func tokenStoreChoice() {
-        // No Apple Developer Team ID in the signature — every build of Worklens today — means the
+        // No Apple Developer Team ID in the signature — every build of Daytrace today — means the
         // login keychain would ask for the login password after every rebuild.
         #expect(GoogleTokenStorage.recommended(teamID: nil) == .file)
         #expect(GoogleTokenStorage.recommended(teamID: "") == .file)
@@ -226,7 +226,7 @@ struct IntegrationEntryTests {
         #expect(!note.contains("shouldnotappear"))
     }
 
-    @Test("every field names a real config key Worklens is allowed to write")
+    @Test("every field names a real config key Daytrace is allowed to write")
     func fieldsAreWritableKeys() {
         for source in ContextSource.allCases {
             for field in IntegrationSetup.fields(for: source) {

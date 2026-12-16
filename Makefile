@@ -1,10 +1,10 @@
-# Worklens — SwiftPM only, no Xcode project.
+# Daytrace — SwiftPM only, no Xcode project.
 .PHONY: bootstrap setup build bundle icon sign dev-cert install uninstall run update dev test \
         format format-check lint-strings lint-design test-scripts check doctor-toolchain clean \
         install-env rehearse rehearse-clean help
 
 SHELL := /bin/bash
-APP := build/Worklens.app
+APP := build/Daytrace.app
 # The Command Line Tools toolchain ships Swift Testing under $(DEVELOPER_DIR)/Library/Developer
 # but does not put it on a package's search paths the way Xcode.app does. Without these flags
 # SwiftPM compiles the test bundle *without* the swift-testing entry point and `swift test`
@@ -49,13 +49,13 @@ bootstrap:  ## What the one-line install runs: clone into ~/Library/Application 
 setup:  ## First run on a new Mac: check the toolchain, build, sign, install, and say what is next
 	scripts/setup.sh $(SETUP_ARGS)
 
-build: doctor-toolchain  ## Release build of the Worklens binary
+build: doctor-toolchain  ## Release build of the Daytrace binary
 	swift build -c release
 
 dev:  ## Debug build
 	swift build
 
-bundle:  ## Assemble build/Worklens.app from the release binary
+bundle:  ## Assemble build/Daytrace.app from the release binary
 	scripts/bundle.sh
 
 icon:  ## Re-render AppIcon.icns, the glyph previews and docs/media/social-preview.png (ARGS=--banner: the card alone)
@@ -73,7 +73,7 @@ install:  ## Copy the app to /Applications and put a `worklens` command on PATH
 uninstall:  ## Remove what setup put on this Mac, keeping your data (UNINSTALL_ARGS=--dry-run prints the list; --delete-data deletes the data too)
 	scripts/uninstall.sh $(UNINSTALL_ARGS)
 
-rehearse:  ## Rehearse a first install with a second app, Worklens Rehearsal, then a checklist and a report (REHEARSE_ARGS=--dry-run prints the plan; docs/rehearsal.md)
+rehearse:  ## Rehearse a first install with a second app, Daytrace Rehearsal, then a checklist and a report (REHEARSE_ARGS=--dry-run prints the plan; docs/rehearsal.md)
 	scripts/rehearse.sh $(REHEARSE_ARGS)
 
 rehearse-clean:  ## List what the rehearsal added; REHEARSE_CLEAN_ARGS=--yes removes it (--all: its reports too). Never touches the real app

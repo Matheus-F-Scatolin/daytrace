@@ -57,7 +57,7 @@ public struct ConfigKey: Sendable {
     public let help: String
     /// The `.env.example` comment block, without its `# ` prefixes. Defaults to `help`.
     public let docs: String
-    /// Whether Worklens may write this key to its own settings file. `DATA_DIR` is false on
+    /// Whether Daytrace may write this key to its own settings file. `DATA_DIR` is false on
     /// purpose: `WORKLENS_ENV_FILE` is how worktrees, tests and scripts pin the data directory,
     /// and a file the GUI writes must never be able to take that away (#34).
     public let editableInApp: Bool
@@ -106,7 +106,7 @@ public struct ConfigKey: Sendable {
         self.read = read
     }
 
-    /// A key Worklens no longer reads (#87).
+    /// A key Daytrace no longer reads (#87).
     private init(retired name: String) {
         self.name = name
         self.section = nil

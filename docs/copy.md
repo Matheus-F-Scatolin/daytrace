@@ -1,4 +1,4 @@
-# How Worklens talks
+# How Daytrace talks
 
 Every word a person reads (a menu row, a button, a Settings sentence, a notification, an alert,
 the text a CLI command prints) follows this page. It is the written form of a rule
@@ -18,16 +18,16 @@ or a fixture; renaming a sentence breaks nothing.
   take `to` (`2026-09-17 to 2026-09-23`). Model output goes through `NoEmDash` on its way to disk
   and to the reader; a range Foundation formatted goes through `NoEmDash.range`.
 - **Second person.** "Nothing is being captured until 14:30", not "the user has paused capture".
-- **Worklens is never "I".** The app has a name; use it, or use no subject at all. "Worklens could
+- **Daytrace is never "I".** The app has a name; use it, or use no subject at all. "Daytrace could
   not read `2026-09-40` as a date", never "that is not a date I can read".
-- **No scores, grades, rankings or comparisons**, not between days, not against anyone. Worklens
+- **No scores, grades, rankings or comparisons**, not between days, not against anyone. Daytrace
   says where your time went; it does not say how you did.
 - **Week-over-week facts are allowed; verdicts are not.** A weekly may say what changed as two
   numbers and the day pattern behind them, never a percentage framed as improvement or decline,
   never a week called good, bad, better or worse, never a verdict on you.
 - **State the fact, then the remedy.** "Screen Recording is off: nothing is being captured.
   Allow it in System Settings, then relaunch." Not the other way round, and never the remedy alone.
-- **Say what is optional.** A grant Worklens runs happily without is introduced as optional in the
+- **Say what is optional.** A grant Daytrace runs happily without is introduced as optional in the
   same sentence that asks for it.
 - **Never name a file, a window title, a URL or a key in a sentence that would land in a log.**
   Privacy rules outrank all of the above.
@@ -68,7 +68,7 @@ sentence in the alert that confirms it, and the notice that says it is done.
 
 ## Shapes
 
-- **Menu and popover items are verb-first** and say what clicking them does: `Open Worklens`,
+- **Menu and popover items are verb-first** and say what clicking them does: `Open Daytrace`,
   not `Worklens`. An item that spends money says roughly how much.
 - **A disabled item carries its reason**, `Syncing integrations: this comes back when that
   finishes.`, never a greyed-out row with nothing to read.
@@ -111,7 +111,7 @@ locale as an argument:
   (`en_US_POSIX`): the timeline, the stats markdown, the spend CSV, the ledger log, and the CLI's
   own output, which is grepped and parsed. A decimal comma in a timeline changes what it says.
 
-Money is always dollars, wherever the user is: Worklens is billed in dollars, so `US$` is the
+Money is always dollars, wherever the user is: Daytrace is billed in dollars, so `US$` is the
 right symbol abroad and `R$` would be a lie.
 
 ## When in doubt

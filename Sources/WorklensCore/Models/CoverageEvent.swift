@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// A change in whether Worklens was watching at all (#146).
+/// A change in whether Daytrace was watching at all (#146).
 ///
 /// `captures` rows say what was on screen; they cannot say anything about time when no tick ran.
 /// A pause, a quit and a revoked Screen Recording grant all look identical to every reader of
@@ -61,7 +61,7 @@ public struct CoverageEvent: Codable, FetchableRecord, PersistableRecord, Sendab
 
     /// What this transition means for the record: the gap it opens, or nil when it closes one.
     /// An unknown `kind` reads as "covered" rather than as a gap — a row this build cannot
-    /// understand must not invent an afternoon Worklens was not watching.
+    /// understand must not invent an afternoon Daytrace was not watching.
     public var opensGap: CoverageGapReason? {
         switch coverageKind {
         case .stopped: return .notRunning

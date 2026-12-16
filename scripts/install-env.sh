@@ -8,7 +8,7 @@
 # in a checkout.
 #
 # What the command does: it merges ./.env into ~/Library/Application Support/Worklens/.env, where
-# a bundled Worklens.app looks for it. Keys only the installed file sets are kept, keys only this
+# a bundled Daytrace.app looks for it. Keys only the installed file sets are kept, keys only this
 # checkout sets are added, and a key the two disagree about is printed as a three-column diff and
 # left at the installed value — `--force` takes this checkout's instead. It used to be a copy,
 # which is how an edit made anywhere but a checkout was silently thrown away.
@@ -66,7 +66,7 @@ for candidate in \
   "${WORKLENS_BIN:-}" \
   "$CHECKOUT/.build/release/Worklens" \
   "$CHECKOUT/.build/debug/Worklens" \
-  "$CHECKOUT/build/Worklens.app/Contents/MacOS/Worklens"; do
+  "$CHECKOUT/build/Daytrace.app/Contents/MacOS/Worklens"; do
   if [[ -n "$candidate" && -x "$candidate" ]]; then BIN="$candidate"; break; fi
 done
 if [[ -z "$BIN" ]]; then
@@ -78,7 +78,7 @@ if [[ -z "$BIN" ]]; then
   fi
 fi
 if [[ -z "$BIN" ]]; then
-  echo "error: no Worklens binary to run — 'make build' first (or set WORKLENS_BIN)" >&2
+  echo "error: no Daytrace binary to run — 'make build' first (or set WORKLENS_BIN)" >&2
   exit 1
 fi
 

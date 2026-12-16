@@ -193,7 +193,7 @@ public struct CaptureStore: Sendable {
 
     /// #286: when the first row of `day` was written — what General's status line means by
     /// "capturing since". The capture table rather than the timeline, because a calendar meeting
-    /// laid over the morning is not Worklens having looked at anything.
+    /// laid over the morning is not Daytrace having looked at anything.
     public func firstCaptureAt(day: String, timeZone: TimeZone = .current) throws -> Date? {
         guard let range = DayBoundaries.range(day: day, timeZone: timeZone) else { return nil }
         return try db.writer.read { db in

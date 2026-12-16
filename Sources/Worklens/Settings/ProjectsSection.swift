@@ -37,7 +37,7 @@ struct ProjectsList: View {
             note: String(localized: "Your timeline and stats group your time under these names. The aliases are the other names they go by.", comment: "Settings note")
         ) {
             if model.projectCatalog == nil {
-                emptyLine(String(localized: "Worklens has not finished starting up.", comment: "Label"))
+                emptyLine(String(localized: "Daytrace has not finished starting up.", comment: "Label"))
             } else if projects.isEmpty {
                 emptyLine(String(localized: "No projects yet. A name seen on two separate days becomes one.", comment: "Label"))
             }

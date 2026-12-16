@@ -1,4 +1,4 @@
-# Worklens
+# Daytrace
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Platform: macOS 14+](https://img.shields.io/badge/Platform-macOS%2014%2B-lightgrey.svg)
@@ -10,7 +10,7 @@ your day actually went.**
 <p align="center">
   <a href="https://youtu.be/6wgLnOz1ZNs">
     <img src="docs/media/demo-thumbnail.png" width="760"
-         alt="Watch the Worklens demo on YouTube.">
+         alt="Watch the Daytrace demo on YouTube.">
   </a>
   <br>
   <sub><a href="https://youtu.be/6wgLnOz1ZNs">Watch the demo on YouTube</a></sub>
@@ -30,14 +30,18 @@ your day actually went.**
 
 ## Install
 
-You need macOS 14+ and a Swift 6.1+ toolchain (`xcode-select --install` is enough). Worklens
+Daytrace was called Worklens until December 2026. Its data folder
+(`~/Library/Application Support/Worklens`) and the `worklens` command keep that name, and an
+update replaces an installed `Worklens.app` with `Daytrace.app`.
+
+You need macOS 14+ and a Swift 6.1+ toolchain (`xcode-select --install` is enough). Daytrace
 builds from source, so its signature, and the permissions macOS ties to it, survive updates.
 
 ```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/worklens/main/scripts/bootstrap.sh)"
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)"
 ```
 
-It names every step and asks once, then builds and installs Worklens into
+It names every step and asks once, then builds and installs Daytrace into
 `~/Library/Application Support/Worklens/src` and opens it. Safe to re-run. Leave that folder
 where it is, or the app can no longer update itself.
 
@@ -48,21 +52,21 @@ Or paste this into [Claude Code](https://claude.com/claude-code). It shows you t
 for your yes, and never asks for your Gemini key:
 
 ```text
-Set up Worklens on this Mac: https://github.com/Matheus-F-Scatolin/worklens
-Follow the "If someone asks you to install Worklens" section of its CLAUDE.md.
+Set up Daytrace on this Mac: https://github.com/Matheus-F-Scatolin/daytrace
+Follow the "If someone asks you to install Daytrace" section of its CLAUDE.md.
 ```
 
 Or from a checkout of your own ([docs/user/setup.md](docs/user/setup.md)):
 
 ```bash
-git clone https://github.com/Matheus-F-Scatolin/worklens.git
+git clone https://github.com/Matheus-F-Scatolin/daytrace.git
 cd worklens
 make setup
 ```
 
 ## First run
 
-Worklens opens on a welcome window and captures nothing until you finish it. Take the tour to
+Daytrace opens on a welcome window and captures nothing until you finish it. Take the tour to
 look around the sample week, allow Screen Recording when macOS asks, then paste a key from
 <https://aistudio.google.com/apikey>. Use a billing-enabled project: on Google's free tier your
 prompts and images may be used to train their models.
@@ -80,7 +84,7 @@ the update check or integrations you turn on. No analytics, no account, no serve
 
 ## Docs
 
-- [docs/user/index.md](docs/user/index.md): every page for someone running Worklens
+- [docs/user/index.md](docs/user/index.md): every page for someone running Daytrace
 - [CONTRIBUTING.md](CONTRIBUTING.md): toolchain, make targets and conventions
 - [SECURITY.md](SECURITY.md): how to report something privately
 

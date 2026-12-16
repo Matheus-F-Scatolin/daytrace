@@ -123,7 +123,7 @@
 			<string>Paused · %lld minutes left</string>
 		</dict>
 	</dict>
-	<key>Worklens, paused, %lld minutes left</key>
+	<key>Daytrace, paused, %lld minutes left</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@</string>
@@ -134,9 +134,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Worklens, paused, %lld minute left</string>
+			<string>Daytrace, paused, %lld minute left</string>
 			<key>other</key>
-			<string>Worklens, paused, %lld minutes left</string>
+			<string>Daytrace, paused, %lld minutes left</string>
 		</dict>
 	</dict>
 	<key>%lld more apps</key>

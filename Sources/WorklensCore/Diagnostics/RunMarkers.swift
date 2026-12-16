@@ -113,7 +113,7 @@ public struct RunMarkers: Sendable {
 public enum RunOutcomeCopy {
     public static func unexpectedExitNotice(startedAt: Date?, now: Date = Date()) -> String {
         let when = startedAt.map { " that started \(BuildStamp.relative($0, now: now))" } ?? ""
-        return "Worklens stopped without shutting down last time, so the run\(when) left the "
+        return "Daytrace stopped without shutting down last time, so the run\(when) left the "
             + "frames it had not described yet still pending and its last writes to be recovered "
             + "from the write-ahead log: nothing was deleted, and the log says what it was doing."
     }

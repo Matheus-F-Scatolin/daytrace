@@ -15,7 +15,7 @@ import WorklensCore
 struct ExpectRestartCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "expect-restart",
-        abstract: "Record that Worklens is about to be stopped on purpose, so the next launch "
+        abstract: "Record that Daytrace is about to be stopped on purpose, so the next launch "
             + "does not report it as a crash."
     )
 

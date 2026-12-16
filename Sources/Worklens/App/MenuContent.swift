@@ -43,7 +43,7 @@ struct MenuContent: View {
             captureRows(menu)
         }
         Divider()
-        Button(String(localized: "Open Worklens", comment: "Menu row")) { model.openReader() }
+        Button(String(localized: "Open Daytrace", comment: "Menu row")) { model.openReader() }
             .keyboardShortcut("o")
         Divider()
         deleteMenu()
@@ -52,14 +52,14 @@ struct MenuContent: View {
             Button(String(localized: "Settings…", comment: "Menu row")) { model.openSettings() }
                 .keyboardShortcut(",")
             helpMenu()
-            Button(String(localized: "Quit Worklens", comment: "Menu row")) { NSApp.terminate(nil) }
+            Button(String(localized: "Quit Daytrace", comment: "Menu row")) { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
         }
     }
 
     // MARK: The three lines at the top
 
-    /// What Worklens is doing, in the words `MenuModel.statusRow` chose. A plain `Text` is a
+    /// What Daytrace is doing, in the words `MenuModel.statusRow` chose. A plain `Text` is a
     /// disabled row, which is what a status line should be — except before setup is finished,
     /// where the line is the offer to finish it and opens the welcome window (#131).
     @ViewBuilder
@@ -195,7 +195,7 @@ struct MenuContent: View {
 
     // MARK: Help
 
-    /// Everything a person reaches for when Worklens is the problem (#153). Troubleshooting is
+    /// Everything a person reaches for when Daytrace is the problem (#153). Troubleshooting is
     /// load-bearing: `AppModel.openTroubleshooting(_:)` — the route that lands on one symptom —
     /// is reachable from here and nowhere else in the app.
     private func helpMenu() -> some View {

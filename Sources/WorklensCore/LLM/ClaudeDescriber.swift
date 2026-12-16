@@ -1,7 +1,7 @@
 import Foundation
 
 /// Summarizes through the person's own `claude` command (Claude Code), signed in with their
-/// Claude plan. No API key: the call uses the plan's allowance, and costs Worklens $0.
+/// Claude plan. No API key: the call uses the plan's allowance, and costs Daytrace $0.
 ///
 /// The command shape was verified live on `claude` 2.1.326 on 2026-11-27 and is quoted in
 /// `docs/api-shapes.md`. Every flag in `arguments` is there to keep the call isolated, because a

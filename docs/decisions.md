@@ -1,4 +1,4 @@
-# Worklens — Decisions, cost model, milestones
+# Daytrace — Decisions, cost model, milestones
 
 Moved from `docs/PLAN.md` §4–§7 on 2026-09-08. History and rationale; rarely needed while coding.
 
@@ -97,7 +97,7 @@ complete v1 after #18.
   on an M-series Mac) and there is no model in the privacy path; `NSDataDetector` was dropped with
   the decision to keep IPs and addresses.
 - **The Keychain dialog after a rebuild cannot be fixed in code (measured 2026-09-10):** the
-  "Worklens wants to access key `dev.worklens.google`" prompt is gated by the item's *partition
+  "Daytrace wants to access key `dev.worklens.google`" prompt is gated by the item's *partition
   list*, not by the application list an "Always Allow" click or a `kSecAttrAccess` ACL writes.
   `securityd` stamps that list when the item is created, and for a signature with no Apple
   Developer Team ID it stamps `cdhash:<exact binary>` — verified by creating items from an
@@ -117,7 +117,7 @@ complete v1 after #18.
   was tried for this and dropped: it stabilises the CLI's designated requirement, which the
   keychain does not consult. **Resolved with `GOOGLE_TOKEN_STORE=file`** (opt-in,
   `FileTokenStore`, `DATA_DIR/google-token.json` at 0600): the keychain was the only place
-  Worklens kept a credential outside `.env`, which already holds `GOOGLE_CLIENT_SECRET` and every
+  Daytrace kept a credential outside `.env`, which already holds `GOOGLE_CLIENT_SECRET` and every
   API key in plain text, so the file store costs no protection this project was actually relying
   on and removes the dialog for every build and worktree. The default stays `keychain`, because
   the trade — a grant inside a backup of `DATA_DIR` — should be chosen, not inherited. **#139
@@ -125,7 +125,7 @@ complete v1 after #18.
   Settings → Integrations offers the two stores in their own words, pre-selected to the file
   store when the running binary carries no Apple Developer Team ID
   (`SigningIdentity.runningTeamIdentifier`, `SecCodeCopySelf` →
-  `kSecCodeInfoTeamIdentifier`) — which is every build of Worklens today. Pre-selected, not
+  `kSecCodeInfoTeamIdentifier`) — which is every build of Daytrace today. Pre-selected, not
   resolved: `GOOGLE_TOKEN_STORE` still records the answer, a value the user or a file already
   set still wins, and switching stores from the radio group performs the disconnect-then-connect
   dance in one click instead of printing it as two terminal commands. **2026-11-02:** the
@@ -470,15 +470,15 @@ or domain names). Re-run it after a macOS update before trusting anything below.
   management). There is no SQLite shortcut to the hourly aggregate the panel renders, and none
   to iPhone usage.
 
-**Diff against Worklens for 2026-09-09 (UTC).** Where Worklens ran with full capture coverage
+**Diff against Daytrace for 2026-09-09 (UTC).** Where Daytrace ran with full capture coverage
 the two agree to within a few minutes per hour: 15h 13.0 vs 13.0 min, 22h 60.0 vs 53.3,
 23h 11.4 vs 11.4. The rest of the gap (8.91 h vs 3.50 h for the day) is coverage, not
 semantics: `foreground_sessions` is empty before 05:25 because #46 shipped then (captures were
 running at one a minute and match knowledgeC hour by hour), and 16–20h the app was being rebuilt
 and relaunched for #81–#83 (captures drop to 14–23 an hour). One real semantic difference:
-06:16–07:46 knowledgeC books 90 min of TextEdit with `/display/isBacklit = 1` while Worklens
+06:16–07:46 knowledgeC books 90 min of TextEdit with `/display/isBacklit = 1` while Daytrace
 has a single capture. Screen Time counts whatever is frontmost while the display is on, idle
-or not; Worklens closes the session after `CAPTURE_IDLE_SECONDS`. A backfill would therefore
+or not; Daytrace closes the session after `CAPTURE_IDLE_SECONDS`. A backfill would therefore
 overstate time on whatever app was left in front.
 
 **Go/no-go, per extra**
@@ -486,12 +486,12 @@ overstate time on whatever app was left in front.
 - **Safari domains: no-go.** Safari only, five domains in two days; you browse in Chrome (5 h
   that day) and #67 already reads the Chrome URL from the accessibility tree.
 - **Backfill: no-go as a feature.** It would add 27 days of per-app totals from before install
-  (Worklens started capturing 2026-09-08) with no frames behind them: no descriptions, no
+  (Daytrace started capturing 2026-09-08) with no frames behind them: no descriptions, no
   blocks, no report, just a time-per-app line with the idle semantics above. The window closes
   around 2026-10-05 anyway, and it costs a permanent Full Disk Access grant for Worklens.app.
   If ever wanted it is one SQLite query (`/app/usage` → `foreground_sessions` with
   `source = 'screentime_mac'`) plus the copy-then-read dance, about a day.
-- **iPhone usage: present, deferred.** The only one of the three Worklens cannot see itself,
+- **iPhone usage: present, deferred.** The only one of the three Daytrace cannot see itself,
   and the most expensive: a SEGB v2 + protobuf reader (~200 lines; aw-import-screentime has the
   Python version), pairing in/out events per bundle, two device ids to tell apart without
   opening `sync.db`, a lag of days (so an addendum to an already-written report, never a
@@ -537,7 +537,7 @@ be cleaned without guessing which lines are dead.
 
 ## The MCP server is hand-rolled and read-only (#89, 2026-09-10)
 
-Worklens's data was only reachable from Worklens: the menu bar, the Ask window, the CLI. The Ask
+Daytrace's data was only reachable from Daytrace: the menu bar, the Ask window, the CLI. The Ask
 window got one question in two days while Claude Desktop got 99 minutes on 2026-09-09, so the data
 moved to where the asking already happens — `worklens mcp`, a stdio MCP server inside the same
 binary, exposing `search`, `timeline`, `stats`, `report`, `context_events`, `friction` and `days`.
@@ -710,7 +710,7 @@ change at all, so pasting a Slack token dropped the frame in flight and re-armed
 back must equal the old one, so a key added outside `ConfigSection.context` falls to the safe
 side — and it rebuilds `contextSync` alone.
 
-## Worklens writes Claude Desktop's configuration, once you say so (#140, 2026-09-15)
+## Daytrace writes Claude Desktop's configuration, once you say so (#140, 2026-09-15)
 
 The most attractive thing this app can do for a Claude Desktop user was gated behind a JSON edit
 in a hidden folder whose failure mode is silence: a wrong path and the server simply never
@@ -758,7 +758,7 @@ meeting. How it lands on an existing install:
   blocks by raw source string — their enum cases are gone, so the rows no longer decode, which is
   why it runs synchronously at launch before anything reads one — plus Slack's cached identity and
   names and both sync statuses, behind the `retired_sources_removed` flag in `app_state`. The Slack
-  token Worklens saved in `settings.json` is revoked with a best-effort `auth.revoke` and then
+  token Daytrace saved in `settings.json` is revoked with a best-effort `auth.revoke` and then
   removed. `worklens context forget slack` runs the same cleanup for someone who only uses the CLI,
   explains, and exits 0.
 - **The timeline loses two lines and the stats two counts.** "Emails sent" and "Slack: N messages
@@ -786,7 +786,7 @@ prototype is https://claude.ai/artifact/YNWBoNUScEawYE5PJiZAPA.
 
 The owner cut the Opus reports on 2026-10-05. The timeline, the Today chart and the Weeks
 calendar answer "where did the day go" without a second model, and the reports were most of the
-bill (≈ $0.26 of ≈ $0.40 a day) and the only reason a second API key existed. Worklens now makes
+bill (≈ $0.26 of ≈ $0.40 a day) and the only reason a second API key existed. Daytrace now makes
 one kind of model call, Gemini describing a frame.
 
 What went: the report generator, its prompts, the Anthropic client, the scheduler's report half,
@@ -840,7 +840,7 @@ an old `DATA_DIR/evals` folder stays until you remove it by hand.
 
 ## 2026-10-05: The distribution-era support kit is gone (#301)
 
-Worklens has one user, who builds it from this checkout. The `doctor`, `diagnostics`,
+Daytrace has one user, who builds it from this checkout. The `doctor`, `diagnostics`,
 `db-stats`, `export`, `data move` and `uninstall` commands, the About window, Help → "Report a problem…",
 Settings → Advanced → Diagnostics, Usage's "Take it with you" and "Move…" rows and the footprint
 row existed for strangers installing a release and filing bugs, and were removed. The key check
@@ -850,12 +850,12 @@ deleted: the `app_permissions` row in `app_state` is simply no longer written.
 
 ## 2026-11-27: Summaries through a Claude or ChatGPT plan, tried in order
 
-Someone with a Claude or ChatGPT plan can summarize screenshots without a Gemini key: Worklens
+Someone with a Claude or ChatGPT plan can summarize screenshots without a Gemini key: Daytrace
 runs their own signed-in `claude` or `codex` command, one screenshot per call. `SUMMARY_PROVIDERS`
 lists which, in the order tried (any of `claude`, `codex`, `gemini`); the default offered is
 Claude, then Codex, then Gemini.
 
-- **Worklens never signs either command in and never reads its credentials.** It asks
+- **Daytrace never signs either command in and never reads its credentials.** It asks
   `claude auth status --json` / `codex login status` and nothing else. Disconnecting takes the
   name off the list; it never logs the command out.
 - **Each call is isolated**: no tools, no MCP servers, no user settings, hooks, skills, plugins or
@@ -880,7 +880,7 @@ Claude, then Codex, then Gemini.
 
 ## 2026-11-27: Connecting a plan in the welcome window and in Settings
 
-The welcome window's key page became **How Worklens summarizes**, with three cards: Claude
+The welcome window's key page became **How Daytrace summarizes**, with three cards: Claude
 subscription, ChatGPT subscription and Gemini API key. Settings → Connections' "AI providers"
 became **Summaries**, with the same three as rows. Both are built from one list
 (`SummaryConnection.all`), so neither hard-codes Gemini any more.
@@ -888,7 +888,7 @@ became **Summaries**, with the same three as rows. Both are built from one list
 - **The card asks; the person signs in.** A subscription card shows what `claude auth status` or
   `codex login status` said (not installed, installed but signed out, signed in with which plan,
   connected) and the exact sign-in command with **Copy** and **Open Terminal**. It asks again
-  whenever the window comes back to the front. Worklens never runs the sign-in, never reads a
+  whenever the window comes back to the front. Daytrace never runs the sign-in, never reads a
   credential, and **Disconnect** only takes the name out of `SUMMARY_PROVIDERS`.
 - **Connect checks first.** It runs the status command again and writes the name only when the
   command is signed in with a plan. A list still in the default order keeps it (Claude, ChatGPT,
@@ -946,6 +946,39 @@ became **Summaries**, with the same three as rows. Both are built from one list
   `pastDueAfter` (an hour, longer than the longest batch window of 30 minutes), so an unsent
   batch is never counted.
 
+## 2026-12-16: Worklens is renamed Daytrace, on the surface only
+
+Everything a person reads says Daytrace: the menus, Settings, the welcome window, notifications,
+the macOS permission prompts (`CFBundleName` and `CFBundleDisplayName`), the CLI's messages, the
+timeline's heading and the docs. Everything that ties an install to a Mac keeps the old name, so
+an existing install keeps its data, its grants and its connections:
+
+- the bundle identifier `dev.worklens.app` (Screen Recording, Accessibility and Automation grants,
+  UserDefaults and login items hang off it) and the keychain services under `dev.worklens`;
+- `~/Library/Application Support/Worklens`, from `AppIdentity.legacyName` (`WL_APP_NAME` in
+  `scripts/app-identity.sh`), which `displayName` (`WL_DISPLAY_NAME`) no longer feeds;
+- the "Worklens Dev" signing certificate, whose name the code signature's requirement carries;
+- the `worklens` command, the `worklens` MCP key an AI client was given, the executable inside
+  the bundle and the `WORKLENS_*` variables;
+- the Swift targets `Worklens` and `WorklensCore`, and the repository's name.
+
+Renaming those is its own change, with a migration: moving the data folder, re-pointing the
+`command` path in every MCP client's configuration and asking for each grant again.
+
+**The bundle followed (2026-12-16).** Finder, Spotlight and Launchpad name an app by its file,
+so `Worklens.app` became `Daytrace.app` (`AppIdentity.appBundleName`, `WL_APP_BUNDLE`). The
+executable inside it is still `Worklens`, so the `worklens` link and process matching are
+unchanged. The first install of a build with the new name, from setup, `make install` or an
+update, quits the menu bar running from the old `Worklens.app` beside it, removes that bundle
+once it checks its bundle identifier is this identity's, and links `worklens` into the new one
+(`scripts/install.sh`). `scripts/installed-app.sh` still finds an old `Worklens.app`, because the
+first update across the rename runs the old `update.sh` from memory, and that one asks it which
+app to quit. An MCP client entry that launched the binary in the old bundle is repointed by the
+app's link sweep, keeping its arguments and environment (`MCPClientConfig.repointLegacyEntry`),
+except Claude Desktop's while it is open, which it would write back over; the next sweep after
+it quits fixes it. Grants survive because TCC keys them to the bundle identifier and the
+signature's requirement, not the path; a Dock icon pinned to the old bundle does not.
+
 ## Things only the user can do
 
 Settings → Connections checks the keys and the `claude_desktop_config.json` entry, and
@@ -990,7 +1023,7 @@ below is the owner's own to-do list and the reasons behind it.
   still to be revoked.
 - Grant **Accessibility** (System Settings → Privacy & Security → Accessibility) to whatever
   launches the binary: Terminal or iTerm for `worklens ax-snapshot` and for
-  `swift run Worklens ax-snapshot`, Worklens.app for the app. TCC attributes the request to the
+  `swift run Worklens ax-snapshot`, Daytrace.app for the app. TCC attributes the request to the
   launching app, and the grant is bound to the code signature, so an ad-hoc rebuild loses it —
   the same "Worklens Dev" certificate that keeps Screen Recording is what keeps this. The
   `worklens` symlink `make install` creates (#119) does not change this: it runs the installed
@@ -998,7 +1031,7 @@ below is the owner's own to-do list and the reasons behind it.
   so the installed bundle and a terminal need their grants separately.
 - After `make install` (#119), re-grant **Screen Recording** and **Accessibility** to the copy in
   `/Applications` and relaunch once — the first grant of either only takes effect on the next
-  launch. A grant made to a bundle at `<repo>/build/Worklens.app` does carry over, because both
+  launch. A grant made to a bundle at `<repo>/build/Daytrace.app` does carry over, because both
   copies share one signature, but only while the certificate does; an ad-hoc build does not.
 - **Confirm the write to `claude_desktop_config.json`, then quit and reopen Claude Desktop**
   (#140). The app no longer asks anyone to hand-edit that file: Settings → Integrations →
@@ -1006,7 +1039,7 @@ below is the owner's own to-do list and the reasons behind it.
   aside with a timestamp, merges only `mcpServers.worklens` and writes it back atomically — with
   the path it resolved for itself, so there is no path to get wrong. What is still the user's:
   saying yes to that dialog, and quitting and reopening Claude Desktop, which reads the file only
-  at launch. Worklens never quits it for them. Afterwards the card runs `initialize` +
+  at launch. Daytrace never quits it for them. Afterwards the card runs `initialize` +
   `tools/list` in process and reports "N tools ready, reading `DATA_DIR`", resolved the way
   the client will resolve it — no inherited environment, working directory `/` — so a server
   wired up against an empty database says so instead of answering cheerfully. When the app itself
@@ -1014,6 +1047,6 @@ below is the owner's own to-do list and the reasons behind it.
   pinned into the entry's `env`; otherwise `~/Library/Application Support/Worklens/.env` is the
   only layer the launched process will find, and `make install-env` is what puts it there. This
   supersedes the earlier claim here that only the user can edit that file — the user confirms it,
-  the app performs it. `make setup` still prints the JSON for a client Worklens does not write
+  the app performs it. `make setup` still prints the JSON for a client Daytrace does not write
   (Cowork, Codex), as does `worklens mcp install --print`, and the user-facing page is
   `docs/user/claude-desktop.md`.

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Install build/Worklens.app where macOS expects an application, and put a `worklens` command on
+# Install build/Daytrace.app where macOS expects an application, and put a `worklens` command on
 # PATH pointing at that copy's binary (#119).
 #
-# Until this existed the app only ever lived at <repo>/build/Worklens.app: Spotlight could not
+# Until this existed the app only ever lived at <repo>/build/Daytrace.app: Spotlight could not
 # find it, the Claude Desktop MCP path in the README was a path nobody had, and the CLI called
 # itself `worklens` in its own help while the only way to run it was `swift run Worklens`.
 #
@@ -10,14 +10,14 @@
 #   * It does not carry permissions over from a terminal. A process launched from a shell is
 #     attributed to the shell's app (Terminal, iTerm, Claude) for TCC, so `worklens capture-once`
 #     asks for Screen Recording on its own account even though it is byte-for-byte the binary
-#     inside Worklens.app. What the symlink buys is one name, a release build, and the exact
+#     inside Daytrace.app. What the symlink buys is one name, a release build, and the exact
 #     path an MCP client needs.
 #   * It does not touch ~/Library/Application Support/Worklens/.env. That file outranks every
 #     checkout's .env (#34) and pointing an installed app at a checkout would move DATA_DIR out
 #     from under it. `make install-env` is the command that decides that, and only it.
 #
 # usage: scripts/install.sh [--dry-run] [--rehearsal]
-#   --rehearsal  install build/Worklens Rehearsal.app and link `worklens-rehearsal` instead
+#   --rehearsal  install build/Daytrace Rehearsal.app and link `worklens-rehearsal` instead
 #                (the install rehearsal, docs/rehearsal.md); it refuses any real-app path
 #   APPS_DIR   where the bundle goes      (default: /Applications, else ~/Applications)
 #   BIN_DIR    where the symlink goes     (default: /usr/local/bin if it exists and is
@@ -98,8 +98,18 @@ fi
 if [[ -d "$DEST" ]]; then
   previous="$(plutil -extract WLRepoPath raw -o - "$DEST/Contents/Info.plist" 2>/dev/null || true)"
   if [[ -n "$previous" && "$previous" != "$REPO" ]]; then
-    echo "note: replacing an installed $WL_APP_NAME built from $previous"
+    echo "note: replacing an installed $WL_DISPLAY_NAME built from $previous"
   fi
+fi
+
+# The bundle an install had before the rename to Daytrace, in the same folder. It goes once the
+# new one is in place, but only when it is this identity's app: anything else by that name stays.
+LEGACY="$APPS_DIR/$WL_LEGACY_APP_BUNDLE"
+wl_guard "$LEGACY"
+if [[ -d "$LEGACY" ]] && [[ "$(plutil -extract CFBundleIdentifier raw -o - "$LEGACY/Contents/Info.plist" 2>/dev/null || true)" == "$WL_BUNDLE_ID" ]]; then
+  echo "note: $LEGACY is this app under its old name; it is replaced by $DEST"
+else
+  LEGACY=""
 fi
 
 # ditto over a bundle whose binary is executing leaves a half-replaced app and a process with no
@@ -107,21 +117,25 @@ fi
 # pkill silently skips its own ancestors, and `make install` can be run by a script the app
 # started. Only the menu bar: a `Worklens mcp` server an assistant launched keeps running on the
 # binary `rm -rf` unlinks below (scripts/app-process-pattern.sh says why).
-app_pattern="$(scripts/app-process-pattern.sh "$DEST/Contents/MacOS/Worklens")"
-if [[ -d "$DEST" ]] && pgrep -a -f "$app_pattern" >/dev/null; then
-  echo "quitting the running $DEST"
+quit_menu_bar() {
+  local bundle="$1" app_pattern
+  [[ -d "$bundle" ]] || return 0
+  app_pattern="$(scripts/app-process-pattern.sh "$bundle/Contents/MacOS/Worklens")"
+  pgrep -a -f "$app_pattern" >/dev/null || return 0
+  echo "quitting the running $bundle"
   run pkill -a -f "$app_pattern" || true
-  if (( ! DRY_RUN )); then
-    for _ in $(seq 1 100); do
-      pgrep -a -f "$app_pattern" >/dev/null || break
-      sleep 0.1
-    done
-    if pgrep -a -f "$app_pattern" >/dev/null; then
-      echo "error: it is still running after 10s — not replacing the bundle" >&2
-      exit 1
-    fi
+  (( DRY_RUN )) && return 0
+  for _ in $(seq 1 100); do
+    pgrep -a -f "$app_pattern" >/dev/null || break
+    sleep 0.1
+  done
+  if pgrep -a -f "$app_pattern" >/dev/null; then
+    echo "error: it is still running after 10s — not replacing the bundle" >&2
+    exit 1
   fi
-fi
+}
+quit_menu_bar "$DEST"
+if [[ -n "$LEGACY" ]]; then quit_menu_bar "$LEGACY"; fi
 
 echo "installing $APP to $DEST"
 run mkdir -p "$APPS_DIR"
@@ -130,6 +144,10 @@ run mkdir -p "$APPS_DIR"
 run rm -rf "$DEST"
 run ditto "$REPO/$APP" "$DEST"
 run codesign --verify --strict "$DEST"
+if [[ -n "$LEGACY" ]]; then
+  echo "removing $LEGACY"
+  run rm -rf "$LEGACY"
+fi
 
 # ---------------------------------------------------------------- the command
 

@@ -109,7 +109,7 @@ struct BuildStampTests {
     func unstamped() {
         let stamp = BuildStamp(info: [:])
         #expect(!stamp.isStamped)
-        #expect(stamp.menuLine(now: built) == "Worklens \(WorklensVersion.short) · unstamped build")
+        #expect(stamp.menuLine(now: built) == "Daytrace \(WorklensVersion.short) · unstamped build")
         // Never a crash and never an empty line, whatever the plist holds.
         #expect(BuildStamp(info: nil).menuLine(now: built).isEmpty == false)
     }

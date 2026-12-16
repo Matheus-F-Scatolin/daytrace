@@ -1,6 +1,6 @@
 # Security policy
 
-Worklens runs on one person's Mac and reads that person's own screen. There is no server, no
+Daytrace runs on one person's Mac and reads that person's own screen. There is no server, no
 account and no shared database, so almost every security question here is really a question
 about what sits in one folder on one machine — and about the one API key that lets that folder
 talk to the outside world.
@@ -29,7 +29,7 @@ In rough order of how much damage a leak does:
   when you paste it into the app, or in a `.env` (that folder's, or a checkout's) when you put it
   there. `GRANOLA_API_KEY` sits beside it once you connect Granola, and a Google OAuth refresh
   token lives in the Keychain once you connect Google Calendar. These are the only credentials
-  Worklens holds, and the Gemini key is billable.
+  Daytrace holds, and the Gemini key is billable.
 - **Screenshots.** JPEGs of whatever was on screen, under `DATA_DIR/screenshots/`. Assume every
   one of them contains something private: a password manager, a bank tab, someone else's message.
 - **Window text and titles.** The accessibility outline of the focused window, plus window titles
@@ -47,7 +47,7 @@ Two rules the code already tries to keep, and a violation of either is a bug wor
 
 - Screenshot contents, window titles, URLs and API keys are never logged at `info` level or
   above.
-- Nothing reaches the network except the Gemini calls Worklens makes on purpose, the update
+- Nothing reaches the network except the Gemini calls Daytrace makes on purpose, the update
   check against GitHub, and the optional integrations you switch on yourself — the hosts listed in
   [PRIVACY.md](PRIVACY.md#what-leaves-your-machine).
 

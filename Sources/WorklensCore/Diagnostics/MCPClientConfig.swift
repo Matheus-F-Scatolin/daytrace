@@ -1,6 +1,6 @@
 import Foundation
 
-/// The `mcpServers` entry an MCP client holds for Worklens, read back so the app can say why the
+/// The `mcpServers` entry an MCP client holds for Daytrace, read back so the app can say why the
 /// server never appeared (#118).
 ///
 /// The setup step in docs/user/claude-desktop.md is four lines of JSON with three ways to get it
@@ -11,7 +11,7 @@ import Foundation
 /// environment, no shell and no working directory — `~/Library/Application Support/Worklens/.env`
 /// has to exist, since it is the only configuration layer that process will ever find.
 public struct MCPClientConfig: Sendable, Equatable {
-    /// An MCP client on this Mac whose configuration Worklens can write (#248).
+    /// An MCP client on this Mac whose configuration Daytrace can write (#248).
     ///
     /// There is one writer for all of them, not one each: `install` and `remove` take a URL, the
     /// rules about the backup, the merge and a file that does not parse are the same rules, and
@@ -102,7 +102,7 @@ public struct MCPClientConfig: Sendable, Equatable {
         }
     }
 
-    /// What the file said about Worklens.
+    /// What the file said about Daytrace.
     public enum Entry: Sendable, Equatable {
         /// No file at that path. Not an error: most people do not use an MCP client.
         case noFile
@@ -127,7 +127,7 @@ public struct MCPClientConfig: Sendable, Equatable {
             return .notConfigured
         }
         // docs/user/claude-desktop.md names the server `worklens`; anything else is the user's
-        // own name for it, so fall back to whichever entry launches a binary called Worklens.
+        // own name for it, so fall back to whichever entry launches a binary called Daytrace.
         // The install rehearsal reads `worklens-rehearsal` and only its own bundle's binary, and
         // the real app never takes the rehearsal's entry for its own (`AppIdentity`).
         let named = servers[identity.mcpServerName] as? [String: Any]
@@ -158,13 +158,13 @@ public struct MCPClientConfig: Sendable, Equatable {
     /// Codex's file, which is edited as TOML rather than JSON.
     static func isTOML(_ url: URL) -> Bool { url.pathExtension == "toml" }
 
-    /// `/…/Worklens.app/Contents/MacOS/Worklens` → `/…/Worklens.app`, so a configured command
+    /// `/…/Daytrace.app/Contents/MacOS/Worklens` → `/…/Daytrace.app`, so a configured command
     /// can be compared with the bundle the user actually runs. Nil for a bare binary path.
     public static func bundle(forCommand command: String) -> URL? {
         let url = URL(fileURLWithPath: command)
         let bundle = url.deletingLastPathComponent()  // MacOS
             .deletingLastPathComponent()              // Contents
-            .deletingLastPathComponent()              // Worklens.app
+            .deletingLastPathComponent()              // Daytrace.app
         return bundle.pathExtension == "app" ? bundle : nil
     }
 
@@ -174,7 +174,7 @@ public struct MCPClientConfig: Sendable, Equatable {
     /// hard-coding a path. Verified against the copy on this machine, 2026-09.
     public static let claudeDesktopBundleID = "com.anthropic.claudefordesktop"
 
-    /// The `mcpServers.worklens` entry Worklens would write for itself.
+    /// The `mcpServers.worklens` entry Daytrace would write for itself.
     ///
     /// `env` is the half that is easy to miss. Claude Desktop launches the command with a
     /// minimal environment and no working directory, so `Config.loadWithProvenance` sees only
@@ -201,7 +201,7 @@ public struct MCPClientConfig: Sendable, Equatable {
 
         /// `{"mcpServers": {"worklens": …}}`, pretty-printed — what Copy JSON puts on the
         /// pasteboard and what `worklens mcp install --print` writes to stdout, for a client
-        /// whose file Worklens does not write (Cowork).
+        /// whose file Daytrace does not write (Cowork).
         public var json: String {
             let object: [String: Any] = ["mcpServers": [serverName: entry]]
             guard let data = try? JSONSerialization.data(
@@ -231,11 +231,50 @@ public struct MCPClientConfig: Sendable, Equatable {
         )
     }
 
+    // MARK: - The bundle's rename
+
+    /// Whether `command` is `executable` as an older build was installed: the same path with
+    /// `Daytrace.app` where `Daytrace.app` is now. Only that exact twin counts, so an entry for
+    /// another checkout or a hand-made path is never touched.
+    public static func isLegacyPath(
+        _ command: String, of executable: String, identity: AppIdentity = .current
+    ) -> Bool {
+        let current = "/\(identity.appBundleName)/"
+        guard executable.contains(current) else { return false }
+        return command == executable.replacingOccurrences(
+            of: current, with: "/\(identity.legacyAppBundleName)/")
+    }
+
+    /// Repoints an entry that still launches the binary inside the pre-rename bundle, which
+    /// `scripts/install.sh` has removed, at `executable`. Its arguments, its pinned environment
+    /// and the key it is filed under are kept, and the file is backed up first, as `install`
+    /// always does. Nil when the entry is anything else: missing, working, or another build's.
+    ///
+    /// The person already connected this client, and only the bundle's name moved, so this asks
+    /// nobody. The caller leaves Claude Desktop alone while it is open: it writes its own file
+    /// back over any edit, and the entry is fixed at the next sweep after it quits.
+    @discardableResult
+    public static func repointLegacyEntry(
+        at url: URL,
+        executable: String,
+        identity: AppIdentity = .current,
+        now: Date = Date(),
+        isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
+    ) throws -> Installation? {
+        guard case .configured(let command, let args, let env) = read(at: url),
+              !isExecutable(command),
+              isLegacyPath(command, of: executable, identity: identity)
+        else { return nil }
+        return try install(
+            Plan(command: executable, args: args, env: env), at: url, now: now, identity: identity
+        )
+    }
+
     // MARK: - Health
 
     /// What the card says about the entry that is there now.
     public enum Health: Sendable, Equatable {
-        /// No file, or a file with no Worklens entry.
+        /// No file, or a file with no Daytrace entry.
         case notInstalled
         /// The entry is exactly what this app would write.
         case pointsHere
@@ -247,7 +286,7 @@ public struct MCPClientConfig: Sendable, Equatable {
         /// The command is not on disk any more, which is the normal outcome after a checkout
         /// moves or a worktree is deleted.
         case stalePath(command: String)
-        /// There is a file and it is not JSON Worklens can merge into. Never overwritten.
+        /// There is a file and it is not JSON Daytrace can merge into. Never overwritten.
         case unparseable(String)
     }
 
@@ -314,7 +353,7 @@ public struct MCPClientConfig: Sendable, Equatable {
     ) -> LinkState {
         // Only a binary that is gone is a broken link. `unparseable` is somebody else's file and
         // is never written; `outOfDate` still launches a server that works, and so does
-        // `pointsElsewhere`: the usual "elsewhere" is this checkout's `build/Worklens.app` while
+        // `pointsElsewhere`: the usual "elsewhere" is this checkout's `build/Daytrace.app` while
         // the menu bar runs the copy `make install` put in /Applications, and Claude Desktop
         // writes its own file back from memory, so a Reconnect made while it runs is undone
         // within minutes and the notice came straight back (2026-10-09). The Settings card
@@ -346,7 +385,7 @@ public struct MCPClientConfig: Sendable, Equatable {
     }
 
     public enum InstallError: Error, CustomStringConvertible, Equatable {
-        /// The existing file is not something Worklens can merge into. It is left untouched:
+        /// The existing file is not something Daytrace can merge into. It is left untouched:
         /// overwriting a file somebody hand-edited is the one failure this feature must not have.
         case unmergeable(String)
         case write(String)
@@ -452,7 +491,7 @@ public struct MCPClientConfig: Sendable, Equatable {
 
     /// Copies the file aside and returns where. The name is second-granular, so two writes in the
     /// same second want the same path. The copy worth keeping is the first — the user's own file;
-    /// the second would only preserve what Worklens itself wrote a moment earlier. So an existing
+    /// the second would only preserve what Daytrace itself wrote a moment earlier. So an existing
     /// backup is left exactly as it is rather than replaced.
     private static func keepBackup(of data: Data, beside url: URL, now: Date) throws -> URL {
         let candidate = backupURL(for: url, now: now)
@@ -483,8 +522,8 @@ public struct MCPClientConfig: Sendable, Equatable {
         }
     }
 
-    /// The `mcpServers` key that holds Worklens in this file, under whatever name it was given.
-    /// Nil when the file is missing, unparseable, or simply has no Worklens entry.
+    /// The `mcpServers` key that holds Daytrace in this file, under whatever name it was given.
+    /// Nil when the file is missing, unparseable, or simply has no Daytrace entry.
     ///
     /// Connections asks this before it removes anything, so it can name the key it is about to
     /// take out instead of promising to remove something that may not be there.

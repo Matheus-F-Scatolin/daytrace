@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import WorklensCore
 
-// MARK: - Page 1: what Worklens does
+// MARK: - Page 1: what Daytrace does
 
 /// The page that exists so nobody finds out what this app does by reading the database (#131),
 /// in the three lines #232 cut it to.
@@ -224,7 +224,7 @@ struct SetupScreenRecordingPage: View {
     }
 }
 
-// MARK: - Page 4: how Worklens summarizes
+// MARK: - Page 4: how Daytrace summarizes
 
 /// Three ways to summarize, any one of them enough: a Claude plan through Claude Code, a ChatGPT
 /// plan through Codex, or a Gemini key.
@@ -434,7 +434,7 @@ struct SetupReadyPage: View {
         }
         .task { claude.refresh() }
         .confirmationDialog(
-            String(localized: "Add Worklens to Claude Desktop's configuration?", comment: "Alert"),
+            String(localized: "Add Daytrace to Claude Desktop's configuration?", comment: "Alert"),
             isPresented: $confirming
         ) {
             Button(String(localized: "Connect", comment: "Button")) {
@@ -513,7 +513,7 @@ struct SetupCardHeading: View {
     }
 }
 
-/// The page the key comes from. Opened in the user's own browser: Worklens sends it nothing,
+/// The page the key comes from. Opened in the user's own browser: Daytrace sends it nothing,
 /// and the host has a row in `PRIVACY.md`'s "What leaves your machine" table.
 enum SetupLinks {
     static let geminiKey = URL(string: "https://aistudio.google.com/app/apikey")!

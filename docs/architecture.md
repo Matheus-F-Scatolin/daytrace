@@ -1,4 +1,4 @@
-# Worklens — Architecture and shared building blocks
+# Daytrace — Architecture and shared building blocks
 
 Moved from `docs/PLAN.md` §3 on 2026-09-08. Read this when adding a type, a table, a config key or a
 CLI subcommand; the "Shared building blocks" table says where each kind of thing lives.
@@ -9,7 +9,7 @@ per action, second person, and never a number formatted by hand. It governs disp
 column values, enum raw values, config keys and `--json` keys are named for the machine.
 
 ```
-┌──────────────────────────── Worklens.app (single process) ────────────────────────────┐
+┌──────────────────────────── Daytrace.app (single process) ────────────────────────────┐
 │                                                                                       │
 │  MenuBarExtra UI ──▶ CaptureScheduler (timer, idle/lock/meeting/pause/blocklist)      │
 │                          │                                                            │
@@ -70,7 +70,7 @@ the built-in default. `ConfigLayer` names those six (`env`, `WORKLENS_ENV_FILE`,
 `app-support`, `cwd`, `default`) and its raw values are the labels `worklens config-dump` prints
 beside each value, secrets still masked.
 
-`settings.json` is the one layer Worklens writes itself — Settings in the reader, and `worklens
+`settings.json` is the one layer Daytrace writes itself — Settings in the reader, and `worklens
 config set|unset`. `SettingsStore` owns it: a flat `{"KEY": "value"}` map at mode 0600, written
 atomically, with `Config.validate(key:value:)` run before every write so the file can only hold
 values that parse. It sits *below* `WORKLENS_ENV_FILE` deliberately: that variable is how
@@ -80,7 +80,7 @@ outright (`ConfigKey.editableInApp` is false for it, and `SettingsStore.layerVal
 even if someone hand-edits it in). Nothing watches the file, so a `worklens config set` while the
 app is running says so: the app re-reads on launch, on its own edits, and on Reload configuration.
 
-Since #124 the Gemini API key, the only one Worklens uses, is typed there too, through Settings → Connections (Accounts until #286)
+Since #124 the Gemini API key, the only one Daytrace uses, is typed there too, through Settings → Connections (Accounts until #286)
 (`Worklens/Settings/AccountsSection.swift` over `WorklensCore/Config/Accounts.swift`). The
 precedence above is the whole answer to "I typed a key and nothing changed": a value in the
 process environment or in `WORKLENS_ENV_FILE` still wins and the row says so instead of offering
@@ -151,10 +151,10 @@ these keys and start": only the keys that failed are dropped, every other value 
 built-in default stands for that session, each drop is a `.usingDefault` warning, and **nothing is
 written anywhere** — `.env` remains the source of truth.
 
-`ConfigProvenance.unknownKeys` names what no layer of Worklens reads, with the nearest known key
+`ConfigProvenance.unknownKeys` names what no layer of Daytrace reads, with the nearest known key
 within an edit distance of three (`CAPTURE_INTERVAL_SECS` → `CAPTURE_INTERVAL_SECONDS`). It is
 shaped exactly like the retired-key warning (#87) and inherits its two rules: **file layers only**
-— a shell holds hundreds of variables that are none of Worklens's business — and **key names
+— a shell holds hundreds of variables that are none of Daytrace's business — and **key names
 only**, since a value could be an API key. Unknown keys stay non-fatal; `docs/decisions.md` has
 always said a stale `.env` is not an error, and this only stops the ignoring being silent.
 
@@ -239,7 +239,7 @@ touches a file that is already there. `EnvTemplate` renders from `Config.keys` l
 `EnvExample` does, with two differences: only `.secret` keys are live lines (blank, waiting),
 and every other key including `DATA_DIR` is commented out at its default, so a written file
 changes no value and the binary stays the single source of where data lives. The menu answers
-the same condition with `MenuModel.firstRunLine` — "Pick how Worklens summarizes to get started"
+the same condition with `MenuModel.firstRunLine` — "Pick how Daytrace summarizes to get started"
 over "Open .env…" — while `state.firstRun` (nothing to summarize with) suppresses the two missing-key
 problems that would otherwise say the same thing twice. `worklens config-dump` prints "no
 configuration file found; defaults in use" under its layer list, and
@@ -358,7 +358,7 @@ under each PR). `Storage/AgentSessionStore.swift` writes and reads the tables; `
 gates the sync; `false` deletes the rows. The MCP tool is `agent_sessions`
 (`MCP/WorklensMCPTools+Agents.swift`); the CLI is `worklens agents` (`CLI/AgentsCommand.swift`).
 
-**Was Worklens watching? (#146, migration `coverage-events`).** `captures` says what was on
+**Was Daytrace watching? (#146, migration `coverage-events`).** `captures` says what was on
 screen and cannot say anything about time when no tick ran, so a paused afternoon, a quit and a
 revoked Screen Recording grant all look like an afternoon away from the desk. `coverage_events`
 (`id, at, kind, reason`) holds one content-free row per transition — `started`, `paused` (with
@@ -594,7 +594,7 @@ re-posting the notification; and the two "don't remind me" flags behind Settings
 Permissions), `onboarded_at` (`AppModel`, #131 — when the welcome window was finished, or
 written silently under an install that predates it; it decides whether the window appears at
 all; an older build's `setup_started_at` row is no longer read), `show_dock_icon`
-(`AppModel`, #147 — Settings → General → "Keep Worklens in the Dock"; absent means off, a Dock
+(`AppModel`, #147 — Settings → General → "Keep Daytrace in the Dock"; absent means off, a Dock
 icon only while a window is open, and it is handed to `DockPresence.pinned` in `start()`), `appearance`
 (`AppModel` — Settings → General → "Appearance"; `system`, `light` or `dark` as `AppearanceChoice`, absent
 meaning `system`, handed to `NSApp.appearance` in `start()` and on every change), `advisories_dismissed_at`
@@ -603,7 +603,7 @@ again the moment Settings → Capture → Access is opened, which is where the r
 the row without silencing the permission), `notices`
 (`NoticeStore`, #110 — the last `NoticeStore.limit` notices as a JSON array), `update_pending`
 (`UpdatePending`, #150 — the commit that was running when "Update and restart…" quit the app,
-compared with the `Info.plist` stamp on the next launch so Worklens can say it came back, and
+compared with the `Info.plist` stamp on the next launch so Daytrace can say it came back, and
 cleared whatever that comparison decides), `pause_hotkey`
 (`HotkeySpec`), `capture_paused_until` (`CaptureScheduler`, #113 — the deadline of the pause in
 force, empty for "until you resume"; written by `pause(until:)`, deleted by `resume()`, by
@@ -637,13 +637,13 @@ strings from `Identifiers.new()` — except `ax_snapshots`, whose primary key *i
 | `WorklensCore/Storage/DiskBudget.swift` | the screenshot disk budget: `daysToSweep` is pure over `[ScreenshotDay]`, `sweep()` is the filesystem half |
 | `WorklensCore/Privacy/Retention.swift` | #144's age policy, the other half of `DiskBudget`: `oldestKeptDay(days:today:timeZone:)` is pure over a clock — counting includes today, and the answer is clamped so today and yesterday survive any `RETENTION_DAYS` — and `sweep()` deletes `captures` (descriptions and `ax_snapshots` cascade), their JPEGs and `foreground_sessions` older than it. It deliberately does **not** rebuild the affected timelines, delete `friction_items` or write `app_state.last_erase`, which is what separates it from `DataEraser`: the blocks are the surviving record of an aged-out day, and the user did not erase anything. `RETENTION_KEEP_REPORTS=false` is the one path that also drops those days' blocks, `friction_items` rows (plain SQL, #299) and timeline files an older build wrote; reports are never deleted, whatever the setting. Both deletion paths share `CaptureStore.deleteRange`, `ForegroundSessionStore.deleteRange` and `ScreenshotPaths.unlink`, so the per-table rules cannot diverge |
 | `WorklensCore/Util/FileLog.swift` | the file half of `Log`: one file per day under `DATA_DIR/logs`, buffered, pruned at 14 days, plus `Log.redactForLog` |
-| `WorklensCore/Util/InstanceLock.swift` | `flock` on `DATA_DIR/.lock`, so two Worklens processes can never both capture into one history |
+| `WorklensCore/Util/InstanceLock.swift` | `flock` on `DATA_DIR/.lock`, so two Daytrace processes can never both capture into one history |
 | `WorklensCore/Config/DataDirLocation.swift` | whether `DATA_DIR` is somewhere SQLite can be trusted (#122): `check(_:home:probe:)` returns the provider ("iCloud Drive", "Dropbox", "a network volume"), the `Signal` that gave it away and the abbreviated path, plus the wording all three callers share (`menuMessage`, `explanation`, `fixAdvice`). Pure — the filesystem questions live in an injected `Probe`, so the tests cover every provider without a cloud folder |
 | `WorklensCore/Util/MachineName.swift` | which Mac this is (`Host.current().localizedName`), recorded in `app_state.machine_name` on first run and compared on every launch: `Match` is `.firstRun` / `.same` / `.different`, and a difference restamps the row so a renamed Mac says it once while two Macs taking turns say it every launch |
 | `WorklensCore/Util/RelaunchPlan.swift` | the shell one-liner that quits and comes back (#117): wait out this process's own pid with `kill -0`, then `open` the bundle. `scripts/update.sh`'s order, and the only one that survives `SingleInstance`; the wait is on a pid because `update.sh`'s `pgrep -a -f "$APP_BIN"` would match the helper's own command line |
 | `WorklensCore/Util/CheckoutLocator.swift` | which checkout a bundle came from — `WLRepoPath` first, the bundle's grandparent second (#119); `AppModel.repoRoot` is one call to it |
 | `WorklensCore/Config/AppIdentity.swift` | which app this is: `.main` (`dev.worklens.app`) or `.rehearsal` (`dev.worklens.rehearsal`, the install rehearsal of [rehearsal.md](rehearsal.md)), read only from the running bundle's identifier (`Bundle.main`, else the bundle the executable resolves into), never from the environment. Every name that ties an install to this Mac follows from it: `Config.bundleIdentifier`, `Config.appSupportDir()` (and so `settings.json`, `blocklists.json`, `.launch-env` and the default `DATA_DIR`), the Google keychain service, the CLI's command name, the MCP server name and which client entries it may claim (`claimsMCPEntry`), and whether the updater runs (`updatesInPlace`). `scripts/app-identity.sh` is its shell twin and `wl_guard` there refuses any rehearsal path that is the real app's |
-| `WorklensCore/Util/BundleLayout.swift` | whether the running binary is the one inside `Worklens.app` or the loose development build, and that bundle's `Info.plist` — both asked of the resolved executable path rather than of `Bundle.main`, which is the symlink's directory when the CLI is reached through `worklens` (#119) |
+| `WorklensCore/Util/BundleLayout.swift` | whether the running binary is the one inside `Daytrace.app` or the loose development build, and that bundle's `Info.plist` — both asked of the resolved executable path rather than of `Bundle.main`, which is the symlink's directory when the CLI is reached through `worklens` (#119) |
 | `WorklensCore/Capture/ImagePipeline.swift` | `FrameFingerprint`, downscale, JPEG, `changeScore`, `hamming`; `ScreenshotPaths` for on-disk layout |
 | `WorklensCore/Capture/SystemStateMonitor.swift` | `SystemStateProviding` (locked / asleep / idle seconds) and `SystemStateHandlers` — `onWake`, `onLock`, `onSleep`. Several observers may register; `start(owner:handlers:)` installs the OS observers once and `stop(owner:)` removes only that owner's |
 | `WorklensCore/Capture/ForegroundSessionRecorder.swift` | `AppActivationObserving` + `ActivatedApp` (the `NSWorkspace.didActivateApplicationNotification` seam) and the recorder that turns switches into `foreground_sessions` rows |
@@ -681,11 +681,11 @@ strings from `Identifiers.new()` — except `ax_snapshots`, whose primary key *i
 | `WorklensCore/Timeline/` | `TimelineFrame`, `BlockBuilder` (pure: frames → `activity_blocks`), `TimelineRenderer` (also the home of the `isShort` / `nest` / heading-label / totals rules, which moved back from #160's `TimelineLayout` when #297 cut the Timeline page), `TimelineWriter` (the DB side: it rebuilds `activity_blocks` and renders `markdown(day:)`, and since #299 writes no file). Since #51 `build` also takes the day's `foreground_sessions` and snaps a run's bounds to the switch instants they record, so a block begins when the user actually switched instead of at the frame after it — a run only moves for a session on its own first frame's bundle, and a day with no sessions renders byte for byte as before. Since #69 `TimelineFrame` also carries `document`, `projectHint` (parsed out of `descriptions.details_json` in `TimelineQueries`, so nothing downstream touches JSON) and the OS-reported `appName`; the renderer prints the block's dominant `document` as `Topic: …` in place of `Window: …` whenever the window title is only the app's own name ("Claude", "Granola"), for nested entries too, as prose. #94 collapses runs of sub-minute blocks in `TimelineRenderer.collapsedRun` — presentation only, `activity_blocks` and every number in `DailyStats` keep all of them. Since #90 `render` also takes the canonical `projects` and each screen block's heading ends with the project its frames named (`## 09:07–09:18 · Claude Desktop · Chatting with ai · worklens (11m)`), by the same most-frequent rule as the `Topic:` line; a day whose frames named nothing renders exactly as before. |
 | `WorklensCore/Context/` | `ContextSyncSource` + `SyncResult`/`SourceStatus`, `ContextSyncScheduler`, `ContextSources` (the registry), `ContextBody` (the ≤ 2k inline rule and the body files), `ContextBlocks` (meetings, and #94's away time, → `activity_blocks`), one file per source under `Context/Sources/` and `Context/Google/` (where `GoogleAuth` pairs the grant — `KeychainTokenStore` or `FileTokenStore`, per `GOOGLE_TOKEN_STORE` — with `GoogleAccountRecord`, the non-secret address in `app_state`, and `GoogleGrantStatus`, what a status surface may say without decrypting anything), and `Context/MacCalendar/` (`CalendarSource`'s other backend: `MacCalendarReader` and the pure `MacCalendarSync` mapping, `EventKitCalendarReader`, the one file that touches EventKit, and `MacCalendarAccess`, the Calendar permission; `CalendarSource.backend` picks this Mac whenever that permission is granted) |
 | `WorklensCore/MCP/` | the MCP server (#89), all of it pure or read-only: `JSONRPC.swift` (newline-delimited JSON-RPC 2.0 — `JSONRPCRequest.decode`, the five error codes, the one-line encoder), `MCPServer` (`handle(line:)` — one line in, zero or one line out, which is the whole protocol — plus `serve(_:)` over the `MCPTransport` seam), `MCPTool`/`MCPToolRegistry`/`MCPToolResult` (a declared tool and its `tools/call` answer; a thrown `MCPToolError` becomes `isError: true` content, an unknown tool name becomes `-32602`), `MCPStdioTransport` (the fd pair) and `WorklensMCPTools.registry(config:db:taxonomy:)` — the ten tools themselves (the ninth, `shipped`, lives in `Outputs/ShippedMCPTool.swift`, #314; the tenth, `agent_sessions`, in `MCP/WorklensMCPTools+Agents.swift`, #321) |
-| `WorklensCore/Context/` | `ContextSyncSource` + `SyncResult`/`SourceStatus` (whose `lastErrorWasCredential` is the line between "paste a new token" and "try again later", #135), `ContextSyncScheduler`, `ContextSources` (the registry), `IntegrationSetup` + `IntegrationCard`/`IntegrationCards` (#135 — what Settings → Connections draws: the value sentence, the "What is stored" rows, the numbered setup steps and their links, the per-field paste rules `entryError`/`shapeWarning`, and `ConfigLayer.isWritableInApp`/`lockedNote`), `IntegrationTester` (the Test button: `GranolaSource.check` = one note, writing nothing), `IntegrationRemoval` (#141 — taking a source back out: `plan`/`deleteSyncedData` count then remove the rows, the body files and the blocks and name the days to redraw, `clearState` forgets the stored status, `credentialKeys` names what Worklens itself may remove, and `revokeURL`/`revokeTitle` are the provider page it cannot), `ContextBody` (the ≤ 2k inline rule and the body files), `ContextBlocks` (meetings, and #94's away time, → `activity_blocks`), one file per source under `Context/Sources/` and `Context/Google/` (where `GoogleAuth` pairs the grant — `KeychainTokenStore` or `FileTokenStore`, per `GOOGLE_TOKEN_STORE` — with `GoogleAccountRecord`, the non-secret address in `app_state`, and `GoogleGrantStatus`, what a status surface may say without decrypting anything), and `Context/MacCalendar/` (`CalendarSource`'s other backend: `MacCalendarReader` and the pure `MacCalendarSync` mapping, `EventKitCalendarReader`, the one file that touches EventKit, and `MacCalendarAccess`, the Calendar permission; `CalendarSource.backend` picks this Mac whenever that permission is granted) |
+| `WorklensCore/Context/` | `ContextSyncSource` + `SyncResult`/`SourceStatus` (whose `lastErrorWasCredential` is the line between "paste a new token" and "try again later", #135), `ContextSyncScheduler`, `ContextSources` (the registry), `IntegrationSetup` + `IntegrationCard`/`IntegrationCards` (#135 — what Settings → Connections draws: the value sentence, the "What is stored" rows, the numbered setup steps and their links, the per-field paste rules `entryError`/`shapeWarning`, and `ConfigLayer.isWritableInApp`/`lockedNote`), `IntegrationTester` (the Test button: `GranolaSource.check` = one note, writing nothing), `IntegrationRemoval` (#141 — taking a source back out: `plan`/`deleteSyncedData` count then remove the rows, the body files and the blocks and name the days to redraw, `clearState` forgets the stored status, `credentialKeys` names what Daytrace itself may remove, and `revokeURL`/`revokeTitle` are the provider page it cannot), `ContextBody` (the ≤ 2k inline rule and the body files), `ContextBlocks` (meetings, and #94's away time, → `activity_blocks`), one file per source under `Context/Sources/` and `Context/Google/` (where `GoogleAuth` pairs the grant — `KeychainTokenStore` or `FileTokenStore`, per `GOOGLE_TOKEN_STORE` — with `GoogleAccountRecord`, the non-secret address in `app_state`, and `GoogleGrantStatus`, what a status surface may say without decrypting anything), and `Context/MacCalendar/` (`CalendarSource`'s other backend: `MacCalendarReader` and the pure `MacCalendarSync` mapping, `EventKitCalendarReader`, the one file that touches EventKit, and `MacCalendarAccess`, the Calendar permission; `CalendarSource.backend` picks this Mac whenever that permission is granted) |
 | `WorklensCore/MCP/` | the MCP server (#89), all of it pure or read-only: `JSONRPC.swift` (newline-delimited JSON-RPC 2.0 — `JSONRPCRequest.decode`, the five error codes, the one-line encoder), `MCPServer` (`handle(line:)` — one line in, zero or one line out, which is the whole protocol — plus `serve(_:)` over the `MCPTransport` seam), `MCPTool`/`MCPToolRegistry`/`MCPToolResult` (a declared tool and its `tools/call` answer; a thrown `MCPToolError` becomes `isError: true` content, an unknown tool name becomes `-32602`), `MCPStdioTransport` (the fd pair), `MCPDayIndex` (the one query behind `days()`), `MCPSmokeTest` (#140 — `clientConfig`, configuration resolved the way the client will resolve it, and `run`, an in-process `initialize` + `tools/list` over a **read-only** `Database.readOnly(dataDir:)`, reporting the tool count and the `DATA_DIR` the launched server would read) and `WorklensMCPTools.registry(config:db:taxonomy:)` — the ten tools themselves (the ninth, `shipped`, lives in `Outputs/ShippedMCPTool.swift`, #314; the tenth, `agent_sessions`, in `MCP/WorklensMCPTools+Agents.swift`, #321) |
-| `WorklensCore/Diagnostics/` | what is left of #118's folder once #301 removed the doctor and the bundle: `RunMarkers` (#156) and `MCPClientConfig`, the whole Claude Desktop entry (#140): `parse`/`read`/`health` over `claude_desktop_config.json`, and `plan`/`install`, which copies the old file aside with a timestamp, merges **only** the Worklens entry — under the name the user gave it, when they renamed one — and refuses a file it cannot parse rather than replacing it. `installedKey`/`remove` are its mirror: the same backup, the same one-key edit, `mcpServers` left in place even when it ends up empty. Keys are masked through `Config.mask` in the text output and in `--json` alike |
+| `WorklensCore/Diagnostics/` | what is left of #118's folder once #301 removed the doctor and the bundle: `RunMarkers` (#156) and `MCPClientConfig`, the whole Claude Desktop entry (#140): `parse`/`read`/`health` over `claude_desktop_config.json`, and `plan`/`install`, which copies the old file aside with a timestamp, merges **only** the Daytrace entry — under the name the user gave it, when they renamed one — and refuses a file it cannot parse rather than replacing it. `installedKey`/`remove` are its mirror: the same backup, the same one-key edit, `mcpServers` left in place even when it ends up empty. Keys are masked through `Config.mask` in the text output and in `--json` alike |
 | `WorklensCore/Util/SigningIdentity.swift` | two signing questions: `hasIdentity(named:)` asks the **keychain** whether a build could be signed properly (`security find-identity -v`, what `sign.sh` tests), and `runningTeamIdentifier` reads the Team ID from **this process's** signature through `SecCodeCopySelf` + `SecCodeCopySigningInformation`, with no subprocess. Moved out of `AutoUpdater` for #118; the updater calls `hasIdentity`, and Settings → Connections reads `runningTeamIdentifier` to pick where the Google token is stored (#139) |
-| `WorklensCore/UI/` | `MenuState` → `MenuModel` (the pure state-to-labels mapping the menu bar renders), `MenuRow` / `StatusGlyph` (#132 — one informational menu row as `{kind, glyph, text}`, the glyph's raw value being the SF Symbol name so Core names a symbol without importing SwiftUI), `MenuCounts` (today's frames/described/pending/failed/blocked/sensitive/redactions/spend, in four queries), `LastFrame` (#151 — what became of the newest frame, as `{at, appName, outcome, summary}` plus the pure `outcome(describeStatus:skipReason:isRedacted:isSensitive:)` mapping, which the MCP `now` tool reads), `NotificationCopy` and `BannerLatch` (#149 — every banner's words in one voice, and the two pure decisions behind the scheduler's own two: whether a timed pause that stopped being in force actually ran out, and which local day the "budget reached" banner has already been posted for), `Activity` / `UpdatePending` (#150 — one thing being done right now, which turns the status glyph `.busy`, plus the "Worklens is back" line after an update), `StatusLevel` (#109), `Notice` / `NoticeKind` / `NoticeAction` / `SetupIssue` (#110), `ScreenRecordingCopy` (#117 — every sentence about a Screen Recording grant that is not in force, in the two wordings "not on yet" and "lost") `WorklensMark` (#114 — the app icon and every menu-bar glyph as CoreGraphics paths), and #134's reader half: `ReaderModel` (`ReaderSelection`/`ReaderDay`/`ReaderWeek`/`ReaderIndex`/`ReaderDocument`/`ReaderCopy`, the paging, and `ReaderTick` — which open page the minute refresh rebuilds). Here rather than in the app target so it is unit-testable, and — for the mark — so `scripts/render-icon.swift` can compile against the same file the menu bar draws from. |
+| `WorklensCore/UI/` | `MenuState` → `MenuModel` (the pure state-to-labels mapping the menu bar renders), `MenuRow` / `StatusGlyph` (#132 — one informational menu row as `{kind, glyph, text}`, the glyph's raw value being the SF Symbol name so Core names a symbol without importing SwiftUI), `MenuCounts` (today's frames/described/pending/failed/blocked/sensitive/redactions/spend, in four queries), `LastFrame` (#151 — what became of the newest frame, as `{at, appName, outcome, summary}` plus the pure `outcome(describeStatus:skipReason:isRedacted:isSensitive:)` mapping, which the MCP `now` tool reads), `NotificationCopy` and `BannerLatch` (#149 — every banner's words in one voice, and the two pure decisions behind the scheduler's own two: whether a timed pause that stopped being in force actually ran out, and which local day the "budget reached" banner has already been posted for), `Activity` / `UpdatePending` (#150 — one thing being done right now, which turns the status glyph `.busy`, plus the "Daytrace is back" line after an update), `StatusLevel` (#109), `Notice` / `NoticeKind` / `NoticeAction` / `SetupIssue` (#110), `ScreenRecordingCopy` (#117 — every sentence about a Screen Recording grant that is not in force, in the two wordings "not on yet" and "lost") `WorklensMark` (#114 — the app icon and every menu-bar glyph as CoreGraphics paths), and #134's reader half: `ReaderModel` (`ReaderSelection`/`ReaderDay`/`ReaderWeek`/`ReaderIndex`/`ReaderDocument`/`ReaderCopy`, the paging, and `ReaderTick` — which open page the minute refresh rebuilds). Here rather than in the app target so it is unit-testable, and — for the mark — so `scripts/render-icon.swift` can compile against the same file the menu bar draws from. |
 
 **The toolchain checks are `scripts/doctor.sh`** (`make doctor-toolchain`, run at the top of `make build` and never able to fail it), because a Swift subcommand cannot diagnose the toolchain that failed to build it.
 
@@ -717,7 +717,7 @@ reports (#298), and `friction` with the ledger (#299). Every result is one
 os_log and `FileLog`, never stdout, and `WorklensCore` contains no `print`); and the command is
 **takes no instance lock** on purpose, because the MCP client launches it
 while the menu-bar app is running. Opening the database still runs `Migrations.migrator`, exactly
-as `search` does — the client launches the binary inside `Worklens.app`, so its schema is
+as `search` does — the client launches the binary inside `Daytrace.app`, so its schema is
 the app's own. No new table, no new config key: the server reads what is already stored.
 `serve(_:trace:)` hands every request's `MCPServer.traceLine` — method, tool name, outcome,
 milliseconds, never arguments or results — to a closure `MCPCommand` points at stderr, which is
@@ -748,7 +748,7 @@ lone `GeminiClient` or a `DescriberChain`; `DescribeStack` and `AppModel` both c
 says which are ready without summarizing anything. `DescribeHealth.Failure.kind` names the
 account failures (notInstalled, signedOut, notSubscription, usageLimit, timedOut), which hold the
 queue like a refusal or an outage and spend no frame's attempts. Decision in `docs/decisions.md`.
-The welcome window's `.keys` page is "How Worklens summarizes" and `SetupStep.summaries` /
+The welcome window's `.keys` page is "How Daytrace summarizes" and `SetupStep.summaries` /
 `SetupProgress.summaries` (was `geminiKey`) is satisfied by any provider in the effective order;
 `SetupIssue.noSummarizer` keeps the stored raw value `noGeminiKey`.
 
@@ -961,7 +961,7 @@ covers only the narrow case of a grant revoked between the gate and the failure.
 **Asking for Screen Recording, and the two wordings (#117).** `AppModel.requestScreenRecording()`
 calls `ScreenCaptureService.requestPermission()` — `CGRequestScreenCaptureAccess()`, at most once
 per launch — and only falls back to the pane when the answer is still no; asking is what puts
-Worklens in that pane's list at all. `screen_recording_granted_at` is stamped the first time
+Daytrace in that pane's list at all. `screen_recording_granted_at` is stamped the first time
 `permissionState()` answers `.granted`, and its presence is the whole of `everGranted`:
 `ScreenRecordingCopy` turns it into the notification title and body, the `SetupIssue` message
 (`Notice.init(_:message:)` overrides the issue's own sentence) and `MenuModel.permissionFixLine`.
@@ -1072,7 +1072,7 @@ produces — so nothing downstream knows a battery was involved. The menu says i
 **Config keys added in #145:** `CAPTURE_ON_BATTERY` (`normal|slow|describe-later`), shipped as
 `slow`: on battery, or in Low Power Mode on the charger, the interval is multiplied by
 `PowerPolicy.batteryIntervalMultiplier` (5) and describing continues. `describe-later` also holds
-the queue until mains. What Worklens weighs on the Mac is in `docs/footprint.md`.
+the queue until mains. What Daytrace weighs on the Mac is in `docs/footprint.md`.
 
 **Config keys added in #52 and retired in #87:** the five `AX_*` knobs are now `AXWalkLimits`'s
 defaults — 400 nodes, depth 24, 250 ms, 3000 characters, a 80-character floor. Only tests pass
@@ -1536,7 +1536,7 @@ solve, so `StatusItemTooltip.closeMenu()` left with the popover, and the rest of
 `statusItem` accessor — went in #299; the label view's own accessibility label remains.
 
 At most twelve top-level rows, separators not counted: one status line, one tally line from
-`TodaySnapshot`, at most one attention row, then Pause ▸ / Capture now, Open Worklens ⌘O, Delete ▸, and Settings… ⌘, / Help ▸ / Quit Worklens ⌘Q. A configuration or a
+`TodaySnapshot`, at most one attention row, then Pause ▸ / Capture now, Open Daytrace ⌘O, Delete ▸, and Settings… ⌘, / Help ▸ / Quit Daytrace ⌘Q. A configuration or a
 storage fault takes the attention slot as a *submenu* — one line naming the fault, with the same
 three remedies `ConfigBanner` offers in Settings hanging off it — because neither fault has a
 single answer. What the popover drew and the menu does not is in the reader or in Settings: the
@@ -1594,7 +1594,7 @@ out — a `DistributedNotificationCenter` name keyed to the bundle identifier, c
 after the single-instance check so it cannot hear itself. `worklens settings [--tab <pane>]`
 posts the same notification and exits. Not Apple events: `make sign` passes `--options runtime`,
 so that route would need the automation entitlement and a TCC dialog for no gain. The permanent
-version is Settings → General → **Keep Worklens in the Dock** — persisted under
+version is Settings → General → **Keep Daytrace in the Dock** — persisted under
 `AppModel.dockIconKey`, off by default and needing no relaunch either way; the Dock tile is
 useful only because the reopen handler above turns a click on it into this window.
 
@@ -1606,7 +1606,7 @@ setting above pins it. `AppModel.openWindow(id:)` and `openSettings(tab:)` call
 `windowWillOpen()` *before* `NSApp.activate`, because a policy that turns `.regular` after the
 activation can leave the previous app's menus on screen; `NSWindow` key, occlusion, miniaturize
 and close notifications are the backstop. The top menu bar's content is `WorklensCommands` in
-`WorklensApp.swift`: Help carries the menu-bar icon's Help rows, and "About Worklens" is
+`WorklensApp.swift`: Help carries the menu-bar icon's Help rows, and "About Daytrace" is
 SwiftUI's standard panel.
 
 **The shape of a Settings page (#286, was #133's pane).** Every section is a column of
@@ -1619,7 +1619,7 @@ lives on Advanced, never beside a control on the other pages. Usage's 30 days ar
 a bar chart now (`UsageSummary.days` fills the calendar); "Copy as CSV" still renders `SpendCSV`.
 
 **The next auxiliary window is a `Window(id:)` scene, not a window host.** #95 deleted
-`ChatWindowScene`, a plain `Window("Ask Worklens", id: "chat")` (recoverable at
+`ChatWindowScene`, a plain `Window("Ask Daytrace", id: "chat")` (recoverable at
 `git show bf8bece:Sources/Worklens/Chat/ChatWindow.swift`), and the recorded reason
 (`docs/decisions.md`, #95) is that nobody used it — not that windows are wrong. macOS 14's
 `Window(id:)` already creates-or-fronts one instance, restores frame and screen by scene id, and
@@ -1652,7 +1652,7 @@ the compiled-in example day went with the cut; pause and resume are the menu's. 
 a taxonomy rename cannot move them; the tokens are `Design/ReaderTheme.swift`. It is not the window #95 deleted: that was
 a chat client onto data the MCP server already exposes, and this makes no model call of its own —
 it is where the app's own output is read, and it replaces `NSWorkspace.open` on a `.md` file rather
-than Claude Desktop. The menu opens it with **Open Worklens** (⌘O); the two folder items moved
+than Claude Desktop. The menu opens it with **Open Daytrace** (⌘O); the two folder items moved
 to Settings → General under "Your data".
 
 **How the reader *works* is `Sources/Worklens/App/AppModel+Reader.swift` (#233).** Opening and
@@ -1716,7 +1716,7 @@ line — `Tests/Fixtures/timeline-golden.md` is the guard. `TimelineWriter.markd
 `Theme.SetupWindow`'s width and height (`.windowResizability(.contentSize)`), with
 `Sources/Worklens/Setup/` behind it: `SetupWindowView` (the header, the five-page switch, the
 step dots and the Back / skip / primary footer) and `SetupPages` (one view per `SetupPage` —
-what Worklens does, Screen Recording, your keys, ready). `AppModel+Setup.swift` is everything
+what Daytrace does, Screen Recording, your keys, ready). `AppModel+Setup.swift` is everything
 those pages ask the model, so `AppModel.swift` keeps one line of this.
 `AppModel.startSetupIfNeeded()` is the launch gate and `SetupGate.decide` (WorklensCore) is the
 whole rule, unchanged by #232: `onboarded_at` present means nothing happens; absent with either a
@@ -1744,12 +1744,12 @@ the other and `SetupCopyTests` failing the build when a constant stops appearing
 Since #232 the page opens with `SetupCopy.Welcome`'s three lines and those four lists sit behind
 a disclosure, which is why the constants are still the page's and still checked.
 `SetupProgress` (WorklensCore) is the rest of the model: the three required steps behind
-`MenuState.setup`, the `Finish setting up Worklens (2 of 3)` row that replaces `firstRunLine`
+`MenuState.setup`, the `Finish setting up Daytrace (2 of 3)` row that replaces `firstRunLine`
 while it stands, and the 24-hour grace that keeps the two optional-permission advisories off the
 menu until the welcome is finished.
 
 **The mark (#114).** `WorklensCore/UI/WorklensMark.swift` is the only definition of what
-Worklens looks like: a lens ring, seven things that can sit inside it (`Badge`), and three app-icon
+Daytrace looks like: a lens ring, seven things that can sit inside it (`Badge`), and three app-icon
 directions (`Concept`, of which `chosen` is `lensTimeline` — switching it is a one-line edit plus
 `make icon`). Two consumers draw from it and there is no third. `scripts/render-icon.sh` compiles
 `WorklensMark.swift` together with `scripts/render-icon.swift` — two files through `swiftc`, no
@@ -1763,7 +1763,7 @@ puts a real icon on the TCC dialog, Login Items, notification banners and every 
 app, `App/MenuBarGlyph.swift` turns each `MenuIcon` into an 18 pt *template* `NSImage` — cached,
 because `render()` runs every counter refresh — so macOS tints it for a light or dark menu bar and
 for Increase contrast; `MenuBarLabel` falls back to `MenuIcon.rawValue`'s SF Symbol if drawing ever
-fails, and since #132 carries `MenuModel.iconLabel` as its accessibility label with the counts line as its value — `Worklens, capturing every 60 seconds`, a sentence written for speech. It has had an accessibility label since #114, but that label was `statusLine`, the menu row's own text: abbreviated for a 22-point menu bar and prefixed with an emoji, so VoiceOver read `black circle, Capturing · every 60 s`. `StatusItemTooltip`, which also set that label and the build stamp on the `NSStatusBarButton` underneath, went in #299. `MenuIcon` has seven cases
+fails, and since #132 carries `MenuModel.iconLabel` as its accessibility label with the counts line as its value — `Daytrace, capturing every 60 seconds`, a sentence written for speech. It has had an accessibility label since #114, but that label was `statusLine`, the menu row's own text: abbreviated for a 22-point menu bar and prefixed with an emoji, so VoiceOver read `black circle, Capturing · every 60 s`. `StatusItemTooltip`, which also set that label and the build stamp on the `NSStatusBarButton` underneath, went in #299. `MenuIcon` has seven cases
 for eight scheduler states: `.idle`, `.locked` and `.asleep` share `.resting` because they mean
 the same thing to the user, `.budgetExceeded` and `.stopped` no longer borrow the glyphs of
 `.running` and `.paused`, and `.busy` is an init-level override on `MenuState.running` that
@@ -1834,7 +1834,7 @@ value written to the database — and nothing else. Every window is localizable,
 and the reader's empty states included. A localized timeline would change its
 meaning to the golden fixtures; a localized `--json` key or
 column value would break the schema. All but the CLI are English by construction — no localized string is ever in reach. The
-CLI is not: `scripts/install.sh` symlinks `worklens` into `Worklens.app/Contents/MacOS/Worklens`,
+CLI is not: `scripts/install.sh` symlinks `worklens` into `Daytrace.app/Contents/MacOS/Worklens`,
 so `Bundle.main` for the installed CLI is the app bundle and its `.lproj` catalogs answer. A
 command that names a pane, a setting or a tab prints its stable `rawValue`, never a localized
 `title` — `worklens settings --tab` does exactly that. `REPORT_LANGUAGE` (#157) is the unrelated knob that tells the *describe model*
@@ -1899,7 +1899,7 @@ only if the user asks for it.
 
 `scripts/setup.sh` behind `make setup` is those targets in order, each printed and consented to
 before it runs, with `--dry-run` turning every write into an echo. It stops for nothing: since
-#116 a Worklens with no keys captures, writes its own `.env` and says "Add your Gemini API key to get
+#116 a Daytrace with no keys captures, writes its own `.env` and says "Add your Gemini API key to get
 started" in the menu, so setup reports what is missing and carries on rather than inventing a
 requirement the app does not have. The Claude Desktop merge is printed, never performed — that
 is #140.
@@ -1910,7 +1910,7 @@ the app) prefers the stamped checkout and falls back to the bundle's grandparent
 `AppModel.repoRoot` is one call to it. Without the stamp an installed copy had no repository
 beside it, so the menu's "Update and restart…" and every auto-update silently disappeared.
 `BundleLayout` (also `WorklensCore/Util`) answers the other half — is the running binary the one
-inside `Worklens.app` or the loose development build — and the CLI prints one stderr line when it
+inside `Daytrace.app` or the loose development build — and the CLI prints one stderr line when it
 is the latter, because the two carry different signatures and therefore different TCC grants.
 Neither `Bundle.main.bundleIdentifier` nor a `.app` suffix on `bundlePath` can tell: through the
 `worklens` symlink `Bundle.main` is `/usr/local/bin` and the identifier is nil, so the test is
@@ -1920,12 +1920,12 @@ no longer reads `Bundle.main.infoDictionary`: through the symlink there is none,
 `worklens version` would print a bare version number for a bundle that carries the whole stamp.
 
 `scripts/installed-app.sh` answers the matching question from the shell — is there an installed
-Worklens stamped with *this* checkout — and is what makes `scripts/update.sh` quit the installed
+Daytrace stamped with *this* checkout — and is what makes `scripts/update.sh` quit the installed
 copy as well as the one in `build/` (a `pkill` for the checkout path never matched it, so the
 rebuild landed and `open` merely re-activated the old process), re-install after signing, and
 relaunch the right one. `scripts/launch.sh` holds that last rule for `make run` and
 `update.sh` alike, and the one about configuration: it points `WORKLENS_ENV_FILE` at the
-checkout's `.env` only for `build/Worklens.app` on a Mac with no installed `.env`. An installed
+checkout's `.env` only for `build/Daytrace.app` on a Mac with no installed `.env`. An installed
 copy is always opened plainly, so a fresh one-line install writes its own Application Support
 `.env` instead of reading the clone's.
 

@@ -132,7 +132,7 @@ extension AppModel {
         )
     }
 
-    /// One place earlier (`-1`) or later (`1`) in the order Worklens tries.
+    /// One place earlier (`-1`) or later (`1`) in the order Daytrace tries.
     func moveSummaryProvider(_ provider: SummaryProvider, by offset: Int) {
         let list = SummaryProviders.moving(provider, by: offset, config: config)
         guard list != SummaryProviders.listed(config) else { return }
@@ -144,7 +144,7 @@ extension AppModel {
 
     // MARK: Terminal
 
-    /// Puts a sign-in command on the clipboard. Worklens never runs it.
+    /// Puts a sign-in command on the clipboard. Daytrace never runs it.
     func copySignInCommand(_ command: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(command, forType: .string)

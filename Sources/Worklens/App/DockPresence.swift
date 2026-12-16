@@ -1,6 +1,6 @@
 import AppKit
 
-/// Whether Worklens is a Dock app right now. A menu-bar app while nothing of it is on screen, and
+/// Whether Daytrace is a Dock app right now. A menu-bar app while nothing of it is on screen, and
 /// a regular one — Dock tile, ⌘-Tab entry, the menu bar across the top — for as long as one of
 /// its windows is open or minimized. Closing the last window puts it back in the menu bar alone.
 ///
@@ -14,7 +14,7 @@ import AppKit
 /// `AppModel` calls `windowWillOpen()` *before* it activates and opens a window; the notifications
 /// are the backstop for windows that appear any other way.
 ///
-/// `pinned` is Settings → General → "Keep Worklens in the Dock" (#147): the Dock tile stays when
+/// `pinned` is Settings → General → "Keep Daytrace in the Dock" (#147): the Dock tile stays when
 /// no window is open, for someone whose menu-bar icon is hidden behind the notch.
 @MainActor
 final class DockPresence {

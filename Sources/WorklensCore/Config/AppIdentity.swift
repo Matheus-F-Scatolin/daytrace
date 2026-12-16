@@ -1,8 +1,8 @@
 import Foundation
 
-/// Which Worklens this process is: the real app, or the install rehearsal (`make rehearse`).
+/// Which Daytrace this process is: the real app, or the install rehearsal (`make rehearse`).
 ///
-/// The rehearsal is a second app, "Worklens Rehearsal", that walks through everything a new
+/// The rehearsal is a second app, "Daytrace Rehearsal", that walks through everything a new
 /// person does on a fresh Mac (welcome window, Screen Recording prompt, connecting Claude or
 /// Codex, real summaries) without touching the real app. Everything that ties an install to
 /// this Mac hangs off the values here: the bundle identifier (and with it TCC grants,
@@ -58,19 +58,35 @@ public enum AppIdentity: String, Sendable, CaseIterable {
         }
     }
 
-    /// The name Finder, the Dock and the macOS permission prompts show.
+    /// The product's name, as the Dock, the menus and the macOS permission prompts show it
+    /// (`CFBundleName` and `CFBundleDisplayName`, which `scripts/bundle.sh` writes).
     public var displayName: String {
+        switch self {
+        case .main: return "Daytrace"
+        case .rehearsal: return "Daytrace Rehearsal"
+        }
+    }
+
+    /// The project's name before it became Daytrace. The Application Support folder keeps it, so
+    /// an install keeps its data through the rename, and so does the bundle an older build was
+    /// installed as (`legacyAppBundleName`). Never shown as the product's name.
+    public var legacyName: String {
         switch self {
         case .main: return "Worklens"
         case .rehearsal: return "Worklens Rehearsal"
         }
     }
 
-    /// `Worklens.app` / `Worklens Rehearsal.app`, in `build/` and in `/Applications`.
+    /// `Daytrace.app` / `Daytrace Rehearsal.app`, in `build/` and in `/Applications`.
     public var appBundleName: String { displayName + ".app" }
 
-    /// The folder under `~/Library/Application Support`.
-    public var appSupportFolderName: String { displayName }
+    /// `Daytrace.app` / `Daytrace Rehearsal.app`: what the bundle was called before the rename.
+    /// `scripts/install.sh` removes it once the new bundle is in place, and an MCP client entry
+    /// that still launches the binary inside it is repointed (`MCPClientConfig.repointLegacyEntry`).
+    public var legacyAppBundleName: String { legacyName + ".app" }
+
+    /// The folder under `~/Library/Application Support`: the legacy name, on purpose.
+    public var appSupportFolderName: String { legacyName }
 
     /// `~/Library/Application Support/<folder>`, for a given home directory.
     public func appSupportDir(home: URL) -> URL {
@@ -117,10 +133,13 @@ public enum AppIdentity: String, Sendable, CaseIterable {
         }
         switch self {
         case .main:
+            let rehearsal = AppIdentity.rehearsal
             return command.hasSuffix("/Worklens")
-                && !command.contains("/\(AppIdentity.rehearsal.appBundleName)/")
+                && !command.contains("/\(rehearsal.appBundleName)/")
+                && !command.contains("/\(rehearsal.legacyAppBundleName)/")
         case .rehearsal:
             return command.hasSuffix("/\(appBundleName)/Contents/MacOS/Worklens")
+                || command.hasSuffix("/\(legacyAppBundleName)/Contents/MacOS/Worklens")
         }
     }
 

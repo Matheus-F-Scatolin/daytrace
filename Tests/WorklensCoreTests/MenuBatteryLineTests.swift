@@ -74,8 +74,8 @@ struct MenuBatteryLineTests {
     @Test("VoiceOver hears the same fact, spelled for speech")
     func spokenLabel() {
         #expect(menu(PowerState(onBattery: true)).iconLabel
-            == "Worklens, on battery, capturing every 5 minutes")
+            == "Daytrace, on battery, capturing every 5 minutes")
         #expect(menu(PowerState(onBattery: true), mode: .describeLater).iconLabel
-            == "Worklens, on battery, capturing every 5 minutes, describing when plugged in")
+            == "Daytrace, on battery, capturing every 5 minutes, describing when plugged in")
     }
 }

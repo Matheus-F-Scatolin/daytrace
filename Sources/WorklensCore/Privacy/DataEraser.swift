@@ -89,7 +89,7 @@ public struct LastErase: Codable, Sendable, Equatable {
 ///
 /// Two things it deliberately does not touch: `llm_calls`, because money was really spent and a
 /// budget that forgets is a broken budget; and `context_events`, because a meeting you attended
-/// is not something Worklens watched you do.
+/// is not something Daytrace watched you do.
 public struct DataEraser: Sendable {
     /// `app_state` key holding the most recent erase.
     public static let lastEraseKey = "last_erase"

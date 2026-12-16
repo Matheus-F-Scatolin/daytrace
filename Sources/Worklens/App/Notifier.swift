@@ -3,7 +3,7 @@ import Foundation
 import UserNotifications
 import WorklensCore
 
-/// The notifications Worklens sends — "Screen Recording permission is gone" first among them —
+/// The notifications Daytrace sends — "Screen Recording permission is gone" first among them —
 /// plus the authorization dance around them.
 ///
 /// Every call is a no-op outside an app bundle: `UNUserNotificationCenter.current()` traps when

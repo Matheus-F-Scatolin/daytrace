@@ -360,7 +360,7 @@ struct MacCalendarControls: View {
             case .denied, .writeOnly:
                 explanation
                 SettingsNote(
-                    text: String(localized: "Calendar access is off for Worklens. Turn it on in System Settings, then come back here.", comment: "Label"),
+                    text: String(localized: "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here.", comment: "Label"),
                     level: .attention
                 )
                 Button(String(localized: "Open Calendar privacy settings", comment: "Button")) {
@@ -376,7 +376,7 @@ struct MacCalendarControls: View {
     }
 
     private var explanation: some View {
-        Text(String(localized: "Add your Google account in System Settings \u{2192} Internet Accounts with only Calendars on, then allow Worklens to read calendars. No Google Cloud project, and no sign-in that expires every 7 days.", comment: "Label"))
+        Text(String(localized: "Add your Google account in System Settings \u{2192} Internet Accounts with only Calendars on, then allow Daytrace to read calendars. No Google Cloud project, and no sign-in that expires every 7 days.", comment: "Label"))
             .font(Theme.Text.rowBody)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -431,7 +431,7 @@ struct GoogleConnectControls: View {
         VStack(alignment: .leading, spacing: Theme.Space.row) {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(String(localized: "Waiting for you to approve Worklens in the browser. There are five minutes to do it in: Google shows an \u{201c}unverified app\u{201d} screen first; Advanced, then continue, is the way through it.", comment: "Label"))
+                Text(String(localized: "Waiting for you to approve Daytrace in the browser. There are five minutes to do it in: Google shows an \u{201c}unverified app\u{201d} screen first; Advanced, then continue, is the way through it.", comment: "Label"))
                     .font(Theme.Text.rowBody)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -742,7 +742,7 @@ final class IntegrationsModel: ObservableObject {
         await refresh()
     }
 
-    /// Stops the syncing: the credential Worklens itself wrote and the stored status. Never the
+    /// Stops the syncing: the credential Daytrace itself wrote and the stored status. Never the
     /// events: disconnecting a source is not a request to rewrite your own timeline, and "Delete
     /// synced data…" is the separate item that is.
     ///
@@ -754,7 +754,7 @@ final class IntegrationsModel: ObservableObject {
             // No app can take back its own Calendar grant: only System Settings can. Say so, and
             // open the page, rather than a Disconnect that leaves Calendar connected.
             MacCalendarAccess.openPrivacySettings()
-            app.note(notice: String(localized: "Turn off Worklens under Calendars in System Settings to stop reading this Mac's calendars.", comment: "Notice"))
+            app.note(notice: String(localized: "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars.", comment: "Notice"))
             if GoogleAuth(config: config(storing: tokenStore)).hasStoredGrant { await disconnectGoogle() }
             await refresh()
             return
@@ -775,7 +775,7 @@ final class IntegrationsModel: ObservableObject {
         for key in keys { try? app.clearSetting(key) }
 
         await refresh()
-        // A key can also live in a `.env` or in the environment, and neither is Worklens's to
+        // A key can also live in a `.env` or in the environment, and neither is Daytrace's to
         // rewrite. Say so, and open the file — the alternative is a card that says "Not set up"
         // and reconnects itself on the next launch.
         if cards.first(where: { $0.source == source })?.isConfigured == true {
@@ -803,7 +803,7 @@ final class IntegrationsModel: ObservableObject {
 /// says whether that client is here at all.
 @MainActor
 final class MCPClientModel: ObservableObject {
-    /// The download page, opened in the user's own browser. Worklens sends it nothing; it is the
+    /// The download page, opened in the user's own browser. Daytrace sends it nothing; it is the
     /// same row `PRIVACY.md` gives the other setup links. Claude Desktop's, for the setup flow,
     /// which asks for it by name.
     static let downloadURL = MCPClientConfig.Client.claudeDesktop.downloadURL!
@@ -1023,7 +1023,7 @@ final class MCPClientModel: ObservableObject {
         refresh()
     }
 
-    /// Each client reads that file when it starts, and neither is restarted by Worklens.
+    /// Each client reads that file when it starts, and neither is restarted by Daytrace.
     private var restartLine: String {
         switch client {
         case .claudeDesktop:

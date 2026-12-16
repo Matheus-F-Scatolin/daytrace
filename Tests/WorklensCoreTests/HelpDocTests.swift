@@ -46,7 +46,7 @@ struct HelpDocTests {
 
     @Test("the bundled copy wins, then the checkout, then GitHub")
     func resolutionOrder() {
-        let resources = URL(fileURLWithPath: "/Applications/Worklens.app/Contents/Resources")
+        let resources = URL(fileURLWithPath: "/Applications/Daytrace.app/Contents/Resources")
         let checkout = URL(fileURLWithPath: "/tmp/worklens-checkout")
 
         let bundled = HelpDoc.privacy.url(
@@ -84,7 +84,7 @@ struct HelpDocTests {
 
     @Test("a bundled troubleshooting page wins over the checkout and the web")
     func helpLinkPrefersTheBundle() {
-        let resources = URL(fileURLWithPath: "/Applications/Worklens.app/Contents/Resources")
+        let resources = URL(fileURLWithPath: "/Applications/Daytrace.app/Contents/Resources")
         let bundled = HelpLink.redIcon.url(
             bundledIn: resources, inCheckout: nil, fileExists: { _ in true }
         )

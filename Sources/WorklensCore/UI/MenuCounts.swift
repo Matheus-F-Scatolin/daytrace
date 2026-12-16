@@ -29,7 +29,7 @@ public struct MenuCounts: Equatable, Sendable {
     public var redactions: Int
     /// Today's LLM spend in USD, from `llm_calls`.
     public var spendUSD: Double
-    /// #146: how much of the day since Worklens first started it went unwatched — paused, not
+    /// #146: how much of the day since Daytrace first started it went unwatched — paused, not
     /// running, or without Screen Recording. Zero on an ordinary day, and the menu says nothing
     /// until it is material.
     public var uncoveredSeconds: TimeInterval

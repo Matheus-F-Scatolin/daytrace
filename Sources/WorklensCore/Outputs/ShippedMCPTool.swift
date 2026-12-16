@@ -23,7 +23,7 @@ extension WorklensMCPTools {
                 with your minutes and the agents' minutes kept apart; it appears once per PR, \
                 never under that PR's memo lines or reviews. `project` narrows to a project name \
                 or a repo. Everything this returns is your own GitHub activity, synced and stored \
-                locally by Worklens.
+                locally by Daytrace.
                 """,
             inputSchema: .object([
                 "type": "object",
@@ -44,7 +44,7 @@ extension WorklensMCPTools {
             guard from <= to else { throw MCPToolError("from must not be after to") }
             guard let start = DayBoundaries.range(day: from, timeZone: timeZone)?.start,
                   let end = DayBoundaries.range(day: to, timeZone: timeZone)?.end
-            else { throw MCPToolError("\(from) to \(to) is not a range of days Worklens can read: use YYYY-MM-DD.") }
+            else { throw MCPToolError("\(from) to \(to) is not a range of days Daytrace can read: use YYYY-MM-DD.") }
             let days = StatsService.days(from: from, to: to, timeZone: timeZone).count
             guard days <= spanMaxDays else {
                 throw MCPToolError(

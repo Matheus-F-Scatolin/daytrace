@@ -49,7 +49,7 @@ struct ReaderRail: View {
         .frame(maxHeight: .infinity)
         .background(ReaderTheme.rail)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(String(localized: "Worklens", comment: "VoiceOver"))
+        .accessibilityLabel(String(localized: "Daytrace", comment: "VoiceOver"))
     }
 
     /// A ring and a dot, in the accent: the lens.

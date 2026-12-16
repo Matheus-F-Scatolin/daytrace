@@ -46,7 +46,7 @@ public struct DataDirLocation: Sendable, Equatable {
     /// The menu row. One line, because that is what a menu item is: the folder, that capture is
     /// off, the risk in a clause, and both ways out.
     public var menuMessage: String {
-        "DATA_DIR is in \(provider) (\(path)): capture is off. A synced folder can hand Worklens "
+        "DATA_DIR is in \(provider) (\(path)): capture is off. A synced folder can hand Daytrace "
             + "a half-written database, and .lock cannot reach a second Mac. Move it to this Mac's "
             + "own disk, or set \(DataDirLocation.overrideKey)=true."
     }
@@ -57,10 +57,10 @@ public struct DataDirLocation: Sendable, Equatable {
         """
         DATA_DIR is in \(provider): \(path)
 
-        Worklens keeps a SQLite database there with a write-ahead log, and a lock on
+        Daytrace keeps a SQLite database there with a write-ahead log, and a lock on
         \(InstanceLock.fileName) in the same folder to keep two Worklenses off one history.
         A file provider breaks both: it can sync a `-wal` out from under an open database,
-        which Worklens reads as corruption and answers by moving the file aside and starting
+        which Daytrace reads as corruption and answers by moving the file aside and starting
         an empty one; and the lock is a kernel lock on this Mac, so a second Mac syncing the
         same folder never sees it.
 

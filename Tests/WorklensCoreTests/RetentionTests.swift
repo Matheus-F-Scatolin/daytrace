@@ -354,7 +354,7 @@ struct RetentionTests {
         }
     }
 
-    @Test("both keys default to keeping everything, which is what Worklens did before #144")
+    @Test("both keys default to keeping everything, which is what Daytrace did before #144")
     func defaultsKeepEverything() {
         let config = Config.defaults()
         #expect(config.retentionDays == 0)

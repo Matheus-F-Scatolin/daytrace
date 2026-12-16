@@ -252,7 +252,7 @@ public enum Migrations {
             try SearchIndex.backfill(db)
         }
 
-        // #146: when Worklens was watching at all. `captures` answers "what was on screen"; it
+        // #146: when Daytrace was watching at all. `captures` answers "what was on screen"; it
         // cannot answer "was anything looking", and an afternoon you paused looks exactly like an
         // afternoon you spent away from the machine. One row per transition — started, paused,
         // resumed, stopped — and nothing about what was on screen, which is the promise

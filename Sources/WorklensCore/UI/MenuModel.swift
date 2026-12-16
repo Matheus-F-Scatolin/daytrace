@@ -111,7 +111,7 @@ public struct MenuRow: Equatable, Sendable {
     /// What the row is for. It groups rows for a reader and for a later layout pass; it is also
     /// why glyph and text are separate fields at all, instead of one string built with a prefix.
     public enum Kind: String, Sendable, Equatable, CaseIterable {
-        /// What Worklens is doing right now, and the tally under it.
+        /// What Daytrace is doing right now, and the tally under it.
         case status
         /// Something is wrong and the user has to act.
         case problem
@@ -124,7 +124,7 @@ public struct MenuRow: Equatable, Sendable {
     /// The words, on one line and no wider than `tallyLimit` — `textLimit` for a quoted one.
     public let text: String
 
-    /// The widest a row that quotes words from outside Worklens gets, in characters.
+    /// The widest a row that quotes words from outside Daytrace gets, in characters.
     ///
     /// An `NSMenuItem` is as wide as its title and an `NSMenu` is as wide as its widest item, so
     /// one long row stretches every other row with it: a failure that quoted a whole
@@ -135,7 +135,7 @@ public struct MenuRow: Equatable, Sendable {
     /// same width: a tally is digits, spaces and middots, and an error is dense lowercase, so 90
     /// characters of prose and 102 of tally come out at about the same number of points.
     ///
-    /// `quoted(_:)` applies it, at the few places in `MenuModel` where words Worklens did not
+    /// `quoted(_:)` applies it, at the few places in `MenuModel` where words Daytrace did not
     /// write become a row: a notice's message, the describe-health sentence, a configuration
     /// loader's complaint. Every other line here was written for this menu and is left alone —
     /// including the ones that are `.problem` rows, like the two-sentence budget status line, so
@@ -249,7 +249,7 @@ public struct MenuState: Equatable, Sendable {
     /// dismisses it or — when a `SetupIssue` raised it — until that condition clears; `.done` and
     /// `.info` fade on their own. The menu shows at most one problem and counts the rest.
     public var notices: [Notice]
-    /// Everything Worklens is doing right now that the user set going (#150) — a sync, a
+    /// Everything Daytrace is doing right now that the user set going (#150) — a sync, a
     /// configuration reload, an erase. Keyed per thing. This is the one list.
     public var activities: [Activity]
     /// True while anything at all is running. What defers an auto-update (#150): restarting the
@@ -286,7 +286,7 @@ public struct MenuState: Equatable, Sendable {
     /// sentence with a different button, and it is `browsersNotAsked`.
     public var browsersMissingURLs: [String]
     /// #117: browsers, by display name, that produced no URL today and have never been asked.
-    /// The one case Worklens can fix from inside its own menu, so it offers to rather than
+    /// The one case Daytrace can fix from inside its own menu, so it offers to rather than
     /// pointing at a System Settings pane that does not list an app until it has been asked.
     public var browsersNotAsked: [String]
     /// #117: whether Screen Recording has ever been granted to this build — the presence of
@@ -299,7 +299,7 @@ public struct MenuState: Equatable, Sendable {
     public var accessibilityAdvisorySkipped: Bool
     /// #117: the same, for the browser tab URL lines.
     public var browserAdvisorySkipped: Bool
-    /// #116: no API key of either kind is set, so Worklens has never been configured. The menu
+    /// #116: no API key of either kind is set, so Daytrace has never been configured. The menu
     /// answers with one calm line and a way to open the file rather than with the two key
     /// warnings, which say the same thing twice to someone who has not started yet. It is not
     /// "no `.env` exists": the app writes one on first launch, and the user still has to fill
@@ -312,7 +312,7 @@ public struct MenuState: Equatable, Sendable {
     public var integrationsNeedingAttention: [String]
     /// #131: how far the welcome window has got, or nil when there is nothing to say about
     /// setup — an install that finished it, and every state built before this window existed.
-    /// It decides two things and no others: the `Finish setting up Worklens (2 of 4)` row, and
+    /// It decides two things and no others: the `Finish setting up Daytrace (2 of 4)` row, and
     /// whether the two optional-permission advisories are held back for now.
     public var setup: SetupProgress?
     /// #145: the charger and Low Power Mode, and what `CAPTURE_ON_BATTERY` says to do about them.
@@ -474,7 +474,7 @@ public struct MenuModel: Equatable, Sendable {
     public var firstRunRow: MenuRow? {
         firstRunLine.map { MenuRow(kind: .advisory, glyph: .info, text: $0) }
     }
-    /// `Finish setting up Worklens (2 of 4)` while the welcome window has not been finished,
+    /// `Finish setting up Daytrace (2 of 4)` while the welcome window has not been finished,
     /// nil otherwise (#131). Not a problem and not degradation — it is the offer to carry on
     /// where the window left off, and the menu makes the status line itself the button.
     ///
@@ -520,7 +520,7 @@ public struct MenuModel: Equatable, Sendable {
             // counts slot rather than adding a row to a menu that is already a remedy.
             countsRow = MenuRow(kind: .problem, glyph: .warning, text: MenuRow.quoted(message))
             spokenTally = MenuModel.spokenTally(state.counts, locale: state.locale)
-            iconLabel = L10n.format("Worklens, %@", headline.lowercased())
+            iconLabel = L10n.format("Daytrace, %@", headline.lowercased())
             problem = nil
             problemLine = nil
             describeHealthLine = nil
@@ -604,7 +604,7 @@ public struct MenuModel: Equatable, Sendable {
             canResume = true
         // Nothing is being captured, so there is nothing to pause: an enabled "Pause 15 minutes"
         // over a missing grant offers to stop something that already stopped, and reads as if
-        // Worklens thinks it is working (#117). `canCaptureNow` is already false below.
+        // Daytrace thinks it is working (#117). `canCaptureNow` is already false below.
         case .stopped, .permissionMissing:
             canPause = false
             canResume = false
@@ -642,7 +642,7 @@ public struct MenuModel: Equatable, Sendable {
     }
 
     /// The first-run line. Second person, no warning glyph: nothing has gone wrong yet.
-    public static var firstRunText: String { L10n.string("Pick how Worklens summarizes to get started") }
+    public static var firstRunText: String { L10n.string("Pick how Daytrace summarizes to get started") }
 
     /// The problem `firstRunText` stands in for: nothing is set up to summarize (no connected
     /// Claude or ChatGPT plan and no Gemini key).
@@ -681,7 +681,7 @@ public struct MenuModel: Equatable, Sendable {
         case .noText:
             return L10n.string("Not captured: this window exposed no text to read.")
         case .hostUnknown:
-            return L10n.string("Not captured: Worklens could not read this page's address to check it against your never-capture list.")
+            return L10n.string("Not captured: Daytrace could not read this page's address to check it against your never-capture list.")
         case .noWindow:
             return L10n.string("Not captured: no window was in front to take a screenshot of.")
         case .focusChanged:
@@ -797,13 +797,13 @@ public struct MenuModel: Equatable, Sendable {
     /// spelled out for speech (#132).
     ///
     /// Separate from `statusRow.text` on purpose. The row is read with the menu open and can lean
-    /// on the rows around it; this sentence is all there is, so it says "Worklens" first and
+    /// on the rows around it; this sentence is all there is, so it says "Daytrace" first and
     /// spells the cadence in words a screen reader pronounces correctly.
     public static func iconLabel(
         _ state: MenuState, now: Date = Date(), timeZone: TimeZone = .current
     ) -> String {
-        if state.storageError != nil { return L10n.string("Worklens, data folder problem") }
-        if state.configError != nil { return L10n.string("Worklens, configuration error") }
+        if state.storageError != nil { return L10n.string("Daytrace, data folder problem") }
+        if state.configError != nil { return L10n.string("Daytrace, configuration error") }
         let interval = MenuModel.effectiveInterval(state)
         let cadence = MenuModel.spokenCadence(interval, locale: state.locale)
         switch state.scheduler {
@@ -813,40 +813,40 @@ public struct MenuModel: Equatable, Sendable {
                 let reason = state.power.onBattery
                     ? L10n.string("on battery")
                     : L10n.string("in Low Power Mode")
-                let spoken = L10n.format("Worklens, %@, capturing %@", reason, cadence)
+                let spoken = L10n.format("Daytrace, %@, capturing %@", reason, cadence)
                 guard state.batteryMode == .describeLater else { return spoken }
                 return L10n.format("%@, describing when plugged in", spoken)
             }
             guard state.inMeeting else {
-                return L10n.format("Worklens, capturing %@", cadence)
+                return L10n.format("Daytrace, capturing %@", cadence)
             }
-            return L10n.format("Worklens, capturing %@, meeting cadence", cadence)
+            return L10n.format("Daytrace, capturing %@, meeting cadence", cadence)
         case let .paused(until):
-            guard let until else { return L10n.string("Worklens, paused until you resume") }
+            guard let until else { return L10n.string("Daytrace, paused until you resume") }
             if MenuModel.isMidnight(until, timeZone: timeZone) {
-                return L10n.string("Worklens, paused until tomorrow")
+                return L10n.string("Daytrace, paused until tomorrow")
             }
             if let left = MenuModel.minutesLeft(until: until, now: now) {
                 return L10n.plural(
-                    count: left, one: "Worklens, paused, %lld minute left",
-                    other: "Worklens, paused, %lld minutes left"
+                    count: left, one: "Daytrace, paused, %lld minute left",
+                    other: "Daytrace, paused, %lld minutes left"
                 )
             }
             return L10n.format(
-                "Worklens, paused until %@",
+                "Daytrace, paused until %@",
                 MenuModel.clock(until, timeZone: timeZone, locale: state.locale))
         case .idle:
-            return L10n.string("Worklens, idle, nothing to record")
+            return L10n.string("Daytrace, idle, nothing to record")
         case .locked:
-            return L10n.string("Worklens, screen locked")
+            return L10n.string("Daytrace, screen locked")
         case .asleep:
-            return L10n.string("Worklens, asleep")
+            return L10n.string("Daytrace, asleep")
         case .permissionMissing:
-            return L10n.string("Worklens, Screen Recording permission needed")
+            return L10n.string("Daytrace, Screen Recording permission needed")
         case .budgetExceeded:
-            return L10n.string("Worklens, daily budget reached, screenshots on hold")
+            return L10n.string("Daytrace, daily budget reached, screenshots on hold")
         case .stopped:
-            return L10n.string("Worklens, stopped")
+            return L10n.string("Daytrace, stopped")
         }
     }
 
@@ -929,7 +929,7 @@ public struct MenuModel: Equatable, Sendable {
                     one: "%lld item redacted", other: "%lld items redacted"
                 ))
         }
-        // #146: only when it is material. A day Worklens watched end to end gains nothing here,
+        // #146: only when it is material. A day Daytrace watched end to end gains nothing here,
         // and a minute lost to a restart is not worth a word — but an afternoon you paused has
         // to be visible, or the timeline's quiet afternoon looks like a fact about you.
         if counts.uncoveredSeconds >= MenuModel.materialGap {

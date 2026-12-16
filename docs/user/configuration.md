@@ -1,6 +1,6 @@
-# Configuring Worklens
+# Configuring Daytrace
 
-Settings you change in the app are saved by Worklens; everything else comes from `.env`. See
+Settings you change in the app are saved by Daytrace; everything else comes from `.env`. See
 `.env.example` for the full list with defaults and an explanation each — it is generated from the
 key registry, so it cannot fall behind the code.
 
@@ -16,11 +16,11 @@ Keys resolve in this order, first hit wins per key:
 5. `./.env`
 6. the built-in default
 
-How Worklens summarizes is chosen in the app: Settings → Connections → **Summaries** has a row
+How Daytrace summarizes is chosen in the app: Settings → Connections → **Summaries** has a row
 each for a Claude plan, a ChatGPT plan and a Gemini key. **Connect** on a plan asks `claude` or
 `codex` whether it is signed in and, if so, adds it to `SUMMARY_PROVIDERS`; the arrows change the
 order they are tried in, and **Disconnect** takes one out without signing the command out. The one
-API key Worklens uses, Gemini's, is typed on its row — press **Connect…** or **Change**, paste the key, and Worklens saves it and
+API key Daytrace uses, Gemini's, is typed on its row — press **Connect…** or **Change**, paste the key, and Daytrace saves it and
 asks Google straight away (one free models-list request; no tokens, $0). It is stored
 masked in the settings file above, so a layer that outranks it still wins — the row says so rather than accepting an edit that would
 change nothing.
@@ -29,7 +29,7 @@ change nothing.
 `worklens config get|set|unset|path` reads and writes the settings file from a terminal. A running
 app keeps the old value until Settings → Advanced → Settings file → **Reload**.
 
-`DATA_DIR` is the one key Worklens never writes for itself: `WORKLENS_ENV_FILE` is how a worktree,
+`DATA_DIR` is the one key Daytrace never writes for itself: `WORKLENS_ENV_FILE` is how a worktree,
 a test or a script pins the data directory, and a file the app can rewrite must not outrank it.
 
 `.env` is git-ignored and must never be committed.
@@ -43,7 +43,7 @@ takes effect on the next screenshot, with no relaunch.
   only*, which never takes a picture. Anything that reads text needs the Accessibility grant;
   without it *Text and a picture* falls back to pictures only, and *Text only* collects nothing
   at all. The section says which of the two you are in.
-- **Look at your screen every** and **In a meeting, every** — how often Worklens looks while you
+- **Look at your screen every** and **In a meeting, every** — how often Daytrace looks while you
   work, and while you are in a meeting. How long you have to be away before it stops is under
   Settings → Advanced → Capture tuning.
 - **On battery** — *Keep going*, *Slow down* (the default: five times less often, still

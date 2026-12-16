@@ -8,7 +8,7 @@ import WorklensCore
 ///
 /// Read-only and lock-free on purpose: it is launched *by the client* while the app is running, so
 /// it takes no instance lock and every tool in `WorklensMCPTools.registry` is a query. Opening
-/// the database still runs `Migrations.migrator`, exactly as `search` does — the client launches the binary inside `Worklens.app`, so
+/// the database still runs `Migrations.migrator`, exactly as `search` does — the client launches the binary inside `Daytrace.app`, so
 /// its schema is the app's own.
 ///
 /// **stdout is the protocol.** The first thing `run()` does is duplicate fd 1 and point fd 1 at
@@ -19,7 +19,7 @@ import WorklensCore
 struct MCPCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "mcp",
-        abstract: "Serve your Worklens history to an MCP client (Claude Desktop) over stdio.",
+        abstract: "Serve your Daytrace history to an MCP client (Claude Desktop) over stdio.",
         subcommands: [MCPInstallCommand.self]
     )
 

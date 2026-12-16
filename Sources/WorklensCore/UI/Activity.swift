@@ -1,6 +1,6 @@
 import Foundation
 
-/// Something Worklens is doing right now because the user asked it to (#150).
+/// Something Daytrace is doing right now because the user asked it to (#150).
 ///
 /// Until this existed the only in-progress signal in the app was a relabelled menu item. A sync,
 /// a configuration reload and an erase ran in complete silence — so the honest reading of a
@@ -56,7 +56,7 @@ public struct Activity: Equatable, Sendable, Identifiable {
 public enum UpdatePending {
     public static let key = "update_pending"
 
-    /// `Worklens is back — now on 0ae882e`, or nil when there is nothing honest to say: no key,
+    /// `Daytrace is back — now on 0ae882e`, or nil when there is nothing honest to say: no key,
     /// an unstamped build that cannot be compared, or an update that relaunched the same commit
     /// because it failed. The caller clears the key either way, so a failed update stays quiet
     /// exactly once rather than every launch afterwards.
@@ -64,7 +64,7 @@ public enum UpdatePending {
         guard let pending, !pending.isEmpty else { return nil }
         guard let running, !running.isEmpty else { return nil }
         guard pending != running else { return nil }
-        return "Worklens is back: now on \(UpdatePending.short(running))"
+        return "Daytrace is back: now on \(UpdatePending.short(running))"
     }
 
     static func short(_ commit: String) -> String { String(commit.prefix(7)) }

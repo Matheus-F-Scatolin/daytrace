@@ -58,12 +58,14 @@ struct AppIdentityTests {
     // MARK: The names
 
     /// The strings scripts/app-identity.sh spells too; a change here is a change there.
-    @Test("the real app's names are the ones it always had")
+    @Test("the real app is Daytrace on the surface and keeps its old data folder")
     func mainNames() {
         let main = AppIdentity.main
         #expect(main.bundleIdentifier == "dev.worklens.app")
-        #expect(main.displayName == "Worklens")
-        #expect(main.appBundleName == "Worklens.app")
+        #expect(main.displayName == "Daytrace")
+        #expect(main.legacyName == "Worklens")
+        #expect(main.appBundleName == "Daytrace.app")
+        #expect(main.legacyAppBundleName == "Worklens.app")
         #expect(main.appSupportDir(home: home).path == "/Users/someone/Library/Application Support/Worklens")
         #expect(main.keychainService("google") == "dev.worklens.google")
         #expect(main.commandName == "worklens")
@@ -75,8 +77,10 @@ struct AppIdentityTests {
     func rehearsalNames() {
         let rehearsal = AppIdentity.rehearsal
         #expect(rehearsal.bundleIdentifier == "dev.worklens.rehearsal")
-        #expect(rehearsal.displayName == "Worklens Rehearsal")
-        #expect(rehearsal.appBundleName == "Worklens Rehearsal.app")
+        #expect(rehearsal.displayName == "Daytrace Rehearsal")
+        #expect(rehearsal.legacyName == "Worklens Rehearsal")
+        #expect(rehearsal.appBundleName == "Daytrace Rehearsal.app")
+        #expect(rehearsal.legacyAppBundleName == "Worklens Rehearsal.app")
         #expect(rehearsal.appSupportDir(home: home).path
             == "/Users/someone/Library/Application Support/Worklens Rehearsal")
         #expect(rehearsal.keychainService("google") == "dev.worklens.rehearsal.google")
@@ -123,8 +127,8 @@ struct AppIdentityTests {
 
     @Test("neither identity claims the other's MCP entry")
     func mcpClaims() {
-        let real = "/Applications/Worklens.app/Contents/MacOS/Worklens"
-        let rehearsal = "/Applications/Worklens Rehearsal.app/Contents/MacOS/Worklens"
+        let real = "/Applications/Daytrace.app/Contents/MacOS/Worklens"
+        let rehearsal = "/Applications/Daytrace Rehearsal.app/Contents/MacOS/Worklens"
         #expect(AppIdentity.main.claimsMCPEntry(key: "my-day", command: real))
         #expect(!AppIdentity.main.claimsMCPEntry(key: "my-day", command: rehearsal))
         #expect(!AppIdentity.main.claimsMCPEntry(key: "worklens-rehearsal", command: real))
@@ -138,13 +142,13 @@ struct AppIdentityTests {
     func parseBoth() {
         let json = Data("""
             {"mcpServers": {
-              "worklens": {"command": "/Applications/Worklens.app/Contents/MacOS/Worklens", "args": ["mcp"]}
+              "worklens": {"command": "/Applications/Daytrace.app/Contents/MacOS/Worklens", "args": ["mcp"]}
             }}
             """.utf8)
         #expect(MCPClientConfig.parse(json, identity: .rehearsal) == .notConfigured)
         #expect(MCPClientConfig.parse(json, identity: .main) != .notConfigured)
         #expect(MCPClientConfig.renamedEntryKey(in: [
-            "worklens": ["command": "/Applications/Worklens.app/Contents/MacOS/Worklens"],
+            "worklens": ["command": "/Applications/Daytrace.app/Contents/MacOS/Worklens"],
         ], identity: .rehearsal) == nil)
     }
 
@@ -155,13 +159,13 @@ struct AppIdentityTests {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("claude_desktop_config.json")
-        let real = "/Applications/Worklens.app/Contents/MacOS/Worklens"
+        let real = "/Applications/Daytrace.app/Contents/MacOS/Worklens"
         try Data("""
             {"mcpServers": {"worklens": {"command": "\(real)", "args": ["mcp"]}}}
             """.utf8).write(to: url)
 
         try MCPClientConfig.install(
-            MCPClientConfig.Plan(command: "/Applications/Worklens Rehearsal.app/Contents/MacOS/Worklens"),
+            MCPClientConfig.Plan(command: "/Applications/Daytrace Rehearsal.app/Contents/MacOS/Worklens"),
             at: url, identity: .rehearsal
         )
         let object = try #require(
@@ -171,7 +175,7 @@ struct AppIdentityTests {
         let realEntry = try #require(servers["worklens"] as? [String: Any])
         #expect(realEntry["command"] as? String == real)
         let rehearsalEntry = try #require(servers["worklens-rehearsal"] as? [String: Any])
-        #expect((rehearsalEntry["command"] as? String)?.contains("Worklens Rehearsal.app") == true)
+        #expect((rehearsalEntry["command"] as? String)?.contains("Daytrace Rehearsal.app") == true)
         #expect(MCPClientConfig.installedKey(at: url, identity: .rehearsal) == "worklens-rehearsal")
         #expect(MCPClientConfig.installedKey(at: url, identity: .main) == "worklens")
     }
@@ -180,14 +184,14 @@ struct AppIdentityTests {
     func installTOMLBeside() throws {
         let text = """
             [mcp_servers.worklens]
-            command = "/Applications/Worklens.app/Contents/MacOS/Worklens"
+            command = "/Applications/Daytrace.app/Contents/MacOS/Worklens"
             args = ["mcp"]
             """
         let out = try MCPTOML.installing(
-            MCPClientConfig.Plan(command: "/Applications/Worklens Rehearsal.app/Contents/MacOS/Worklens"),
+            MCPClientConfig.Plan(command: "/Applications/Daytrace Rehearsal.app/Contents/MacOS/Worklens"),
             into: text, identity: .rehearsal
         )
-        #expect(out.contains("[mcp_servers.worklens]\ncommand = \"/Applications/Worklens.app/Contents/MacOS/Worklens\""))
+        #expect(out.contains("[mcp_servers.worklens]\ncommand = \"/Applications/Daytrace.app/Contents/MacOS/Worklens\""))
         #expect(MCPTOML.installedKey(in: out, identity: .rehearsal) == "worklens-rehearsal")
         #expect(MCPTOML.installedKey(in: out, identity: .main) == "worklens")
     }

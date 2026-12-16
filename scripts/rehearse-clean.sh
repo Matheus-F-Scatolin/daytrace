@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # Removes everything the install rehearsal added (docs/rehearsal.md), and nothing of the real
-# Worklens. A dry run unless you pass --yes.
+# Daytrace. A dry run unless you pass --yes.
 #
 # usage: scripts/rehearse-clean.sh [--yes] [--all]
 #   (none)  print what would be removed, change nothing
 #   --yes   remove it
 #   --all   the rehearsal reports too (~/Library/Application Support/Worklens Rehearsal/rehearsals)
 #
-# What it removes: Worklens Rehearsal.app (in /Applications, ~/Applications and this checkout's
+# What it removes: Daytrace Rehearsal.app (in /Applications, ~/Applications and this checkout's
 # build/), the worklens-rehearsal command, ~/Library/Application Support/Worklens Rehearsal
 # except its reports, the dev.worklens.rehearsal keychain item, Launch Services registration,
 # preferences and caches, its Screen Recording, Accessibility and Automation answers, and its
 # "worklens-rehearsal" entry in Claude Desktop (only while Claude Desktop is not open).
 #
 # Every path it would touch passes scripts/app-identity.sh's guard first: one that is the real
-# app's (Worklens.app, Application Support/Worklens, the worklens command, dev.worklens.app)
+# app's (Daytrace.app, Application Support/Worklens, the worklens command, dev.worklens.app)
 # stops the script before anything is removed.
 set -euo pipefail
 
@@ -42,7 +42,7 @@ step()   { echo; echo "${BOLD}==> $*${PLAIN}"; }
 detail() { echo "${DIM}    $*${PLAIN}"; }
 die()    { echo "error: $*" >&2; exit 1; }
 
-[[ "$(uname -s)" == "Darwin" ]] || die "Worklens runs on macOS only, this is $(uname -s)"
+[[ "$(uname -s)" == "Darwin" ]] || die "Daytrace runs on macOS only, this is $(uname -s)"
 # Every rm below is under $HOME or this checkout. A HOME that is empty, relative or / would make
 # those paths mean something else, so it is taken as the real folder it names.
 [[ "${HOME:-}" == /* ]] || die "HOME is '${HOME:-}', not a home folder"
@@ -85,7 +85,7 @@ is_rehearsal_app() {
 }
 
 # The rehearsal's menu bar app, matched like scripts/app-process-pattern.sh matches the real one.
-# It cannot match Worklens.app: the bundle name differs.
+# It cannot match Daytrace.app: the bundle name differs.
 APP_PATTERN='^/.*/Worklens Rehearsal\.app/Contents/MacOS/Worklens( (app|run)( .*)?)?$'
 app_running() { pgrep -a -f "$APP_PATTERN" >/dev/null 2>&1; }
 
@@ -125,14 +125,17 @@ if (( DRY_RUN )); then
 fi
 
 APPS=()
+# Both names: the rehearsal was Worklens Rehearsal.app before the rename to Daytrace.
 for dir in "${APP_DIRS[@]}" "$REPO/build"; do
-  app="$dir/$WL_APP_BUNDLE"
-  wl_guard "$app"
-  if is_rehearsal_app "$app"; then
-    APPS+=("$app")
-  elif [[ -e "$app" ]]; then
-    detail "$app is not the rehearsal's ($WL_BUNDLE_ID), so it stays"
-  fi
+  for bundle in "$WL_APP_BUNDLE" "$WL_LEGACY_APP_BUNDLE"; do
+    app="$dir/$bundle"
+    wl_guard "$app"
+    if is_rehearsal_app "$app"; then
+      APPS+=("$app")
+    elif [[ -e "$app" ]]; then
+      detail "$app is not the rehearsal's ($WL_BUNDLE_ID), so it stays"
+    fi
+  done
 done
 
 LINKS=()
@@ -178,11 +181,11 @@ pgrep -a -x Claude >/dev/null 2>&1 && CLAUDE_DESKTOP_OPEN=1
 # ------------------------------------------------------------------ the removals
 
 if app_running; then
-  step "Quitting $WL_APP_NAME"
+  step "Quitting $WL_DISPLAY_NAME"
   run pkill -a -f "$APP_PATTERN" || true
   if (( ! DRY_RUN )); then
     for _ in $(seq 1 100); do app_running || break; sleep 0.1; done
-    app_running && die "$WL_APP_NAME is still running after 10 seconds. Quit it from the menu bar, then run this again. Nothing else was changed."
+    app_running && die "$WL_DISPLAY_NAME is still running after 10 seconds. Quit it from the menu bar, then run this again. Nothing else was changed."
     detail "quit"
   fi
 fi
@@ -218,7 +221,7 @@ if (( ${#APPS[@]} )); then
     if run tccutil reset "$service" "$WL_BUNDLE_ID" >/dev/null 2>&1; then
       (( DRY_RUN )) || detail "reset $service"
     else
-      failed "macOS did not reset $service: remove $WL_APP_NAME in System Settings, Privacy & Security"
+      failed "macOS did not reset $service: remove $WL_DISPLAY_NAME in System Settings, Privacy & Security"
     fi
   done
 fi
@@ -245,7 +248,7 @@ if (( ${#APPS[@]} )); then
       failed "could not remove $app: drag it to the Trash"
     fi
   done
-  left "Look in System Settings, General, Login Items: if $WL_APP_NAME is still listed, remove it."
+  left "Look in System Settings, General, Login Items: if $WL_DISPLAY_NAME is still listed, remove it."
 fi
 
 if (( ${#LINKS[@]} )); then
@@ -294,5 +297,5 @@ elif (( FAILED )); then
   echo "Done, with $FAILED step(s) to finish by hand (above)."
   exit 1
 else
-  echo "${BOLD}Done.${PLAIN} The real Worklens was not touched."
+  echo "${BOLD}Done.${PLAIN} The real Daytrace was not touched."
 fi

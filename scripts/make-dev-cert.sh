@@ -38,7 +38,7 @@ fi
 
 cat <<EOF
 This creates a self-signed code-signing certificate called "$NAME" in your login keychain,
-so Worklens keeps its Screen Recording and Accessibility grants across rebuilds.
+so Daytrace keeps its Screen Recording and Accessibility grants across rebuilds.
 
 You will be asked for:
   • your login password, typed here, for the key's partition list (without it codesign

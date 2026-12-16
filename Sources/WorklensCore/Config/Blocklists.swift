@@ -123,11 +123,11 @@ public enum BlocklistError: Error, CustomStringConvertible, Equatable {
             return "type a \(list.noun) first"
         case let .notABundleID(raw):
             return "\"\(raw)\" is not a bundle identifier: they look like com.apple.Safari. "
-                + "Use + to pick the app and Worklens reads its identifier for you."
+                + "Use + to pick the app and Daytrace reads its identifier for you."
         case let .notAHost(raw):
             return "\"\(raw)\" has no host in it: write it like nubank.com.br, no scheme and no path."
         case let .notARegex(raw):
-            return "\"\(raw)\" is not a regular expression Worklens can compile: a stray ( or [ is usually it."
+            return "\"\(raw)\" is not a regular expression Daytrace can compile: a stray ( or [ is usually it."
         }
     }
 }
@@ -244,12 +244,12 @@ public struct BlocklistStore: Sendable {
     }
 
     /// An absent file is an empty overlay; an unparseable one warns and reads as empty, because
-    /// a broken file here must not stop Worklens starting — and must not quietly un-block
+    /// a broken file here must not stop Daytrace starting — and must not quietly un-block
     /// anything either, which is why the defaults still apply underneath it.
     public func load() -> BlocklistOverlay {
         guard let data = try? Data(contentsOf: url) else { return BlocklistOverlay() }
         guard let decoded = try? JSONDecoder().decode(BlocklistOverlay.self, from: data) else {
-            Log.config.warn("\(url.path) is not a blocklist overlay Worklens can read: ignoring it")
+            Log.config.warn("\(url.path) is not a blocklist overlay Daytrace can read: ignoring it")
             return BlocklistOverlay()
         }
         return decoded

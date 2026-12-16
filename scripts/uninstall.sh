@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Removes what installing Worklens put on this Mac: the mirror of scripts/bootstrap.sh and
+# Removes what installing Daytrace put on this Mac: the mirror of scripts/bootstrap.sh and
 # scripts/setup.sh (with `make dev-cert`, `make install` and `Worklens mcp install` inside them).
 #
-#   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/worklens/main/scripts/uninstall.sh)"
+#   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/uninstall.sh)"
 #
 # It looks first and changes nothing until you have read the list and said yes once. What it can
 # remove: the running menu bar app, the `worklens` entry in Claude Desktop's, Claude Code's and
 # Codex's MCP configuration (that entry only, with a copy of the old file kept beside it), the
 # Screen Recording, Accessibility and Automation answers macOS keeps for dev.worklens.app, the
 # Google token in your keychain, the "Worklens Dev" signing certificate with its trust
-# setting, Worklens.app, its preferences and caches, the `worklens` symlink on your PATH, and the
+# setting, Daytrace.app, its preferences and caches, the `worklens` symlink on your PATH, and the
 # source checkout at ~/Library/Application Support/Worklens/src.
 #
 # Your data is not on that list. The database, the screenshots, settings.json and the .env with
@@ -82,7 +82,7 @@ step()   { echo; echo "${BOLD}==> $*${PLAIN}"; }
 detail() { echo "${DIM}    $*${PLAIN}"; }
 die()    { echo "error: $*" >&2; exit 1; }
 
-[[ "$(uname -s)" == "Darwin" ]] || die "Worklens runs on macOS only, this is $(uname -s)"
+[[ "$(uname -s)" == "Darwin" ]] || die "Daytrace runs on macOS only, this is $(uname -s)"
 # Every rm below is under $HOME. A HOME that is empty, relative or / would make those paths mean
 # something else entirely, so it is taken as the real folder it names, and that cannot be /.
 [[ "${HOME:-}" == /* ]] || die "HOME is '${HOME:-}', not a home folder"
@@ -203,10 +203,11 @@ is_worklens_app() {
   [[ "$(plutil -extract CFBundleIdentifier raw -o - "$1/Contents/Info.plist" 2>/dev/null || true)" == "$BUNDLE_ID" ]]
 }
 
-# The menu bar app from any Worklens.app, matched the way scripts/app-process-pattern.sh does it:
+# The menu bar app from any Daytrace.app, or a Worklens.app from before the rename, matched the
+# way scripts/app-process-pattern.sh does it:
 # launched with nothing, `app` or `run`. A `Worklens mcp` server a client started is left alone;
 # it keeps running on the binary it started with until that client restarts.
-APP_PATTERN='^/.*/Worklens\.app/Contents/MacOS/Worklens( (app|run)( .*)?)?$'
+APP_PATTERN='^/.*/(Daytrace|Worklens)\.app/Contents/MacOS/Worklens( (app|run)( .*)?)?$'
 app_running() { pgrep -a -f "$APP_PATTERN" >/dev/null 2>&1; }
 
 # The SHA-1 of every certificate in the login keychain whose label is exactly $CERT_NAME
@@ -227,7 +228,7 @@ google_token_present() {
 
 # JSON and TOML surgery for the MCP entries, mirroring MCPClientConfig.remove: one key out,
 # everything else kept, a copy of the old file beside it, and a file that does not parse left
-# alone. `find FILE` prints the key Worklens is under (exit 1: none, 3: unreadable);
+# alone. `find FILE` prints the key Daytrace is under (exit 1: none, 3: unreadable);
 # `remove FILE KEY` takes it out and prints the backup's path.
 MCP_PY='
 import json, os, re, sys, tempfile, time
@@ -266,7 +267,7 @@ def json_key(obj):
         command = str(entry.get("command", "")) if isinstance(entry, dict) else ""
         # The install rehearsal (docs/rehearsal.md) is the same binary in another bundle; its
         # entry is removed by make rehearse-clean, never by this script.
-        if command.endswith("/Worklens") and "/Worklens Rehearsal.app/" not in command:
+        if command.endswith("/Worklens") and "/Daytrace Rehearsal.app/" not in command and "/Worklens Rehearsal.app/" not in command:
             return key
     return None
 
@@ -315,7 +316,7 @@ def toml_key(lines):
                 return "worklens"
             continue
         m = COMMAND.match(line)
-        if m and current and len(current) == 2 and current[0] == "mcp_servers" and m.group(2).endswith("/Worklens") and "/Worklens Rehearsal.app/" not in m.group(2):
+        if m and current and len(current) == 2 and current[0] == "mcp_servers" and m.group(2).endswith("/Worklens") and "/Daytrace Rehearsal.app/" not in m.group(2) and "/Worklens Rehearsal.app/" not in m.group(2):
             renamed.append(current[1])
     return sorted(renamed)[0] if renamed else None
 
@@ -416,17 +417,20 @@ mcp_key() {
 
 # ------------------------------------------------------------------ 1. look
 
-echo "${BOLD}Worklens uninstall${PLAIN}"
+echo "${BOLD}Daytrace uninstall${PLAIN}"
 if (( DRY_RUN )); then echo "${DIM}dry run: nothing will be quit, removed or deleted${PLAIN}"; fi
 
-step "Looking for Worklens on this Mac"
+step "Looking for Daytrace on this Mac"
 
 APPS=()
+# Worklens.app is the name an install had before the rename to Daytrace.
 for dir in "${APP_DIRS[@]}"; do
-  candidate="${dir%/}/Worklens.app"
-  is_worklens_app "$candidate" || continue
-  case " ${APPS[*]-} " in *" $candidate "*) continue ;; esac
-  APPS+=("$candidate")
+  for name in Daytrace.app Worklens.app; do
+    candidate="${dir%/}/$name"
+    is_worklens_app "$candidate" || continue
+    case " ${APPS[*]-} " in *" $candidate "*) continue ;; esac
+    APPS+=("$candidate")
+  done
 done
 
 LINKS=()
@@ -434,11 +438,11 @@ for dir in "${BIN_DIRS[@]}"; do
   link="${dir%/}/worklens"
   [[ -L "$link" ]] || continue
   target="$(readlink "$link" || true)"
-  if [[ "$target" == */Worklens.app/Contents/MacOS/Worklens ]]; then
+  if [[ "$target" == */Daytrace.app/Contents/MacOS/Worklens || "$target" == */Worklens.app/Contents/MacOS/Worklens ]]; then
     case " ${LINKS[*]-} " in *" $link "*) continue ;; esac
     LINKS+=("$link")
   else
-    detail "$link points at $target, not at a Worklens.app, so it stays"
+    detail "$link points at $target, not at a Daytrace.app, so it stays"
   fi
 done
 
@@ -453,7 +457,7 @@ done < <(cert_hashes)
 GOOGLE=0
 google_token_present && GOOGLE=1
 
-# Which MCP client files carry a Worklens entry, and under which key.
+# Which MCP client files carry a Daytrace entry, and under which key.
 MCP_FILES=(); MCP_KEYS=(); MCP_NAMES=()
 add_mcp() {
   local key status=0
@@ -542,7 +546,7 @@ for app in ${APPS[@]+"${APPS[@]}"}; do
 done
 APPS=(${KEEP_APPS[@]+"${KEEP_APPS[@]}"})
 
-# The Worklens folder itself must be a real folder inside your home folder before anything in it
+# The Daytrace folder itself must be a real folder inside your home folder before anything in it
 # is deleted; a link to somewhere else is named and left alone.
 SUPPORT_REAL="$(physical "$SUPPORT")"
 SUPPORT_ODD=0
@@ -566,7 +570,7 @@ if [[ -e "$SRC" || -L "$SRC" ]]; then
   if [[ -L "$SRC" ]] || (( SUPPORT_ODD )); then
     SOURCE_KEEP="it is a link to a folder somewhere else"
   elif [[ ! -d "$SRC/.git" || ! -f "$SRC/Package.swift" ]]; then
-    SOURCE_KEEP="it is not a Worklens checkout"
+    SOURCE_KEEP="it is not a Daytrace checkout"
   else
     if holds_data "$SRC" || [[ -e "$SRC/.env" || -e "$SRC/data" ]]; then
       SOURCE_DATA="your data or a .env is inside it"
@@ -594,7 +598,7 @@ fi
 source_goes() { (( SOURCE )) && [[ -z "$SOURCE_KEEP" ]] && { [[ -z "$SOURCE_DATA" ]] || (( DELETE_DATA )); }; }
 source_reason() { printf '%s' "${SOURCE_KEEP:-$SOURCE_DATA}"; }
 
-# A Worklens folder that is a link elsewhere is never deleted from here, even when asked.
+# A Daytrace folder that is a link elsewhere is never deleted from here, even when asked.
 if (( SUPPORT_ODD )) && [[ -e "$SUPPORT" ]]; then
   detail "$SUPPORT is a link to $SUPPORT_REAL, so nothing in it is deleted"
   if (( DELETE_DATA )); then left "Your data is in $SUPPORT_REAL. Delete that folder yourself if you want it gone."; fi
@@ -607,7 +611,7 @@ fi
 step "What this will remove"
 found=0
 item() { echo "  • $*"; found=1; }
-(( RUNNING )) && item "quit the running Worklens"
+(( RUNNING )) && item "quit the running Daytrace"
 for i in ${MCP_NAMES[@]+"${!MCP_NAMES[@]}"}; do
   if [[ "${MCP_NAMES[$i]}" == "Claude Desktop" ]] && (( CLAUDE_DESKTOP_OPEN )); then
     item "the \"${MCP_KEYS[$i]}\" server in Claude Desktop's settings, once you quit Claude Desktop"
@@ -615,7 +619,7 @@ for i in ${MCP_NAMES[@]+"${!MCP_NAMES[@]}"}; do
     item "the \"${MCP_KEYS[$i]}\" server in ${MCP_NAMES[$i]}'s settings (your other servers stay)"
   fi
 done
-(( ${#APPS[@]} )) && item "the Screen Recording, Accessibility and Automation answers macOS keeps for Worklens"
+(( ${#APPS[@]} )) && item "the Screen Recording, Accessibility and Automation answers macOS keeps for Daytrace"
 (( GOOGLE )) && item "the Google Calendar token in your keychain"
 (( ${#CERTS[@]} )) && item "the \"$CERT_NAME\" signing certificate, its key and its trust setting"
 for app in ${APPS[@]+"${APPS[@]}"}; do item "$app"; done
@@ -640,10 +644,10 @@ detail "Nothing here uses sudo. A checkout of your own somewhere else is left al
 if (( ! found )) && ! (( HAVE_DATA && DELETE_DATA )); then
   echo
   if (( HAVE_DATA )); then
-    echo "Worklens is already removed; only your data is left, in $SUPPORT."
+    echo "Daytrace is already removed; only your data is left, in $SUPPORT."
     echo "Run this again with --delete-data to delete it as well."
   else
-    echo "Worklens is not on this Mac: there is nothing to remove."
+    echo "Daytrace is not on this Mac: there is nothing to remove."
   fi
   exit 0
 fi
@@ -689,12 +693,12 @@ FAILED=0
 failed() { FAILED=$((FAILED + 1)); echo "    $*" >&2; }
 
 if (( RUNNING )); then
-  step "Quitting Worklens"
+  step "Quitting Daytrace"
   run pkill -a -f "$APP_PATTERN" || true
   if (( ! DRY_RUN )); then
     for _ in $(seq 1 100); do app_running || break; sleep 0.1; done
     if app_running; then
-      die "Worklens is still running after 10 seconds. Quit it from the menu bar, then run this again. Nothing else was changed."
+      die "Daytrace is still running after 10 seconds. Quit it from the menu bar, then run this again. Nothing else was changed."
     fi
     detail "quit"
   fi
@@ -706,18 +710,18 @@ if (( ${#MCP_NAMES[@]} )); then
     name="${MCP_NAMES[$i]}"; file="${MCP_FILES[$i]}"; key="${MCP_KEYS[$i]}"
     if [[ "$name" == "Claude Desktop" ]] && (( CLAUDE_DESKTOP_OPEN )); then
       detail "Claude Desktop is open, and it puts its old settings back while it runs: left as it is"
-      left "Quit Claude Desktop, then run this again in Terminal to take Worklens out of its settings. (Quitting it ends any session running inside it, this one included.)"
+      left "Quit Claude Desktop, then run this again in Terminal to take Daytrace out of its settings. (Quitting it ends any session running inside it, this one included.)"
       continue
     fi
     if (( DRY_RUN )); then
       detail "would take \"$key\" out of $file and keep a copy of the old file beside it"
-      left "Reopen $name, so it stops starting the Worklens server."
+      left "Reopen $name, so it stops starting the Daytrace server."
       continue
     fi
     if backup="$("$PYTHON" -I -c "$MCP_PY" remove "$file" "$key")"; then
       detail "took \"$key\" out of $file"
       detail "the old file is at $backup"
-      left "Reopen $name, so it stops starting the Worklens server."
+      left "Reopen $name, so it stops starting the Daytrace server."
     else
       failed "could not take \"$key\" out of $file: remove that entry by hand"
     fi
@@ -732,7 +736,7 @@ if (( ${#APPS[@]} )); then
     if run tccutil reset "$service" "$BUNDLE_ID" >/dev/null 2>&1; then
       (( DRY_RUN )) || detail "reset $service"
     else
-      failed "macOS did not reset $service: remove Worklens in System Settings, Privacy & Security"
+      failed "macOS did not reset $service: remove Daytrace in System Settings, Privacy & Security"
     fi
   done
 fi
@@ -751,7 +755,7 @@ if (( GOOGLE )); then
       detail "deleted from your keychain"
     fi
   fi
-  left "Check https://myaccount.google.com/permissions and remove Worklens there if it is listed."
+  left "Check https://myaccount.google.com/permissions and remove Daytrace there if it is listed."
 fi
 
 if (( ${#CERTS[@]} )); then
@@ -778,7 +782,7 @@ if (( ${#APPS[@]} )); then
       failed "could not remove $app: drag it to the Trash"
     fi
   done
-  left "Look in System Settings, General, Login Items: if Worklens is still listed, remove it."
+  left "Look in System Settings, General, Login Items: if Daytrace is still listed, remove it."
 fi
 
 if (( ${#PREFS[@]} + ${#CACHES[@]} )); then
@@ -847,6 +851,6 @@ if (( DRY_RUN )); then
 elif (( FAILED )); then
   echo "${BOLD}Done, with $FAILED step(s) to finish by hand${PLAIN} (named above). Running this again is safe."
 else
-  echo "${BOLD}Done.${PLAIN} Worklens is removed from this Mac."
+  echo "${BOLD}Done.${PLAIN} Daytrace is removed from this Mac."
 fi
 exit 0

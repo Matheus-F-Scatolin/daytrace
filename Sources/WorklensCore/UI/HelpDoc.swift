@@ -20,7 +20,7 @@ import Foundation
 /// It is a plain `String` enum in `WorklensCore` on purpose, the same as `HelpLink`: the CLI,
 /// the menu and the settings panes all need it and none of them may import SwiftUI.
 public enum HelpDoc: String, CaseIterable, Sendable {
-    /// What Worklens is, in one page. Bundled because `docs/user/index.md` links sideways to it.
+    /// What Daytrace is, in one page. Bundled because `docs/user/index.md` links sideways to it.
     case readme = "README.md"
     /// What is recorded, what never is, and what leaves the Mac.
     case privacy = "PRIVACY.md"
@@ -51,18 +51,18 @@ public enum HelpDoc: String, CaseIterable, Sendable {
         switch self {
         case .readme: return "Read me"
         case .privacy: return "Privacy"
-        case .index: return "Worklens help"
+        case .index: return "Daytrace help"
         case .firstDay: return "Getting started"
         case .permissions: return "Permissions"
         case .configuration: return "Configuration"
         case .cost: return "What it costs"
         case .integrations: return "Integrations"
         case .troubleshooting: return "Troubleshooting"
-        case .claudeDesktop: return "Claude and Worklens"
+        case .claudeDesktop: return "Claude and Daytrace"
         }
     }
 
-    /// `Contents/Resources` of the running app bundle, or nil when Worklens is not running from
+    /// `Contents/Resources` of the running app bundle, or nil when Daytrace is not running from
     /// one — `swift run` and the CLI, where `Bundle.main.resourceURL` is a build directory that
     /// carries none of these files.
     public static var bundledResources: URL? {

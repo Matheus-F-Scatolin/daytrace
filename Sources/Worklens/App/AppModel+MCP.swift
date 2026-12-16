@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import WorklensCore
 
@@ -17,7 +18,7 @@ import WorklensCore
 ///    problem. It is a set rather than a flag so that one client going stale is still noticed
 ///    while the other still points here.
 /// 2. **Only `stalePath` raises.** `outOfDate` and `pointsElsewhere` still launch a server that
-///    works, and the pane's **Reconnect** is enough for them; `unparseable` is a file Worklens
+///    works, and the pane's **Reconnect** is enough for them; `unparseable` is a file Daytrace
 ///    never writes and never will.
 /// 3. **No timer work while nothing is connected.** The loop stops itself on an install with no
 ///    link, and a connect from the pane starts it again.
@@ -62,17 +63,35 @@ extension AppModel {
         var everConnected = AppModel.mcpEverConnected(state)
         let plan = mcpPlan
         let clients = MCPClientConfig.Client.allCases
+        let claudeDesktopOpen = !NSRunningApplication.runningApplications(
+            withBundleIdentifier: MCPClientConfig.claudeDesktopBundleID
+        ).isEmpty
         // Reading two small files is still file I/O, and this runs on every launch.
-        let readings = await Task.detached {
-            clients.map {
-                MCPClientConfig.Reading(
-                    client: $0,
+        let (readings, repointed) = await Task.detached {
+            () -> ([MCPClientConfig.Reading], [MCPClientConfig.Client]) in
+            var repointed: [MCPClientConfig.Client] = []
+            let readings = clients.map { client -> MCPClientConfig.Reading in
+                let url = client.configURL()
+                // An entry still naming the pre-rename Daytrace.app, which the install that
+                // brought this build removed. Claude Desktop is skipped while open: it writes its
+                // file back over the edit, and the next sweep after it quits fixes the entry.
+                if !(client == .claudeDesktop && claudeDesktopOpen),
+                    (try? MCPClientConfig.repointLegacyEntry(at: url, executable: plan.command)) != nil
+                {
+                    repointed.append(client)
+                }
+                return MCPClientConfig.Reading(
+                    client: client,
                     health: MCPClientConfig.health(
-                        entry: MCPClientConfig.read(at: $0.configURL()), expecting: plan
+                        entry: MCPClientConfig.read(at: url), expecting: plan
                     )
                 )
             }
+            return (readings, repointed)
         }.value
+        for client in repointed {
+            Log.ui.info("repointed the \(client.rawValue) entry from Daytrace.app to Daytrace.app")
+        }
 
         // Remember anything pointing here before deciding, so a client that connects while the
         // app runs is watched from the next tick rather than the next launch.
