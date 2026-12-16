@@ -50,7 +50,7 @@ These are all of them — `make help` prints the same list.
 | `make test-scripts` | Check `scripts/build-progress.sh` against captured builds, `scripts/bootstrap.sh`'s command line tools step against stand-in tools, `scripts/uninstall.sh` and the rehearsal scripts against a fake home with stubbed `security`, `tccutil` and `pkill`, and that every troubleshooting anchor they link to exists |
 | `make check` | `format-check`, `lint-strings`, `lint-design`, `test-scripts`, then `test` |
 | `make doctor-toolchain` | Check the build toolchain — `make build` runs these first and never fails on them |
-| `make icon` | Re-render `Resources/AppIcon.icns`, the glyph previews and `docs/media/social-preview.png` from `WorklensMark.swift`; `ARGS=--banner` renders the social card alone. Uploading the card to the repository is the owner's step — see [docs/decisions.md](docs/decisions.md) → "Things only the user can do" |
+| `make icon` | Re-render `Resources/AppIcon.icns`, the glyph previews, `docs/media/social-preview.png` and `docs/media/demo-thumbnail.png` from `WorklensMark.swift`; `ARGS=--banner` renders those two images alone. Uploading the card to the repository is the owner's step — see [docs/decisions.md](docs/decisions.md) → "Things only the user can do" |
 | `make clean` | Remove build products |
 
 `make check` fails today, and that is expected: 45 k lines of Swift predate `.swift-format`, so

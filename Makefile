@@ -58,7 +58,7 @@ dev:  ## Debug build
 bundle:  ## Assemble build/Daytrace.app from the release binary
 	scripts/bundle.sh
 
-icon:  ## Re-render AppIcon.icns, the glyph previews and docs/media/social-preview.png (ARGS=--banner: the card alone)
+icon:  ## Re-render AppIcon.icns, the glyph previews and the README images in docs/media (ARGS=--banner: those images alone)
 	scripts/render-icon.sh $(ARGS)
 
 dev-cert:  ## Create the self-signed "Worklens Dev" certificate (once per Mac; asks for your password)

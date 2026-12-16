@@ -8,6 +8,7 @@
 // Outputs, all relative to the repo root given as the first argument:
 //   Resources/AppIcon.iconset/*.png   the ten tiles `iconutil` packs into AppIcon.icns
 //   docs/media/social-preview.png     the 1280×640 card GitHub unfurls a link with
+//   docs/media/demo-thumbnail.png     the 1920×1080 poster the README links to the demo with
 //   build/icon-preview/                previews, never committed (build/ is gitignored):
 //     concept-*.png                    the three directions, for the owner to judge
 //     contact-sheet.png                the icon and every menu-bar state at 1x and 2x,
@@ -16,9 +17,9 @@
 //                                      what the owner judges in a real Dock
 //     glyph-*.png                      the menu-bar glyphs as loose files, at true size
 //
-// `--banner` renders the social card and nothing else, which is the fast path while the
-// wording is being settled; a full run always renders it too, so the card and the icon are
-// never one release apart. `--candidates` renders the two icon candidates alone.
+// `--banner` renders the social card and the demo thumbnail and nothing else, which is the
+// fast path while the wording is being settled; a full run always renders them too, so the
+// README's images and the icon are never one release apart. `--candidates` renders the two icon candidates alone.
 
 import CoreGraphics
 import CoreText
@@ -44,8 +45,9 @@ struct RenderIcon {
 
         let media = root.appendingPathComponent("docs/media")
         write(banner(), to: media.appendingPathComponent("social-preview.png"))
+        write(thumbnail(), to: media.appendingPathComponent("demo-thumbnail.png"))
         if bannerOnly {
-            print("rendered docs/media/social-preview.png")
+            print("rendered docs/media/social-preview.png, docs/media/demo-thumbnail.png")
             return
         }
         writeCandidates(root)
@@ -78,7 +80,7 @@ struct RenderIcon {
               to: preview.appendingPathComponent("contact-sheet.png"))
 
         print("rendered \(WorklensMark.chosen.rawValue) → Resources/AppIcon.iconset, "
-              + "docs/media/social-preview.png, build/icon-preview")
+              + "docs/media/social-preview.png, docs/media/demo-thumbnail.png, build/icon-preview")
     }
 
     // MARK: - The two container candidates
@@ -141,10 +143,101 @@ struct RenderIcon {
             font(38, bold: false), dimmed, at: CGPoint(x: 114, y: 220), in: ctx
         )
         text(
-            "A macOS menu-bar app  ·  your own Gemini key  ·  one folder on your Mac",
+            "A macOS menu-bar app  ·  your Claude, ChatGPT or Gemini  ·  one folder on your Mac",
             font(25, bold: false), faint, at: CGPoint(x: 116, y: 152), in: ctx
         )
         return ctx.makeImage()!
+    }
+
+    // MARK: - The demo thumbnail
+
+    /// The poster the README shows over its link to the demo video: the mark and the name on
+    /// one line, the tagline under them, and a working day as one bar from 09:00 to 18:00 in
+    /// the app's own colours (`AppPalette`: terracotta, then the first two of its family, then
+    /// "others"). Same ivory gradient and the same `drawMark` as the card and the icon.
+    static func thumbnail() -> CGImage {
+        let width = 1920
+        let height = 1080
+        let ctx = context(width, height)
+        ctx.drawLinearGradient(
+            WorklensMark.tileGradient(),
+            start: CGPoint(x: 0, y: height), end: CGPoint(x: 0, y: 0),
+            options: []
+        )
+
+        // The mark and the word, centred together as one group. `drawMark` leaves room around
+        // the ring inside its square (the ring is about 0.48 of it), so the group is laid out
+        // on the ring's own edge and the square is placed around it.
+        let wordFont = font(240, bold: true)
+        let ring: CGFloat = 270
+        let markSize = ring / 0.48
+        let pad = (markSize - ring) / 2
+        let gap: CGFloat = 56
+        let wordWidth = lineWidth("Daytrace", wordFont)
+        let groupLeft = (CGFloat(width) - (ring + gap + wordWidth)) / 2
+        let baseline: CGFloat = 560
+        let ringCentreY = baseline + CTFontGetCapHeight(wordFont) / 2
+        ctx.saveGState()
+        ctx.setFillColor(WorklensMark.Palette.terracotta)
+        ctx.setStrokeColor(WorklensMark.Palette.terracotta)
+        ctx.translateBy(x: groupLeft - pad, y: ringCentreY - markSize / 2)
+        WorklensMark.drawMark(in: ctx, pixels: markSize)
+        ctx.restoreGState()
+        text("Daytrace", wordFont, WorklensMark.Palette.ink,
+             at: CGPoint(x: groupLeft + ring + gap, y: baseline), in: ctx)
+
+        let tagFont = font(72, bold: false)
+        let tagline = "Remember every day"
+        text(tagline, tagFont, WorklensMark.Palette.muted,
+             at: CGPoint(x: (CGFloat(width) - lineWidth(tagline, tagFont)) / 2, y: 390), in: ctx)
+
+        // The day: four blocks with a small gap between them, round at the ends.
+        let left: CGFloat = 210
+        let right: CGFloat = 1710
+        let barY: CGFloat = 300
+        let barHeight: CGFloat = 18
+        let blocks: [(share: CGFloat, color: CGColor)] = [
+            (0.26, WorklensMark.Palette.terracotta),
+            (0.17, hex(0x6BA7A0)),
+            (0.27, hex(0xC9A45C)),
+            (0.30, hex(0x8E8B82)),
+        ]
+        let blockGap: CGFloat = 12
+        let usable = right - left - blockGap * CGFloat(blocks.count - 1)
+        var x = left
+        for block in blocks {
+            let w = usable * block.share
+            ctx.setFillColor(block.color)
+            ctx.addPath(CGPath(
+                roundedRect: CGRect(x: x, y: barY, width: w, height: barHeight),
+                cornerWidth: barHeight / 2, cornerHeight: barHeight / 2, transform: nil
+            ))
+            ctx.fillPath()
+            x += w + blockGap
+        }
+
+        let clock = CTFontCreateWithName("Menlo" as CFString, 34, nil)
+        text("09:00", clock, WorklensMark.Palette.muted, at: CGPoint(x: left, y: 240), in: ctx)
+        text("18:00", clock, WorklensMark.Palette.muted,
+             at: CGPoint(x: right - lineWidth("18:00", clock), y: 240), in: ctx)
+        return ctx.makeImage()!
+    }
+
+    static func hex(_ value: UInt32) -> CGColor {
+        CGColor(
+            srgbRed: CGFloat((value >> 16) & 0xFF) / 255,
+            green: CGFloat((value >> 8) & 0xFF) / 255,
+            blue: CGFloat(value & 0xFF) / 255, alpha: 1
+        )
+    }
+
+    static func lineWidth(_ string: String, _ font: CTFont) -> CGFloat {
+        let attributed = CFAttributedStringCreate(
+            nil, string as CFString, [kCTFontAttributeName: font] as CFDictionary
+        )!
+        return CGFloat(CTLineGetTypographicBounds(
+            CTLineCreateWithAttributedString(attributed), nil, nil, nil
+        ))
     }
 
     /// The system UI font, because the card should look like the app's own menu.
