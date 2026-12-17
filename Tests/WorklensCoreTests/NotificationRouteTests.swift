@@ -74,4 +74,16 @@ struct NotificationRouteTests {
         #expect(BannerAction.raise(amount: nil, postedOn: "2026-12-17", today: "2026-12-17") == nil)
         #expect(BannerAction.raise(amount: "0", postedOn: "2026-12-17", today: "2026-12-17") == nil)
     }
+
+    @Test("Pause 15 more minutes never shortens a longer pause or ends a stop")
+    func pauseMoreNeverShortens() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let quarter: TimeInterval = 15 * 60
+        #expect(!BannerAction.pauseMoreLeavesAlone(.running, now: now, seconds: quarter))
+        #expect(!BannerAction.pauseMoreLeavesAlone(.idle, now: now, seconds: quarter))
+        #expect(!BannerAction.pauseMoreLeavesAlone(.paused(until: now.addingTimeInterval(60)), now: now, seconds: quarter))
+        #expect(BannerAction.pauseMoreLeavesAlone(.paused(until: nil), now: now, seconds: quarter))
+        #expect(BannerAction.pauseMoreLeavesAlone(.paused(until: now.addingTimeInterval(3600)), now: now, seconds: quarter))
+        #expect(BannerAction.pauseMoreLeavesAlone(.stopped, now: now, seconds: quarter))
+    }
 }

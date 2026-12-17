@@ -35,8 +35,9 @@ final class HUD {
     private var panel: NSPanel?
     private var hold: Task<Void, Never>?
 
-    /// The panel is sized for the wider of the two shapes and is clear everywhere else.
-    private static let panelSize = NSSize(width: 340, height: 160)
+    /// The panel is sized for the wider of the two shapes, with room for a pt-BR failure line
+    /// ("Não foi possível aumentar o orçamento de hoje"), and is clear everywhere else.
+    private static let panelSize = NSSize(width: 420, height: 160)
 
     func show(_ content: Content) {
         let panel = panel ?? makePanel()

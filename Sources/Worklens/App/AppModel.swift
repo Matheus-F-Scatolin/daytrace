@@ -1299,6 +1299,12 @@ final class AppModel: ObservableObject {
                     failed: L10n.string("Couldn't raise today's budget"), error: error,
                     origin: .budgetRaise,
                     retry: { [weak self] in self?.raiseBudgetToday(to: amount) })
+                // A banner's button pressed with no window open: a failure has to reach a
+                // screen too, not only the menu the next time it is opened.
+                if confirmWithHUD {
+                    HUD.shared.show(.line(
+                        symbol: StatusGlyph.warning.symbol, text: L10n.string("Couldn't raise today's budget")))
+                }
             }
         }
     }
@@ -1689,9 +1695,15 @@ final class AppModel: ObservableObject {
 
     /// A9: the pause-ended banner's "Pause 15 more minutes", pressed with no window open. The
     /// HUD says the new state in the status row's own words: `Paused · 15 minutes left`.
+    ///
+    /// The banner can sit in Notification Center long after the pause it reports ended. If you
+    /// have since paused for longer, or stopped capturing, the button leaves that alone: a click
+    /// meant to keep things quiet must never shorten a pause and start capturing sooner.
     func pauseFromBanner(_ choice: PauseChoice) {
-        pause(choice)
-        HUD.shared.show(.line(symbol: StatusGlyph.paused.symbol, text: menu.statusLine))
+        if !BannerAction.pauseMoreLeavesAlone(state.scheduler, now: Date(), seconds: choice.seconds ?? 0) {
+            pause(choice)
+        }
+        HUD.shared.show(.line(symbol: menu.icon.rawValue, text: menu.statusLine))
     }
 
     /// Pause until the next local midnight — the "and start fresh tomorrow" option.
@@ -2657,6 +2669,9 @@ final class AppModel: ObservableObject {
                         self?.runErase(
                             range: range, label: label, failed: failed, eraser: eraser, spent: spent, hud: hud)
                     })
+                // The menu's Delete answered its success with the HUD; a failure needs the same
+                // place, or a confirmed delete that did nothing ends with nothing on screen.
+                if hud { HUD.shared.show(.line(symbol: StatusGlyph.warning.symbol, text: failed)) }
             }
         }
     }

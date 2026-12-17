@@ -129,6 +129,17 @@ public enum BannerAction: String, CaseIterable, Sendable {
     /// next day it would raise a day that has not reached anything, to a figure worked out from
     /// another day's spend. Nil then, and the click opens Usage instead. A banner with no day
     /// (posted before the day was stored) is treated the same way.
+    /// Whether the pause-ended banner's "Pause 15 more minutes" should leave things as they are.
+    /// The banner outlives the pause it reports: pressed after you paused for longer, or stopped
+    /// capturing, a fresh fifteen-minute pause would cut that short and start capturing sooner.
+    public static func pauseMoreLeavesAlone(_ state: SchedulerState, now: Date, seconds: TimeInterval) -> Bool {
+        switch state {
+        case .stopped, .paused(until: nil): return true
+        case let .paused(until: end?): return end.timeIntervalSince(now) >= seconds
+        default: return false
+        }
+    }
+
     public static func raise(amount: String?, postedOn day: String?, today: String) -> Double? {
         guard let day, day == today, let amount = amount.flatMap(Double.init), amount > 0 else {
             return nil
