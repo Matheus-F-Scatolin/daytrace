@@ -570,15 +570,16 @@ else
 fi
 cat <<EOF
 
-    1. Allow Screen Recording when macOS asks, then choose Relaunch Daytrace. macOS only hands
-       the answer to a copy that starts afterwards, and a grant you gave a terminal does not
-       count for the app.
+    1. Allow Screen Recording when macOS asks. When you come back, the welcome window counts
+       three seconds down and relaunches Daytrace: macOS only hands the answer to a copy that
+       starts afterwards, and a grant you gave a terminal does not count for the app.
     2. Connect a way to summarize your screenshots. Any one is enough:
        - your Claude plan: run 'claude auth login' in Terminal yourself, then press Connect;
        - your ChatGPT plan: run 'codex login' in Terminal yourself, then press Connect;
        - a Gemini key: get one at https://aistudio.google.com/apikey, on a paid,
          billing-enabled project, and paste it in.
-       Or take the tour first: it opens a sample week you can look around, nothing to connect.
+       Or look around first: Show me around, on the last page, runs the tour over a sample
+       week, nothing to connect.
 
     Closed the window? Finish setting up Daytrace, in the menu, brings it back.
 EOF

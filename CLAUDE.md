@@ -78,13 +78,14 @@ CONTRIBUTING.md and the rest of this file.
 
 **The person's own steps**, which you name and leave to them:
 
-- Allowing **Screen Recording** when macOS asks, then **Relaunch Daytrace** in the welcome window.
+- Allowing **Screen Recording** when macOS asks. Coming back to Daytrace, the welcome window
+  counts three seconds down and relaunches it, so the grant takes; **Not now** holds that.
 - Connecting one way to summarize screenshots on the welcome window's *How Daytrace summarizes*
   page; any one is enough, in this order: their Claude plan (they run `claude auth login` in
   Terminal themselves, then press **Connect**), their ChatGPT plan (`codex login`, then
   **Connect**), or a Gemini key created at <https://aistudio.google.com/apikey> on a paid,
-  billing-enabled project and pasted in. Or taking the tour first: it opens a sample week to look
-  around, with nothing connected.
+  billing-enabled project and pasted in. Or looking around first: **Show me around** on the last
+  page runs the tour over a sample week, with nothing connected.
 - Optionally, adding Daytrace to Claude Desktop: quit Claude Desktop first (while it is open it
   puts its old settings back), then **Connect** on the welcome window's last page, then open
   Claude Desktop again. If this session runs inside Claude Desktop, quitting it ends the session,

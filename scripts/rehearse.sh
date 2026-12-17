@@ -224,19 +224,19 @@ fi
 # ---------------------------------------------------------------- the welcome window
 
 begin "The welcome window opens"
-say "$WL_DISPLAY_NAME opens on its welcome window, on the page that picks how it looks, and its lens"
-say "ring is in the menu bar. If the real Daytrace is running too, you see two rings."
+say "$WL_DISPLAY_NAME opens on its welcome window, on its first page, and its lens ring is in the"
+say "menu bar. If the real Daytrace is running too, you see two rings."
 verdict
 
 begin "What Daytrace does, and the sample week"
-say "Read the next two pages as a new person would: what Daytrace does and what leaves your"
-say "Mac, then the drawing of a sample week. Note anything unclear."
+say "Read the first page as a new person would: the drawing of a sample week, the Light, Dark"
+say "and System control, and what Daytrace does and what leaves your Mac. Note anything unclear."
 verdict
 
 begin "Screen Recording, then Relaunch"
 say "On the Screen Recording page, allow it when macOS asks. System Settings lists"
-say "\"$WL_DISPLAY_NAME\" as its own row, apart from Daytrace. Then choose Relaunch Daytrace: the"
-say "app quits, comes back on the same page, and says it is granted."
+say "\"$WL_DISPLAY_NAME\" as its own row, apart from Daytrace. Then come back: the page counts"
+say "three seconds down, the app relaunches, comes back on the same page, and says it is granted."
 verdict
 
 # ---------------------------------------------------------------- how Daytrace summarizes
@@ -272,7 +272,7 @@ fi
 # ---------------------------------------------------------------- the first screenshots
 
 begin "Start capturing, and the first screenshots"
-say "On the last page, choose Start capturing, then use your Mac as usual for a few minutes."
+say "On the last page, choose Skip tour, then use your Mac as usual for a few minutes."
 if (( DRY_RUN )); then
   say "would wait up to $((WAIT_SECONDS / 60)) minutes for 3 screenshots, reading $DATA/worklens.sqlite read-only"
 else
