@@ -86,6 +86,9 @@ CONTRIBUTING.md and the rest of this file.
   **Connect**), or a Gemini key created at <https://aistudio.google.com/apikey> on a paid,
   billing-enabled project and pasted in. Or looking around first: **Show me around** on the last
   page runs the tour over a sample week, with nothing connected.
+- Leaving **Open Daytrace when you log in** on, on the last page. macOS usually lists a self-signed
+  app under Login Items switched off, so a short sheet offers **Open Login Items…**, where they
+  switch Daytrace on themselves.
 - Optionally, adding Daytrace to Claude Desktop: quit Claude Desktop first (while it is open it
   puts its old settings back), then **Connect** on the welcome window's last page, then open
   Claude Desktop again. If this session runs inside Claude Desktop, quitting it ends the session,
