@@ -170,7 +170,6 @@ public enum SetupCopy {
     public static let installClaudeLabel = L10n.string("Install Claude Code")
     public static let installCodexLabel = L10n.string("Install Codex")
     public static let copyLabel = L10n.string("Copy")
-    public static let copiedLabel = L10n.string("Copied")
     public static let openTerminalLabel = L10n.string("Open Terminal")
     public static let checkAgainLabel = L10n.string("Check again")
     public static let connectLabel = L10n.string("Connect")

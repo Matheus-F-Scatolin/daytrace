@@ -536,6 +536,8 @@ struct SetupSummaryTile: View {
     let pick: () -> Void
 
     @State private var showingInfo = false
+    /// The sign-in command has been copied at least once, so the tile says it is waiting on
+    /// Terminal.
     @State private var copied = false
     /// The pointer is over the tile: it lifts a point with a soft shadow, as the mock's tiles do.
     @State private var hovering = false
@@ -651,11 +653,9 @@ struct SetupSummaryTile: View {
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius).fill(ReaderTheme.list))
-                    Button(copied ? SetupCopy.copiedLabel : SetupCopy.copyLabel) {
-                        model.copySignInCommand(command)
-                        copied = true
-                    }
-                    .buttonStyle(.settings)
+                    // D4: the shared copy button, whose "Copied" goes back after a moment; the
+                    // waiting line under the row stays once a copy has been made.
+                    ConnectionCopyButton(title: SetupCopy.copyLabel, value: command) { copied = true }
                     Button(SetupCopy.openTerminalLabel) { model.openTerminal() }
                         .buttonStyle(.settings)
                     Spacer(minLength: 0)
