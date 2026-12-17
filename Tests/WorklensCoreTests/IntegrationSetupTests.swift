@@ -35,6 +35,8 @@ struct IntegrationSetupCardTests {
     func granolaStatesThePlanFirst() {
         let requirement = IntegrationSetup.requirement(for: .granola)
         #expect(requirement?.contains("Business plan") == true)
+        // Settings body copy is one sentence of 20 words or fewer (copy.md, B8).
+        #expect((requirement?.split(separator: " ").count ?? 0) <= 20)
         // Calendar has nothing that has to be bought first, and inventing a note for it would
         // train the reader to skip this one.
         #expect(IntegrationSetup.requirement(for: .calendar) == nil)
@@ -284,6 +286,8 @@ struct IntegrationCardStateTests {
         #expect(granola.level == .muted)
         #expect(granola.statusText == "Not set up")
         #expect(granola.setUpTitle == "Set up\u{2026}")
+        #expect(granola.rowDetail == granola.shortValue, "the pill says it is not connected; the row says what it adds")
+        #expect(!granola.rowDetail.contains("Not set up"))
     }
 
     @Test("a configured source that has never synced reads as connected")
@@ -293,6 +297,9 @@ struct IntegrationCardStateTests {
         #expect(granola.state == .connected)
         #expect(granola.level == .ok)
         #expect(granola.setUpTitle == "Change\u{2026}")
+        // The pill says Connected, so the Settings row does not say it again (B4).
+        #expect(granola.detail == IntegrationCards.neverSyncedLine)
+        #expect(granola.rowDetail == "Not synced yet")
     }
 
     @Test("a refused credential is its own state, and Granola's names the plan")

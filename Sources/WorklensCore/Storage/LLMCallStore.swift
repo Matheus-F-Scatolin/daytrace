@@ -116,24 +116,83 @@ public struct LLMCallStore: Sendable {
     }
 
     /// Today's summaries per provider (Settings → Usage): how many calls went out, how many
-    /// screenshots they summarized and what they cost. Successful calls only: a failed one
-    /// summarized nothing. Keyed by `llm_calls.provider`.
+    /// screenshots they summarized, the tokens sent and returned, and what they cost. Successful
+    /// calls only: a failed one summarized nothing. Keyed by `llm_calls.provider`.
+    ///
+    /// Returned tokens are the output plus thinking, except for ChatGPT: by OpenAI's convention
+    /// its `output_tokens` already include the reasoning ones, which `CodexDescriber` also keeps
+    /// apart in `thought_tokens`, so adding them would count them twice (C3).
     public func summaryUsage(from: Date, to: Date) throws -> [String: ProviderUsage] {
         let rows = try db.writer.read { db in
             try Row.fetchAll(db, sql: """
                 SELECT provider, COUNT(*) AS calls, COALESCE(SUM(frames), 0) AS frames,
-                       COALESCE(SUM(cost_usd), 0) AS cost
+                       COALESCE(SUM(cost_usd), 0) AS cost,
+                       COALESCE(SUM(prompt_tokens), 0) AS sent,
+                       COALESCE(SUM(output_tokens), 0)
+                         + CASE WHEN provider = ? THEN 0 ELSE COALESCE(SUM(thought_tokens), 0) END AS returned,
+                       COALESCE(SUM(cached_tokens), 0) AS cached
                 FROM llm_calls
                 WHERE purpose = ? AND error IS NULL AND created_at >= ? AND created_at < ?
                 GROUP BY provider
-                """, arguments: [LLMPurpose.describe.rawValue, from, to])
+                """, arguments: [CodexDescriber.provider, LLMPurpose.describe.rawValue, from, to])
         }
         var usage: [String: ProviderUsage] = [:]
         for row in rows {
             let provider: String = row["provider"]
-            usage[provider] = ProviderUsage(calls: row["calls"], screenshots: row["frames"], costUSD: row["cost"])
+            usage[provider] = ProviderUsage(
+                calls: row["calls"], screenshots: row["frames"], costUSD: row["cost"],
+                promptTokens: row["sent"], outputTokens: row["returned"], cachedTokens: row["cached"]
+            )
         }
         return usage
+    }
+
+    /// The same, over the last `days` **local** days including today: Usage's "7 days" (C3).
+    public func summaryUsage(
+        days: Int, timeZone: TimeZone = .current, now: Date = Date()
+    ) throws -> [String: ProviderUsage] {
+        guard days > 0, let window = LLMCallStore.window(days: days, timeZone: timeZone, now: now) else {
+            return [:]
+        }
+        return try summaryUsage(from: window.start, to: window.end)
+    }
+
+    /// Summaries per **local** day and provider for the last `days` days, for Usage's 30-day
+    /// chart (C4): calls, screenshots and tokens from successful calls, dollars from every one.
+    /// Grouped in Swift, like `summary(days:)`, for the same daylight-saving reason. Returned
+    /// tokens follow `summaryUsage`: ChatGPT's reasoning is already inside its output.
+    public func providerDays(
+        days: Int, timeZone: TimeZone = .current, now: Date = Date()
+    ) throws -> [String: [String: ProviderUsage]] {
+        guard days > 0, let window = LLMCallStore.window(days: days, timeZone: timeZone, now: now) else {
+            return [:]
+        }
+        let rows = try db.writer.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT created_at, provider, frames, cost_usd, prompt_tokens, output_tokens,
+                       thought_tokens, cached_tokens, error
+                FROM llm_calls
+                WHERE purpose = ? AND created_at >= ? AND created_at < ?
+                """, arguments: [LLMPurpose.describe.rawValue, window.start, window.end])
+        }
+        var byDay: [String: [String: ProviderUsage]] = [:]
+        for row in rows {
+            let createdAt: Date = row["created_at"]
+            let day = DayBoundaries.dayString(createdAt, timeZone: timeZone)
+            let provider: String = row["provider"]
+            var usage = byDay[day]?[provider] ?? ProviderUsage()
+            usage.costUSD += (row["cost_usd"] as Double?) ?? 0
+            if (row["error"] as String?) == nil {
+                let thought = provider == CodexDescriber.provider ? 0 : ((row["thought_tokens"] as Int?) ?? 0)
+                usage.calls += 1
+                usage.screenshots += (row["frames"] as Int?) ?? 0
+                usage.promptTokens += (row["prompt_tokens"] as Int?) ?? 0
+                usage.outputTokens += ((row["output_tokens"] as Int?) ?? 0) + thought
+                usage.cachedTokens += (row["cached_tokens"] as Int?) ?? 0
+            }
+            byDay[day, default: [:]][provider] = usage
+        }
+        return byDay
     }
 
     /// The half-open instant range covering the last `days` **local** days, ending at tomorrow's

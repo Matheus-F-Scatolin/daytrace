@@ -18,52 +18,61 @@ brings its window to the front — and
 [troubleshooting.md](troubleshooting.md#i-cannot-find-the-menu-bar-icon) has the other two ways
 back in.
 
-The window is six pages in the order they happen: light or dark, what Daytrace does, a sample
-week, Screen Recording, how Daytrace summarizes, and where your days show up. The first page is three cards:
-**Light**, **Dark** and **System** (which follows your Mac), with Light already ringed, because a
-new install starts in light. Click a card and Daytrace switches to it at once and goes on to the
-next page; the arrow keys move the ring and Return picks the ringed card. You can change it any
-time in Settings → General → **Appearance**. The third page is [the tour](#the-tour),
-before macOS is asked for anything: a small drawing of the sample week and one button, **Take the
-tour**, which opens Daytrace over a week of made-up days. It takes about a minute, there is no
-Skip on this page, and when the tour ends the welcome window comes back on the Screen Recording
-page. If you go **Back** to the tour page after that, it also has **Continue**. The tour is not
-one of the things setup counts, so the menu's count below stays the same three steps. Daytrace does not start capturing on its own:
-nothing is recorded until you press **Done** on the last page, and the rest of this page is what
-happens after you do.
+The window is four pages in the order they happen: welcome, Screen Recording, how Daytrace
+summarizes, and where your days show up. The first page draws a small sample week, says what
+Daytrace records and where it stays, and has a **Light**, **Dark** and **System** control (System
+follows your Mac). A new install starts in Light, and a pick applies at once; Settings → General →
+**Appearance** changes it any time. The last page offers [the tour](#the-tour): **Show me around**
+closes the window and opens Daytrace over a week of made-up days, and **Skip tour** only closes
+it. The tour is not one of the things setup counts, so the menu's count below stays the same
+three steps. Daytrace does not start capturing on its own: nothing is recorded until you press
+one of those two buttons on the last page, and the rest of this page is what happens after you
+do.
 
 While the window is unfinished the menu carries **Finish setting up Daytrace (2 of 3)**, which
-re-opens it; afterwards, Settings → Advanced → **Show welcome again** does. The three are Screen
+re-opens it; afterwards, Settings → General → Getting started → **Show welcome again** does. The three are Screen
 Recording, a way to summarize and finishing the window. An install that was already running
 before this version was never shown the window and kept capturing as it was.
 
-The fifth page, **How Daytrace summarizes**, has three cards: **Claude subscription** (your
-Claude plan through Claude Code), **ChatGPT subscription** (your ChatGPT plan through Codex) and
-**Gemini API key** (Google bills you per screenshot, about $3 a month). A subscription card says
-whether the command is installed and signed in, and shows the sign-in command with **Copy** and
-**Open Terminal**: you sign in there yourself, and the card checks again when you come back to the
-window. Any one connected is enough; [setup.md](setup.md#summaries) compares them. If you skip the
-page, the menu says **Pick how Daytrace summarizes to get started** once setup is finished, and
+The third page, **How Daytrace summarizes**, has three tiles: **Claude** (your Claude plan
+through Claude Code), **ChatGPT** (your ChatGPT plan through Codex) and **Gemini** (Google bills
+you per screenshot, about $3 a month). A plan already signed in on this Mac is ringed, and the
+footer's **Use my Claude plan** connects it and moves on in one press. A plan not signed in shows
+its sign-in command with **Copy** and **Open Terminal**: you sign in there yourself, and the tile
+checks again when you come back to the window. Gemini opens straight to its key field. Any one
+connected is enough; [setup.md](setup.md#summaries) compares them. If you skip the page, the menu
+says **Pick how Daytrace summarizes to get started** once setup is finished, and
 Settings → Connections → **Summaries** has the same three.
 
 ## Minute 1 — granting Screen Recording
 
-Daytrace never asks for Screen Recording on its own. Press **Ask macOS for Screen Recording…** on
-the welcome window's fourth page (the menu and Settings → Capture → Access have the same button) and
-macOS shows its own dialog. Asking is also what puts Daytrace *into* the System Settings list —
-macOS lists an app there once it has requested the permission, not before.
+Daytrace never asks for Screen Recording on its own. The welcome window's second page has one
+button for it, **Allow Screen Recording**, and it walks you through: macOS shows its own dialog
+and System Settings opens (the menu and Settings → Capture → Access have **Ask macOS for Screen
+Recording…** too). Asking is also what puts Daytrace *into* the System Settings list — macOS
+lists an app there once it has requested the permission, not before. While you are there the
+button reads **Waiting for you in System Settings…**.
 
-The grant reaches a copy of Daytrace that starts afterwards, so press **Relaunch Daytrace** when
-it asks. The welcome window comes back to the page you were on, with one line at the top saying
-what happened — *Screen Recording is on — carry on.*, or *Screen Recording is still off.* if the
-answer did not take. Anything you had already typed, a key included, is still there. Settings →
-Advanced → **Show welcome again** is the other way in, and that one starts from the first page.
+The grant reaches a copy of Daytrace that starts afterwards, so when you come back to Daytrace
+the button counts down, **Relaunching in 3…**, and Daytrace relaunches itself; press it to go at
+once, or **Not now** to leave it on **Relaunch to finish**. The welcome window comes back to the
+page you were on: with the grant, the button has become **Screen Recording is on.** beside a
+check that draws itself, and **Continue** lights up; if the answer did not take, one line at the
+top says *Screen Recording is still off.* and the button starts over. **Trouble?** under the button has **Open System Settings** and **Check again**.
+Anything you had already typed, a key included, is still there. Settings → General → Getting started →
+**Show welcome again** is the other way in, and that one starts from the first page.
 
-Daytrace never asks for Notifications here. It offers them the first time one would be worth
-reading — the first time Screen Recording goes, say — and Settings
-→ Capture → Access has **Ask macOS for notifications…** if you would rather answer now.
+Daytrace never asks for Notifications on its own here. The last page has one switch, **Tell me
+when my first summary arrives**, off by default: turning it on is you asking, so macOS shows its
+Notifications dialog right then, and you answer it. With **Allow** the line under the switch says
+you get one notification when it arrives; with **Don't Allow**, or a no you gave before, the switch
+goes back off and **Open System Settings** under it opens System Settings → Notifications. Where
+notifications are already allowed the switch is simply on, and turning it off keeps that one
+notification from being posted. Otherwise Daytrace offers notifications the first time one would
+be worth reading — the first time Screen Recording goes, say — and Settings → Capture → Access has
+**Ask macOS for notifications…** if you would rather answer now.
 
-Once you have reached the last page and pressed **Done**, the menu's top two lines start saying
+Once you have reached the last page and pressed **Show me around** or **Skip tour**, the menu's top two lines start saying
 so:
 
 ```
@@ -85,27 +94,47 @@ any app, and either can be re-recorded. A combination another app already owns i
 own row rather than failing quietly. Nothing is captured while paused, and Daytrace comes back
 from a restart or an update *still paused*.
 
-### The sample week, until your first moment arrives
+### The sample week, until your first summary arrives
 
 Until Daytrace has summarized a screenshot of yours, the Daytrace window opens on a **sample
 week**: all of last week (five full workdays and a light weekend) and this week up to today,
-all invented, drawn by the same Today and Weeks pages your own days
-use. A ribbon across the top says so, and its second line says what happens next: "Your first
-moments show up in about a minute.", or the one thing in the way (Screen Recording, the Gemini
-key, a pause, capture stopped, the day's budget). **Leave sample week** goes back to your own
-days, and the sample does not come back on its own after that. The welcome window's tour does
-the same when it ends, so after setting up you are on your own days, empty until your first
-moments arrive; Settings → Advanced → **Show sample week** brings it back.
+all invented, drawn by the same Today and Weeks pages your own days use. A **Sample** pill sits
+beside the date, and a ribbon across the top says "You are looking at a sample week." Its second
+line says what happens next: "Waiting for your first summary. It shows up in about a minute."
+beside a breathing dot, or the one thing in the way (Screen Recording, a way to summarize, a
+pause, capture stopped, the day's budget). While a welcome step is still off, the ribbon also
+has **Continue setting up**, which opens the welcome window on that step. **Leave sample week**
+goes back to your own days, and the sample does not come back on its own after that.
+
+**Show me around** runs the tour over the sample and leaves it up when the tour ends, so you can
+look around for as long as you like. **Skip tour** goes straight to your own Today instead,
+which waits for your first summary: "Waiting for your first summary" with a breathing dot,
+whether Screen Recording and a way to summarize are on, and **Look at the sample week again**.
+Settings → General → Getting started → **Show sample week** brings it back too.
 
 The sample lives in its own file under `sample-week/` in the data directory, and nothing but
-that window reads it: Claude over MCP, the `worklens` commands, search, spend, retention, deletes
-and exports only ever see your own ledger. When your first screenshot is summarized, the window
-fades over to your real Today and one notification says "Your day has started." and quotes
-that first summary, so you can see what Daytrace saw without opening anything (only if
-notifications are on; nothing else reminds you). Clicking it opens the Today page. That happens
-once ever. Settings → Advanced →
-**Show sample week** opens it again whenever you want to look around; it is rebuilt for today
-each time and stays until you leave it.
+that window reads it: Claude over MCP, the `daytrace` commands, search, spend, retention, deletes
+and exports only ever see your own ledger. The first screenshot of a new install is sent to be
+summarized as soon as it is taken, rather than waiting for the usual batch, so the first summary
+lands about a minute after you finish the welcome window. What happens then depends on what is
+on screen:
+
+- **You are reading the sample** (or the tour is running over it). It stays where it is. The
+  ribbon turns green, says "Your first summary is in." with that summary quoted, and offers
+  **Show my day** (or **Stay here**, which keeps the offer as one button).
+- **Your own Today is open, waiting.** The waiting line gives way to your first bar rising, and
+  "Your day has started." shows above it.
+- **The window is closed, or the sample is open behind another app.** The sample is put away, so
+  the next time you open the window it is on your own Today.
+
+Unless your own Today was in front of you, one notification also says "Your day has started."
+and quotes that first summary (only if notifications are on, and not if you turned **Tell me when
+my first summary arrives** off on the last page; nothing else reminds you). Clicking it opens the
+Today page.
+
+That happens once ever. Settings → General → Getting started → **Show sample week** opens the
+sample again
+whenever you want to look around; it is rebuilt for today each time and stays until you leave it.
 
 ## During the day — states you may see
 
@@ -139,11 +168,11 @@ calls a model, and an open page keeps itself up to date about once a minute.
 
 ## The tour
 
-The tour is seven cards over the Daytrace window, each beside the one thing it explains, with the
-rest of the window dimmed: the day's chart on Today, its biggest app bar opened up with what you
-were doing in that app, the **Weeks** button on the left (a calendar), the Weeks page, the pause
-shortcut and **Delete** (drawn as key caps, with the shortcut you actually have), asking Claude about your day,
-and the ring in the menu bar. The tour never changes page for you: the third card cuts out the
+The tour is five cards over the Daytrace window, each beside the one thing it explains, with the
+rest of the window dimmed: the day's chart on Today with one app bar opened up beside it, the
+**Weeks** button on the left (a calendar), the Weeks page, asking Claude about your day, and the
+ring in the menu bar, where pause and delete live (the pause shortcut you actually have is drawn
+as key caps). The tour never changes page for you: the second card cuts out the
 **Weeks** button, draws a terracotta ring round it that pulses until you click it (it stays still
 under Reduce Motion), and goes on by itself once your week shows (if the
 button cannot be found, the card has **Next** instead). Early in the week the Weeks card shows
@@ -153,15 +182,14 @@ if macOS is not drawing the ring (the notch, or a full menu bar), it says how to
 instead and links
 [troubleshooting.md](troubleshooting.md#i-cannot-find-the-menu-bar-icon).
 
-→ or Return goes on and ← goes back; VoiceOver reads each card as it arrives. From the welcome
-window the tour has no **Skip** and Esc does nothing, though **Back** always works. Settings →
-Advanced → **Take the tour again** runs it whenever you like, and that run has **Skip** and Esc
-skips it. Daytrace remembers that you finished it (or closed its window part-way), and never
-starts it on its own.
+→ or Return goes on, ← goes back, and **Skip** or Esc ends it; VoiceOver reads each card as it
+arrives. Settings → General → Getting started →
+**Take the tour** runs it whenever you like. Daytrace
+remembers that you finished it (or closed its window part-way), and never starts it on its own.
 
 ## Tomorrow — a whole day behind you
 
 Today and Weeks draw yesterday as a chart and a grid, and the MCP `timeline` tool hands it to
 Claude as plain Markdown. From there on nothing needs doing. If you want to ask about
-a specific day, that happens in Claude Desktop over `worklens mcp`
+a specific day, that happens in Claude Desktop over `daytrace mcp`
 ([claude-desktop.md](claude-desktop.md)).

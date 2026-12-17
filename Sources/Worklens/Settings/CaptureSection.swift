@@ -1,9 +1,11 @@
 import AppKit
 import SwiftUI
+import UserNotifications
 import WorklensCore
 
 /// Settings → Capture (#286): what Daytrace looks at, how often, picture quality, the language
-/// summaries are written in, and the Access card — the one boxed group on any Settings page, because it is the one that can be broken.
+/// summaries are written in, and the Access card — the one boxed group on any Settings page,
+/// because it is the one that can be broken. It leads the page while it needs you (F1).
 ///
 /// From the old window: the Capture pane minus away-for (Advanced now), and the Permissions pane,
 /// which is the card.
@@ -11,12 +13,13 @@ struct CaptureSection: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 30) {
+        // F1: the Access card leads the page while something needs you, and is gone once
+        // nothing does; `AccessFrame` puts it above these groups, or its leftovers below them.
+        AccessFrame(model: model) {
             look
             often
             quality
             summaries
-            AccessCard(model: model)
         }
         .onAppear { model.refreshAccessibility() }
     }
@@ -285,55 +288,52 @@ struct SettingsDuration: View {
 
 // MARK: - Access
 
-/// The Access card: Screen Recording, Accessibility, Browsers and Notifications, each with its
-/// badge and one remedy, and the two "Don't remind me" switches. From the old Permissions pane.
-struct AccessCard: View {
+/// Capture's Access card (F1) and the page around it. The card sits at the top while something
+/// needs you and holds only the steps still open, each with one button that advances with the
+/// real state (`AccessPlan`). A step that gets allowed shows Allowed for a beat, its controls fade
+/// where they stand, then the row slides out and the rest close up; once nothing needs you the
+/// card goes. Optional grants still off then sit in a plain Access group at the foot of the page,
+/// so "Remind me" and the remedies stay one click away.
+///
+/// Nothing here raises a dialog on appear (#79): every macOS question is behind a button.
+struct AccessFrame<Content: View>: View {
     @ObservedObject var model: AppModel
+    @ViewBuilder var content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var browsers: [AutomationPermission.BrowserStatus] = []
     /// The browser whose consent dialog is up; a second click would queue a second one.
     @State private var asking: String?
     @State private var skipAccessibility = false
     @State private var skipBrowsers = false
+    /// The facts the last render was drawn from, so a row that settles between two renders is
+    /// still on screen in the first one.
+    @State private var lastSeen: AccessFacts?
+    /// Rows just allowed and still on screen for their beat, with the facts from before, so their
+    /// controls fade where they stood instead of the row reflowing.
+    @State private var leaving: [AccessPermission: AccessFacts] = [:]
+    /// Keeps the card up while its last row leaves, so the card goes after it.
+    @State private var holdCard = false
 
     var body: some View {
-        SettingsGroup(String(localized: "Access", comment: "Settings group")) {
-            SettingsCard {
-                screenRecording
-                accessibility
-                browsersRow
-                notifications
-                SettingsRow(
-                    String(localized: "Don't remind me about Accessibility", comment: "Setting"),
-                    detail: String(localized: "The menu and the gear stop pointing at it.", comment: "Setting detail"),
-                    minHeight: 50
-                ) {
-                    SettingsSwitch(
-                        label: String(localized: "Don't remind me about Accessibility", comment: "Setting"),
-                        isOn: Binding(get: { skipAccessibility }, set: {
-                            skipAccessibility = $0
-                            model.setSkipped(AppModel.skipAccessibilityAdvisoryKey, $0)
-                            model.refreshSettingsHealth()
-                            model.settingsToast(SettingsCopy.saved())
-                        })
-                    )
-                }
-                SettingsRow(
-                    String(localized: "Don't remind me about browsers", comment: "Setting"),
-                    detail: String(localized: "The menu and the gear stop pointing at them.", comment: "Setting detail"),
-                    minHeight: 50
-                ) {
-                    SettingsSwitch(
-                        label: String(localized: "Don't remind me about browsers", comment: "Setting"),
-                        isOn: Binding(get: { skipBrowsers }, set: {
-                            skipBrowsers = $0
-                            model.setSkipped(AppModel.skipBrowserAdvisoryKey, $0)
-                            model.refreshSettingsHealth()
-                            model.settingsToast(SettingsCopy.saved())
-                        })
-                    )
-                }
+        let plan = layout
+        VStack(alignment: .leading, spacing: 30) {
+            if let rows = plan.card {
+                card(rows, needCount: plan.needCount)
+                    .transition(Theme.Motion.transition(
+                        .opacity.combined(with: .scale(scale: 0.98, anchor: .top)),
+                        reduceMotion: reduceMotion
+                    ))
             }
-            .settingsAnchor(.access, model: model)
+            content
+            if !plan.foot.isEmpty {
+                SettingsGroup(String(localized: "Access", comment: "Settings group")) {
+                    ForEach(plan.foot, id: \.self) { permission in
+                        row(permission).transition(rowTransition)
+                    }
+                }
+                .settingsAnchor(.access, model: model)
+                .transition(.opacity)
+            }
         }
         .onAppear {
             // Reads only: opening this page must never prompt (#79).
@@ -341,103 +341,290 @@ struct AccessCard: View {
             browsers = AutomationPermission.browsers()
             skipAccessibility = model.isSkipped(AppModel.skipAccessibilityAdvisoryKey)
             skipBrowsers = model.isSkipped(AppModel.skipBrowserAdvisoryKey)
+            lastSeen = facts
         }
         // Coming back from System Settings is when a grant has changed.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refreshSettingsHealth()
             browsers = AutomationPermission.browsers()
         }
+        .onChange(of: facts) { old, new in settle(from: lastSeen ?? old, to: new) }
     }
 
-    private var allowed: String { String(localized: "Allowed", comment: "Pill") }
+    // MARK: State
 
-    private var screenRecording: some View {
-        SettingsRow(
-            String(localized: "Screen Recording", comment: "Label"),
-            detail: model.screenRecording == .granted
-                ? String(localized: "Needed to take screenshots.", comment: "Setting detail")
-                : String(localized: "Needed to take screenshots. macOS applies a yes after Daytrace relaunches.", comment: "Setting detail"),
-            minHeight: 50
-        ) {
-            switch model.screenRecording {
-            case .granted:
-                SettingsPill(text: "✓ " + allowed)
-            case .denied, .unknown:
-                SettingsPill(text: String(localized: "Off", comment: "Pill"), kind: .need)
-                Button(ScreenRecordingCopy.askLabel) { model.requestScreenRecording() }
-                    .buttonStyle(.settingsPrimary)
-                Button(String(localized: "Open System Settings", comment: "Button")) {
-                    ScreenCaptureService.openScreenRecordingSettings()
-                }
-                .buttonStyle(.settings)
-                if model.canRelaunch {
-                    Button(ScreenRecordingCopy.relaunchLabel) { model.relaunch() }
-                        .buttonStyle(.settings)
+    private var facts: AccessFacts {
+        AccessFacts(
+            screenRecordingAllowed: model.screenRecording == .granted,
+            accessibilityAllowed: model.accessibilityTrusted,
+            accessibilitySkipped: skipAccessibility,
+            browsers: AccessBrowsers(browsers),
+            browsersSkipped: skipBrowsers,
+            notificationsAllowed: Self.notificationsAllowed(model.notifications)
+        )
+    }
+
+    private static func notificationsAllowed(_ status: UNAuthorizationStatus) -> Bool {
+        status == .authorized || status == .provisional
+    }
+
+    /// Rows settled since `lastSeen` that `settle` has not picked up yet, with `leaving`.
+    private var pending: [AccessPermission: AccessFacts] {
+        guard let lastSeen else { return leaving }
+        var all = leaving
+        for permission in AccessPlan.justSettled(from: lastSeen, to: facts) where all[permission] == nil {
+            all[permission] = lastSeen
+        }
+        return all
+    }
+
+    private var layout: AccessLayout {
+        let pending = pending
+        var holding = holdCard
+        if let lastSeen, !holding, !pending.isEmpty, AccessPlan.needsYou(facts).isEmpty {
+            holding = AccessPlan.layout(lastSeen, leaving: Set(leaving.keys), holdingCard: holdCard).card != nil
+        }
+        return AccessPlan.layout(facts, leaving: Set(pending.keys), holdingCard: holding)
+    }
+
+    /// A grant landed (or went): the newly allowed rows stay for a beat, then leave, then the card
+    /// goes if nothing is left that needs you.
+    private func settle(from old: AccessFacts, to new: AccessFacts) {
+        let wasCard = AccessPlan.layout(old, leaving: Set(leaving.keys), holdingCard: holdCard).card != nil
+        // A row that is open again is simply back.
+        for permission in leaving.keys where !new.isSettled(permission) { leaving[permission] = nil }
+        let settled = AccessPlan.justSettled(from: old, to: new)
+        for permission in settled { leaving[permission] = old }
+        if wasCard, !settled.isEmpty, AccessPlan.needsYou(new).isEmpty { holdCard = true }
+        lastSeen = new
+        guard !settled.isEmpty else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 300 : 650))
+            withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) {
+                for permission in settled where leaving[permission] != nil && facts.isSettled(permission) {
+                    leaving[permission] = nil
                 }
             }
+            guard holdCard, leaving.isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 380))
+            withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { holdCard = false }
         }
     }
 
-    private var accessibility: some View {
-        SettingsRow(
-            String(localized: "Accessibility", comment: "Label"),
-            detail: model.accessibilityTrusted
-                ? String(localized: "Lets Daytrace read window text instead of a picture.", comment: "Setting detail")
-                : String(localized: "Optional. Lets Daytrace read window text instead of a picture.", comment: "Setting detail"),
-            minHeight: 50
-        ) {
-            if model.accessibilityTrusted {
-                SettingsPill(text: "✓ " + allowed)
-            } else {
-                SettingsPill(text: String(localized: "Off", comment: "Pill"), kind: .off)
-                Button(String(localized: "Open System Settings", comment: "Button")) { model.requestAccessibility() }
-                    .buttonStyle(.settings)
+    private var rowTransition: AnyTransition {
+        Theme.Motion.transition(
+            .asymmetric(insertion: .opacity, removal: .offset(x: 16).combined(with: .opacity)),
+            reduceMotion: reduceMotion
+        )
+    }
+
+    // MARK: The card
+
+    private func card(_ rows: [AccessPermission], needCount: Int) -> some View {
+        SettingsGroup(String(localized: "Access", comment: "Settings group")) {
+            VStack(alignment: .leading, spacing: 0) {
+                headline(needCount)
+                ForEach(rows, id: \.self) { permission in
+                    row(permission)
+                        .overlay(alignment: .top) { SettingsHairline() }
+                        .transition(rowTransition)
+                }
             }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 2)
+            .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.card).fill(ReaderTheme.list))
+            .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.card).strokeBorder(ReaderTheme.line))
+            .clipShape(RoundedRectangle(cornerRadius: ReaderTheme.Radius.card))
+            .environment(\.settingsRowLine, false)
+            .settingsAnchor(.access, model: model)
         }
     }
 
-    private var browsersRow: some View {
-        SettingsRow(
-            String(localized: "Browsers", comment: "Label"),
-            detail: AccessCopy.browsersLine(browsers),
-            minHeight: 50
-        ) {
-            if let pill = AccessCopy.browsersPill(browsers) {
-                SettingsPill(text: pill.allowed ? "✓ " + pill.text : pill.text, kind: pill.allowed ? .ok : .need)
+    /// "2 things need you", with the accent dot; "All set" while the last row leaves.
+    private func headline(_ needCount: Int) -> some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(needCount > 0 ? ReaderTheme.accent : ReaderTheme.ok)
+                .frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+            Text(AccessPlan.headline(needCount: needCount))
+                .font(ReaderTheme.Size.rowDetail.weight(.semibold))
+                .foregroundStyle(needCount > 0 ? ReaderTheme.accentInk : ReaderTheme.ok)
+                .contentTransition(.opacity)
+        }
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: needCount)
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Rows
+
+    /// One permission. A leaving row is drawn from the facts before it settled, with its pill
+    /// already Allowed and its controls faded where they stood.
+    @ViewBuilder
+    private func row(_ permission: AccessPermission) -> some View {
+        let before = pending[permission]
+        let shown = before ?? facts
+        let isLeaving = before != nil
+        SettingsRow(Self.title(permission), detail: detail(permission, shown), minHeight: 50) {
+            pill(permission, isLeaving: isLeaving)
+            Group {
+                action(permission, shown)
+                if let link = AccessPlan.reminderLink(permission, shown) {
+                    Button(link.text) { setSkipped(permission, link == .notNow) }
+                        .buttonStyle(.settingsMutedLink)
+                        .transition(.opacity)
+                }
             }
+            .opacity(isLeaving ? 0 : 1)
+            .allowsHitTesting(!isLeaving)
+            .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: isLeaving)
+        }
+        .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: shown)
+        .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: model.screenRecordingAskedThisRun)
+        .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: asking)
+    }
+
+    static func title(_ permission: AccessPermission) -> String {
+        switch permission {
+        case .screenRecording: return String(localized: "Screen Recording", comment: "Label")
+        case .accessibility: return String(localized: "Accessibility", comment: "Label")
+        case .browsers: return String(localized: "Browsers", comment: "Label")
+        case .notifications: return String(localized: "Notifications", comment: "Label")
+        }
+    }
+
+    private var screenRecordingStep: AccessPlan.ScreenRecordingStep {
+        AccessPlan.screenRecordingStep(askedThisRun: model.screenRecordingAskedThisRun, canRelaunch: model.canRelaunch)
+    }
+
+    private func detail(_ permission: AccessPermission, _ facts: AccessFacts) -> String {
+        switch permission {
+        case .screenRecording:
+            if facts.screenRecordingAllowed {
+                return String(localized: "Needed to take screenshots.", comment: "Setting detail")
+            }
+            switch screenRecordingStep {
+            case .allow:
+                return String(localized: "Needed to take screenshots. Nothing is captured until you allow it.", comment: "Setting detail")
+            case .relaunch:
+                return String(localized: "Once you allow it in System Settings, macOS applies it when Daytrace relaunches.", comment: "Setting detail")
+            case .openSystemSettings:
+                return String(localized: "Turn Daytrace on in System Settings, then quit Daytrace and open it again.", comment: "Setting detail")
+            }
+        case .accessibility:
+            if facts.accessibilityAllowed {
+                return String(localized: "Lets Daytrace read window text instead of a picture.", comment: "Setting detail")
+            }
+            return facts.accessibilitySkipped
+                ? String(localized: "Optional. Not now: the menu and the gear stop pointing at it.", comment: "Setting detail")
+                : String(localized: "Optional. Lets Daytrace read window text instead of a picture.", comment: "Setting detail")
+        case .browsers:
+            return AccessCopy.browsersLine(browsers)
+        case .notifications:
+            return String(localized: "Optional. A banner when a permission has gone.", comment: "Setting detail")
+        }
+    }
+
+    @ViewBuilder
+    private func pill(_ permission: AccessPermission, isLeaving: Bool) -> some View {
+        let subject = Self.title(permission)
+        switch permission {
+        case .screenRecording:
+            SettingsPill(StatusWord.permission(granted: facts.screenRecordingAllowed, required: true), subject: subject)
+        case .accessibility:
+            SettingsPill(StatusWord.permission(granted: facts.accessibilityAllowed, required: false), subject: subject)
+        case .browsers:
+            // F6: one pill whose words change, so the change crossfades rather than swapping.
+            if let words = browsersPill(isLeaving: isLeaving) {
+                SettingsPill(text: words.text, kind: words.kind, subject: subject)
+            }
+        case .notifications:
+            SettingsPill(text: notificationsPill.text, kind: notificationsPill.kind, subject: subject)
+        }
+    }
+
+    private func browsersPill(isLeaving: Bool) -> (text: String, kind: SettingsPill.Kind)? {
+        if isLeaving, facts.browsers == .allowed { return (StatusWord.allowed.text, StatusWord.allowed.tone) }
+        guard let pill = AccessCopy.browsersPill(browsers) else { return nil }
+        return (pill.text, pill.allowed ? .ok : (skipBrowsers ? .off : .need))
+    }
+
+    private var notificationsPill: (text: String, kind: SettingsPill.Kind) {
+        switch model.notifications {
+        case .authorized, .provisional: return (StatusWord.allowed.text, StatusWord.allowed.tone)
+        case .denied: return (StatusWord.off.text, StatusWord.off.tone)
+        default: return (String(localized: "Not asked", comment: "Pill"), .off)
+        }
+    }
+
+    /// The row's one button, or nothing when there is nothing to press.
+    @ViewBuilder
+    private func action(_ permission: AccessPermission, _ facts: AccessFacts) -> some View {
+        switch permission {
+        case .screenRecording:
+            if !facts.screenRecordingAllowed {
+                switch screenRecordingStep {
+                case .allow:
+                    stepButton(String(localized: "Allow\u{2026}", comment: "Button"), primary: true) {
+                        model.requestScreenRecording()
+                    }
+                case .relaunch:
+                    stepButton(ScreenRecordingCopy.relaunchLabel, primary: true) { model.relaunch() }
+                case .openSystemSettings:
+                    stepButton(String(localized: "Open System Settings", comment: "Button"), primary: true) {
+                        ScreenCaptureService.openScreenRecordingSettings()
+                    }
+                }
+            }
+        case .accessibility:
+            if !facts.accessibilityAllowed {
+                stepButton(String(localized: "Open System Settings", comment: "Button")) { model.requestAccessibility() }
+            }
+        case .browsers:
             if let browser = browsers.first(where: { $0.status.canRequest }) {
-                Button(asking == browser.bundleID
+                stepButton(asking == browser.bundleID
                     ? String(localized: "Waiting for macOS…", comment: "Button")
                     : L10n.format("Ask macOS for %@…", browser.name)
                 ) { ask(browser) }
-                    .buttonStyle(.settings)
                     .disabled(asking != nil)
             } else if browsers.contains(where: { $0.status == .denied }) {
-                Button(String(localized: "Open System Settings", comment: "Button")) { AutomationPermission.openSettings() }
-                    .buttonStyle(.settings)
+                stepButton(String(localized: "Open System Settings", comment: "Button")) { AutomationPermission.openSettings() }
+            }
+        case .notifications:
+            switch model.notifications {
+            case .authorized, .provisional:
+                EmptyView()
+            case .denied:
+                stepButton(String(localized: "Open System Settings", comment: "Button")) { Notifier.openSettings() }
+            default:
+                stepButton(String(localized: "Ask macOS for notifications\u{2026}", comment: "Button")) {
+                    model.requestNotifications()
+                }
             }
         }
     }
 
-    private var notifications: some View {
-        SettingsRow(
-            String(localized: "Notifications", comment: "Label"),
-            detail: String(localized: "Optional. A banner when a permission has gone.", comment: "Setting detail"),
-            minHeight: 50
-        ) {
-            switch model.notifications {
-            case .authorized, .provisional:
-                SettingsPill(text: "✓ " + allowed)
-            case .denied:
-                SettingsPill(text: String(localized: "Off", comment: "Pill"), kind: .off)
-                Button(String(localized: "Open System Settings", comment: "Button")) { Notifier.openSettings() }
-                    .buttonStyle(.settings)
-            default:
-                SettingsPill(text: String(localized: "Not asked", comment: "Pill"), kind: .off)
-                Button(String(localized: "Ask macOS for notifications\u{2026}", comment: "Button")) { model.requestNotifications() }
-                    .buttonStyle(.settings)
-            }
+    /// The one button. Its label crossfades when the step advances, and its width springs on
+    /// `lift` (the row's animation), so Allow… turning into Relaunch Daytrace reads as one control.
+    private func stepButton(_ label: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label).contentTransition(.opacity)
         }
+        .buttonStyle(primary ? .settingsPrimary : .settings)
+    }
+
+    // MARK: Actions
+
+    /// "Not now" / "Remind me": the old "Don't remind me" switches' keys, moved onto the row.
+    private func setSkipped(_ permission: AccessPermission, _ skip: Bool) {
+        let key = permission == .accessibility ? AppModel.skipAccessibilityAdvisoryKey : AppModel.skipBrowserAdvisoryKey
+        withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) {
+            if permission == .accessibility { skipAccessibility = skip } else { skipBrowsers = skip }
+        }
+        model.setSkipped(key, skip)
+        model.refreshSettingsHealth()
     }
 
     /// Raises one browser's consent dialog, off the main thread, and moves that row's badge and

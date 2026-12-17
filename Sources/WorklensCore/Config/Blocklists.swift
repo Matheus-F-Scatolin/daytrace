@@ -187,12 +187,24 @@ public struct BlocklistOverlay: Codable, Sendable, Equatable {
     /// Blocks `value`: it stops being something you removed and starts being something you
     /// added. Adding what `.env` or the defaults already say is recorded anyway and changes
     /// nothing — `effective` deduplicates.
-    public mutating func block(_ value: String, in list: Blocklist) {
+    ///
+    /// `index` puts it back where it stood among your additions (`position(of:in:)` before an
+    /// `unblock`), which is how Settings' Undo returns a row to its place (D7); without one it
+    /// goes last.
+    public mutating func block(_ value: String, in list: Blocklist, at index: Int? = nil) {
         let key = list.canonical(value)
         removed[list.rawValue] = removals(from: list).filter { list.canonical($0) != key }
         var entries = additions(to: list)
-        if !entries.contains(where: { list.canonical($0) == key }) { entries.append(value) }
+        if !entries.contains(where: { list.canonical($0) == key }) {
+            entries.insert(value, at: min(max(0, index ?? entries.count), entries.count))
+        }
         added[list.rawValue] = entries
+    }
+
+    /// Where `value` stands among your additions to `list`, if you added it.
+    public func position(of value: String, in list: Blocklist) -> Int? {
+        let key = list.canonical(value)
+        return additions(to: list).firstIndex { list.canonical($0) == key }
     }
 
     /// Unblocks `value`, whichever layer put it there: it leaves your additions, and it joins
@@ -258,9 +270,9 @@ public struct BlocklistStore: Sendable {
     /// Validates, then writes. Returns the stored spelling, which is what the caller should
     /// print or show — a pasted URL comes back as a bare host.
     @discardableResult
-    public func block(_ raw: String, in list: Blocklist) throws -> String {
+    public func block(_ raw: String, in list: Blocklist, at index: Int? = nil) throws -> String {
         let value = try list.normalize(raw)
-        try update { $0.block(value, in: list) }
+        try update { $0.block(value, in: list, at: index) }
         return value
     }
 

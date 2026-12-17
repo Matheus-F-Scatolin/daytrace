@@ -25,32 +25,39 @@ CONTRIBUTING.md and the rest of this file.
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)" -- --yes
   ```
 - Already inside a Daytrace checkout (there is a `Package.swift` and `scripts/setup.sh`):
-  `make setup SETUP_ARGS="--dry-run --yes"`, then `make setup SETUP_ARGS=--yes`.
+  `make setup SETUP_ARGS="--dry-run --yes"`, then `make setup SETUP_ARGS=--yes`. Its dry run
+  lists commands rather than dialogs, so name the dialogs from step 1 yourself.
 
 **The steps.**
 
-1. Run the dry run first and show the person its plan: what is downloaded, built, put in their
-   login keychain, copied to `/Applications` and put on their `PATH`. Run the real command only
-   after they say yes in chat. `--yes` stands in for the one question the script would have
-   asked them on a terminal, so it is their answer, not yours.
-2. Before the real run, tell them what they will see on their screen during it: first, when the
-   plan starts with installing Apple's command line tools, Apple's own dialog for them
-   (**Install**, then its license; about a gigabyte, and the script waits up to an hour for it);
-   then a macOS authentication dialog to trust the "Worklens Dev" certificate, and maybe a
-   keychain dialog when the app is signed (**Always Allow**). Those are theirs to answer. If
-   the script stops because the tools dialog was closed or the hour ran out, nothing else was
-   changed, and running the same command again is safe.
-3. Run the real command in the background and read its output as it goes. A first install
-   clones, resolves packages, builds from clean and then waits on the dialogs above, which can
-   take longer than a 10-minute foreground timeout on a slower Mac or while the person reads a
-   dialog. Off a terminal it prints a plain progress line at every tenth of the way. If you can
-   only run it in the foreground and it times out, run the same command again: it is safe, and
-   it picks up where the last one stopped.
-4. If it fails, the script prints the last error lines, the path of the whole build log and a
+1. Run the dry run, then send the person **one message** that has all of it, and ask once. The
+   dry run ends with the three parts that message needs: the plan (*What this will do*: what is
+   downloaded, built, put in their login keychain, copied to `/Applications` and put on their
+   `PATH`), *You will see* (the dialogs that will be theirs to answer, all in the first minute:
+   Apple's **Install** and its license when the tools are missing, about a gigabyte; a macOS
+   password to trust the signing certificate; a keychain **Always Allow**) and *How long*. Keep
+   it short: the plan as a few bullets, the dialogs as a list, the time on one line, then the
+   question. Do not send the dialogs as a second message after the yes. Run the real command
+   only after they say yes in chat. `--yes` stands in for the one question the script would
+   have asked them on a terminal, so it is their answer, not yours.
+2. Run the real command in the background and read its output as it goes. A first install
+   clones, resolves packages, builds from clean and waits on the dialogs above, which can take
+   longer than a 10-minute foreground timeout on a slower Mac or while the person reads a
+   dialog. Off a terminal every step prints a `[k/9]` line when it starts and a `✓` line with its
+   time when it ends, and the build adds a line at every tenth of the way. Report those as stages
+   (the tools, the source, the build, installing, opening), keeping one short progress message
+   current where you can, rather than pasting the raw lines. If the tools dialog was closed or
+   the hour ran out, the script stops having changed nothing else; say so, and that running the
+   same command again is safe. If you can only run it in the foreground and it times out, run
+   the same command again: it picks up where the last one stopped.
+3. If it fails, the script prints the last error lines, the path of the whole build log and a
    `docs/user/troubleshooting.md` section. Read those, say what went wrong in a sentence, and
    offer to run it again. Re-running is safe: every step checks whether it already happened.
-5. When it finishes, Daytrace is open on its welcome window. Pass on the script's last block,
-   *What is left for you*, and stop there.
+4. When it finishes, Daytrace is open on its welcome window and the script's last block,
+   *What is left for you*, is three lines. Pass it on in one sentence (the two steps there are
+   theirs: Screen Recording, then one way to summarize), and stop there. When you are Claude
+   Code, they are likely signed in to a Claude plan already, so that is the quickest way to
+   summarize; say so, and leave **Connect** to them.
 
 **Never do these.**
 
@@ -71,12 +78,17 @@ CONTRIBUTING.md and the rest of this file.
 
 **The person's own steps**, which you name and leave to them:
 
-- Allowing **Screen Recording** when macOS asks, then **Relaunch Daytrace** in the welcome window.
+- Allowing **Screen Recording** when macOS asks. Coming back to Daytrace, the welcome window
+  counts three seconds down and relaunches it, so the grant takes; **Not now** holds that.
 - Connecting one way to summarize screenshots on the welcome window's *How Daytrace summarizes*
   page; any one is enough, in this order: their Claude plan (they run `claude auth login` in
   Terminal themselves, then press **Connect**), their ChatGPT plan (`codex login`, then
   **Connect**), or a Gemini key created at <https://aistudio.google.com/apikey> on a paid,
-  billing-enabled project and pasted in. Or looking around the sample week first: it needs none.
+  billing-enabled project and pasted in. Or looking around first: **Show me around** on the last
+  page runs the tour over a sample week, with nothing connected.
+- Leaving **Open Daytrace when you log in** on, on the last page. macOS usually lists a self-signed
+  app under Login Items switched off, so a short sheet offers **Open Login Items…**, where they
+  switch Daytrace on themselves.
 - Optionally, adding Daytrace to Claude Desktop: quit Claude Desktop first (while it is open it
   puts its old settings back), then **Connect** on the welcome window's last page, then open
   Claude Desktop again. If this session runs inside Claude Desktop, quitting it ends the session,

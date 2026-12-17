@@ -2,8 +2,11 @@
 
 1. Granola → Settings → API keys → create a personal key. **This needs a Granola Business plan**;
    without one, there is no way in — Granola encrypts its own on-disk cache.
-2. Put it in `.env`: `GRANOLA_API_KEY=grn_…`
-3. **Sync now** on the Granola row in Settings → Connections, or wait for the next sync round.
+2. Settings → Connections → Granola → **Connect**, and paste the key into the field that opens
+   under the row. Daytrace asks Granola first and saves only a key Granola takes. (A
+   `GRANOLA_API_KEY` already set in `.env` still works; **Connect…** then says where it comes
+   from.)
+3. **Sync now** on the Granola row, or wait for the next sync round.
 
 Meetings appear in the timeline with their title; the AI summary is stored in the database and
 the full transcript is written to `data/context/granola/<note_id>.md`. **Transcripts never leave
@@ -31,11 +34,11 @@ with no calendar event is also one meeting with an event it overlaps for more th
 shorter one, unless another note names that event; if that note also overlaps the event, the note
 with no event is its second copy and is dropped. Any other two meetings stay two, and their minutes are counted once where they overlap.
 
-`worklens projects learn` adds a `company:<domain>` project for each company domain that alone
+`daytrace projects learn` adds a `company:<domain>` project for each company domain that alone
 named a meeting, named after the domain; a subdomain such as `mail.acme.com` counts as `acme.com`.
 When a project already answers to that name, `learn` adds nothing and prints the merge to run
-instead. `worklens projects merge company:acme.com acme` makes `acme.com` one of `acme`'s domains;
-`worklens projects forget company:acme.com` stops its meetings counting, and removing the domain
+instead. `daytrace projects merge company:acme.com acme` makes `acme.com` one of `acme`'s domains;
+`daytrace projects forget company:acme.com` stops its meetings counting, and removing the domain
 from `ignored_domains` in `taxonomy.json` takes that back. Only domains are compared and kept, never addresses or names. The MCP
 `context_events` tool prints each meeting's company and rule, and `stats` adds each company's
 meeting minutes to its `byProject` row as `meetingMinutes`, leaving the screen `minutes` as they were.

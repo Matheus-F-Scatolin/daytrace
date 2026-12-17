@@ -45,7 +45,7 @@ public enum AppPalette {
     ]
 
     /// Muted, mid-light, and far enough from the fixed five to tell apart beside them.
-    static let family: [UInt32] = [0xC9A45C, 0x6BA7A0, 0xC08497, 0x8FA86A, 0x7E9CC0, 0xB8876A]
+    public static let family: [UInt32] = [0xC9A45C, 0x6BA7A0, 0xC08497, 0x8FA86A, 0x7E9CC0, 0xB8876A]
 
     public static func hex(forApp name: String, key appKey: String? = nil) -> UInt32 {
         if let appKey, let fixed = fixed[appKey.lowercased()] { return fixed }
@@ -75,6 +75,11 @@ public enum ReaderShellCopy {
     public static let nextDay = L10n.string("Next day")
     public static let previousWeek = L10n.string("Previous week")
     public static let nextWeek = L10n.string("Next week")
+    /// E3: the word above the date, on today and the day before it.
+    public static let today = L10n.string("Today")
+    public static let yesterday = L10n.string("Yesterday")
+    /// E3: the capsule beside it on any other day.
+    public static let backToToday = L10n.string("Back to today")
     public static let todayNothing = L10n.string("Nothing recorded on this day yet.")
     public static let weekNothing = L10n.string("Nothing recorded in this week yet.")
     /// Under an empty Today or this week's empty Weeks while capture is running: nothing is

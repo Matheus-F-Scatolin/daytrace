@@ -2,8 +2,8 @@ import SwiftUI
 import WorklensCore
 
 /// The bounds of every view that is a tour stop, keyed by the stop (#351). A stop can be more
-/// than one view: the moment stop is its bar and, while you point at it, the tooltip beside it,
-/// and the cut-out goes around all of them.
+/// than one view: the day's stop is the chart and the tooltip it pins open beside one bar, and
+/// the cut-out goes around all of them.
 ///
 /// Each stop is found through the real view it is about, never through coordinates, so a layout
 /// change takes the cut-out with it. A stop whose view is not on screen is simply absent here,
@@ -23,8 +23,8 @@ extension View {
     /// Marks this view as the place `stop` points at. Nil marks nothing, which is how a view
     /// drawn in a loop tags only one of its copies.
     ///
-    /// Stops nest: `.timeline` sits on the waterfall chart and `.moment` on the bar
-    /// `Waterfall.momentIndex` names. So this
+    /// Anchors add up: `.timeline` sits on the waterfall chart and again on the tooltip of the
+    /// bar `Waterfall.momentIndex` names, and the overlay cuts out the union. So this
     /// adds to what the views inside published rather than replacing it. `anchorPreference` would
     /// replace it: a standalone probe against MacOSX26.sdk (an outer and an inner tagged view under
     /// one `overlayPreferenceValue`) saw only `["timeline"]` with it, and `["moment", "timeline"]`

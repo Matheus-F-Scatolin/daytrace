@@ -95,9 +95,8 @@ public enum IntegrationSetup {
     public static func requirement(for source: ContextSource) -> String? {
         switch source {
         case .granola:
-            return "Granola only issues personal API keys on a Business plan. Check your plan "
-                + "first: without one there is no key to paste, and no other way in: current "
-                + "Granola builds encrypt their own on-disk cache."
+            // One sentence (copy.md); why there is no other way in is behind the sheet's Learn more.
+            return L10n.string("Granola gives personal API keys only on a Business plan.")
         case .calendar:
             return nil
         }
@@ -458,15 +457,35 @@ public struct IntegrationCard: Sendable, Equatable, Identifiable {
     /// terms, so "not accepted" never has to be decoded.
     public var statusText: String {
         switch state {
-        case .notSetUp: return "Not set up"
-        case .connected: return "Connected"
+        case .notSetUp: return L10n.string("Not set up")
+        case .connected: return StatusWord.connected.text
         case .refused:
             switch source {
-            case .granola: return "Key or plan not accepted"
-            case .calendar: return "Sign in again"
+            case .granola: return L10n.string("Key or plan not accepted")
+            case .calendar: return L10n.string("Sign in again")
             }
-        case .failed: return "Last sync failed"
+        case .failed: return L10n.string("Last sync failed")
         }
+    }
+
+    /// What the source adds, in about forty characters, for a Settings row that is not set up
+    /// (B4): the pill already says "Not connected", so the row never says "Not set up yet" too.
+    public var shortValue: String {
+        switch source {
+        case .granola: return L10n.string("Meeting notes on your timeline")
+        case .calendar: return L10n.string("What was scheduled, on your timeline")
+        }
+    }
+
+    /// The Settings row's one fact (B4): what it adds before it is set up, and the sync line or
+    /// what went wrong after.
+    /// A connected source that has not synced yet says only that: its pill already says Connected.
+    public var rowDetail: String {
+        guard isConfigured else { return shortValue }
+        if state == .connected, detail == IntegrationCards.neverSyncedLine {
+            return L10n.string("Not synced yet")
+        }
+        return detail
     }
 
     /// What the card's own button offers. The sheet is also where a token is replaced, so a
@@ -477,6 +496,10 @@ public struct IntegrationCard: Sendable, Equatable, Identifiable {
 /// Builds the cards. One per known source, always — a pane that shows nothing because no source
 /// is configured is a pane that cannot be used to configure one.
 public enum IntegrationCards {
+    /// The sync line of a source that is set up and has never synced, the same words
+    /// `SourceStatus.line` gives.
+    public static let neverSyncedLine = "Connected \u{b7} never synced"
+
     public static func build(config: Config, statuses: [SourceStatus]) -> [IntegrationCard] {
         ContextSources.all(config: config).map { source in
             card(
@@ -526,7 +549,7 @@ public enum IntegrationCards {
             source: source,
             displayName: displayName,
             state: .connected,
-            detail: status?.line() ?? "Connected \u{b7} never synced",
+            detail: status?.line() ?? neverSyncedLine,
             warnings: status?.lastWarnings ?? []
         )
     }

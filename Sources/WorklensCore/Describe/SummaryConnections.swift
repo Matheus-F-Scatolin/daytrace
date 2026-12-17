@@ -169,6 +169,96 @@ public struct SummaryConnection: Sendable, Equatable, Identifiable {
             : L10n.format("Signed in with your %@ plan.", planName)
     }
 
+    /// Settings → Connections' one fact (B4): about forty characters beside a pill that already
+    /// says the state, so it never repeats "Connected". The welcome window keeps `stateLine`, which
+    /// is written to be read on its own.
+    ///
+    /// A connected row says what it summarizes with and, once it has, when it last did:
+    /// `Claude Max plan · last summary 15:40`, `Your Gemini key · last summary 12 Dec`.
+    public func shortStateLine(
+        lastSummary: Date? = nil, now: Date = Date(), timeZone: TimeZone = .current, locale: Locale = Format.fixed
+    ) -> String {
+        guard let tool = provider.tool else {
+            switch state {
+            case .ready:
+                return L10n.string("Your key is saved, not in use")
+            case .connected:
+                return Self.withLastSummary(
+                    L10n.string("Your Gemini key"), lastSummary, now: now, timeZone: timeZone, locale: locale)
+            default:
+                return L10n.string("Pay per screenshot, about $3 a month")
+            }
+        }
+        let command = DescribeHealth.commandName(tool)
+        let planName = DescribeHealth.planName(tool)
+        switch state {
+        case .checking, .needsKey:
+            return L10n.string("Checking\u{2026}")
+        case .notInstalled:
+            return L10n.format("%@ is not on this Mac", command)
+        case .signedOut:
+            return L10n.format("Sign in to %@ in Terminal, then come back", command)
+        case .notSubscription:
+            return L10n.format("%@ uses an API key, not your plan", command)
+        case let .ready(plan):
+            if let label = Self.planLabel(plan) {
+                return L10n.format("Signed in with your %@ %@ plan", planName, label)
+            }
+            return L10n.format("Signed in with your %@ plan", planName)
+        case let .connected(plan):
+            let fact = Self.planLabel(plan).map { L10n.format("%@ %@ plan", planName, $0) }
+                ?? L10n.format("%@ plan", planName)
+            return Self.withLastSummary(fact, lastSummary, now: now, timeZone: timeZone, locale: locale)
+        }
+    }
+
+    private static func withLastSummary(
+        _ fact: String, _ at: Date?, now: Date, timeZone: TimeZone, locale: Locale
+    ) -> String {
+        guard let at else { return fact }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let when = calendar.isDate(at, inSameDayAs: now)
+            ? Format.clock(at, timeZone: timeZone, locale: locale)
+            : Format.shortDate(at, timeZone: timeZone, locale: locale)
+        return L10n.format("%@ \u{00B7} last summary %@", fact, when)
+    }
+
+    /// How close a sign-in's end has to be before the row says so (B4): a week.
+    public static let expiryWarningWindow: TimeInterval = 7 * 24 * 3600
+
+    /// What the row says while the command is asked again (D4), as when you come back from
+    /// signing in in Terminal: the old line is about to be replaced, so the row says it is looking
+    /// rather than going on telling you to sign in. Only for the two states a sign-in fixes; a
+    /// connected row re-checks every time the app comes forward and says nothing about it.
+    public var recheckLine: String? {
+        guard let tool = provider.tool else { return nil }
+        switch state {
+        case .signedOut, .notSubscription:
+            return L10n.format("Looking for your %@ sign-in\u{2026}", DescribeHealth.commandName(tool))
+        default:
+            return nil
+        }
+    }
+
+    /// The line under a row whose Connect came back without connecting (D4). The row's own line
+    /// has already changed to say why; this one says the click was heard.
+    public static var refusedLine: String { L10n.string("Connect did not go through.") }
+
+    /// `Your sign-in ends 17 Dec`, only inside the last week of a sign-in that has not ended yet
+    /// (one that has is `signedOut`, and the row says that instead). Nil the rest of the time: a
+    /// date months away is not worth a line.
+    public func expiryWarning(
+        now: Date = Date(), timeZone: TimeZone = .current, locale: Locale = Format.fixed
+    ) -> String? {
+        guard let loginExpiresAt, loginExpiresAt > now,
+              loginExpiresAt.timeIntervalSince(now) <= Self.expiryWarningWindow
+        else { return nil }
+        return L10n.format(
+            "Your sign-in ends %@", Format.shortDate(loginExpiresAt, timeZone: timeZone, locale: locale)
+        )
+    }
+
     /// The colour of the state line: green once connected, amber when a sign-in needs the
     /// person, plain otherwise.
     public var level: StatusLevel {
@@ -255,6 +345,27 @@ extension SummaryProviders {
         return list
     }
 
+    /// The list after a drag (B1): the provider taken out and put back at `index`, counted in the
+    /// list as it reads afterwards. Unchanged for a provider that is not listed; an index past
+    /// either end lands at that end.
+    public static func reordered(_ provider: SummaryProvider, to index: Int, config: Config) -> [SummaryProvider] {
+        var list = listed(config)
+        guard let here = list.firstIndex(of: provider) else { return list }
+        list.remove(at: here)
+        list.insert(provider, at: min(max(index, 0), list.count))
+        return list
+    }
+
+    /// The list after Undo on a Disconnect (B4): the provider back at the place it had, so the
+    /// order the person chose stands. `connecting` would append it to a reordered list. A list
+    /// that got shorter meanwhile takes it at its end; one that already has it is left alone.
+    public static func reinserting(_ provider: SummaryProvider, at index: Int, config: Config) -> [SummaryProvider] {
+        var list = listed(config)
+        guard !list.contains(provider) else { return list }
+        list.insert(provider, at: min(max(index, 0), list.count))
+        return list
+    }
+
     /// What `SUMMARY_PROVIDERS` is written as.
     public static func value(_ list: [SummaryProvider]) -> String {
         list.map(\.rawValue).joined(separator: ",")
@@ -321,36 +432,67 @@ public enum SummaryNotices {
         }
     }
 
+    /// One issue's words: the sentence Settings shows and the two lines the menu shows (A3).
+    public struct Words: Sendable, Equatable {
+        public let message: String
+        public let menu: MenuLine
+        /// A4: another way is summarizing while this one waits, so nothing has stopped: the menu
+        /// says it as a calm line and does not count it among what needs you.
+        public let covered: Bool
+
+        public init(message: String, menu: MenuLine, covered: Bool = false) {
+            self.message = message
+            self.menu = menu
+            self.covered = covered
+        }
+    }
+
     /// Which issues are open, with their sentence. `order` is the effective order
     /// (`SummaryProviders.effective`); a skip for a provider not in it says nothing.
     public static func derive(
         order: [SummaryProvider], skips: [Skip], now: Date = Date(),
         timeZone: TimeZone = .current, locale: Locale = Format.fixed
     ) -> [SetupIssue: String] {
+        deriveWords(order: order, skips: skips, now: now, timeZone: timeZone, locale: locale)
+            .mapValues(\.message)
+    }
+
+    /// `derive`, with the menu's two lines beside each sentence.
+    public static func deriveWords(
+        order: [SummaryProvider], skips: [Skip], now: Date = Date(),
+        timeZone: TimeZone = .current, locale: Locale = Format.fixed
+    ) -> [SetupIssue: Words] {
         let relevant = order.compactMap { provider in skips.first { $0.provider == provider } }
         let blocked = Set(relevant.filter { blocks($0, now: now) }.map(\.provider))
         let summarizing = order.first { !blocked.contains($0) }
-        var issues: [SetupIssue: String] = [:]
+        var issues: [SetupIssue: Words] = [:]
 
         for skip in relevant {
             guard let tool = skip.provider.tool else { continue }
             switch skip.kind {
             case .signedOut, .notSubscription:
                 let issue: SetupIssue = tool == .claude ? .claudeSignedOut : .codexSignedOut
-                issues[issue] = signedOutMessage(tool, summarizing: summarizing)
+                issues[issue] = Words(
+                    message: signedOutMessage(tool, summarizing: summarizing),
+                    menu: signedOutMenu(tool, summarizing: summarizing))
             case let .usageLimit(resetsAt):
                 guard skip.until > now, issues[.subscriptionLimit] == nil else { continue }
-                issues[.subscriptionLimit] = limitMessage(
-                    tool, summarizing: summarizing, until: resetsAt == nil ? nil : skip.until,
-                    timeZone: timeZone, locale: locale
-                )
+                let until = resetsAt == nil ? nil : skip.until
+                issues[.subscriptionLimit] = Words(
+                    message: limitMessage(
+                        tool, summarizing: summarizing, until: until, timeZone: timeZone, locale: locale),
+                    menu: limitMenu(
+                        tool, summarizing: summarizing, until: until, timeZone: timeZone, locale: locale),
+                    covered: summarizing != nil)
             case .headroom:
                 // Only a notice when nothing else is summarizing: the plan is being looked after,
                 // not failing, and the row in Settings says so either way.
                 guard skip.until > now, summarizing == nil, issues[.subscriptionLimit] == nil else { continue }
-                issues[.subscriptionLimit] = headroomMessage(
-                    tool, summarizing: nil, until: skip.until, now: now, timeZone: timeZone, locale: locale
-                )
+                issues[.subscriptionLimit] = Words(
+                    message: headroomMessage(
+                        tool, summarizing: nil, until: skip.until, now: now, timeZone: timeZone, locale: locale),
+                    menu: headroomMenu(
+                        tool, summarizing: nil, until: skip.until, now: now, timeZone: timeZone, locale: locale))
             default:
                 continue
             }
@@ -409,6 +551,59 @@ public enum SummaryNotices {
                 "Your %@ plan hit its limit; %@ is summarizing until %@.", plan, SummaryConnection.name(summarizing), clock)
         }
         return L10n.format("Your %@ plan hit its limit; nothing is summarized until %@.", plan, clock)
+    }
+
+    // MARK: The menu's words (A3)
+
+    /// `Claude sign-in stopped` / `ChatGPT is summarizing for now`.
+    public static func signedOutMenu(_ tool: SubscriptionTool, summarizing: SummaryProvider?) -> MenuLine {
+        MenuLine(
+            title: L10n.format("%@ sign-in stopped", DescribeHealth.planName(tool)),
+            subtitle: summarizing.map { L10n.format("%@ is summarizing for now", SummaryConnection.name($0)) }
+                ?? L10n.string("Nothing is summarizing"))
+    }
+
+    /// `Claude plan at its limit` / `ChatGPT takes over until 15:40`.
+    public static func limitMenu(
+        _ tool: SubscriptionTool, summarizing: SummaryProvider?, until: Date?,
+        timeZone: TimeZone = .current, locale: Locale = Format.fixed
+    ) -> MenuLine {
+        let title = L10n.format("%@ plan at its limit", DescribeHealth.planName(tool))
+        let clock = until.map { Format.clock($0, timeZone: timeZone, locale: locale) }
+        switch (summarizing, clock) {
+        case let (summarizing?, clock?):
+            return MenuLine(
+                title: title,
+                subtitle: L10n.format("%@ takes over until %@", SummaryConnection.name(summarizing), clock))
+        case let (summarizing?, nil):
+            return MenuLine(
+                title: title, subtitle: L10n.format("%@ is summarizing for now", SummaryConnection.name(summarizing)))
+        case let (nil, clock?):
+            return MenuLine(title: title, subtitle: L10n.format("Summaries wait until %@", clock))
+        case (nil, nil):
+            return MenuLine(title: title, subtitle: L10n.string("Summaries wait until it resets"))
+        }
+    }
+
+    /// `Claude plan left for your own work` / `Summaries wait until 15:40`.
+    public static func headroomMenu(
+        _ tool: SubscriptionTool, summarizing: SummaryProvider?, until: Date, now: Date = Date(),
+        timeZone: TimeZone = .current, locale: Locale = Format.fixed
+    ) -> MenuLine {
+        let when = Format.clockOrDay(until, now: now, timeZone: timeZone, locale: locale)
+        return MenuLine(
+            title: L10n.format("%@ plan left for your own work", DescribeHealth.planName(tool)),
+            subtitle: summarizing.map {
+                L10n.format("%@ is summarizing until %@", SummaryConnection.name($0), when)
+            } ?? L10n.format("Summaries wait until %@", when))
+    }
+
+    /// `120 screenshots waiting` / `Open Connections…`, or nil below the threshold.
+    public static func backlogMenu(waiting: Int, locale: Locale = Format.fixed) -> MenuLine? {
+        guard waiting >= backlogThreshold else { return nil }
+        return MenuLine(
+            title: L10n.format("%@ screenshots waiting", Format.count(waiting, locale: locale)),
+            subtitle: NoticeAction.openAccountSettings.label)
     }
 
     /// What went wrong the last time a provider was tried, for its row in Settings →

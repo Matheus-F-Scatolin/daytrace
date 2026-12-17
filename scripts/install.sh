@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Install build/Daytrace.app where macOS expects an application, and put a `worklens` command on
-# PATH pointing at that copy's binary (#119).
+# Install build/Daytrace.app where macOS expects an application, and put a `daytrace` command on
+# PATH pointing at that copy's binary (#119), with `worklens`, its name before the rename, beside it.
 #
 # Until this existed the app only ever lived at <repo>/build/Daytrace.app: Spotlight could not
 # find it, the Claude Desktop MCP path in the README was a path nobody had, and the CLI called
@@ -8,7 +8,7 @@
 #
 # Two things this deliberately does NOT promise:
 #   * It does not carry permissions over from a terminal. A process launched from a shell is
-#     attributed to the shell's app (Terminal, iTerm, Claude) for TCC, so `worklens capture-once`
+#     attributed to the shell's app (Terminal, iTerm, Claude) for TCC, so `daytrace capture-once`
 #     asks for Screen Recording on its own account even though it is byte-for-byte the binary
 #     inside Daytrace.app. What the symlink buys is one name, a release build, and the exact
 #     path an MCP client needs.
@@ -79,6 +79,10 @@ else
   BIN_DIR="$HOME/.local/bin"
 fi
 LINK="$BIN_DIR/$WL_CLI"
+# The command's name before the rename, linked beside it so scripts and habits that call
+# `worklens` keep working. Empty for the rehearsal.
+LEGACY_LINK=""
+[[ -n "${WL_LEGACY_CLI:-}" ]] && LEGACY_LINK="$BIN_DIR/$WL_LEGACY_CLI"
 # Both destinations are known before anything is checked or copied, so a rehearsal that would
 # land on the real app's paths stops here, having done nothing.
 wl_guard "$LINK"
@@ -156,6 +160,10 @@ fi
 echo "linking $LINK -> $DEST/Contents/MacOS/Worklens"
 run mkdir -p "$BIN_DIR"
 run ln -sfn "$DEST/Contents/MacOS/Worklens" "$LINK"
+if [[ -n "$LEGACY_LINK" ]]; then
+  echo "linking $LEGACY_LINK -> $DEST/Contents/MacOS/Worklens (the command's old name)"
+  run ln -sfn "$DEST/Contents/MacOS/Worklens" "$LEGACY_LINK"
+fi
 
 case ":${PATH}:" in
   *":$BIN_DIR:"*) ;;

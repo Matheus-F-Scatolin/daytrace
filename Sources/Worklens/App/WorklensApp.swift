@@ -50,6 +50,10 @@ struct WorklensApp: App {
         }
         .defaultSize(width: Theme.ReaderWindow.idealWidth, height: Theme.ReaderWindow.idealHeight)
         .windowResizability(.contentMinSize)
+        // E8: no title band. The rail runs up to the top edge with the window buttons inside
+        // it, and the page's own serif title is the only heading; the window's title still
+        // follows the page (`ReaderView.windowTitle`).
+        .windowStyle(.hiddenTitleBar)
         // No `.commands` for ⌘← / ⌘→: they live inside `ReaderView`, where the window itself is
         // the responder, which works whether or not `DockPresence` has put a menu bar up yet.
         // The menu bar across the top, which exists only while a window is open (`DockPresence`).
@@ -104,6 +108,7 @@ private struct MenuBarLabel: View {
     /// #252: today's numbers as a sentence. `countsLine` is an interpunct row written for a
     /// glance, which VoiceOver reads as a run of digits.
     let tally: String
+    @ObservedObject private var motion = MenuBarIconMotion.shared
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -116,7 +121,10 @@ private struct MenuBarLabel: View {
         // into plain properties and publishes nothing.
         let _ = model.installSceneActions(openWindow: { openWindow(id: $0) })
         Group {
-            if let glyph = MenuBarGlyph.image(for: icon, busy: busy) {
+            // A1, E9: a shutter blink or a cross-fade in progress draws its frame instead.
+            if let frame = motion.frame {
+                Image(nsImage: frame)
+            } else if let glyph = MenuBarGlyph.image(for: icon, busy: busy) {
                 Image(nsImage: glyph)
             } else {
                 Image(systemName: icon.rawValue)
@@ -232,27 +240,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     /// What a click does. #149: until then clicking a banner did nothing at all — the body had
-    /// to tell people to go and find the menu themselves.
+    /// to tell people to go and find the menu themselves. A9: every banner now carries a route,
+    /// and a click lands on the page that fixes it with the row there pulsing; the raise and the
+    /// pause buttons do their thing where you are and answer with the HUD.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
         let content = response.notification.request.content
-        switch content.categoryIdentifier {
-        case Notifier.permissionCategory:
-            ScreenCaptureService.openScreenRecordingSettings()
-        case Notifier.databaseCategory:
-            if let path = content.userInfo[Notifier.Key.path] as? String {
-                // NSWorkspace is AppKit, and this delegate runs on whatever thread the
-                // notification centre calls it on, so it hops to the main actor.
-                await MainActor.run {
-                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+        guard let route = NotificationRoute(category: content.categoryIdentifier) else { return }
+        let action = BannerAction(identifier: response.actionIdentifier)
+        let amount = BannerAction.raise(
+            amount: content.userInfo[BannerAction.amountKey] as? String,
+            postedOn: content.userInfo[BannerAction.dayKey] as? String,
+            today: DayBoundaries.dayString(Date(), timeZone: .current))
+        let path = content.userInfo[Notifier.Key.path] as? String
+        // AppKit and `AppModel` live on the main actor; the centre calls this on its own thread.
+        await MainActor.run {
+            switch (route, action) {
+            case (_, .raiseBudget?):
+                // A banner from another day raises nothing: it opens Usage, where today's
+                // figures and today's raise are.
+                if let amount {
+                    AppModel.shared.raiseBudgetToday(to: amount, confirmWithHUD: true)
+                } else if let target = route.target {
+                    AppModel.shared.openSettings(target)
                 }
+            case (_, .pauseMore?):
+                AppModel.shared.pauseFromBanner(.fifteenMinutes)
+            case (.screenRecording, _):
+                ScreenCaptureService.openScreenRecordingSettings()
+            case (.database, _):
+                if let path { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
+            case (.today, _):
+                AppModel.shared.openToday()
+            default:
+                if let target = route.target { AppModel.shared.openSettings(target) }
             }
-        case Notifier.todayCategory:
-            await MainActor.run { AppModel.shared.openToday() }
-        default:
-            break
         }
     }
 }

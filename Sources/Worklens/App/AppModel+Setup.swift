@@ -4,7 +4,7 @@ import WorklensCore
 /// What the welcome window asks `AppModel`, and nothing else (#232).
 ///
 /// Split out of `AppModel.swift` for the same reason `AppModel+Reader.swift` was: that file is
-/// 195 k. Everything the six pages need beyond the members they already had is here.
+/// 195 k. Everything the four pages need beyond the members they already had is here.
 @MainActor
 extension AppModel {
     /// Whether the window's primary button may move off this page.
@@ -17,7 +17,7 @@ extension AppModel {
         switch page {
         case .screenRecording: return screenRecording == .granted
         case .keys: return setupProgress.summaries
-        case .appearance, .privacy, .tour, .ready: return true
+        case .privacy, .ready: return true
         }
     }
 
@@ -28,27 +28,11 @@ extension AppModel {
             return screenRecording == .granted ? nil : SetupCopy.screenRecordingSkip
         case .keys:
             return setupProgress.summaries ? nil : SetupCopy.keysLater
-        case .appearance, .privacy, .tour, .ready:
-            // #357: the tour is part of setting up. Its page has Take the tour, and
-            // Continue once a tour has ended (`setupTourTaken`), never a Skip.
+        case .privacy, .ready:
+            // The last page's plain button is Skip tour, which the footer draws itself: it
+            // finishes the window rather than moving to a next page (G1).
             return nil
         }
-    }
-
-    /// Whether a tour has ever ended on this Mac, finished or not (`TourMemory`).
-    ///
-    /// The tour page's one button is **Take the tour** for anyone who has never taken it
-    /// (#357). Once one has ended, the page also offers Continue, so going Back to reread the
-    /// privacy page does not mean sitting through the whole tour again to reach Screen Recording.
-    var setupTourTaken: Bool {
-        guard let db else { return false }
-        return TourMemory.outcome(in: AppStateStore(db)) != nil
-    }
-
-    /// The last page's opening line: capture is already running, or it starts when this window
-    /// closes. `setupPending` is the launch gate that holds the scheduler until `finishSetup()`.
-    var setupReadyLine: String {
-        setupPending ? SetupCopy.readyStartsOnClose : SetupCopy.readyCapturing
     }
 
     // MARK: - Surviving the relaunch (#246)
@@ -75,23 +59,14 @@ extension AppModel {
         try? AppStateStore(db).set(AppModel.setupPageKey, page.rawValue)
     }
 
-    /// The card the first page rings when it opens (#357 second pass): what `app_state` already
-    /// holds, or else what the app is showing — light on a new install, System on an older one
-    /// that never chose and opened the welcome again from Settings.
-    var setupAppearancePreselection: AppearanceChoice {
-        let stored = db.flatMap { (try? AppStateStore($0).get(AppModel.appearanceKey)) ?? nil }
-        return AppearanceChoice.preselected(stored: stored, showing: appearance)
-    }
-
-    /// A card clicked, or Return on the ringed one: applied at once, the same way Settings →
-    /// General applies it, and the window goes on to the next page.
+    /// The first page's Light, Dark, System control (G1): applied at once, the same way
+    /// Settings → General applies it, and the page stays where it is. A new install is already
+    /// showing Light (`AppearanceChoice.firstRunDefault`), so the control starts there.
     func chooseSetupAppearance(_ choice: AppearanceChoice) {
         setAppearance(choice)
         // `setAppearance` writes nothing when the value is already showing; a choice made here
-        // is a choice, so it is stored either way and the next opening rings it.
+        // is a choice, so it is stored either way.
         if let db { try? AppStateStore(db).set(AppModel.appearanceKey, choice.rawValue) }
-        recheckPermissions()
-        if let next = SetupPage.appearance.next { setupMove(to: next) }
     }
 
     /// Forgets the page. `openSetup()` calls it — "show me the welcome again" means from the
@@ -107,7 +82,11 @@ extension AppModel {
     /// `SetupGate.resumeLine` owns the words; this is only the question of whether they still
     /// apply, which they do until the user moves off the page they were returned to.
     var setupResumeNote: String? {
-        guard let resumed = setupResumedPage, resumed == setupPage else { return nil }
+        // Only Screen Recording is ever come back to on purpose: the relaunch macOS forces
+        // returns there. Any other stored page is a window that was quit, and a line about the
+        // grant would be about nothing on that page.
+        guard let resumed = setupResumedPage, resumed == setupPage, resumed == .screenRecording
+        else { return nil }
         return SetupGate.resumeLine(screenRecording: screenRecording == .granted)
     }
 
@@ -144,7 +123,8 @@ extension AppModel {
             moment: moment,
             system: notificationSystemState,
             alreadyAsked: notificationsAskedBefore,
-            welcomeOnScreen: setupPending || setupWindowVisible
+            welcomeOnScreen: setupPending || setupWindowVisible,
+            firstSummaryChoice: moment == .firstSummary ? firstSummaryChoice : nil
         )
     }
 

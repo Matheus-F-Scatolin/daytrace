@@ -654,7 +654,7 @@ struct MenuHealthRenderingTests {
     @Test("a rejected key names the cause, offers a fix and takes the green light away")
     func rejectedKey() {
         let menu = model(.failing(message: "Gemini rejected the key", httpStatus: 403))
-        #expect(menu.describeHealthLine == "Not summarizing: Gemini rejected the key (HTTP 403)")
+        #expect(menu.describeHealthLine == "Not summarizing: Gemini rejected the key")
         #expect(menu.describeFixAction == .openAccountSettings)
         // The one thing #125 exists for: a wrong key can never look like a healthy day.
         #expect(menu.icon == .attention)
@@ -664,7 +664,7 @@ struct MenuHealthRenderingTests {
     @Test("a spent quota and a schema failure get their own sentences")
     func otherFailures() {
         #expect(model(.failing(message: "Gemini's quota is spent", httpStatus: 429)).describeHealthLine
-            == "Not summarizing: Gemini's quota is spent (HTTP 429)")
+            == "Not summarizing: Gemini's quota is spent")
         let schema = model(.failing(
             message: "Gemini's answers did not fit the schema", httpStatus: nil
         ))
@@ -680,13 +680,13 @@ struct MenuHealthRenderingTests {
     func fixActionIsForKeyRejectionsOnly() {
         let rejected = model(.failing(message: "Gemini rejected the key", httpStatus: 403))
         #expect(rejected.describeFixAction == .openAccountSettings)
-        #expect(rejected.describeHealthLine == "Not summarizing: Gemini rejected the key (HTTP 403)")
+        #expect(rejected.describeHealthLine == "Not summarizing: Gemini rejected the key")
 
         let serverTrouble = model(.failing(message: "Gemini is having trouble", httpStatus: 503))
         #expect(serverTrouble.describeFixAction == nil)
         // Unchanged: what it says is still exactly right.
         #expect(serverTrouble.describeHealthLine
-            == "Not summarizing: Gemini is having trouble (HTTP 503)")
+            == "Not summarizing: Gemini is having trouble")
         #expect(serverTrouble.icon == .attention)
 
         let schema = model(.failing(
@@ -700,7 +700,7 @@ struct MenuHealthRenderingTests {
         // A spent quota is a refusal, but it is the plan's fault and not the key's.
         let quota = model(.failing(message: "Gemini's quota is spent", httpStatus: 429))
         #expect(quota.describeFixAction == nil)
-        #expect(quota.describeHealthLine == "Not summarizing: Gemini's quota is spent (HTTP 429)")
+        #expect(quota.describeHealthLine == "Not summarizing: Gemini's quota is spent")
     }
 
     /// #299: the menu's attention row falls back to this line when nothing else needs saying, so
@@ -713,7 +713,7 @@ struct MenuHealthRenderingTests {
         #expect(menu.firstRunLine == nil)
         #expect(menu.setupLine == nil)
         #expect(menu.integrationAttentionLine == nil)
-        #expect(menu.describeHealthLine == "Not summarizing: Gemini is having trouble (HTTP 503)")
+        #expect(menu.describeHealthLine == "Not summarizing: Gemini is having trouble")
         #expect(menu.icon == .attention)
     }
 
@@ -754,7 +754,7 @@ struct MenuHealthRenderingTests {
 
     @Test("the same sentence is one row, not two: a problem already saying it wins")
     func dedupedAgainstTheProblemRow() {
-        let line = "Not summarizing: Gemini rejected the key (HTTP 403)"
+        let line = "Not summarizing: Gemini rejected the key"
         let menu = model(
             .failing(message: "Gemini rejected the key", httpStatus: 403),
             notices: [Notice(.keyRejected, message: line, at: dayStart)]

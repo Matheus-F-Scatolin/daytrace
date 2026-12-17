@@ -22,6 +22,10 @@ public enum SetupCopy {
     /// The menu item that re-opens the window, and the Settings → General button.
     public static let menuItem = L10n.string("Set up Daytrace\u{2026}")
     public static let settingsButton = L10n.string("Show welcome again")
+    /// Settings → General's Getting started card for this window (F2).
+    public static let settingsTitle = L10n.string("Welcome window")
+    public static let settingsDetail = L10n.string(
+        "Connect a way to summarize and allow Screen Recording, from the start.")
 
     public static let backLabel = L10n.string("Back")
     public static let continueLabel = L10n.string("Continue")
@@ -29,10 +33,8 @@ public enum SetupCopy {
     /// The last button of the last page: the only thing in the whole sequence that starts
     /// capture, and the thing that writes `onboarded_at`.
     public static let startLabel = L10n.string("Start capturing")
-    /// The last page's primary button. Finishing the window is what starts capture now (#232),
-    /// so the word is about this window rather than about the capture loop.
-    public static let doneLabel = L10n.string("Done")
-    /// What the window says about itself while it is open, on every page.
+    /// What the window says about itself while it is open: since G6, the hover text of the
+    /// header pill (`SetupCaptureBadge.notYet`) rather than a footer under every page.
     ///
     /// Deliberately a statement about what Daytrace does *on its own*, not "nothing is being
     /// captured right now": the menu keeps its own "Start capturing" while this window is open,
@@ -136,63 +138,38 @@ public enum SetupCopy {
             "PRIVACY.md in the repository says all of this again, naming the file that implements each line. Settings \u{2192} Privacy is where you change it.")
     }
 
-    // MARK: - Page 2: a sample week (#352)
+    // MARK: - The sample week on the first page (#352, G1)
 
-    /// The one sentence on what the tour shows, before anything is asked of macOS.
-    public static let tourWhy = L10n.string(
-        "The tour opens Daytrace over a week of made-up days and points at each part of it, one card at a time.")
-    /// Where the tour hands back to, said before it starts, so leaving this window is not a
-    /// leap in the dark. The tour has no Skip here (#357), so the sentence offers none.
-    public static let tourComesBack = L10n.string(
-        "It takes about a minute. When it ends, this window comes back on the Screen Recording page.")
-    /// What VoiceOver reads for the drawing of the sample week on the tour page.
+    /// What VoiceOver reads for the drawing of the sample week on the first page.
     public static let tourPreviewLabel = L10n.string(
         "A drawing of the sample week: made-up days of real tools, a few meetings and a light weekend.")
-    /// The page's primary button. The same words as Settings → Advanced's, which runs the
-    /// same tour.
-    public static let tourTake = L10n.string("Take the tour")
 
-    // MARK: - Page 3: Screen Recording
+    // MARK: - Page 2: Screen Recording
 
-    public static let screenRecordingWhy = L10n.string(
-        "Daytrace captures the frontmost window of your own screen and describes it. Without this grant it records which app you were in and nothing of what was on screen.")
-    /// The catch that costs people their first ten minutes: the answer reaches the *next*
-    /// process, not this one. `ScreenRecordingCopy` owns every other sentence about the grant.
-    /// Since #246 the launch gate brings the window back to the page it was left on, with one
-    /// line saying whether the grant arrived — so this promises the page, which is what somebody
-    /// about to lose their place needs to hear.
-    public static let screenRecordingRelaunch = L10n.string(
-        "macOS hands a new answer only to a copy of Daytrace that starts afterwards, so allow it and then relaunch. This window comes back to this page when Daytrace returns.")
-    public static let screenRecordingGranted = L10n.string(
-        "Granted. Daytrace can capture your screen.")
+    // G2: the page's own sentences are `ScreenRecordingFlow`'s, one per step of the flow.
+
     /// The plain button beside Continue: the grant can be given later, from the menu or from
     /// Settings → Permissions, and a page nobody can leave is a page people force-quit.
     public static let screenRecordingSkip = L10n.string("Skip for now")
 
-    // MARK: - Page 4: how Daytrace summarizes
+    // MARK: - Page 3: how Daytrace summarizes
 
-    public static let keysWhy = L10n.string(
-        "Each screenshot gets a one-line summary, which is what makes your day searchable. Daytrace has no server and no account: it summarizes through a plan or a key you already have. Connect one; you can add the others later in Settings \u{2192} Connections.")
-    /// Under the three cards: Daytrace never signs anything in for you.
+    /// In the page's one disclosure (G6): Daytrace never signs anything in for you.
     public static let signInIsYours = L10n.string(
         "You sign in yourself, in Terminal. Daytrace never runs the sign-in or reads it, and Disconnect never signs you out.")
 
-    /// The Gemini card's lines.
-    public static let geminiWhy = L10n.string(
-        "A key from Google AI Studio, billed to you per screenshot. Without any way to summarize, Daytrace still captures, and summarizes what it kept once you connect one.")
     /// From `docs/user/cost.md`. A figure, not a promise: the ledger under Settings →
     /// Usage is what says what you actually spent.
     public static let geminiCost = L10n.string(
         "About $0.10 a day at the defaults. Settings \u{2192} Usage shows what you have spent and stops at a daily budget you set.")
     public static let geminiLinkLabel = L10n.string("Get a Gemini key")
 
-    /// The subscription cards' lines.
+    /// The subscription cards' cost, said once in the page's disclosure (G6).
     public static let subscriptionCost = L10n.string(
         "No bill from Daytrace: summaries count against your plan's usage limits, like your own use does.")
     public static let installClaudeLabel = L10n.string("Install Claude Code")
     public static let installCodexLabel = L10n.string("Install Codex")
     public static let copyLabel = L10n.string("Copy")
-    public static let copiedLabel = L10n.string("Copied")
     public static let openTerminalLabel = L10n.string("Open Terminal")
     public static let checkAgainLabel = L10n.string("Check again")
     public static let connectLabel = L10n.string("Connect")
@@ -202,27 +179,12 @@ public enum SetupCopy {
     /// → Connections, and the menu says so until one is.
     public static let keysLater = L10n.string("I\u{2019}ll pick one later")
 
-    // MARK: - Page 5: ready
+    // MARK: - Page 4: ready
 
-    /// What the last page opens with, in the two states it can be in.
-    public static let readyCapturing = L10n.string("Daytrace is capturing.")
-    public static let readyStartsOnClose = L10n.string(
-        "Daytrace starts capturing when you close this window.")
-    public static let startWithoutScreenRecording = L10n.string(
-        "Screen Recording is not granted, so nothing will be captured until it is. You can start anyway: the menu keeps offering the grant, and Settings \u{2192} Capture has it too.")
-
-    /// The first card: the way a Gemini-only install reads its days.
-    public static let readyClaudeHeading = L10n.string("Read your days in Claude Desktop")
-    public static let readyClaudeBody = L10n.string(
-        "Daytrace can add itself to Claude Desktop in one click, and then you ask Claude what you worked on yesterday. It reads your days; it cannot capture, pause or delete anything.")
-
-    /// The second card: this app's own window.
-    public static let readyReaderHeading = L10n.string("Open Daytrace")
-    public static let readyReaderBody = L10n.string(
-        "Your day and your week, drawn from what Daytrace recorded, live in one window. The menu-bar icon opens it whenever you like.")
-    public static let readyReaderButton = L10n.string("Open Daytrace")
-
-    /// What replaced the old page 4: the optional grants, named once, where they live.
-    public static let readyPermissionsFooter = L10n.string(
-        "Accessibility and browser access are optional and live in Settings \u{2192} Capture.")
+    /// The last page's primary button (G1): the tour over the sample week, run over the reader
+    /// once this window is finished. Optional since G1, so Esc and Skip end it like any other.
+    public static let showMeAround = L10n.string("Show me around")
+    /// The last page's plain button: finish the window without the tour. Settings → Advanced's
+    /// **Take the tour** runs it any time later.
+    public static let skipTour = L10n.string("Skip tour")
 }

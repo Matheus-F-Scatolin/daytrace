@@ -199,7 +199,7 @@ fi
 
 # What the real app looks like before the rehearsal, to check it is unchanged at the end.
 REAL_LINK_BEFORE="$(readlink "$(command -v worklens 2>/dev/null || echo /nonexistent)" 2>/dev/null || echo "(none)")"
-REAL_MCP_BEFORE="$(mcp_command worklens)"
+REAL_MCP_BEFORE="daytrace: $(mcp_command daytrace), worklens: $(mcp_command worklens)"
 
 # ---------------------------------------------------------------- the install
 
@@ -224,19 +224,19 @@ fi
 # ---------------------------------------------------------------- the welcome window
 
 begin "The welcome window opens"
-say "$WL_DISPLAY_NAME opens on its welcome window, on the page that picks how it looks, and its lens"
-say "ring is in the menu bar. If the real Daytrace is running too, you see two rings."
+say "$WL_DISPLAY_NAME opens on its welcome window, on its first page, and its lens ring is in the"
+say "menu bar. If the real Daytrace is running too, you see two rings."
 verdict
 
 begin "What Daytrace does, and the sample week"
-say "Read the next two pages as a new person would: what Daytrace does and what leaves your"
-say "Mac, then the drawing of a sample week. Note anything unclear."
+say "Read the first page as a new person would: the drawing of a sample week, the Light, Dark"
+say "and System control, and what Daytrace does and what leaves your Mac. Note anything unclear."
 verdict
 
 begin "Screen Recording, then Relaunch"
 say "On the Screen Recording page, allow it when macOS asks. System Settings lists"
-say "\"$WL_DISPLAY_NAME\" as its own row, apart from Daytrace. Then choose Relaunch Daytrace: the"
-say "app quits, comes back on the same page, and says it is granted."
+say "\"$WL_DISPLAY_NAME\" as its own row, apart from Daytrace. Then come back: the page counts"
+say "three seconds down, the app relaunches, comes back on the same page, and says it is granted."
 verdict
 
 # ---------------------------------------------------------------- how Daytrace summarizes
@@ -272,7 +272,7 @@ fi
 # ---------------------------------------------------------------- the first screenshots
 
 begin "Start capturing, and the first screenshots"
-say "On the last page, choose Start capturing, then use your Mac as usual for a few minutes."
+say "On the last page, choose Skip tour, then use your Mac as usual for a few minutes."
 if (( DRY_RUN )); then
   say "would wait up to $((WAIT_SECONDS / 60)) minutes for 3 screenshots, reading $DATA/worklens.sqlite read-only"
 else
@@ -310,14 +310,16 @@ verdict
 
 begin "Claude Desktop (optional)"
 say "The welcome window's last page offers to add Daytrace to Claude Desktop. In the rehearsal"
-say "its Connect adds an entry called \"$WL_MCP_NAME\" and leaves \"worklens\" alone. Claude"
-say "Desktop puts its old settings back while it is open: quit it first, press Connect, then open"
-say "it again. If you are running this from inside Claude Desktop, quitting it ends that session."
+say "its Connect adds an entry called \"$WL_MCP_NAME\" and leaves the real app's \"daytrace\" (or"
+say "\"worklens\", from an older build) alone. Claude Desktop puts its old settings back while it"
+say "is open: quit it first, press Connect, then open it again. If you are running this from"
+say "inside Claude Desktop, quitting it ends that session."
 if (( DRY_RUN )); then
-  say "would show: the \"$WL_MCP_NAME\" and \"worklens\" entries' commands, read-only"
+  say "would show: the \"$WL_MCP_NAME\", \"daytrace\" and \"worklens\" entries' commands, read-only"
 else
   read -r -p "    Return when you are done, or have decided to skip it " _ || true
   say "\"$WL_MCP_NAME\": $(mcp_command "$WL_MCP_NAME")"
+  say "\"daytrace\": $(mcp_command daytrace)"
   say "\"worklens\": $(mcp_command worklens)"
 fi
 verdict
@@ -331,20 +333,20 @@ verdict
 
 begin "The real Daytrace is untouched"
 if (( DRY_RUN )); then
-  say "would compare: where the worklens command points and the \"worklens\" Claude Desktop entry,"
+  say "would compare: where the worklens command points and the real Claude Desktop entries,"
   say "before and after"
 else
   real_link_after="$(readlink "$(command -v worklens 2>/dev/null || echo /nonexistent)" 2>/dev/null || echo "(none)")"
-  real_mcp_after="$(mcp_command worklens)"
+  real_mcp_after="daytrace: $(mcp_command daytrace), worklens: $(mcp_command worklens)"
   untouched=1
   if [[ "$real_link_after" != "$REAL_LINK_BEFORE" ]]; then
     untouched=0; say "the worklens command moved: $REAL_LINK_BEFORE -> $real_link_after"
   fi
   if [[ "$real_mcp_after" != "$REAL_MCP_BEFORE" ]]; then
-    untouched=0; say "the \"worklens\" entry changed: $REAL_MCP_BEFORE -> $real_mcp_after"
+    untouched=0; say "the real Claude Desktop entries changed: $REAL_MCP_BEFORE -> $real_mcp_after"
   fi
   if (( untouched )); then
-    say "the worklens command and the \"worklens\" Claude Desktop entry are as they were"
+    say "the worklens command and the real Claude Desktop entries are as they were"
     record "$STEP_N" "$STEP_TITLE" pass ""
   else
     record "$STEP_N" "$STEP_TITLE" fail "the real app's command or Claude Desktop entry changed"

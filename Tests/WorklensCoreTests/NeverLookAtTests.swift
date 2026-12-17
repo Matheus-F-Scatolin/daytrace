@@ -76,3 +76,60 @@ struct NeverLookAtTests {
             .contains("4.312"))
     }
 }
+
+/// Privacy → Never look at's suggestions as you type (F4).
+@Suite("Never look at suggestions")
+struct NeverLookAtSuggestionTests {
+    private let apps = [
+        NeverLookAt.App(name: "Slack", bundleID: "com.tinyspeck.slackmacgap"),
+        NeverLookAt.App(name: "Signal", bundleID: "org.whispersystems.signal-desktop"),
+        NeverLookAt.App(name: "Microsoft Teams", bundleID: "com.microsoft.teams2"),
+        NeverLookAt.App(name: "Messages", bundleID: "com.apple.MobileSMS"),
+        NeverLookAt.App(name: "Notes", bundleID: "com.apple.Notes"),
+        NeverLookAt.App(name: "Safari", bundleID: "com.apple.Safari"),
+        NeverLookAt.App(name: "Slack", bundleID: "com.tinyspeck.slackmacgap"),
+    ]
+
+    @Test("names containing the text, those starting with it first, each app once")
+    func matching() {
+        #expect(NeverLookAt.suggestions(for: "sla", in: apps).map(\.name) == ["Slack"])
+        #expect(NeverLookAt.suggestions(for: "s", in: apps).map(\.name) == ["Safari", "Signal", "Slack", "Messages"])
+        #expect(NeverLookAt.suggestions(for: "  TEAMS ", in: apps).map(\.name) == ["Microsoft Teams"])
+        #expect(NeverLookAt.suggestions(for: "", in: apps).isEmpty)
+    }
+
+    @Test("an app already on the list is not suggested again")
+    func excluding() {
+        #expect(NeverLookAt.suggestions(for: "sla", in: apps, excluding: ["com.tinyspeck.slackmacgap"]).isEmpty)
+        #expect(NeverLookAt.suggestions(for: "es", in: apps, limit: 1).count == 1)
+    }
+}
+
+/// Privacy → Delete's one-click chips (F4).
+@Suite("Quick delete")
+struct QuickDeleteTests {
+    private let utc = TimeZone(identifier: "UTC")!
+    private let gb = Locale(identifier: "en_GB")
+    private let now = Date(timeIntervalSince1970: 1_790_121_600 + 14 * 3600 + 5 * 60)  // 2026-09-23 14:05 UTC
+
+    @Test("each chip covers the stretch it names, ending now")
+    func ranges() {
+        #expect(QuickDelete.tenMinutes.range(now: now, timeZone: utc) == (now.addingTimeInterval(-600), now))
+        #expect(QuickDelete.hour.range(now: now, timeZone: utc) == (now.addingTimeInterval(-3600), now))
+        let today = QuickDelete.today.range(now: now, timeZone: utc)
+        #expect(today.from == Date(timeIntervalSince1970: 1_790_121_600))
+        #expect(today.to == now)
+        // Today starts at the local midnight, not UTC's.
+        let saoPaulo = TimeZone(identifier: "America/Sao_Paulo")!
+        #expect(QuickDelete.today.range(now: now, timeZone: saoPaulo).from == Date(timeIntervalSince1970: 1_790_121_600 + 3 * 3600))
+    }
+
+    @Test("the confirm names the count, in the user's grouping, and the stretch")
+    func questions() {
+        #expect(QuickDelete.hour.question(count: 23, locale: gb) == "Delete 23 screenshots and their summaries from the last hour?")
+        #expect(QuickDelete.today.question(count: 1_204, locale: gb) == "Delete 1,204 screenshots and their summaries from today?")
+        #expect(QuickDelete.tenMinutes.question(count: 1, locale: gb) == "Delete 1 screenshot and its summary from the last 10 minutes?")
+        #expect(QuickDelete.today.question(count: 4_312, locale: Locale(identifier: "de_DE")).contains("4.312"))
+        #expect(QuickDelete.hour.nothingToDelete == "Nothing was captured in the last hour.")
+    }
+}

@@ -46,7 +46,8 @@ enum ReaderTheme {
     /// Text fields and pickers.
     static let field = dynamic(light: 0xFFFFFF, dark: 0x1F1E1D)
 
-    static let railWidth: CGFloat = 60
+    /// E8: wide enough that the window's three buttons sit inside the rail on recent macOS.
+    static let railWidth: CGFloat = 76
     /// The Today column.
     static let columnWidth: CGFloat = 760
     /// #286: the Settings section list, and the column a Settings page is set in.
@@ -69,6 +70,8 @@ enum ReaderTheme {
         static let segment: CGFloat = 7
         static let field: CGFloat = 8
         static let railItem: CGFloat = 9
+        /// A status pill that wraps (F6): on one line it matches the capsule's ends.
+        static let pill: CGFloat = 9
         static let panel: CGFloat = 10
         static let card: CGFloat = 12
     }
@@ -125,6 +128,21 @@ struct ReaderTooltip: View {
     var detail: String? = nil
     var rows: [(label: String, value: String)] = []
     var sentences: [String] = []
+    /// I2: what you were doing, several times over, each with the time it started. Said in
+    /// place of `detail` when there are two or more.
+    var moments: [(time: String, text: String)] = []
+    /// E6: the row to pick out, by its label: the app you clicked on Weeks, inside Others.
+    var highlightedRow: String? = nil
+    /// E2: held open by a click. The whole summary shows, the card takes the pointer (so it can
+    /// be read without closing), and an accent ring says it stays.
+    var pinned = false
+    /// E2: the summary shows whole even unpinned (the tour's stop holds it open for you).
+    var showsWholeDetail = false
+    /// E2: a line under a rule at the foot of a pinned card: how to close it.
+    var footer: String? = nil
+    /// E2: the value rolls from the last bar's figure to this one's as the card glides.
+    var rollsValue = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -132,26 +150,58 @@ struct ReaderTooltip: View {
                 Text(title).fontWeight(.semibold)
                 Spacer(minLength: 0)
                 Text(value).foregroundStyle(ReaderTheme.muted).monospacedDigit()
+                    .contentTransition(rollsValue && !reduceMotion ? .numericText() : .opacity)
             }
             .font(ReaderTheme.Size.control)
-            if let detail {
+            if !moments.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(Array(moments.enumerated()), id: \.offset) { _, moment in
+                        HStack(alignment: .firstTextBaseline, spacing: 7) {
+                            Text(moment.time)
+                                .font(ReaderTheme.Size.chip)
+                                .monospacedDigit()
+                                .foregroundStyle(ReaderTheme.muted)
+                            Text(moment.text)
+                                .lineLimit(pinned || showsWholeDetail ? nil : 3)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .frame(width: 230, alignment: .leading)
+            } else if let detail {
                 Text(detail)
-                    .lineLimit(3)
+                    .lineLimit(pinned || showsWholeDetail ? nil : 3)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(width: 230, alignment: .leading)
             }
             if !rows.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        let picked = row.label == highlightedRow
                         HStack(spacing: 18) {
                             Text(row.label)
                             Spacer(minLength: 0)
-                            Text(row.value).foregroundStyle(ReaderTheme.muted).monospacedDigit()
+                            Text(row.value)
+                                .foregroundStyle(picked ? ReaderTheme.text : ReaderTheme.muted)
+                                .monospacedDigit()
                         }
+                        .fontWeight(picked ? .semibold : .regular)
                     }
                 }
             }
             ForEach(sentences, id: \.self) { Text($0).foregroundStyle(ReaderTheme.muted) }
+            if pinned, let footer {
+                VStack(alignment: .leading, spacing: 6) {
+                    Rectangle().fill(ReaderTheme.line).frame(height: 1)
+                    HStack(spacing: 5) {
+                        Image(systemName: "pin.fill").accessibilityHidden(true)
+                        Text(footer)
+                    }
+                    .font(ReaderTheme.Size.chip)
+                    .foregroundStyle(ReaderTheme.faint)
+                }
+                .frame(width: 230, alignment: .leading)
+            }
         }
         .font(ReaderTheme.Size.rowDetail)
         .foregroundStyle(ReaderTheme.text)
@@ -161,18 +211,30 @@ struct ReaderTooltip: View {
         .fixedSize()
         .background(
             RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel).fill(ReaderTheme.surface)
-                .shadow(color: ReaderTheme.tooltipShadow, radius: 12, y: 6)
+                .shadow(color: ReaderTheme.tooltipShadow, radius: pinned ? 16 : 12, y: pinned ? 8 : 6)
         )
-        .allowsHitTesting(false)
+        .overlay(
+            RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel)
+                .strokeBorder(ReaderTheme.accent.opacity(0.55), lineWidth: 1.5)
+                .opacity(pinned ? 1 : 0)
+        )
+        // Only a pinned card takes the pointer: one that follows the pointer would catch it.
+        .allowsHitTesting(pinned)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// The ‹ › pair around a serif title.
+/// The ‹ › pair around a serif title (D2). Hover washes in the rail colour; a press fills it one
+/// step darker and dips to 0.9. At the end of the list the chevron stays dimmed and, given
+/// `atEnd`, a click there calls it so the page can nudge its title instead of doing nothing.
 struct ReaderChevron: View {
     let systemName: String
     let label: String
+    /// E7: the key that does the same, beside the label in the hover help: `Previous day  ←`.
+    var key: String?
     let enabled: Bool
+    /// Pressed while there is nothing further this way.
+    var atEnd: (() -> Void)?
     let action: () -> Void
     @State private var hovered = false
 
@@ -180,19 +242,107 @@ struct ReaderChevron: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(ReaderTheme.Size.rowTitle.weight(.medium))
-                .frame(width: 28, height: 28)
-                .foregroundStyle(hovered && enabled ? ReaderTheme.text : ReaderTheme.muted)
-                .background(
-                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
-                        .fill(hovered && enabled ? ReaderTheme.rail : .clear)
-                )
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ReaderChevronStyle(hovered: hovered && enabled))
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.3)
+        // Over the disabled button, so VoiceOver still hears a dimmed button while a click on it
+        // still answers.
+        .overlay {
+            if !enabled, let atEnd {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: atEnd)
+                    .accessibilityHidden(true)
+            }
+        }
         .onHover { hovered = $0 }
-        .help(label)
+        .help(key.map { "\(label)  \($0)" } ?? label)
         .accessibilityLabel(label)
+    }
+}
+
+private struct ReaderChevronStyle: ButtonStyle {
+    let hovered: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        ReaderChevronFace(label: configuration.label, hovered: hovered, pressed: configuration.isPressed)
+    }
+}
+
+private struct ReaderChevronFace<Label: View>: View {
+    let label: Label
+    let hovered: Bool
+    let pressed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        label
+            .frame(width: 28, height: 28)
+            .foregroundStyle(hovered || pressed ? ReaderTheme.text : ReaderTheme.muted)
+            .background(
+                RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
+                    .fill(pressed ? ReaderTheme.active : hovered ? ReaderTheme.rail : .clear)
+            )
+            .contentShape(Rectangle())
+            .scaleEffect(Theme.Motion.pressScale(pressed, reduceMotion: reduceMotion, to: MotionToken.chevronPressScale))
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered)
+            .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: pressed)
+    }
+}
+
+/// A plain button that dips while held and springs back on `Theme.Motion.press`: the rail's icons.
+/// Nothing scales under Reduce Motion.
+struct ReaderPressStyle: ButtonStyle {
+    var scale: Double = MotionToken.pressScale
+
+    func makeBody(configuration: Configuration) -> some View {
+        ReaderPressBody(label: configuration.label, pressed: configuration.isPressed, scale: scale)
+    }
+}
+
+private struct ReaderPressBody<Label: View>: View {
+    let label: Label
+    let pressed: Bool
+    let scale: Double
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        label
+            .scaleEffect(Theme.Motion.pressScale(pressed && isEnabled, reduceMotion: reduceMotion, to: scale))
+            .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: pressed)
+    }
+}
+
+extension View {
+    /// Slides the view a few points toward `nudge.direction` and springs it back each time the
+    /// nudge is bumped (D2): a title saying there is nothing further that way. Under Reduce
+    /// Motion it dims and comes back instead, in the 0.15 s crossfade.
+    func readerNudge(_ nudge: ReaderNudge) -> some View {
+        modifier(ReaderNudgeModifier(nudge: nudge))
+    }
+}
+
+private struct ReaderNudgeModifier: ViewModifier {
+    let nudge: ReaderNudge
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if reduceMotion {
+            content.keyframeAnimator(initialValue: 1.0, trigger: nudge.count) { view, opacity in
+                view.opacity(opacity)
+            } keyframes: { _ in
+                LinearKeyframe(ReaderTheme.turningOpacity, duration: MotionToken.reducedDuration / 2)
+                LinearKeyframe(1.0, duration: MotionToken.reducedDuration / 2)
+            }
+        } else {
+            content.keyframeAnimator(initialValue: CGFloat(0), trigger: nudge.count) { view, x in
+                view.offset(x: x)
+            } keyframes: { _ in
+                CubicKeyframe(CGFloat(nudge.direction * MotionToken.boundaryNudge), duration: 0.11)
+                SpringKeyframe(0, duration: 0.27, spring: Theme.Motion.spring(.press))
+            }
+        }
     }
 }

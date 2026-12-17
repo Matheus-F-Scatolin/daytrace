@@ -36,6 +36,34 @@ public struct NoticeStore: Sendable {
         }
     }
 
+    /// A5: puts `notice` on top of the log. A problem from an `origin` that already has an open
+    /// one replaces it and counts the repeat, so three failed sweeps are one row that says
+    /// "3 times today" rather than three identical rows.
+    public static func adding(
+        _ notice: Notice, to notices: [Notice], timeZone: TimeZone = .current
+    ) -> [Notice] {
+        guard notice.kind == .problem, let origin = notice.origin,
+              let previous = notices.first(where: { $0.origin == origin && $0.isOpen })
+        else { return trimmed([notice] + notices) }
+        let rest = notices.filter { !($0.origin == origin && $0.isOpen) }
+        return trimmed([notice.repeating(previous, timeZone: timeZone)] + rest)
+    }
+
+    /// A5: the same place worked this time, so what it raised before is over. Marked as
+    /// cleared (`dismissedAt`) rather than deleted: the Activity list still has it, without the
+    /// "still open" mark. Returns nil when nothing was open from there.
+    public static func resolving(
+        _ origin: NoticeOrigin, in notices: [Notice], at now: Date = Date()
+    ) -> [Notice]? {
+        guard notices.contains(where: { $0.origin == origin && $0.isOpen }) else { return nil }
+        return notices.map { notice in
+            guard notice.origin == origin, notice.isOpen else { return notice }
+            var cleared = notice
+            cleared.dismissedAt = now
+            return cleared
+        }
+    }
+
     /// The newest `limit`, open problems first so a long quiet day cannot push an unresolved
     /// problem out of the log.
     public static func trimmed(_ notices: [Notice]) -> [Notice] {

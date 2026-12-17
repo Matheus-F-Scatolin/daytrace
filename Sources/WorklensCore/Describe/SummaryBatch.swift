@@ -110,6 +110,10 @@ public enum BatchPlanner {
     ///     came) after the last of `frames`, so the run it ends is over.
     ///   - flush: every batch is due now, whatever its timer says. What `describe-pending` asks
     ///     for, since someone running it by hand wants the queue summarized, not scheduled.
+    ///   - firstOfInstall: nothing has ever been summarized on this install (G4), so the oldest
+    ///     batch goes now with whatever it holds: the first summary is the proof the welcome
+    ///     window promised, and it should not wait out a five minute run in one app. Only the
+    ///     first batch: the ones behind it keep their timers.
     public static func plan(
         _ frames: [Frame],
         mode: SummaryBatchMode,
@@ -117,7 +121,8 @@ public enum BatchPlanner {
         maxSize: Int,
         now: Date,
         closedAfter: Bool = false,
-        flush: Bool = false
+        flush: Bool = false,
+        firstOfInstall: Bool = false
     ) -> Plan {
         let limit = max(1, maxSize)
         let window = TimeInterval(max(1, minutes) * 60)
@@ -148,6 +153,7 @@ public enum BatchPlanner {
                 next += 1
             }
             if batch.count == limit || now >= windowEnd || flush
+                || (firstOfInstall && due.isEmpty)
                 || (mode == .appSwitch && closedAfter && next == frames.count) {
                 closed = true
             }

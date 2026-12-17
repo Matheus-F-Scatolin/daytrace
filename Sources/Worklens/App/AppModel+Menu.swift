@@ -25,10 +25,28 @@ extension AppModel {
     /// Nil while a configuration or storage fault has degraded the menu: the row under the
     /// status line is then the sentence that says what went wrong, carrying the remedies, and
     /// today's numbers are not the question at that moment.
-    var menuTallyLine: String? {
-        guard !menu.isDegraded else { return nil }
-        guard let line = today?.tallyLine, !line.isEmpty else { return nil }
-        return line
+    var menuTallyLine: String? { menuTally?.line }
+
+    /// The tally row with what A8 adds on a plan: how full the Claude window it names is, for a
+    /// small meter beside it, and what that percentage counts, for its tooltip. The ending is
+    /// worked out when the menu opens, from the plan reading Settings → Usage shows too.
+    var menuTally: (line: String, meter: Double?, help: String?)? {
+        guard !menu.isDegraded, let today else { return nil }
+        let ending = TallyEnding.make(
+            order: SummaryProviders.effective(config), summaries: today.summaries,
+            spendUSD: today.spendUSD, budgetUSD: today.budgetUSD, reading: claudePlan,
+            thresholdPercent: config.subscriptionHeadroomPercent, skips: summarySkips,
+            now: Date(), timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent
+        )
+        let line = today.tallyLine(ending: ending.clauses)
+        guard !line.isEmpty else { return nil }
+        return (line, ending.meter, ending.help)
+    }
+
+    /// A1: the confirmation row, picked now rather than at the last render, so `just now` is
+    /// true and a row older than a minute is already gone when the menu opens.
+    var menuConfirmation: MenuConfirmation? {
+        MenuConfirmation.pick(state.notices, now: Date(), locale: state.locale)
     }
 
     // MARK: - The shortcut that opens Daytrace (#252)
@@ -47,8 +65,9 @@ extension AppModel {
         }
         openHotkey = ok ? spec : nil
         if !ok {
-            note(error: "The shortcut \(spec.display) for opening Daytrace is taken by another "
-                + "app: pick a different one in Settings → Privacy.")
+            note(error: NotificationCopy.hotkeyTaken(spec.display, opening: true), origin: .openHotkey)
+        } else {
+            resolve(.openHotkey)
         }
     }
 
@@ -57,19 +76,39 @@ extension AppModel {
         return (try? AppStateStore(db).getCodable(HotkeySpec.openKey)) ?? nil
     }
 
-    /// Stores the shortcut that opens Daytrace and registers it. Passing nil restores `⌥⇧W`.
-    ///
-    /// A combination the pause shortcut already holds is not stored at all: it could never be
-    /// registered, and persisting it would lose the working binding on the next launch too.
-    func setOpenHotkey(_ spec: HotkeySpec?) {
-        guard !clashesWithOwnHotkey(spec ?? HotkeySpec.defaultOpen, slot: .open) else {
-            openHotkeyClashesWithPause = true
+    /// F5: the open shortcut's `recordPauseHotkey`. Refused before anything is stored when the
+    /// pause shortcut or another app already has the combination; the working binding stays.
+    func recordOpenHotkey(_ spec: HotkeySpec) -> HotkeyRecording.Refusal? {
+        if let refusal = HotkeyRecording.refusal(
+            for: .open, hasModifier: spec.isUsable, sameAsOther: clashesWithOwnHotkey(spec, slot: .open)
+        ) {
+            return refusal
+        }
+        let ok = GlobalHotkey.shared.register(spec, slot: .open) { [weak self] in
+            self?.frontHomeWindow()
+        }
+        guard ok else {
+            registerOpenHotkey()
             objectWillChange.send()
-            return
+            return .anotherApp
         }
         store(spec, under: HotkeySpec.openKey)
-        registerOpenHotkey()
-        objectWillChange.send()
+        openHotkeyClashesWithPause = false
+        openHotkey = spec
+        return nil
+    }
+
+    /// F5: Reset, which goes through the same check as a recording. Daytrace's own default is
+    /// refused while the other shortcut holds it (or another app does), and the working binding
+    /// stays; taken, the stored key is cleared so the default follows Daytrace's.
+    func resetHotkey(_ slot: HotkeyRecording.Shortcut) -> HotkeyRecording.Refusal? {
+        let refusal = slot == .pause
+            ? recordPauseHotkey(HotkeySpec.defaultPause)
+            : recordOpenHotkey(HotkeySpec.defaultOpen)
+        if refusal == nil {
+            store(nil, under: slot == .pause ? HotkeySpec.pauseKey : HotkeySpec.openKey)
+        }
+        return refusal
     }
 
     /// True when `spec` is what Daytrace's *other* shortcut is already registered with.

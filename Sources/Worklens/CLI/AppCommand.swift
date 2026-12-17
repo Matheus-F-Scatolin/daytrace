@@ -1,7 +1,7 @@
 import ArgumentParser
 import WorklensCore
 
-/// `worklens app` — the menu bar, under a name that says so.
+/// `daytrace app` — the menu bar, under a name that says so.
 ///
 /// Issue #15 made a plain `worklens run` equivalent to launching the app, and #158 overrides that
 /// without taking it away: `run` still opens the menu bar so nobody's alias breaks, but the verb
@@ -18,7 +18,7 @@ struct AppCommand: ParsableCommand {
         commandName: "app",
         abstract: "Launch the Daytrace menu-bar app (only from an installed Daytrace.app).",
         discussion: "The app captures, describes and builds the timeline; Claude reads the "
-            + "record through the MCP tools that `worklens mcp install` connects."
+            + "record through the MCP tools that `daytrace mcp install` connects."
     )
 
     /// Non-nil when this binary must not put a menu bar on the screen.
@@ -33,10 +33,10 @@ struct AppCommand: ParsableCommand {
     }
 
     func run() throws {
-        // `main.swift` intercepts a bare `worklens app` before ArgumentParser is involved: an
+        // `main.swift` intercepts a bare `daytrace app` before ArgumentParser is involved: an
         // NSApplication has to come up from the top level of the process rather than from inside
         // an `AsyncParsableCommand.run()`, which is the trap the existing no-argument branch was
         // already avoiding. Reaching here means the interception did not match.
-        throw AppCommand.refusal ?? .runtime("`worklens app` takes no arguments, just `worklens app`.")
+        throw AppCommand.refusal ?? .runtime("`daytrace app` takes no arguments, just `daytrace app`.")
     }
 }

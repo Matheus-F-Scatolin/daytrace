@@ -778,8 +778,8 @@ public enum WorklensMCPTools {
                 A catalog project lists the domain, repo and URL-prefix `rules` the user wrote. \
                 Nothing here writes: when the user wants a project's time corrected, suggest the \
                 command for a terminal or Claude Code, with `--dry-run` so they see the minutes \
-                first: `worklens projects rule add --domain <domain> --project <key> --dry-run`, \
-                or `worklens projects assign --from <local time> --to <local time> --project <key> --dry-run`. \
+                first: `daytrace projects rule add --domain <domain> --project <key> --dry-run`, \
+                or `daytrace projects assign --from <local time> --to <local time> --project <key> --dry-run`. \
                 \(ownership)
                 """,
             inputSchema: .object([

@@ -74,7 +74,7 @@ public struct SettingsNeed: Equatable, Sendable {
         case .openAccountSettings, .reconnectGoogle, .reconnectClaude, .syncIntegrations: return .connections
         case .grantScreenRecording, .grantAccessibility, .relaunchWorklens: return .capture
         case .openEnvFile, .reloadConfig, .openLogFile: return .advanced
-        case .retryDailyReport, .retryWeeklyReport: return .general
+        case .retryDailyReport, .retryWeeklyReport, .tryAgain: return .general
         }
     }
 }
@@ -110,8 +110,14 @@ extension SettingsStatus {
             } else {
                 remedy = .review(SettingsTarget(.status))
             }
+            // A5: a problem that keeps happening is one row that says how often.
+            var sentence = SettingsStatus.clause(notice.message)
+            let times = notice.timesToday(now: now, timeZone: timeZone)
+            if times > 1 {
+                sentence += ", " + L10n.format("%@ times today", Format.count(times, locale: state.locale))
+            }
             needs.append(SettingsNeed(
-                sentence: SettingsStatus.clause(notice.message), remedy: remedy,
+                sentence: sentence, remedy: remedy,
                 noticeID: notice.id, at: notice.at, help: notice.issue?.helpLink
             ))
         }

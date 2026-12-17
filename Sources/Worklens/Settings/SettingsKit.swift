@@ -52,6 +52,8 @@ struct SettingsGroup<Content: View, Trailing: View>: View {
             VStack(alignment: .leading, spacing: 0) { content }
                 .overlay(alignment: .top) { SettingsHairline() }
         }
+        // D6: a page's groups rise in, one after another, as it opens.
+        .modifier(SettingsRise())
     }
 }
 
@@ -83,9 +85,19 @@ extension EnvironmentValues {
 
 /// A sentence under a row's description: why it is locked, or what a refused value said.
 struct SettingsRowNote: Equatable {
-    enum Tone { case muted, attention }
+    /// `ok` is for a moment, not a state (B8): "Synced just now" or "Verified just now" in green,
+    /// settling back to muted.
+    enum Tone { case muted, attention, ok }
     let text: String
     var tone: Tone = .muted
+
+    var color: Color {
+        switch tone {
+        case .muted: return ReaderTheme.muted
+        case .attention: return ReaderTheme.warn
+        case .ok: return ReaderTheme.ok
+        }
+    }
 }
 
 /// One row: the title and its one-line description on the left, the control on the right, and a
@@ -95,15 +107,19 @@ struct SettingsRow<Control: View, Leading: View>: View {
     let title: String
     var detail: String?
     var note: SettingsRowNote?
+    /// The detail's colour: muted, or green for a moment after something worked (B8).
+    var detailTone: SettingsRowNote.Tone = .muted
     var minHeight: CGFloat = 56
     @ViewBuilder var leading: Leading
     @ViewBuilder var control: Control
     @Environment(\.settingsRowLine) private var drawsLine
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
         _ title: String,
         detail: String? = nil,
         note: SettingsRowNote? = nil,
+        detailTone: SettingsRowNote.Tone = .muted,
         minHeight: CGFloat = 56,
         @ViewBuilder leading: () -> Leading,
         @ViewBuilder control: () -> Control
@@ -111,6 +127,7 @@ struct SettingsRow<Control: View, Leading: View>: View {
         self.title = title
         self.detail = detail
         self.note = note
+        self.detailTone = detailTone
         self.minHeight = minHeight
         self.leading = leading()
         self.control = control()
@@ -128,22 +145,36 @@ struct SettingsRow<Control: View, Leading: View>: View {
                     if let detail {
                         Text(detail)
                             .font(ReaderTheme.Size.rowDetail)
-                            .foregroundStyle(ReaderTheme.muted)
+                            .foregroundStyle(SettingsRowNote(text: detail, tone: detailTone).color)
                             .fixedSize(horizontal: false, vertical: true)
+                            // A new fact cross-fades in rather than snapping (B8).
+                            .contentTransition(.opacity)
+                            .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: detail)
+                            .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: detailTone)
                     }
                     if let note {
                         Text(note.text)
                             .font(ReaderTheme.Size.rowDetail)
-                            .foregroundStyle(note.tone == .attention ? ReaderTheme.warn : ReaderTheme.muted)
+                            .foregroundStyle(note.color)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, 2)
+                            .contentTransition(.opacity)
+                            .transition(.opacity)
                     }
                 }
+                // A note arriving, changing or leaving fades instead of snapping (D4).
+                .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: note)
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
             HStack(spacing: 10) { control }
                 .fixedSize()
+                // D7: the check that says this row's control was saved, just left of it, taking
+                // no room of its own.
+                .overlay(alignment: .leading) {
+                    SettingsSavedCheck(title: title)
+                        .alignmentGuide(.leading) { $0[.trailing] + 8 }
+                }
         }
         .padding(.vertical, 12)
         .frame(minHeight: minHeight)
@@ -156,10 +187,14 @@ extension SettingsRow where Leading == EmptyView {
         _ title: String,
         detail: String? = nil,
         note: SettingsRowNote? = nil,
+        detailTone: SettingsRowNote.Tone = .muted,
         minHeight: CGFloat = 56,
         @ViewBuilder control: () -> Control
     ) {
-        self.init(title, detail: detail, note: note, minHeight: minHeight, leading: { EmptyView() }, control: control)
+        self.init(
+            title, detail: detail, note: note, detailTone: detailTone, minHeight: minHeight,
+            leading: { EmptyView() }, control: control
+        )
     }
 }
 
@@ -191,7 +226,9 @@ struct SettingsCard<Content: View>: View {
 
 // MARK: - Controls
 
-/// The switch: a terracotta track when on, the bar colour when off, a white knob.
+/// The switch: a terracotta track when on, the bar colour when off, a white knob (D2). The knob
+/// travels on `Theme.Motion.press` and widens from 16 to 20 pt while held, toward the middle;
+/// the track's colour crossfades. Under Reduce Motion the knob jumps and keeps its width.
 struct SettingsSwitchStyle: ToggleStyle {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -199,22 +236,55 @@ struct SettingsSwitchStyle: ToggleStyle {
         Button {
             configuration.isOn.toggle()
         } label: {
-            ZStack(alignment: configuration.isOn ? .trailing : .leading) {
-                Capsule().fill(configuration.isOn ? ReaderTheme.accent : ReaderTheme.bar)
-                Circle()
-                    .fill(Color.white)
-                    .shadow(color: .black.opacity(0.2), radius: 1, y: 1)
-                    .padding(2.5)
-            }
-            .frame(width: 36, height: 21)
-            .contentShape(Capsule())
-            .animation(.easeOut(duration: 0.18), value: configuration.isOn)
+            EmptyView()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SettingsSwitchTrackStyle(isOn: configuration.isOn))
         .opacity(isEnabled ? 1 : 0.5)
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }
         }
+    }
+}
+
+/// The switch's track and knob, drawn as a button style so the knob can read the press.
+private struct SettingsSwitchTrackStyle: ButtonStyle {
+    let isOn: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        SettingsSwitchTrack(isOn: isOn, isPressed: configuration.isPressed)
+    }
+}
+
+private struct SettingsSwitchTrack: View {
+    let isOn: Bool
+    let isPressed: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let width: CGFloat = 36
+    private static let height: CGFloat = 21
+    private static let inset: CGFloat = 2.5
+    private static let knob: CGFloat = 16
+    private static let squish: CGFloat = 20
+
+    var body: some View {
+        let held = isPressed && isEnabled && !reduceMotion
+        let knobWidth = held ? Self.squish : Self.knob
+        let travel = Self.width - 2 * Self.inset - knobWidth
+        ZStack(alignment: .leading) {
+            Capsule()
+                .fill(isOn ? ReaderTheme.accent : ReaderTheme.bar)
+                .animation(Theme.Motion.crossfade, value: isOn)
+            Capsule()
+                .fill(Color.white)
+                .shadow(color: .black.opacity(0.2), radius: 1, y: 1)
+                .frame(width: knobWidth, height: Self.knob)
+                .offset(x: Self.inset + (isOn ? travel : 0))
+                .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.press), value: isOn)
+                .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.press), value: held)
+        }
+        .frame(width: Self.width, height: Self.height)
+        .contentShape(Capsule())
     }
 }
 
@@ -237,36 +307,64 @@ struct SettingsSegmented<Value: Hashable>: View {
     let selection: Value
     let pick: (Value) -> Void
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// D3: one terracotta fill that glides to the chosen segment instead of each one blinking.
+    @Namespace private var highlight
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                let selected = option.value == selection
-                Button {
-                    if !selected { pick(option.value) }
-                } label: {
-                    Text(option.title)
-                        .font(ReaderTheme.Size.control)
-                        .foregroundStyle(selected ? Color.white : ReaderTheme.muted)
-                        .lineLimit(1)
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 4)
-                        .background(
-                            RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
-                                .fill(selected ? ReaderTheme.accent : Color.clear)
-                        )
-                        .contentShape(Rectangle())
+                SettingsSegment(
+                    title: option.title,
+                    selected: option.value == selection,
+                    highlight: highlight
+                ) {
+                    if option.value != selection { pick(option.value) }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: selection)
         .padding(2)
         .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem).fill(ReaderTheme.rail))
         .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem).strokeBorder(ReaderTheme.line))
         .opacity(isEnabled ? 1 : 0.5)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
+    }
+}
+
+/// One segment: its text darkens from muted under the pointer, it dips while held, and the shared
+/// fill slides behind it when it is chosen (D3).
+private struct SettingsSegment: View {
+    let title: String
+    let selected: Bool
+    let highlight: Namespace.ID
+    let action: () -> Void
+    @State private var hovered = false
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(ReaderTheme.Size.control)
+                .foregroundStyle(selected ? Color.white : hovered && isEnabled ? ReaderTheme.text : ReaderTheme.muted)
+                .lineLimit(1)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 4)
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
+                            .fill(ReaderTheme.accent)
+                            .slidingSelection("segment", in: highlight, reduceMotion: reduceMotion)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(ReaderPressStyle())
+        .onHover { hovered = $0 }
+        .animation(Theme.Motion.wash(entering: hovered, reduceMotion: reduceMotion), value: hovered)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -279,6 +377,9 @@ struct SettingsMenu<Value: Hashable>: View {
     let selection: Value
     let pick: (Value) -> Void
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// D2: the border darkens from line to bar under the pointer, so the menu reads as a control.
+    @State private var hovered = false
 
     private var current: String {
         options.first { $0.value == selection }?.title ?? ""
@@ -308,9 +409,14 @@ struct SettingsMenu<Value: Hashable>: View {
             .padding(.trailing, 9)
             .padding(.vertical, 5)
             .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.field).fill(ReaderTheme.field))
-            .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.field).strokeBorder(ReaderTheme.line))
+            .overlay(
+                RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
+                    .strokeBorder(hovered && isEnabled ? ReaderTheme.bar : ReaderTheme.line)
+            )
             .contentShape(RoundedRectangle(cornerRadius: ReaderTheme.Radius.field))
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered)
         }
+        .onHover { hovered = $0 }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
@@ -322,27 +428,56 @@ struct SettingsMenu<Value: Hashable>: View {
 }
 
 /// The buttons: a quiet bordered one, the terracotta primary, and a destructive one in the warn
-/// colour.
+/// colour (D2). Hover tints over `Theme.Motion.hover`; a press darkens one step past the hover,
+/// dips to 0.97 and springs back on `Theme.Motion.press`, so hovering and clicking look different.
+/// Under Reduce Motion the colours still crossfade and nothing scales.
 struct SettingsButtonStyle: ButtonStyle {
     enum Kind { case plain, primary, danger }
     var kind: Kind = .plain
-    @Environment(\.isEnabled) private var isEnabled
-    @State private var hovered = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        SettingsButtonBody(kind: kind, label: configuration.label, isPressed: configuration.isPressed)
+    }
+}
+
+private struct SettingsButtonBody<Label: View>: View {
+    let kind: SettingsButtonStyle.Kind
+    let label: Label
+    let isPressed: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    private enum Phase { case rest, hover, press }
+
+    private var phase: Phase {
+        guard isEnabled else { return .rest }
+        if isPressed { return .press }
+        return hovered ? .hover : .rest
+    }
+
+    var body: some View {
+        label
             .font(ReaderTheme.Size.control)
             .lineLimit(1)
             .foregroundStyle(foreground)
             .padding(.horizontal, 12)
             .padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.field).fill(background(configuration)))
-            .overlay(
+            .background(
                 RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
-                    .strokeBorder(kind == .primary ? ReaderTheme.accent : ReaderTheme.line)
+                    .fill(fill)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
+                            .fill(shade.color.opacity(shade.opacity))
+                    )
+                    .shadow(color: .black.opacity(kind == .primary && phase == .hover ? 0.14 : 0), radius: 1.5, y: 1)
             )
+            .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.field).strokeBorder(border))
             .contentShape(RoundedRectangle(cornerRadius: ReaderTheme.Radius.field))
+            .scaleEffect(Theme.Motion.pressScale(phase == .press, reduceMotion: reduceMotion))
             .opacity(isEnabled ? 1 : 0.5)
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered)
+            .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: isPressed)
             .onHover { hovered = $0 }
     }
 
@@ -354,11 +489,34 @@ struct SettingsButtonStyle: ButtonStyle {
         }
     }
 
-    private func background(_ configuration: Configuration) -> Color {
-        let pressed = configuration.isPressed || (hovered && isEnabled)
-        switch kind {
-        case .primary: return pressed ? ReaderTheme.accentInk : ReaderTheme.accent
-        case .plain, .danger: return pressed ? ReaderTheme.rail : ReaderTheme.canvas
+    private var fill: Color {
+        switch (kind, phase) {
+        case (.primary, .press): return ReaderTheme.accentInk
+        case (.primary, _): return ReaderTheme.accent
+        case (.plain, .rest), (.danger, .rest): return ReaderTheme.canvas
+        case (.plain, _): return ReaderTheme.rail
+        case (.danger, _): return ReaderTheme.accentSoft
+        }
+    }
+
+    /// The step between hover and press, laid over the fill: the palette has no colour between
+    /// accent and accentInk, or past rail, so a wash of the next one makes it.
+    private var shade: (color: Color, opacity: Double) {
+        switch (kind, phase) {
+        case (.primary, .hover): return (ReaderTheme.accentInk, 0.45)
+        case (.plain, .press): return (ReaderTheme.text, 0.07)
+        case (.danger, .press): return (ReaderTheme.warn, 0.12)
+        default: return (.clear, 0)
+        }
+    }
+
+    private var border: Color {
+        switch (kind, phase) {
+        case (.primary, .rest): return ReaderTheme.accent
+        case (.primary, _): return .clear
+        case (.plain, .rest), (.danger, .rest): return ReaderTheme.line
+        case (.plain, _): return ReaderTheme.bar
+        case (.danger, _): return ReaderTheme.warn.opacity(0.28)
         }
     }
 }
@@ -369,20 +527,47 @@ extension ButtonStyle where Self == SettingsButtonStyle {
     static var settingsDanger: SettingsButtonStyle { SettingsButtonStyle(kind: .danger) }
 }
 
-/// A text button in the accent's ink: "Show in Finder", "Change", "Review".
+/// A text button in the accent's ink: "Show in Finder", "Change", "Review". On hover the
+/// underline draws in from the leading edge (a muted link turns text-coloured instead of ink);
+/// a press fades to 0.7 and dips to 0.97. Under Reduce Motion the underline fades in and
+/// nothing scales.
 struct SettingsLinkStyle: ButtonStyle {
     var muted = false
-    @State private var hovered = false
-    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        SettingsLinkBody(muted: muted, label: configuration.label, isPressed: configuration.isPressed)
+    }
+}
+
+private struct SettingsLinkBody<Label: View>: View {
+    let muted: Bool
+    let label: Label
+    let isPressed: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    private var lit: Bool { hovered && isEnabled }
+
+    var body: some View {
+        label
             .font(ReaderTheme.Size.control)
             .lineLimit(1)
-            .foregroundStyle(muted ? ReaderTheme.muted : ReaderTheme.accentInk)
-            .underline(hovered && isEnabled)
-            .opacity(configuration.isPressed ? 0.7 : (isEnabled ? 1 : 0.5))
+            .foregroundStyle(muted ? (lit ? ReaderTheme.text : ReaderTheme.muted) : ReaderTheme.accentInk)
+            .overlay(alignment: .bottomLeading) {
+                Rectangle()
+                    .fill(muted ? ReaderTheme.text : ReaderTheme.accentInk)
+                    .frame(height: 1)
+                    .scaleEffect(x: lit || reduceMotion ? 1 : 0.001, y: 1, anchor: .leading)
+                    .opacity(lit ? 1 : 0)
+                    .offset(y: 1)
+                    .accessibilityHidden(true)
+            }
+            .opacity(isPressed && isEnabled ? 0.7 : (isEnabled ? 1 : 0.5))
+            .scaleEffect(Theme.Motion.pressScale(isPressed && isEnabled, reduceMotion: reduceMotion))
             .contentShape(Rectangle())
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: lit)
+            .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: isPressed)
             .onHover { hovered = $0 }
     }
 }
@@ -392,20 +577,101 @@ extension ButtonStyle where Self == SettingsLinkStyle {
     static var settingsMutedLink: SettingsLinkStyle { SettingsLinkStyle(muted: true) }
 }
 
-/// A status pill: allowed, not connected, or wanting a yes.
+/// The one status token (F6): a pill with a glyph in front of its words, ✓ ok, ○ off, ● needs
+/// you in the accent. Every status in the app draws this, the welcome window and the setup sheets
+/// included (`StatusBadge` now draws it too), so the same fact never looks two ways.
+///
+/// Prefer `SettingsPill(.allowed, subject:)`: `StatusWord` holds the one set of words per kind of
+/// fact. `subject` is spoken before the words ("Screen Recording: Allowed") and never shown.
+///
+/// When the state changes the fill and the words cross-fade over 220 ms and the new glyph scales
+/// in from 0.6 on `Theme.Motion.lift`; under Reduce Motion only the crossfade is left.
 struct SettingsPill: View {
-    enum Kind { case ok, off, need }
+    typealias Kind = StatusTone
     let text: String
     var kind: Kind = .ok
+    var subject: String?
+    /// For a sentence-long status (a key's verdict, an email) that has to wrap instead of being
+    /// cut: the capsule becomes a rounded rectangle with the same ends on one line.
+    var wraps = false
+    /// A needs-you dot that breathes (B4), for a sign-in that lapsed under a provider Daytrace is
+    /// still trying. Still under Reduce Motion, and on every other tone.
+    var pulses = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(text: String, kind: Kind = .ok, subject: String? = nil, wraps: Bool = false, pulses: Bool = false) {
+        self.text = text
+        self.kind = kind
+        self.subject = subject
+        self.wraps = wraps
+        self.pulses = pulses
+    }
+
+    init(_ word: StatusWord, subject: String? = nil, pulses: Bool = false) {
+        self.init(text: word.text, kind: word.tone, subject: subject, pulses: pulses)
+    }
+
+    private var words: String { StatusTone.displayText(text) }
 
     var body: some View {
-        Text(text)
-            .font(ReaderTheme.Size.small.weight(.medium))
-            .lineLimit(1)
-            .foregroundStyle(foreground)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(background))
+        HStack(alignment: wraps ? .firstTextBaseline : .center, spacing: 4) {
+            // The glyph swaps identity with the tone, so its arrival is a transition. The lift
+            // spring sits on a container around it (an `.animation` on the inserted view itself
+            // never reaches its own insertion), and the ZStack lets the outgoing glyph fade where
+            // it was instead of standing beside the new one for the length of the spring.
+            ZStack {
+                glyph
+                    .id(kind)
+                    .transition(.asymmetric(
+                        insertion: Theme.Motion.transition(
+                            .scale(scale: MotionToken.statusGlyphFrom).combined(with: .opacity),
+                            reduceMotion: reduceMotion
+                        ),
+                        removal: .opacity
+                    ))
+            }
+            .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: kind)
+            Text(words)
+                .lineLimit(wraps ? nil : 1)
+                .fixedSize(horizontal: false, vertical: wraps)
+                .contentTransition(.opacity)
+        }
+        .font(ReaderTheme.Size.small.weight(.medium))
+        .foregroundStyle(foreground)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 2)
+        .background {
+            if wraps {
+                RoundedRectangle(cornerRadius: ReaderTheme.Radius.pill, style: .continuous).fill(background)
+            } else {
+                Capsule().fill(background)
+            }
+        }
+        .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: kind)
+        .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: words)
+        // StatusBadge's spoken subject lives here now (F6), so VoiceOver keeps saying
+        // "Screen Recording: Allowed"; the glyph is the colour's stand-in, not something to read.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(StatusTone.spokenLabel(subject: subject, text: text))
+    }
+
+    @ViewBuilder
+    private var glyph: some View {
+        switch kind {
+        case .ok:
+            Image(systemName: "checkmark")
+                .imageScale(.small)
+                .fontWeight(.bold)
+        case .off:
+            Circle().strokeBorder(foreground, lineWidth: 1.2)
+                .frame(width: 6, height: 6)
+        case .need:
+            Circle().fill(ReaderTheme.accent)
+                .frame(width: 6, height: 6)
+                .background {
+                    if pulses && !reduceMotion { PillPulse() }
+                }
+        }
     }
 
     private var foreground: Color {
@@ -422,6 +688,23 @@ struct SettingsPill: View {
         case .off: return ReaderTheme.rail
         case .need: return ReaderTheme.accentSoft
         }
+    }
+}
+
+/// The ring that grows out of a pill's needs-you dot and fades, once every second and a half.
+private struct PillPulse: View {
+    @State private var out = false
+
+    var body: some View {
+        Circle()
+            .fill(ReaderTheme.accent)
+            .frame(width: 6, height: 6)
+            .scaleEffect(out ? 2.4 : 1)
+            .opacity(out ? 0 : 0.55)
+            .onAppear {
+                withAnimation(.easeOut(duration: 1.5).repeatForever(autoreverses: false)) { out = true }
+            }
+            .accessibilityHidden(true)
     }
 }
 
@@ -464,17 +747,21 @@ struct SettingsDisclosureButton: View {
     let title: String
     @Binding var isOpen: Bool
     var accessibilityName: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button {
-            isOpen.toggle()
+            // D6: the content under the button unfolds and the rows below glide, rather than
+            // popping in; a crossfade under Reduce Motion. Each site marks what it reveals with
+            // `.settingsReveal()`.
+            withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { isOpen.toggle() }
         } label: {
             HStack(spacing: 4) {
                 Text(title)
                 Image(systemName: "chevron.right")
                     .font(ReaderTheme.Size.small)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
-                    .animation(.easeOut(duration: 0.15), value: isOpen)
+                    .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout), value: isOpen)
                     .accessibilityHidden(true)
             }
         }
@@ -523,6 +810,8 @@ struct SettingsConfirm: View {
         .padding(.vertical, 12)
         .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel).fill(ReaderTheme.accentSoft))
         .padding(.top, 10)
+        // D6: slides down from under its row, 8 pt, on the accent wash.
+        .settingsReveal(from: 8)
     }
 }
 
@@ -544,39 +833,83 @@ struct SettingsChip: View {
 }
 
 /// A thin meter: today's spend against the budget, the disk against its limit.
+///
+/// D5: it fills from empty on a spring as the page opens and springs again to a new value; past
+/// `warnAbove` its fill cross-fades to warn. Under Reduce Motion it is drawn at its value, and a
+/// change of colour is the plain crossfade.
 struct SettingsMeter: View {
     let fraction: Double
+    /// Above this share the fill turns warn: the disk past 90 % of its limit. Nil never warns.
+    var warnAbove: Double?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// False for the first frame, so there is an empty track to fill from.
+    @State private var shown = false
+
+    private var clamped: Double { min(1, max(0, fraction)) }
+    private var warns: Bool { warnAbove.map { fraction > $0 } ?? false }
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(ReaderTheme.line)
-                Capsule().fill(ReaderTheme.accent)
-                    .frame(width: proxy.size.width * min(1, max(0, fraction)))
+                Capsule().fill(warns ? ReaderTheme.warn : ReaderTheme.accent)
+                    .frame(width: proxy.size.width * (shown ? clamped : 0))
+                    .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: warns)
             }
         }
         .frame(height: 5)
+        .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.entrance), value: shown)
+        .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout), value: clamped)
+        .onAppear {
+            if reduceMotion { shown = true } else { DispatchQueue.main.async { shown = true } }
+        }
         .accessibilityHidden(true)
     }
 }
 
 // MARK: - Lighting up a row a route named
 
-/// Scrolls to and flashes the row a route asked for (`AppModel.settingsHighlight`), once.
+/// Breathes a soft wash on the row a route asked for (`AppModel.settingsHighlight`), once, after
+/// `SettingsContent` has scrolled it into view (D6): the accent wash and a thin accent line fade
+/// in, the line pulses twice in the accent colour (A9: a click on a banner or a menu row lands on
+/// the row that fixes it, and you can see which one), and the wash fades out. Under Reduce Motion
+/// the scroll jumps and the wash shows and hides with no fade and no pulse.
 struct SettingsAnchorModifier: ViewModifier {
     @ObservedObject var model: AppModel
     let anchor: SettingsAnchor
     var cornerRadius: CGFloat = ReaderTheme.Radius.card
+    /// The wash and its line.
     @State private var lit = false
+    /// The line at the height of a pulse.
+    @State private var ring = false
+    @State private var generation = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// A named exception to the tokens: slow enough to be seen landing, soft enough not to read
+    /// as an error. The wash starts once the scroll (`Theme.Motion.layout`) has about settled.
+    private static let settle: Duration = .milliseconds(360)
+    private static let washIn: Animation = .easeOut(duration: 0.18)
+    /// One half of one pulse of the line: up, or down. Four of them make the 900 ms hold.
+    private static let half: Double = 0.225
+    /// How long the wash holds under Reduce Motion, where the line does not pulse.
+    private static let hold: Duration = .milliseconds(900)
+    private static let washOut: Animation = .easeInOut(duration: 0.6)
 
     func body(content: Content) -> some View {
         content
             .id(anchor)
-            .overlay(
+            .background(
                 RoundedRectangle(cornerRadius: cornerRadius)
-                    .stroke(ReaderTheme.accent.opacity(lit ? 0.45 : 0), lineWidth: 3)
-                    .padding(-3)
+                    .fill(ReaderTheme.accentSoft)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: cornerRadius)
+                            .strokeBorder(ReaderTheme.accent.opacity(ring ? 0.9 : 0.35), lineWidth: 1.5))
+                    .padding(.horizontal, -8)
+                    .padding(.vertical, -2)
+                    .opacity(lit ? 1 : 0)
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             )
             .onAppear { flashIfAsked() }
             .onChange(of: model.settingsHighlight) { _, _ in flashIfAsked() }
@@ -584,10 +917,30 @@ struct SettingsAnchorModifier: ViewModifier {
 
     private func flashIfAsked() {
         guard model.settingsHighlight == anchor else { return }
-        lit = true
+        generation += 1
+        let mine = generation
+        let reduce = reduceMotion
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(700))
-            withAnimation(.easeOut(duration: 0.7)) { lit = false }
+            try? await Task.sleep(for: reduce ? .milliseconds(80) : Self.settle)
+            guard mine == generation else { return }
+            withAnimation(Theme.Motion.animation(reduceMotion: reduce, Self.washIn)) {
+                lit = true
+                ring = true
+            }
+            if reduce {
+                try? await Task.sleep(for: Self.hold)
+            } else {
+                for _ in 0..<2 {
+                    try? await Task.sleep(for: .seconds(Self.half))
+                    guard mine == generation else { return }
+                    withAnimation(.easeInOut(duration: Self.half)) { ring = false }
+                    try? await Task.sleep(for: .seconds(Self.half))
+                    guard mine == generation else { return }
+                    withAnimation(.easeInOut(duration: Self.half)) { ring = true }
+                }
+            }
+            guard mine == generation else { return }
+            withAnimation(Theme.Motion.animation(reduceMotion: reduce, Self.washOut)) { lit = false }
             if model.settingsHighlight == anchor { model.settingsHighlight = nil }
         }
     }
@@ -596,5 +949,138 @@ struct SettingsAnchorModifier: ViewModifier {
 extension View {
     func settingsAnchor(_ anchor: SettingsAnchor, model: AppModel, cornerRadius: CGFloat = ReaderTheme.Radius.card) -> some View {
         modifier(SettingsAnchorModifier(model: model, anchor: anchor, cornerRadius: cornerRadius))
+    }
+}
+
+// MARK: - Revealing and rising (D6)
+
+extension View {
+    /// What a disclosure or an inline confirm reveals: it fades in from a few points above, so it
+    /// unfolds out of the row that opened it while the rows below glide down, and only fades
+    /// away. Under Reduce Motion it only fades. Animate the change that inserts it: a
+    /// `SettingsDisclosureButton` already does.
+    func settingsReveal(from offset: CGFloat = 6) -> some View {
+        modifier(SettingsRevealTransition(offset: offset))
+    }
+}
+
+private struct SettingsRevealTransition: ViewModifier {
+    let offset: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.transition(
+            Theme.Motion.transition(
+                .asymmetric(insertion: .opacity.combined(with: .offset(y: -offset)), removal: .opacity),
+                reduceMotion: reduceMotion
+            )
+        )
+    }
+}
+
+/// The order a page's groups rise in while it opens (D6). `SettingsContent` makes one per page
+/// and hands it down; each `SettingsGroup` that appears while the page is opening takes the next
+/// place, and one that appears later (a group a switch reveals) is simply there.
+@MainActor
+final class SettingsEntrance {
+    private let opened = Date()
+    private var taken = 0
+
+    /// The first few tenths of a second of the page.
+    var isOpening: Bool { Date().timeIntervalSince(opened) < 0.3 }
+
+    /// This group's delay: 30 ms a place after the outgoing page's fade, the fifth and later
+    /// together.
+    func nextDelay() -> Double {
+        defer { taken += 1 }
+        return SettingsEntrance.outgoingFade + Double(min(taken, 4)) * 0.03
+    }
+
+    /// How long the page you leave takes to fade out, and the incoming page's own fade.
+    static let outgoingFade = 0.12
+    static let incomingFade = 0.22
+}
+
+private struct SettingsEntranceKey: EnvironmentKey {
+    static let defaultValue: SettingsEntrance? = nil
+}
+
+extension EnvironmentValues {
+    var settingsEntrance: SettingsEntrance? {
+        get { self[SettingsEntranceKey.self] }
+        set { self[SettingsEntranceKey.self] = newValue }
+    }
+}
+
+/// A group rising 6 pt into place as its page opens, in its turn. Nothing under Reduce Motion,
+/// where the page's crossfade is the whole change.
+private struct SettingsRise: ViewModifier {
+    @Environment(\.settingsEntrance) private var entrance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var risen = false
+
+    func body(content: Content) -> some View {
+        let waiting = !risen && !reduceMotion && (entrance?.isOpening ?? false)
+        content
+            .opacity(waiting ? 0 : 1)
+            .offset(y: waiting ? 6 : 0)
+            .onAppear {
+                guard !risen else { return }
+                guard let entrance, entrance.isOpening, !reduceMotion else {
+                    risen = true
+                    return
+                }
+                withAnimation(Theme.Motion.entrance.delay(entrance.nextDelay())) { risen = true }
+            }
+    }
+}
+
+// MARK: - Saved (D7)
+
+/// A small ok-green check in a soft circle: springs in from 60 %, holds, and fades, each time
+/// the row titled `title` is saved. Under Reduce Motion it only fades in and out. VoiceOver
+/// hears "Saved" from `AppModel.settingsSaved` instead.
+private struct SettingsSavedCheck: View {
+    let title: String
+    @Environment(\.settingsSaved) private var saved
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    /// Full size; back to 60 % only once it has faded, so it fades out without shrinking.
+    @State private var grown = false
+    @State private var generation = 0
+
+    /// A named exception to the tokens: the one spring here that is meant to bounce a little.
+    private static let pop: Animation = .spring(response: 0.25, dampingFraction: 0.6)
+    private static let hold: Duration = .milliseconds(1150)
+    private static let fade: Animation = .easeOut(duration: 0.25)
+
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(ReaderTheme.Size.chip.weight(.bold))
+            .foregroundStyle(ReaderTheme.ok)
+            .frame(width: 18, height: 18)
+            .background(Circle().fill(ReaderTheme.okSoft))
+            .scaleEffect(grown || reduceMotion ? 1 : 0.6)
+            .opacity(shown ? 1 : 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: saved) { _, saved in
+                guard let saved, saved.label == title else { return }
+                generation += 1
+                let mine = generation
+                withAnimation(reduceMotion ? Theme.Motion.crossfade : Self.pop) {
+                    shown = true
+                    grown = true
+                }
+                Task { @MainActor in
+                    try? await Task.sleep(for: Self.hold)
+                    guard mine == generation else { return }
+                    withAnimation(reduceMotion ? Theme.Motion.crossfade : Self.fade) {
+                        shown = false
+                    } completion: {
+                        if mine == generation { grown = false }
+                    }
+                }
+            }
     }
 }

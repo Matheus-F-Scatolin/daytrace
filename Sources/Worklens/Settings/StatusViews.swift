@@ -29,18 +29,15 @@ struct SettingsNote: View {
     }
 }
 
-/// A status: a symbol, a colour and a word.
+/// A status from a view that still speaks in `StatusLevel` or `Level`: the welcome window, the
+/// setup sheets, an account row.
 ///
-/// The symbol is the accessible half. A green dot and a red dot are the same dot in greyscale
-/// and to VoiceOver, so every level now carries a distinct SF Symbol (`StatusLevel.symbolName`,
-/// tested in WorklensCore) and the badge reads as a single element. `subject` is whatever has to
-/// be spoken *before* the text: usually the thing the status is about — "Screen Recording:
-/// Granted" rather than a bare "Granted" — and, where the visible text is already the subject
-/// (a diagnostics row names its own check), the status word instead, so the symbol's meaning
-/// survives into speech. Leave it off when the text alone reads correctly.
-///
-/// Whatever it is, it belongs here rather than in an `.accessibilityLabel` around the badge: this
-/// label sits closer to the view, so an outer one would never be read.
+/// Since F6 it draws `SettingsPill`, the one status token, instead of its own symbol in system
+/// green, orange or red beside plain text: `.ok` is ✓, `.attention` and `.problem` are ● needs
+/// you, `.neutral` and `.muted` are ○ off. It wraps rather than cutting a long status short.
+/// `subject` is still spoken before the text ("Screen Recording: Granted"); the pill carries it.
+/// Leave it off when the text alone reads correctly. New code uses `SettingsPill(_:subject:)` with
+/// a `StatusWord`, which also picks the words.
 struct StatusBadge: View {
     /// The three answers a yes/no check has, for a row that has to decide the level here. A view
     /// whose state already carries a `StatusLevel` that WorklensCore decided and tested passes
@@ -73,13 +70,6 @@ struct StatusBadge: View {
     }
 
     var body: some View {
-        Label {
-            Text(text).fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: Theme.Symbols.status(level))
-                .foregroundStyle(Theme.Colors.status(level))
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(subject.map { "\($0): \(text)" } ?? text)
+        SettingsPill(text: text, kind: StatusTone(level), subject: subject, wraps: true)
     }
 }

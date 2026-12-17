@@ -39,7 +39,7 @@ pass "the rehearsal scripts parse under /bin/bash $BASH_VERSION"
 guard() { (source scripts/app-identity.sh; wl_identity "$1"; shift; wl_guard "$@") >/dev/null 2>&1; }
 for real in "/Applications/Daytrace.app" "/Applications/Daytrace.app/Contents/MacOS/Worklens" \
     "$REAL_SUPPORT" "$REAL_SUPPORT/" "$REAL_SUPPORT/data" "$REAL_SUPPORT/src/build/Daytrace Rehearsal.app" \
-    "/usr/local/bin/worklens" "worklens" "dev.worklens.app" "dev.worklens.google"; do
+    "/usr/local/bin/worklens" "worklens" "/usr/local/bin/daytrace" "daytrace" "dev.worklens.app" "dev.worklens.google"; do
   guard rehearsal "$real"; st=$?
   (( st == 70 )) || fail "the rehearsal guard let '$real' through (exit $st)"
 done
@@ -202,7 +202,7 @@ run_fake "$REPO/scripts/rehearse.sh" --dry-run --skip-setup
 for want in "captures your screen" "your own Claude plan" "never signs in for you" \
     "would run: worklens-rehearsal summaries check" \
     "would run: worklens-rehearsal describe-pending --provider claude --limit 3" \
-    "worklens-rehearsal\" and leaves \"worklens\" alone" "would write the report to $SUPPORT/rehearsals/"; do
+    "worklens-rehearsal\" and leaves the real app's \"daytrace\" (or" "would write the report to $SUPPORT/rehearsals/"; do
   [[ "$out" == *"$want"* ]] || fail "rehearse.sh --dry-run does not say '$want'"
 done
 [[ "$(listing)" == "$before" ]] || fail "rehearse.sh --dry-run changed something"

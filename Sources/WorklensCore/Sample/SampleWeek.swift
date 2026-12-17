@@ -80,6 +80,10 @@ public enum SampleWeek {
     }
 
     /// A stretch of one day in one window. A call carries the calendar meeting it was for.
+    ///
+    /// A run that is not `onScreen` is a calendar meeting alone: no screenshots and no screen
+    /// block, only the event, the way a meeting taken away from the Mac reaches a real day. The
+    /// Today page then draws it as the Meetings bar instead of an app bar (I4).
     struct Run: Sendable, Equatable {
         let clock: String
         let minutes: Int
@@ -88,9 +92,11 @@ public enum SampleWeek {
         let title: String
         let summary: String
         var meeting: Meeting? = nil
+        var onScreen = true
     }
 
-    /// A calendar meeting. The call itself is the `Run` in Meet that carries it.
+    /// A calendar meeting. The call itself is the `Run` in Meet that carries it, or, for a
+    /// meeting off the screen, a `Run` that only stands for its time.
     struct Meeting: Sendable, Equatable {
         let title: String
         let summary: String
@@ -107,6 +113,15 @@ public enum SampleWeek {
             clock: clock, minutes: minutes, app: .meet, task: "video_call", title: "Meet: \(title)",
             summary: "You joined \(title) on Google Meet.",
             meeting: Meeting(title: title, summary: summary)
+        )
+    }
+
+    /// A calendar meeting with no screen run beside it (I4): Monday's calls draw as the Today
+    /// page's Meetings bar, so the README's hero day has no "Web browser / Google Meet" app bar.
+    private static func meeting(_ clock: String, _ minutes: Int, _ title: String, _ summary: String) -> Run {
+        Run(
+            clock: clock, minutes: minutes, app: .meet, task: "video_call", title: title, summary: summary,
+            meeting: Meeting(title: title, summary: summary), onScreen: false
         )
     }
 
@@ -133,8 +148,8 @@ public enum SampleWeek {
         Run(clock: clock, minutes: minutes, app: .claude, task: task, title: "Claude", summary: summary)
     }
 
-    private static func slack(_ clock: String, _ summary: String) -> Run {
-        Run(clock: clock, minutes: 10, app: .slack, task: "messaging", title: "#harbor-team", summary: summary)
+    private static func slack(_ clock: String, _ summary: String, minutes: Int = 10) -> Run {
+        Run(clock: clock, minutes: minutes, app: .slack, task: "messaging", title: "#harbor-team", summary: summary)
     }
 
     private static let agent = "coding_with_agent"
@@ -144,9 +159,13 @@ public enum SampleWeek {
     // app outside the week's three draws as Others, as on a real week. Claude Desktop and the
     // browser hold the long stretches, Codex a few shorter ones; Slack, Terminal, email and the
     // rest are ten minutes here and there.
+    // I4: Monday is the README's hero day, so its bars are the week's own colours. Its calls
+    // are calendar meetings off the screen (the Meetings bar, not a "Web browser / Google Meet"
+    // app bar), Codex has a long enough stretch to make the top three, and the Slack check-ins
+    // are one, which leaves Others small.
     static let monday = day([
         claude("09:00", 20, chat, "You talked through the week's Harbor work with Claude and picked the retry queue."),
-        call("09:20", 15, "Team standup", "You went round the team: what each person is on this week."),
+        meeting("09:20", 15, "Team standup", "You went round the team: what each person is on this week."),
         claude(
             "09:35", 75, agent, "You had Claude draft the retry logic for the Harbor sync queue in an agent session."
         ),
@@ -154,26 +173,23 @@ public enum SampleWeek {
             clock: "10:50", minutes: 10, app: .mail, task: "triaging", title: "Inbox",
             summary: "You cleared the weekend's email and flagged two notes about Harbor."
         ),
-        slack("11:00", "You caught up on the Harbor channel and the weekend's questions about the sync screen."),
+        slack(
+            "11:00", "You caught up on the Harbor channel and posted the plan for the retry queue.", minutes: 15
+        ),
         Run(
-            clock: "11:10", minutes: 40, app: .appleDocs,
+            clock: "11:15", minutes: 40, app: .appleDocs,
             task: "researching", title: "Background Tasks: Apple Developer",
             summary: "You read Apple's notes on background tasks to see how long a sync may run."
         ),
         Run(
-            clock: "11:50", minutes: 10, app: .claudeWeb, task: chat, title: "Claude: backoff",
-            summary: "You asked Claude a quick question about exponential backoff."
-        ),
-        Run(
-            clock: "13:00", minutes: 40, app: .codex, task: agent, title: "Codex: harbor-app",
+            clock: "12:45", minutes: 65, app: .codex, task: agent, title: "Codex: harbor-app",
             summary: "You had Codex write tests for the retry queue and read through each one."
         ),
         Run(
-            clock: "13:40", minutes: 10, app: .terminal, task: "running_commands", title: "harbor-app: zsh",
+            clock: "13:50", minutes: 10, app: .terminal, task: "running_commands", title: "harbor-app: zsh",
             summary: "You ran the new tests and watched them pass."
         ),
-        slack("13:50", "You posted the retry plan to the Harbor channel."),
-        call("14:00", 45, "Harbor planning", "You agreed on the scope of the sync work for the next two weeks."),
+        meeting("14:00", 45, "Harbor planning", "You agreed on the scope of the sync work for the next two weeks."),
         Run(
             clock: "14:45", minutes: 60, app: .sqlite, task: "reading", title: "Write-Ahead Logging: SQLite",
             summary: "You read how the SQLite write-ahead log behaves when two writers meet."
@@ -181,7 +197,6 @@ public enum SampleWeek {
         claude(
             "15:45", 75, agent, "You worked through the Harbor conflict resolver with Claude, one edge case at a time."
         ),
-        slack("17:00", "You wrapped up the day with a note on where the retry work stands."),
     ])
 
     static let tuesday = day([
@@ -354,7 +369,8 @@ public enum SampleWeek {
     static var everyLine: [String] {
         allShapes.flatMap { shape in
             shape.runs.flatMap { run in
-                [run.title, run.summary] + (run.meeting.map { [$0.title, $0.summary] } ?? [])
+                (run.onScreen ? [run.title, run.summary] : [])
+                    + (run.meeting.map { [$0.title, $0.summary] } ?? [])
             }
         }
     }

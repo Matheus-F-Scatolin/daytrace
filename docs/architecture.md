@@ -580,6 +580,9 @@ raised budget; the rollover deletes every row but today's, so a raise never outl
 `last_erase` (`DataEraser`), `last_ax_text_hash` (`CaptureStore`, #53 — the
 previous frame's *redacted* accessibility text hash, cleared whenever the frontmost bundle
 changes or continuity breaks), `projects_learned_day` (`ProjectCatalog`, #298),
+`claude_plan_windows` (`ClaudePlanReading`, C1 — the last Claude call's plan windows and when
+they were read, as JSON, so Settings → Usage's plan card outlives a relaunch or a Settings save,
+and the `ClaudeDescriber` a save rebuilds starts from it, `seed:`, C5),
 `retired_sources_removed` (#285 — set by the one-time Slack and Gmail cleanup, which #299
 removed; an older database may still hold it, and nothing reads or writes it now), `context_sync_status_<source>` (`SourceStatus.statusKey`, #141 — the last
 round's time, inserted count, error, actionable flag and consecutive-failure count as one JSON
@@ -590,8 +593,8 @@ than stored, since a stored deadline the Mac slept through would be meaningless)
 `skip_accessibility_advisory` / `skip_browser_advisory` (`AppModel`, #117 — respectively: the
 first time Screen Recording was ever seen granted, which is the only thing that tells "not on
 yet" from "lost"; when the current outage began, so a relaunch re-raises the menu line without
-re-posting the notification; and the two "don't remind me" flags behind Settings →
-Permissions), `onboarded_at` (`AppModel`, #131 — when the welcome window was finished, or
+re-posting the notification; and the two "don't remind me" flags behind the Access card's
+**Not now** links, F1), `onboarded_at` (`AppModel`, #131 — when the welcome window was finished, or
 written silently under an install that predates it; it decides whether the window appears at
 all; an older build's `setup_started_at` row is no longer read), `show_dock_icon`
 (`AppModel`, #147 — Settings → General → "Keep Daytrace in the Dock"; absent means off, a Dock
@@ -685,7 +688,7 @@ strings from `Identifiers.new()` — except `ax_snapshots`, whose primary key *i
 | `WorklensCore/MCP/` | the MCP server (#89), all of it pure or read-only: `JSONRPC.swift` (newline-delimited JSON-RPC 2.0 — `JSONRPCRequest.decode`, the five error codes, the one-line encoder), `MCPServer` (`handle(line:)` — one line in, zero or one line out, which is the whole protocol — plus `serve(_:)` over the `MCPTransport` seam), `MCPTool`/`MCPToolRegistry`/`MCPToolResult` (a declared tool and its `tools/call` answer; a thrown `MCPToolError` becomes `isError: true` content, an unknown tool name becomes `-32602`), `MCPStdioTransport` (the fd pair), `MCPDayIndex` (the one query behind `days()`), `MCPSmokeTest` (#140 — `clientConfig`, configuration resolved the way the client will resolve it, and `run`, an in-process `initialize` + `tools/list` over a **read-only** `Database.readOnly(dataDir:)`, reporting the tool count and the `DATA_DIR` the launched server would read) and `WorklensMCPTools.registry(config:db:taxonomy:)` — the ten tools themselves (the ninth, `shipped`, lives in `Outputs/ShippedMCPTool.swift`, #314; the tenth, `agent_sessions`, in `MCP/WorklensMCPTools+Agents.swift`, #321) |
 | `WorklensCore/Diagnostics/` | what is left of #118's folder once #301 removed the doctor and the bundle: `RunMarkers` (#156) and `MCPClientConfig`, the whole Claude Desktop entry (#140): `parse`/`read`/`health` over `claude_desktop_config.json`, and `plan`/`install`, which copies the old file aside with a timestamp, merges **only** the Daytrace entry — under the name the user gave it, when they renamed one — and refuses a file it cannot parse rather than replacing it. `installedKey`/`remove` are its mirror: the same backup, the same one-key edit, `mcpServers` left in place even when it ends up empty. Keys are masked through `Config.mask` in the text output and in `--json` alike |
 | `WorklensCore/Util/SigningIdentity.swift` | two signing questions: `hasIdentity(named:)` asks the **keychain** whether a build could be signed properly (`security find-identity -v`, what `sign.sh` tests), and `runningTeamIdentifier` reads the Team ID from **this process's** signature through `SecCodeCopySelf` + `SecCodeCopySigningInformation`, with no subprocess. Moved out of `AutoUpdater` for #118; the updater calls `hasIdentity`, and Settings → Connections reads `runningTeamIdentifier` to pick where the Google token is stored (#139) |
-| `WorklensCore/UI/` | `MenuState` → `MenuModel` (the pure state-to-labels mapping the menu bar renders), `MenuRow` / `StatusGlyph` (#132 — one informational menu row as `{kind, glyph, text}`, the glyph's raw value being the SF Symbol name so Core names a symbol without importing SwiftUI), `MenuCounts` (today's frames/described/pending/failed/blocked/sensitive/redactions/spend, in four queries), `LastFrame` (#151 — what became of the newest frame, as `{at, appName, outcome, summary}` plus the pure `outcome(describeStatus:skipReason:isRedacted:isSensitive:)` mapping, which the MCP `now` tool reads), `NotificationCopy` and `BannerLatch` (#149 — every banner's words in one voice, and the two pure decisions behind the scheduler's own two: whether a timed pause that stopped being in force actually ran out, and which local day the "budget reached" banner has already been posted for), `Activity` / `UpdatePending` (#150 — one thing being done right now, which turns the status glyph `.busy`, plus the "Daytrace is back" line after an update), `StatusLevel` (#109), `Notice` / `NoticeKind` / `NoticeAction` / `SetupIssue` (#110), `ScreenRecordingCopy` (#117 — every sentence about a Screen Recording grant that is not in force, in the two wordings "not on yet" and "lost") `WorklensMark` (#114 — the app icon and every menu-bar glyph as CoreGraphics paths), and #134's reader half: `ReaderModel` (`ReaderSelection`/`ReaderDay`/`ReaderWeek`/`ReaderIndex`/`ReaderDocument`/`ReaderCopy`, the paging, and `ReaderTick` — which open page the minute refresh rebuilds). Here rather than in the app target so it is unit-testable, and — for the mark — so `scripts/render-icon.swift` can compile against the same file the menu bar draws from. |
+| `WorklensCore/UI/` | `MenuState` → `MenuModel` (the pure state-to-labels mapping the menu bar renders), `MenuRow` / `StatusGlyph` (#132 — one informational menu row as `{kind, glyph, text}`, the glyph's raw value being the SF Symbol name so Core names a symbol without importing SwiftUI), `MenuCounts` (today's frames/described/pending/failed/blocked/sensitive/redactions/spend, in four queries), `LastFrame` (#151 — what became of the newest frame, as `{at, appName, outcome, summary}` plus the pure `outcome(describeStatus:skipReason:isRedacted:isSensitive:)` mapping, which the MCP `now` tool reads), `NotificationRoute` / `BannerAction` (A9 — the place every banner's click lands, as its notification category, and the one button a banner may carry; `Notifier.post` requires a route), `MenuConfirmation` / `MenuBarMotion` (A1, E9 — the confirmation row at the top of the menu, drawn only for a notice that carries its own `menu` words, and the frames of the menu-bar icon's shutter blink, cross-fade and HUD), `NotificationCopy` and `BannerLatch` (#149 — every banner's words in one voice, and the two pure decisions behind the scheduler's own two: whether a timed pause that stopped being in force actually ran out, and which local day the "budget reached" banner has already been posted for), `Activity` / `UpdatePending` (#150 — one thing being done right now, which turns the status glyph `.busy`, plus the "Daytrace updated: <title>" line after an update), `UpdateProgress` / `UpdateResume` / `UpdateLog` / `UpdateBlock` in `Util/` (H5 — the update's stage line, the reading place kept across the restart, the failure's last errors, and why a copy skips updates), `StatusLevel` (#109), `Notice` / `NoticeKind` / `NoticeAction` / `SetupIssue` (#110), `ScreenRecordingCopy` (#117 — every sentence about a Screen Recording grant that is not in force, in the two wordings "not on yet" and "lost") `WorklensMark` (#114 — the app icon and every menu-bar glyph as CoreGraphics paths), and #134's reader half: `ReaderModel` (`ReaderSelection`/`ReaderDay`/`ReaderWeek`/`ReaderIndex`/`ReaderDocument`/`ReaderCopy`, the paging, and `ReaderTick` — which open page the minute refresh rebuilds). Here rather than in the app target so it is unit-testable, and — for the mark — so `scripts/render-icon.swift` can compile against the same file the menu bar draws from. |
 
 **The toolchain checks are `scripts/doctor.sh`** (`make doctor-toolchain`, run at the top of `make build` and never able to fail it), because a Swift subcommand cannot diagnose the toolchain that failed to build it.
 
@@ -787,7 +790,9 @@ which `DescribeWorker` turns into `.overBudget` for the batch, with no ledger ro
 spent. `SummaryBudgetGate` wraps the tracker for the scheduler and the worker, so a frame is never
 budget-skipped at capture while a plan is in the order. Plan rows are written at `cost_usd = 0`
 with their tokens; `averageCost` leaves them out, and `LLMCallStore.summaryUsage` gives Usage's
-per-provider calls and screenshots.
+per-provider calls, screenshots and tokens (today, or `days: 7`), `providerDays` the same per local
+day for the 30-day chart. ChatGPT's `thought_tokens` are not added to its output, which already
+holds them (C3).
 
 **Screenshots nothing could summarize (2026-11-27).** `SkipReason.unavailable`. At the day's
 rollover `CostTracker.markStalePending` retires frames still pending after 24 h as `budget`, or
@@ -1396,6 +1401,12 @@ in `WorklensCore` asks the active keyboard layout (`TISCopyCurrentKeyboardLayout
 `UCKeyTranslate`) what is printed on that physical key, falls back to a table for non-printing
 keys and for input methods with no `uchr` data, and is re-asked when the input source changes.
 The stored `HotkeySpec.keyCode` never moves, so the combination keeps firing on the same key.
+F5 draws the binding as SwiftUI keycaps under that control (it only handles keys, focus and
+VoiceOver): held modifiers light ghost caps through `flagsChanged`, a preview that never records,
+and a combination is refused *before* it is stored — `AppModel.recordPauseHotkey` /
+`recordOpenHotkey` turn away a bare key and the other Daytrace shortcut, and put the old binding
+back when another app holds the new one. The rules and the row's words are
+`UI/HotkeyRecording` in `WorklensCore`.
 The sync scheduler is handed the *same* `MeetingDetector` the capture scheduler holds, so a
 synced meeting is what slows capture down — see `docs/wiring/context.md`. Settings tabs live in
 `Sources/Worklens/Settings/`.
@@ -1443,7 +1454,10 @@ maps to `neutral`. `StatusBadge` takes either a `StatusLevel` or its own three-c
 (#135): a view whose state already carries a level decided and tested in WorklensCore passes it
 straight through, and only a row that has to decide the level in the view uses the three cases —
 re-deriving one that already existed is how an Integrations card came to draw a grey icon and an
-orange badge for the same fact. `Layout` and `Typography` are plain `CGFloat` so the `NSView`-backed hotkey
+orange badge for the same fact. Since F6 `StatusBadge` draws `SettingsPill`, the one status
+token (`StatusTone(level)`: `ok` is ✓, `attention` and `problem` are ● needs you, `neutral` and
+`muted` are ○ off), and `StatusWord` (`WorklensCore/UI/StatusVocabulary.swift`) holds the words:
+`SettingsPill(.allowed, subject: "Screen Recording")`. `Layout` and `Typography` are plain `CGFloat` so the `NSView`-backed hotkey
 recorder can use the same numbers as the SwiftUI views. New UI reads a token instead of writing
 `.orange` or `frame(width: 220)`; a token belongs here only once something calls it.
 
@@ -1461,9 +1475,23 @@ colour and spacing, so everything drawn after it invented its own scale. `Theme`
   so light and dark still follow macOS with no asset catalogue. They exist to retire the
   `.background(.quaternary.opacity(0.4), in: RoundedRectangle(...))` still written out by hand in
   three reader views, which #233 owns.
-- **`Theme.Motion`** — `quick` (a hover or a press settling), `reveal` (a disclosure), one curve,
-  and `animation(reduceMotion:_:)`, which returns `nil` under Reduce Motion so the change lands
-  with no animation at all.
+- **`Theme.Motion`** — the seven named motions (D1): `hover`, `press`, `select`, `layout`, `lift`,
+  `number` and `entrance`, mostly springs. Their values live in `MotionToken`
+  (`WorklensCore/UI/MotionToken.swift`), whose tests hold them to the rule: under 1 % overshoot, a
+  press that only shrinks (`pressScale` 0.97, rail 0.92, chevron 0.9), and a 0.15 s `crossfade`
+  under Reduce Motion. `animation(_:reduceMotion:)` gives the token or that crossfade, for colour
+  and opacity; `animation(reduceMotion:_:)` gives `nil`, for a scroll, a rotation or a slide no
+  crossfade can stand in for; `pressScale(_:reduceMotion:)` is 1 under Reduce Motion; `run(_:_:)`
+  is for a change the model makes away from any view. `quick` and `reveal` are the older names
+  for `hover` and `layout`. `wash(entering:reduceMotion:)` is a hover wash's asymmetric fade
+  (`MotionToken.washIn` 0.10 s, `washOut` 0.18 s). TourOverlay's `draw` and `pulse` and the
+  Settings anchor flash are the named exceptions.
+- **`slidingSelection(_:in:reduceMotion:)`** (D3, `Theme.swift`) — one highlight per group that
+  glides to the chosen item: a `matchedGeometryEffect` on the fill behind the selected item, moved
+  by `.animation(Theme.Motion.animation(.select, reduceMotion:), value:)` on the group's
+  container, never by `withAnimation` at the model's setters. Under Reduce Motion it is not
+  matched, so the fills crossfade in place. The rail, the Settings section list and
+  `SettingsSegmented` use it.
 
 **`make lint-design` is a baseline, not a gate (#237).** `scripts/design-lint.sh` greps
 `Sources/Worklens` for `.font(.system(size:` and numeric `RoundedRectangle(cornerRadius:`, prints
@@ -1491,12 +1519,17 @@ replacing `.appSettings` on the reader scene, plus a key inside the window for w
 up), the menu's "Settings…", the CLI, `SettingsReveal` and every remedy button that used to name a
 pane — and it ends in `frontHomeWindow()`, which opens the reader if it was closed. Every row
 writes through `AppModel.saveSetting` (`AppModel+Settings.swift`), the old `applySetting` path
-plus a "Saved" toast; a key the process environment or `WORKLENS_ENV_FILE` supplies stays locked
+plus a small check beside the row that was saved (D7; a removal gets a toast with Undo instead,
+`AppModel.settingsToast(_:undo:)`); a key the process environment or `WORKLENS_ENV_FILE` supplies stays locked
 with `SettingsCopy.lockNote`, which names neither. The logic the page only lays out is in
 `WorklensCore` with tests: the status line's priority (`SettingsStatus`: a missing grant or an
 open notice, then everything is working — the same condition lights the dot on
-the gear), Privacy's mixed "Never look at" list and its type guess (`NeverLookAt`), the delete
-confirm's count, and Usage's 30 days (`UsageSummary`). Key names appear in exactly one place,
+the gear), Privacy's mixed "Never look at" list, its type guess and its installed-app suggestions
+(`NeverLookAt`), the delete chips' stretches and questions (`QuickDelete`, F4), the sentence
+"What leaves this Mac" builds from your order of ways to summarize (`LeavesThisMac`, F2),
+where Usage's Data folder **Change…** writes `DATA_DIR` and which folders it refuses
+(`DataFolderChange`, A11), the delete confirm's count, Usage's 30 days (`UsageSummary`), and what a refused Projects edit says on its
+row and which fix it offers (`ProjectsCopy`, F3; the CLI keeps `ProjectCatalogError.description`). Key names appear in exactly one place,
 Advanced's "Every value and where it comes from".
 **The menu is grouped, and the maintenance is not in it (#136).** `MenuContent` was six
 `Section`s — a read-only header, then Capture, Reports, Files, Erase and an unlabelled trailing
@@ -1514,7 +1547,9 @@ menu: a pending update is a fact about the install, not a maintenance control), 
 carry key equivalents (⌘P pause/resume, ⌘N capture now, ⌘O reader, ⌘⌫ delete the
 last 10 minutes); these fire only while the menu is open — an
 `LSUIElement` app has no main menu — so they exist to be drawn at the right edge and read by
-VoiceOver. The one key that works with the menu shut is the global hotkey. Pressing the hotkey now answers on three channels — `note(notice:)`, the notification, and
+VoiceOver. The one key that works with the menu shut is the global hotkey. Pressing the hotkey now answers on three channels — `note(notice:)`, the `HUD` (E9: the lens and
+"Paused" or "Capturing", a non-activating panel low on the screen; a notification is posted only
+when the press resumed capture with Screen Recording missing), and
 an `NSAccessibility.announcementRequested` that is best-effort, since an announcement from a
 background app is not reliably spoken while another app is frontmost — and "Capture now" leaves a
 line where it left none: "Captured this screen." only when the forced tick collected something,
@@ -1558,7 +1593,11 @@ The 30 s refresh loop never computes one, which is the whole reason the type exi
 Yesterday's blocks are read only when today has fewer than three, so the `recent` rows are not
 empty at 00:30; each row carries its own `day`. #231 draws none of them in the menu — the one
 thing the menu takes from the snapshot is `tallyLine`, `2h 05m active · 45m in meetings · $0.42
-of $2.00`, omitted entirely before anything is tracked.
+of $2.00`, omitted entirely before anything is tracked. On a plan (A8) `TallyEnding` replaces the
+money: `Claude plan · 34% of the 5-hour window` from the same `claude_plan_windows` reading Settings
+→ Usage draws, with a small template meter (`PlanMeterGlyph`) and a tooltip saying it is the whole
+plan, or `ChatGPT plan · 212 summaries today` from `TodaySnapshot.summaries`; dollars come back
+only when Gemini spent some.
 
 **The menu says it in symbols and words, never in emoji (#132).** `MenuModel` used to build
 state into strings with an emoji prefix — a filled circle before `Capturing`, a sleep glyph before
@@ -1613,10 +1652,14 @@ SwiftUI's standard panel.
 `SettingsGroup`s — a small muted label, an optional one-sentence note, and hairline
 `SettingsRow`s (a title and a one-line description on the left, the control on the right) — from
 `Settings/SettingsKit.swift`, on `ReaderTheme` tokens taken from the prototype's `:root` block.
-Only Capture's Access card is boxed (`SettingsCard`). Terracotta is the only accent: the switch,
+Only Capture's Access card is boxed (`AccessFrame` in `CaptureSection.swift`, F1): it leads the
+page while something needs you, holds only the steps still open (`AccessPlan` in WorklensCore
+decides which, and each row's one next step), and is gone once nothing does. Terracotta is the only accent: the switch,
 the selected segment, small primary buttons. A read-only fact — a model id, the pricing version —
 lives on Advanced, never beside a control on the other pages. Usage's 30 days are
-a bar chart now (`UsageSummary.days` fills the calendar); "Copy as CSV" still renders `SpendCSV`.
+a bar chart now (`UsageSummary.days` fills the calendar), in screenshots, tokens or dollars and
+stacked by provider (`UsageSummary.segments`, C4); "Copy as CSV" still renders `SpendCSV`. The page
+leads with `UsageSummary.hero` (C2) and one `ProviderCard` per way of summarizing (C3).
 
 **The next auxiliary window is a `Window(id:)` scene, not a window host.** #95 deleted
 `ChatWindowScene`, a plain `Window("Ask Daytrace", id: "chat")` (recoverable at
@@ -1681,6 +1724,9 @@ calendar meetings into `<dataDir>/sample-week/worklens.sqlite` through the same 
 (`onSummary`: the first summary from a real provider, never `FakeProvider`) and what the ribbon's
 status line says (`statusLine`, in the menu's own wording). The once-ever facts
 (`sample_week_handed_off_at`, `sample_week_left_at`) are `app_state` rows on the **real** ledger.
+The welcome's Ready page switch for the "Your day has started." notification (G8) is the
+`first_summary_notice` row (`on` / `off`, no row when untouched) beside them; `FirstSummaryNotice`
+draws the row and `NotificationConsent.decide` reads it for the `.firstSummary` moment.
 `Sources/Worklens/App/AppModel+SampleWeek.swift` holds the seam (`isShowingSampleWeek`,
 `showSampleWeek()`, `leaveSampleWeek()`), and `AppModel+Reader.swift` reads `readerDB`, which is
 the sample's database while it is shown. Nothing else is ever handed that database: the MCP
@@ -1693,12 +1739,12 @@ which records the handoff, fades the reader back, posts `Notifier.sampleWeekHand
 Since #357 the tour reads the sample too. `SampleWeek.tourWeek(now:)` is the week the Weeks stop
 opens on (this week once it has `tourWeekWholeDays` whole days, last week before that), and
 `AppModel.tourWeekMonday` hands it to `show(.weeks)` while the tour runs over the sample.
-`SampleWeek.miniature` is the welcome window's static drawing of the week. The tour's
+`SampleWeek.miniature` is the welcome window's drawing of the week, on its first page since G1. The tour's
 `.openWeeks` stop has `waitsFor: .weeks`: it cuts out the rail button, `TourState.canGoNext`
 hides Next while the anchor is measured, and `show(_:)` calls `tourSawPlace`, which advances it.
-`TourRun.welcome` has no Skip and ignores Esc; `TourRun.again` (Settings) keeps both.
+Since G1 every tour can be skipped, with Skip or Esc: `TourRun.welcome` (the last page's **Show me around**, run after setup is finished) only differs from `TourRun.again` (Settings) in always taking the sample down when it ends.
 `Waterfall.summaries(of:)` gives each app bar the summary of its longest block, which the pinned
-tooltip on the `.moment` stop and every hover show. `WeekCalendar.placement` keeps a short
+tooltip on the `.timeline` stop (the chart and that tooltip are one stop since G1) and every hover show. `WeekCalendar.placement` keeps a short
 meeting chip's title and the block label beside it apart on the Weeks grid.
 
 **Search is the MCP `search` tool and `worklens search` only:** the reader's search field went with the core cut (#297). The query and the
@@ -1711,19 +1757,19 @@ line — `Tests/Fixtures/timeline-golden.md` is the guard. `TimelineWriter.markd
 `worklens timeline --rebuild` only rebuilds the blocks. The drawn Timeline tab, `TimelineLayout` and
 `Theme.Colors.timelineBlock` went with the core cut.
 
-**The welcome window is the second such scene (#131, four pages since #232, five since #352 added the tour's).**
+**The welcome window is the second such scene (#131; four pages since G1: Welcome, Screen Recording, How Daytrace summarizes, Ready).**
 `Window(SetupCopy.windowTitle, id: AppModel.setupWindowID)` in `WorklensApp.body`, fixed at
 `Theme.SetupWindow`'s width and height (`.windowResizability(.contentSize)`), with
-`Sources/Worklens/Setup/` behind it: `SetupWindowView` (the header, the five-page switch, the
+`Sources/Worklens/Setup/` behind it: `SetupWindowView` (the header with the capture pill, the four-page switch, the
 step dots and the Back / skip / primary footer) and `SetupPages` (one view per `SetupPage` —
-what Daytrace does, Screen Recording, your keys, ready). `AppModel+Setup.swift` is everything
+welcome, Screen Recording (`ScreenRecordingFlow`, G2), how Daytrace summarizes, ready). `AppModel+Setup.swift` is everything
 those pages ask the model, so `AppModel.swift` keeps one line of this.
 `AppModel.startSetupIfNeeded()` is the launch gate and `SetupGate.decide` (WorklensCore) is the
 whole rule, unchanged by #232: `onboarded_at` present means nothing happens; absent with either a
 non-empty `captures` table or an existing `start_capturing_on_launch` row means the install
 predates the window, so the key is written silently and capture is never deferred; absent on a
 Mac with neither means the window is shown and `setupPending` holds the scheduler until the last
-page's **Done** writes the key and calls `startOrResume()`. A configuration error leaves `db` nil, so the window is shown anyway and
+page's **Show me around** or **Skip tour** writes the key and calls `startOrResume()`. A configuration error leaves `db` nil, so the window is shown anyway and
 `persistDeferredSetupKeys` writes the two dates when a reload finally opens a database — the same
 `start()` the reload re-enters, which is why the gate is idempotent.
 

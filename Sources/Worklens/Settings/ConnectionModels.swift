@@ -21,153 +21,79 @@ struct IntegrationSetupSheet: View {
     /// credential in memory for longer than the save takes.
     @State private var typed: [String: String] = [:]
     @State private var caption: String?
-    @State private var captionLevel: StatusLevel = .neutral
+    @State private var captionLevel: StatusLevel = .muted
     @State private var testing = false
+    /// The test that follows a Save, so the spinner sits in Save rather than in Test.
+    @State private var verifying = false
     @State private var outcome: IntegrationTester.Outcome?
-    /// The manual steps, folded under the setup prompt on a source that has one.
-    @State private var showsSteps = false
-    @State private var copiedPrompt = false
-    @ScaledMetric(relativeTo: .body) private var fieldWidth = Theme.Layout.field
 
     private var fields: [IntegrationField] { IntegrationSetup.fields(for: source) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.section) {
-            header
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.section) {
-                    if let requirement = IntegrationSetup.requirement(for: source) {
-                        SettingsNote(text: requirement, level: .attention)
-                    }
-                    if isGoogle {
-                        MacCalendarControls(model: model, integrations: integrations)
-                        Divider()
-                        Text(String(localized: "Or connect through Google Cloud", comment: "Label"))
-                            .font(Theme.Text.sectionHeader).foregroundStyle(.secondary)
-                    }
-                    if let prompt = IntegrationSetup.agentPrompt(for: source) {
-                        agentSetup(prompt)
-                        DisclosureGroup(
-                            String(localized: "Or do it yourself", comment: "Disclosure"),
-                            isExpanded: $showsSteps
-                        ) {
-                            steps.padding(.top, Theme.Space.row)
-                        }
-                        .font(Theme.Text.rowBody)
-                    } else {
-                        steps
-                    }
-                    credentials
-                    if isGoogle { google }
-                    if let caption {
-                        SettingsNote(text: caption, level: captionLevel)
-                    }
-                    if let outcome {
-                        SettingsNote(text: outcome.line, level: outcome.level)
+        if source == .calendar {
+            CalendarSetupSheet(model: model, integrations: integrations)
+        } else {
+            walkthrough
+        }
+    }
+
+    /// Drawn with the Settings kit (B7), so the sheet looks like the ivory page that opened it: the
+    /// glyph beside a serif title, the requirement as a warn line, the steps in a panel, ivory
+    /// fields with an accent ring, and a hairline footer with Save in the accent.
+    private var walkthrough: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 16) {
+                SetupSheetHeader(
+                    systemName: "note.text",
+                    title: L10n.format("Set up %@", displayName),
+                    subtitle: IntegrationSetup.value(for: source)
+                )
+                if let requirement = IntegrationSetup.requirement(for: source) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        SetupSheetLine(text: requirement, level: .attention)
+                        Button(String(localized: "Learn more\u{2026}", comment: "Button")) { model.openHelp(.integrations) }
+                            .buttonStyle(.settingsLink)
+                            .padding(.leading, 18)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                SetupSheetSteps(steps: IntegrationSetup.steps(for: source))
+                credentials
+                if let caption {
+                    SetupSheetLine(text: caption, level: captionLevel)
+                }
+                if let outcome {
+                    SetupSheetLine(text: outcome.line, level: outcome.level)
+                }
             }
+            .padding(.horizontal, 24)
+            .padding(.top, 22)
+            .padding(.bottom, 18)
+            .setupSheetEntrance()
             footer
         }
-        .padding(Theme.Space.pane)
-        .frame(width: 520, height: isGoogle ? 760 : 560)
+        .frame(width: 520)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(ReaderTheme.canvas)
     }
 
     // MARK: Pieces
 
-    private var isGoogle: Bool { source == .calendar }
-
-    /// Connect in the same sheet as the steps that create the client id — the pane's Google
-    /// section used to be the only place it could be done, three scrolls away from step 5 (#139).
-    private var google: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            Divider()
-            Text(String(localized: "Connect your Google account", comment: "Label"))
-                .font(Theme.Text.sectionHeader).foregroundStyle(.secondary)
-            SettingsNote(text: IntegrationSetup.googleTestingNote, level: .attention)
-            GoogleConnectControls(model: model, integrations: integrations)
-        }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Set up \(displayName)")
-                .font(.title2.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-            Text(IntegrationSetup.value(for: source))
-                .font(Theme.Text.rowBody)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    /// The default way through the Google Cloud half: a prompt for Claude Code or Codex, which
-    /// does it in your browser and ends by telling you what to paste below. The steps it stands
-    /// in for are one click away under it.
-    private func agentSetup(_ prompt: String) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            Text(String(localized: "Let an agent set it up", comment: "Label"))
-                .font(Theme.Text.sectionHeader).foregroundStyle(.secondary)
-            Text(String(localized: "Paste this prompt into Claude Code or Codex. It sets up Google Cloud in your browser, stops whenever Google needs you, then tells you the two values to paste below.", comment: "Label"))
-                .font(Theme.Text.rowBody)
-                .fixedSize(horizontal: false, vertical: true)
-            Button(copiedPrompt
-                ? String(localized: "Copied", comment: "Button")
-                : String(localized: "Copy setup prompt", comment: "Button")
-            ) {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(prompt, forType: .string)
-                copiedPrompt = true
-            }
-            .buttonStyle(.borderedProminent)
-        }
-    }
-
-    private var steps: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            ForEach(IntegrationSetup.steps(for: source)) { step in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(step.number).")
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(step.text).fixedSize(horizontal: false, vertical: true)
-                        if let link = step.link, let label = step.linkLabel {
-                            Link(label, destination: link).font(Theme.Text.rowBody)
-                        }
-                    }
-                }
-                .font(Theme.Text.rowBody)
-            }
-        }
-    }
-
     private var credentials: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(fields) { field in
-                VStack(alignment: .leading, spacing: 2) {
-                    LabeledContent(field.label) {
-                        // `SecureField`, never a `TextField` with a reveal toggle: paste works,
-                        // the value is never drawn, and this app takes screenshots for a living.
-                        SecureField(field.prompt, text: binding(for: field))
-                            .labelsHidden()
-                            .frame(width: fieldWidth)
-                            .disabled(!isEditable(field))
-                    }
+                VStack(alignment: .leading, spacing: 4) {
+                    SetupSheetSecureField(
+                        label: field.label, prompt: field.prompt,
+                        text: binding(for: field), editable: isEditable(field)
+                    )
                     if let note = layer(of: field).lockedNote {
-                        Text(note)
-                            .font(Theme.Text.rowBody)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        SetupSheetLine(text: note)
                     } else if let problem = liveProblem(field) {
-                        SettingsNote(text: problem, level: .problem)
+                        SetupSheetLine(text: problem, level: .problem)
                     } else if let warning = liveWarning(field) {
-                        SettingsNote(text: warning, level: .attention)
+                        SetupSheetLine(text: warning, level: .attention)
                     } else if isSet(field) {
-                        Text(String(localized: "Already set. Paste a new one to replace it.", comment: "Label"))
-                            .font(Theme.Text.rowBody)
-                            .foregroundStyle(.secondary)
+                        SetupSheetLine(text: String(localized: "Already set. Paste a new one to replace it.", comment: "Label"))
                     }
                 }
             }
@@ -175,16 +101,24 @@ struct IntegrationSetupSheet: View {
     }
 
     private var footer: some View {
-        HStack {
+        SetupSheetFooter {
             if IntegrationSetup.isTestable(source) {
-                Button(testing ? "Testing\u{2026}" : "Test", action: test)
-                    .disabled(testing || !hasSomethingToTest)
+                Button(action: test) {
+                    BusyButtonLabel(title: String(localized: "Test", comment: "Button"), busy: testing && !verifying)
+                }
+                .buttonStyle(.settings)
+                .disabled(testing || !hasSomethingToTest)
             }
-            Spacer(minLength: 0)
+        } trailing: {
             Button(String(localized: "Close", comment: "Button")) { dismiss() }
-            Button(String(localized: "Save", comment: "Button"), action: save)
-                .keyboardShortcut(.defaultAction)
-                .disabled(!canSave)
+                .buttonStyle(.settings)
+                .keyboardShortcut(.cancelAction)
+            Button(action: save) {
+                BusyButtonLabel(title: String(localized: "Save", comment: "Button"), busy: verifying)
+            }
+            .buttonStyle(.settingsPrimary)
+            .keyboardShortcut(.defaultAction)
+            .disabled(!canSave || testing)
         }
     }
 
@@ -293,10 +227,12 @@ struct IntegrationSetupSheet: View {
 
     private func saveThenTest(_ credential: String) {
         testing = true
+        verifying = true
         caption = nil
         Task {
             let answer = await model.testIntegration(source, credential: credential)
             testing = false
+            verifying = false
             if case .ok = answer {
                 dismiss()
                 model.settingsToast(L10n.format("%@ key saved and verified", displayName))
@@ -316,162 +252,6 @@ struct IntegrationSetupSheet: View {
             outcome = await model.testIntegration(source, credential: credential)
             testing = false
         }
-    }
-}
-
-
-// MARK: - This Mac's calendars
-
-/// The way in that needs no Google Cloud at all: the Google account added in System Settings →
-/// Internet Accounts with Calendars on, then one macOS Calendar permission. Shown first on the
-/// Calendar sheet, above the OAuth client steps, which stay as the way in for an account whose
-/// admin blocks Internet Accounts.
-struct MacCalendarControls: View {
-    @ObservedObject var model: AppModel
-    @ObservedObject var integrations: IntegrationsModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            Text(String(localized: "Use this Mac's calendars", comment: "Label"))
-                .font(Theme.Text.sectionHeader).foregroundStyle(.secondary)
-            switch integrations.macCalendar {
-            case .granted:
-                HStack {
-                    StatusBadge(level: .ok, text: String(localized: "Reading this Mac's calendars", comment: "Status"), subject: "Calendar")
-                    Button(String(localized: "Open Internet Accounts", comment: "Button")) {
-                        MacCalendarAccess.openInternetAccounts()
-                    }
-                }
-                Text(String(localized: "Any Google account in Internet Accounts with Calendars on is read from here. No sign-in to renew.", comment: "Label"))
-                    .font(Theme.Text.rowBody)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            case .notDetermined:
-                explanation
-                HStack {
-                    Button(String(localized: "Open Internet Accounts", comment: "Button")) {
-                        MacCalendarAccess.openInternetAccounts()
-                    }
-                    Button(String(localized: "Allow Calendar access\u{2026}", comment: "Button")) {
-                        Task { await integrations.allowMacCalendar() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-            case .denied, .writeOnly:
-                explanation
-                SettingsNote(
-                    text: String(localized: "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here.", comment: "Label"),
-                    level: .attention
-                )
-                Button(String(localized: "Open Calendar privacy settings", comment: "Button")) {
-                    MacCalendarAccess.openPrivacySettings()
-                }
-            case .restricted:
-                SettingsNote(
-                    text: String(localized: "This Mac does not allow apps to read calendars. Use Google Cloud below instead.", comment: "Label"),
-                    level: .attention
-                )
-            }
-        }
-    }
-
-    private var explanation: some View {
-        Text(String(localized: "Add your Google account in System Settings \u{2192} Internet Accounts with only Calendars on, then allow Daytrace to read calendars. No Google Cloud project, and no sign-in that expires every 7 days.", comment: "Label"))
-            .font(Theme.Text.rowBody)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-// MARK: - The Google connect flow (#139)
-
-/// Connect, cancel, reconnect and disconnect. Where the sign-in is kept is not asked here: the
-/// pre-selected store is the one that works on this binary, and Settings → Advanced is where it
-/// can be changed, so connecting is one button.
-///
-/// Drawn in two places — the Google account section of the pane, and the Calendar setup
-/// sheet, where the steps that create the client id sit right above it. Both read the same
-/// `IntegrationsModel`, so a flow started in the sheet is still cancellable from the pane after
-/// the sheet is closed.
-struct GoogleConnectControls: View {
-    @ObservedObject var model: AppModel
-    @ObservedObject var integrations: IntegrationsModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            switch integrations.google {
-            case .notConfigured:
-                SettingsNote(text: "Save the OAuth client id and secret first.")
-            case .disconnected:
-                if let problem = integrations.storeError {
-                    SettingsNote(text: problem, level: .problem)
-                }
-                HStack {
-                    Button(String(localized: "Connect Google\u{2026}", comment: "Button")) { Task { await integrations.connectGoogle() } }
-                    Text(String(localized: "Opens your browser. Scope: calendar.readonly.", comment: "Label"))
-                        .font(Theme.Text.rowBody)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            case .connecting:
-                connecting
-            case let .connected(email):
-                connected(email)
-            case let .failed(message):
-                SettingsNote(text: message, level: .problem)
-                Button(String(localized: "Try again", comment: "Button")) { Task { await integrations.connectGoogle() } }
-            }
-        }
-    }
-
-    // MARK: States
-
-    /// The listener is alive for five minutes, so this is where the two things a stuck user needs
-    /// live: a way out, and a way back to the page they lost.
-    private var connecting: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text(String(localized: "Waiting for you to approve Daytrace in the browser. There are five minutes to do it in: Google shows an \u{201c}unverified app\u{201d} screen first; Advanced, then continue, is the way through it.", comment: "Label"))
-                    .font(Theme.Text.rowBody)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            HStack {
-                Button(String(localized: "Cancel", comment: "Button")) { Task { await integrations.cancelGoogleConnect() } }
-                Button(String(localized: "Open the consent page again", comment: "Button")) {
-                    Task { await integrations.reopenGoogleConsent() }
-                }
-            }
-        }
-    }
-
-    private func connected(_ email: String?) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            HStack {
-                StatusBadge(level: badgeLevel, text: email ?? "Connected", subject: "Google")
-                if integrations.googleNeedsReconnect || email == nil {
-                    Button(String(localized: "Reconnect", comment: "Button")) { Task { await integrations.connectGoogle() } }
-                }
-                Button(String(localized: "Disconnect", comment: "Button")) { Task { await integrations.disconnectGoogle() } }
-            }
-            if integrations.googleNeedsReconnect {
-                SettingsNote(text: expiredNote, level: .attention)
-            } else if email == nil {
-                // `connect` records the address in app_state; a grant from before it did has
-                // none, and reading it off the item would prompt on a rebuilt binary (#36).
-                Text(GoogleGrantStatus.addressUnknownNote)
-                    .font(Theme.Text.rowBody)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var badgeLevel: StatusLevel { integrations.googleNeedsReconnect ? .attention : .ok }
-
-    private var expiredNote: String {
-        String(
-            localized: "Your Google sign-in expired, so Calendar is paused.",
-            comment: "Label") + " " + IntegrationSetup.googleTestingNote
     }
 }
 
@@ -501,7 +281,14 @@ final class IntegrationsModel: ObservableObject {
     }
 
     @Published private(set) var cards: [IntegrationCard] = []
+    /// One sync at a time, whichever row asked: the scheduler's round is not run twice at once.
     @Published private(set) var isSyncing = false
+    /// Which source that one sync is for (B8), so only its row says "Syncing…". Nil while a
+    /// sync for every source runs.
+    @Published private(set) var syncingSource: ContextSource?
+    /// The source whose sync just worked, for the moment its row reads "Synced just now" in green.
+    @Published private(set) var justSynced: ContextSource?
+    private var justSyncedReset: Task<Void, Never>?
     @Published private(set) var google: GoogleState = .notConfigured
     /// #139: the scheduler saw `invalid_grant`, so Calendar is paused. A typed flag
     /// read off `SourceStatus`, never a match on the sentence beside it.
@@ -735,9 +522,19 @@ final class IntegrationsModel: ObservableObject {
             if let writer = app.timeline {
                 for day in done.days { _ = try? await writer.rebuild(day: day) }
             }
-            app.note(done: "Deleted \(done.summary).")
+            // M6/M11: a short menu line rather than the whole sentence, and a delete that works
+            // clears the row an earlier failed one left.
+            app.resolve(.syncedDelete)
+            app.note(
+                done: "Deleted \(done.summary).",
+                menu: MenuLine(title: L10n.string("Deleted synced data")))
         } catch {
-            app.note(error: "Could not delete: \(ContextSyncScheduler.describe(error))")
+            app.note(
+                failed: L10n.string("Couldn't delete synced data"), error: error, origin: .syncedDelete,
+                // Held strongly: this model belongs to a Settings page, and "Try again" in the
+                // menu can come after the window closed. A weak capture would dismiss the row and
+                // run nothing. `AppModel` drops the closure on retry or dismiss.
+                retry: { Task { await self.deleteSyncedData(plan) } })
         }
         await refresh()
     }
@@ -778,21 +575,40 @@ final class IntegrationsModel: ObservableObject {
         // A key can also live in a `.env` or in the environment, and neither is Daytrace's to
         // rewrite. Say so, and open the file — the alternative is a card that says "Not set up"
         // and reconnects itself on the next launch.
-        if cards.first(where: { $0.source == source })?.isConfigured == true {
+        // The notice names no key and no file (copy.md): the Open action is where they are.
+        if let card = cards.first(where: { $0.source == source }), card.isConfigured {
             app.note(
-                notice: "\(keys.joined(separator: ", ")) is set in a .env or in the environment: "
-                    + "remove it there too, or this source reconnects on the next launch.",
+                notice: L10n.format(
+                    "Your %@ key is also set outside Daytrace. Remove it there too, or it reconnects at next launch.",
+                    card.displayName
+                ),
                 action: .openEnvFile
             )
         }
     }
 
+    /// Whether `source`'s row is the one syncing: its own sync, or one for every source.
+    func isSyncing(_ source: ContextSource) -> Bool {
+        isSyncing && (syncingSource == nil || syncingSource == source)
+    }
+
     func syncNow(_ source: ContextSource?) async {
         guard let scheduler = app?.contextSync, !isSyncing else { return }
         isSyncing = true
-        defer { isSyncing = false }
+        syncingSource = source
         _ = await scheduler.syncNow(source: source)
         await refresh()
+        isSyncing = false
+        syncingSource = nil
+        // A failure leaves the error on the row; only a sync that worked flashes.
+        guard let source, cards.first(where: { $0.source == source })?.state == .connected else { return }
+        justSynced = source
+        justSyncedReset?.cancel()
+        justSyncedReset = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.7))
+            guard !Task.isCancelled else { return }
+            self?.justSynced = nil
+        }
     }
 }
 
@@ -831,6 +647,11 @@ final class MCPClientModel: ObservableObject {
     private let envFile: URL?
     /// Puts the Copy button's label back, so a second copy can say "Copied" too.
     private var copiedReset: Task<Void, Never>?
+    /// B6: true from a Connect that worked until Claude Desktop opens, for the row's "Open Claude
+    /// Desktop". Daytrace opens it only when you press that; it never quits it.
+    @Published private(set) var offersOpen = false
+    /// Watches the client app open and quit, so the row's Connect follows without a click.
+    private var launchWatch: LaunchWatch?
 
     init(app: AppModel, client: MCPClientConfig.Client = .claudeDesktop) {
         self.app = app
@@ -842,6 +663,16 @@ final class MCPClientModel: ObservableObject {
         let executable = Bundle.main.executableURL
             ?? URL(fileURLWithPath: CommandLine.arguments.first ?? "Worklens")
         plan = MCPClientConfig.plan(executable: executable, envFile: envFile)
+        if let bundleID = client.bundleID {
+            launchWatch = LaunchWatch(bundleID: bundleID) { [weak self] launched in
+                guard let self else { return }
+                if launched { self.offersOpen = false }
+                self.refresh()
+                // The notification is the fact; the running-apps list can lag it by a beat, and
+                // a Connect left greyed after the quit is the very thing B6 removes.
+                self.claudeRunning = launched
+            }
+        }
     }
 
     // MARK: What is there now
@@ -853,9 +684,11 @@ final class MCPClientModel: ObservableObject {
             claudeInstalled = NSWorkspace.shared.urlForApplication(
                 withBundleIdentifier: bundleID
             ) != nil
-            claudeRunning = !NSRunningApplication.runningApplications(
+            // A quit is announced before the list forgets the app, so a terminated one is not
+            // counted as open.
+            claudeRunning = NSRunningApplication.runningApplications(
                 withBundleIdentifier: bundleID
-            ).isEmpty
+            ).contains { !$0.isTerminated }
         } else {
             // A command, not an application: its own files are what say it is here, and there is
             // no "it is open" to warn about.
@@ -950,7 +783,7 @@ final class MCPClientModel: ObservableObject {
         copied = true
         copiedReset?.cancel()
         copiedReset = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(MotionToken.copiedDwell))
             guard !Task.isCancelled else { return }
             self?.copied = false
         }
@@ -981,6 +814,7 @@ final class MCPClientModel: ObservableObject {
             // backup is still written beside the file, it just is not read out here.
             try MCPClientConfig.install(plan, at: configURL)
             note = restartLine
+            offersOpen = client == .claudeDesktop
         } catch {
             problem = "Nothing was written. \(error)"
             busy = false
@@ -1006,11 +840,21 @@ final class MCPClientModel: ObservableObject {
         do {
             try MCPClientConfig.remove(key: key, at: configURL)
             note = nil
+            offersOpen = false
         } catch {
             problem = "Nothing was written. \(error)"
         }
         busy = false
         refresh()
+    }
+
+    /// "Open Claude Desktop" after a Connect (B6): the app, by its bundle id, as Finder would.
+    func openClient() {
+        guard let bundleID = client.bundleID,
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+        else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        offersOpen = false
     }
 
     /// The "Check it works" button: the same round trip with no write in front of it.
@@ -1067,3 +911,30 @@ final class MCPClientModel: ObservableObject {
 /// The name the setup flow's ready page asks for (`Sources/Worklens/Setup/SetupPages.swift`),
 /// which another issue owns this wave. One client, its own default, same model.
 typealias ClaudeDesktopModel = MCPClientModel
+
+// MARK: - Watching a client app open and quit
+
+/// B6: calls back on the main actor when the app with `bundleID` launches (`true`) or quits
+/// (`false`). Removes its observers when it goes, with the model that owns it.
+private final class LaunchWatch {
+    private var tokens: [NSObjectProtocol] = []
+
+    init(bundleID: String, changed: @escaping @MainActor (Bool) -> Void) {
+        let center = NSWorkspace.shared.notificationCenter
+        for (name, launched) in [
+            (NSWorkspace.didLaunchApplicationNotification, true),
+            (NSWorkspace.didTerminateApplicationNotification, false),
+        ] {
+            tokens.append(center.addObserver(forName: name, object: nil, queue: .main) { note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                guard app?.bundleIdentifier == bundleID else { return }
+                MainActor.assumeIsolated { changed(launched) }
+            })
+        }
+    }
+
+    deinit {
+        let center = NSWorkspace.shared.notificationCenter
+        tokens.forEach(center.removeObserver)
+    }
+}

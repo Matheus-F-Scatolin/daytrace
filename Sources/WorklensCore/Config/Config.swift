@@ -15,7 +15,7 @@ public enum ConfigError: Error, CustomStringConvertible, Equatable {
     case outOfRange(key: String, value: String, range: String)
     /// A name that is in no `Config.keys` entry — a typo, or a key that was retired (#87).
     case unknownKey(key: String)
-    /// Empty is how a layer says "not set", so it cannot also be a value. `worklens config
+    /// Empty is how a layer says "not set", so it cannot also be a value. `daytrace config
     /// unset` is the way to go back to the layer below.
     case emptyValue(key: String)
     /// One of the above, plus the layer and file that supplied the value (#126).
@@ -38,10 +38,10 @@ public enum ConfigError: Error, CustomStringConvertible, Equatable {
             return "\(key): \(value) is outside \(range)"
         case let .unknownKey(key):
             return Config.retiredKeys.contains(key)
-                ? "\(key) is no longer a setting: `worklens config-dump` lists the ones that are"
-                : "\(key) is not a Daytrace setting: `worklens config-dump` lists every key"
+                ? "\(key) is no longer a setting: `daytrace config-dump` lists the ones that are"
+                : "\(key) is not a Daytrace setting: `daytrace config-dump` lists every key"
         case let .emptyValue(key):
-            return "\(key): an empty value means \"not set\", use `worklens config unset \(key)` instead"
+            return "\(key): an empty value means \"not set\", use `daytrace config unset \(key)` instead"
         case let .located(inner, layer, file):
             return "\(inner) \(ConfigError.whereText(layer: layer, file: file))"
         case let .multiple(errors):
@@ -117,7 +117,7 @@ public enum ConfigError: Error, CustomStringConvertible, Equatable {
     /// What the loader said, minus the key it said it about — for a pane whose every control is
     /// already named in words, and where #242 asked that nothing put a configuration key in
     /// front of a person. The rest of the sentence is unchanged: it is the same check
-    /// `worklens config set` runs. Takes any `Error`, because a Settings pane catches whatever
+    /// `daytrace config set` runs. Takes any `Error`, because a Settings pane catches whatever
     /// the store throws, and leaves a sentence that does not start with a key alone.
     public static func note(_ error: Error) -> String {
         let text = "\(error)"
@@ -267,7 +267,7 @@ public enum ConfigLayer: String, Sendable, CaseIterable, Codable {
     /// The file `$WORKLENS_ENV_FILE` names.
     case explicitFile = "WORKLENS_ENV_FILE"
     /// `~/Library/Application Support/Worklens/settings.json` — the layer Daytrace itself
-    /// writes, from Settings and from `worklens config set`. Below `WORKLENS_ENV_FILE` on
+    /// writes, from Settings and from `daytrace config set`. Below `WORKLENS_ENV_FILE` on
     /// purpose: that variable is how worktrees, tests and scripts pin `DATA_DIR`, and a file
     /// the GUI rewrites must not be able to outrank it (#34). It still beats both `.env` files.
     case appSettings = "settings"
@@ -385,7 +385,7 @@ public struct ConfigProvenance: Sendable, Equatable {
     public func base(of list: Blocklist) -> [String] { blocklistBase[list.rawValue] ?? [] }
 
     /// True when not one of the files above exists: nothing but the built-in defaults is in
-    /// play. This is a first run — `worklens config-dump` says so in a line, and the app writes
+    /// play. This is a first run — `daytrace config-dump` says so in a line, and the app writes
     /// a starter `.env` rather than leaving the user to guess where one goes (#116).
     /// False for a provenance that consulted nothing (the empty value a failed load leaves
     /// behind): "we looked and there was nothing" is a different fact from "we never looked".
@@ -591,7 +591,7 @@ public struct Config: Sendable, Equatable {
     /// 5. `<cwd>/.env`
     ///
     /// Missing keys take their default. Missing API keys are allowed here; the features that
-    /// need them fail later with a clear message. `worklens config-dump` prints which of these
+    /// need them fail later with a clear message. `daytrace config-dump` prints which of these
     /// layers supplied each value; see `loadWithProvenance`.
     ///
     /// The three blocklists are the one exception to "first hit wins", and it is not a layer:
@@ -610,7 +610,7 @@ public struct Config: Sendable, Equatable {
     }
 
     /// `load(environment:cwd:appSupportEnv:)` plus a record of which layer supplied each key,
-    /// which is what `worklens config-dump` prints. Logs at info when the App Support file
+    /// which is what `daytrace config-dump` prints. Logs at info when the App Support file
     /// overrides a key that `<cwd>/.env` also sets: that override is how two agents' captures
     /// ended up in another worktree's database (#34). Key names only are logged, never values.
     public static func loadWithProvenance(
@@ -663,7 +663,7 @@ public struct Config: Sendable, Equatable {
             Log.config.info(
                 "\(appSupportEnv.path) outranks \(cwdEnv.path) and disagrees with it about "
                     + "\(provenance.appSupportOverrides.joined(separator: ", "))"
-                    + ", run `worklens config-dump` to see every value's source"
+                    + ", run `daytrace config-dump` to see every value's source"
             )
         }
         return (config, provenance)
@@ -917,7 +917,7 @@ public struct Config: Sendable, Equatable {
             warnings.append(.repoWithoutOwner(key: key.name))
         }
         // #242: one bounds check for both ends, so the stepper that reads `key.range` and
-        // `worklens config set` refuse the same number with the same sentence.
+        // `daytrace config set` refuse the same number with the same sentence.
         if key.minimum != nil || key.maximum != nil, let number = Double(trimmed),
            number < (key.minimum ?? -.infinity) || number > (key.maximum ?? .infinity) {
             return (

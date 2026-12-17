@@ -17,13 +17,6 @@ extension AppModel {
         SummaryConnection.all(config: config, statuses: subscriptionStatuses)
     }
 
-    /// Settings → Connections' rows: the listed providers in the order they are tried, then the
-    /// others in the default order.
-    var summaryRowOrder: [SummaryProvider] {
-        let listed = SummaryProviders.listed(config)
-        return listed + SummaryProviders.defaultOrder.filter { !listed.contains($0) }
-    }
-
     /// What the chain says went wrong with one provider, for its row.
     func summaryRowProblem(_ provider: SummaryProvider) -> (text: String, help: WorklensCore.HelpLink?)? {
         SummaryNotices.rowProblem(
@@ -100,7 +93,7 @@ extension AppModel {
             guard !(config.geminiAPIKey ?? "").isEmpty else { return false }
             return saveSetting(
                 summaryProvidersKey, SummaryProviders.value(SummaryProviders.connecting(.gemini, config: config)),
-                as: L10n.format("%@ connected", SummaryConnection.name(provider))
+                as: L10n.format("%@ connected", SummaryConnection.name(provider)), toast: true
             )
         }
         let statuses = await checkSubscriptionsNow()
@@ -109,7 +102,7 @@ extension AppModel {
         summaryChain?.forgetSkip(provider)
         return saveSetting(
             summaryProvidersKey, SummaryProviders.value(list),
-            as: L10n.format("%@ connected", SummaryConnection.name(provider))
+            as: L10n.format("%@ connected", SummaryConnection.name(provider)), toast: true
         )
     }
 
@@ -128,13 +121,55 @@ extension AppModel {
         let list = SummaryProviders.disconnecting(provider, config: config)
         saveSetting(
             summaryProvidersKey, SummaryProviders.value(list),
-            as: L10n.format("%@ disconnected", SummaryConnection.name(provider))
+            as: L10n.format("%@ disconnected", SummaryConnection.name(provider)), toast: true
+        )
+    }
+
+    /// Settings → Connections' Disconnect for Claude or ChatGPT (B4): out at once, and a toast
+    /// whose Undo puts it back at the place it had. Gemini forgets a key, so it asks first and
+    /// never comes here.
+    func disconnectSummaryProviderUndoably(_ provider: SummaryProvider) {
+        guard provider.tool != nil else { return disconnectSummaryProvider(provider) }
+        guard let index = SummaryProviders.listed(config).firstIndex(of: provider) else { return }
+        let list = SummaryProviders.disconnecting(provider, config: config)
+        do {
+            try applySetting(summaryProvidersKey, SummaryProviders.value(list))
+            settingsFailures[summaryProvidersKey] = nil
+        } catch {
+            settingsFailures[summaryProvidersKey] = ConfigError.note(error)
+            return
+        }
+        settingsToast(L10n.format("%@ disconnected", SummaryConnection.name(provider))) { [weak self] in
+            self?.restoreSummaryProvider(provider, at: index)
+        }
+    }
+
+    /// Undo on a Disconnect: the provider back at `index`, not appended as Connect would.
+    func restoreSummaryProvider(_ provider: SummaryProvider, at index: Int) {
+        let list = SummaryProviders.reinserting(provider, at: index, config: config)
+        guard list != SummaryProviders.listed(config) else { return }
+        summaryChain?.forgetSkip(provider)
+        saveSetting(
+            summaryProvidersKey, SummaryProviders.value(list),
+            as: L10n.format("%@ connected", SummaryConnection.name(provider))
         )
     }
 
     /// One place earlier (`-1`) or later (`1`) in the order Daytrace tries.
     func moveSummaryProvider(_ provider: SummaryProvider, by offset: Int) {
         let list = SummaryProviders.moving(provider, by: offset, config: config)
+        guard list != SummaryProviders.listed(config) else { return }
+        saveSetting(
+            summaryProvidersKey, SummaryProviders.value(list),
+            // No row is titled this, so no check could answer it: a reorder keeps its toast (D7).
+            as: String(localized: "Summary order", comment: "Toast"), toast: true
+        )
+    }
+
+    /// A drag dropped (B1): one write and one toast for the whole move, however far it went.
+    /// Nothing is written for a drop back where it started.
+    func reorderSummaryProvider(_ provider: SummaryProvider, to index: Int) {
+        let list = SummaryProviders.reordered(provider, to: index, config: config)
         guard list != SummaryProviders.listed(config) else { return }
         saveSetting(
             summaryProvidersKey, SummaryProviders.value(list),
@@ -171,7 +206,7 @@ extension AppModel {
         let statuses = subscriptionStatuses
         let signedOut = SummaryAlerts.signedOutTools(order: order, skips: skips, statuses: statuses, now: now)
         let summarizing = SummaryAlerts.summarizing(order: order, skips: skips, signedOut: signedOut, now: now)
-        var open = SummaryNotices.derive(
+        var open = SummaryNotices.deriveWords(
             order: order, skips: skips, now: now,
             timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent
         )
@@ -180,11 +215,17 @@ extension AppModel {
         for tool in signedOut {
             let issue: SetupIssue = tool == .claude ? .claudeSignedOut : .codexSignedOut
             if open[issue] == nil {
-                open[issue] = SummaryNotices.signedOutMessage(tool, summarizing: summarizing)
+                open[issue] = SummaryNotices.Words(
+                    message: SummaryNotices.signedOutMessage(tool, summarizing: summarizing),
+                    menu: SummaryNotices.signedOutMenu(tool, summarizing: summarizing))
             }
         }
         for issue in SummaryNotices.derivedIssues {
-            if let message = open[issue] { raise(issue, message: message) } else { clear(issue) }
+            if let words = open[issue] {
+                raise(issue, message: words.message, menu: words.menu, covered: words.covered)
+            } else {
+                clear(issue)
+            }
         }
 
         if order.contains(.claude), !signedOut.contains(.claude),
@@ -200,7 +241,9 @@ extension AppModel {
             ? try? queries.waitingCount(capturedBefore: now.addingTimeInterval(-SummaryNotices.pastDueAfter))
             : nil
         if let waiting, let message = SummaryNotices.backlogMessage(waiting: waiting, locale: .autoupdatingCurrent) {
-            raise(.summariesWaiting, message: message)
+            raise(
+                .summariesWaiting, message: message,
+                menu: SummaryNotices.backlogMenu(waiting: waiting, locale: .autoupdatingCurrent))
         } else {
             clear(.summariesWaiting)
         }
@@ -248,19 +291,19 @@ extension AppModel {
                     body: NotificationCopy.signInEndingBody(
                         tool, expiresAt: expiresAt, now: now,
                         timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent),
-                    identifier: "summary-sign-in-ending-\(tool.rawValue)",
+                    identifier: "summary-sign-in-ending-\(tool.rawValue)", route: .connections,
                     mirrorAsNotice: false, moment: .other)
             case .signInEnded(let tool):
                 postBanner(
                     title: NotificationCopy.signInEndedTitle(tool),
                     body: NotificationCopy.signInEndedBody(tool, summarizing: summarizing),
-                    identifier: "summary-sign-in-ended-\(tool.rawValue)",
+                    identifier: "summary-sign-in-ended-\(tool.rawValue)", route: .connections,
                     mirrorAsNotice: false, moment: .other)
             case .screenshotsWaiting(let count):
                 postBanner(
                     title: NotificationCopy.screenshotsWaitingTitle,
                     body: NotificationCopy.screenshotsWaitingBody(count, locale: .autoupdatingCurrent),
-                    identifier: "summary-screenshots-waiting",
+                    identifier: "summary-screenshots-waiting", route: .connections,
                     mirrorAsNotice: false, moment: .other)
             }
         }

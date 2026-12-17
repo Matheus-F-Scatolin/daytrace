@@ -87,6 +87,10 @@ shopt -u nullglob
 cp PRIVACY.md README.md "$APP/Contents/Resources/"
 mkdir -p "$APP/Contents/Resources/docs"
 cp -R docs/user "$APP/Contents/Resources/docs/user"
+# H9: Settings → Advanced → Uninstall Daytrace… runs this copy, so leaving does not depend on the
+# checkout the bundle came from (it copies itself to a temporary file before it removes the app).
+cp scripts/uninstall.sh "$APP/Contents/Resources/uninstall.sh"
+chmod 755 "$APP/Contents/Resources/uninstall.sh"
 
 # Stamp what this bundle was built from into its own Info.plist, read back by
 # `BuildStamp`: Settings' **This build** line, `worklens version`, and the auto-updater's "am I

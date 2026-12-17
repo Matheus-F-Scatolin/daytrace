@@ -37,7 +37,7 @@ The menu says what is wrong as it happens: a missing permission, a key that stop
 describe queue that is behind. Settings → Capture has the permission rows, which are the only
 place that can answer for `Daytrace.app` itself — macOS reports a permission only to the process
 that asks, so a terminal gets the terminal's grants. Settings → Connections shows whether each way
-of summarizing and each assistant works, and **Verify** asks the provider about a key. `worklens config-dump`
+of summarizing and each assistant works, and **Verify** asks the provider about a key. `daytrace config-dump`
 prints every setting and the file it came from.
 
 ## Nothing is being captured
@@ -48,13 +48,13 @@ Daytrace notices within one tick, posts a notification, and retries every five m
 then press **Relaunch Daytrace**: the new answer only reaches a copy of the app that starts
 afterwards.
 
-A `worklens capture-once` at a terminal exits 3 with the same message for a different reason —
+A `daytrace capture-once` at a terminal exits 3 with the same message for a different reason —
 macOS grants Screen Recording to whatever *runs* the binary, so the terminal needs its own grant.
 Neither grant counts for the other.
 
 ## Frames pile up as "pending" or "over budget"
 
-*Pending* means the describer is behind; `worklens describe-pending` drains it. *Over budget*
+*Pending* means the describer is behind; `daytrace describe-pending` drains it. *Over budget*
 means today's spend reached `DAILY_BUDGET_USD` — click **Allow $X more today…** in the menu (or
 the same button in Settings → Usage) and those frames go back in the queue
 ([cost.md](cost.md#the-hard-stop)). Raising `DAILY_BUDGET_USD` itself only lifts the stop for
@@ -78,7 +78,7 @@ than your plan. Run the command the notice names in Terminal yourself (`claude a
 `codex login`); Daytrace never runs it. If another way is connected, it summarizes meanwhile and
 the notice says which. Daytrace asks the command again every few minutes and whenever Settings
 or the welcome window comes forward, and moves the summaries back as soon as it is signed in.
-`worklens summaries check` prints what each command says.
+`daytrace summaries check` prints what each command says.
 
 When `claude auth status` says when the sign-in runs out, Settings → Connections shows that
 date under the Claude row.
@@ -115,7 +115,7 @@ More than a hundred screenshots older than an hour are still waiting. Screenshot
 waiting for the next turn are not counted: a backlog this size means summarizing has been
 stopped for a while. Settings → Connections → **Summaries** shows each way's last summary and its
 last error, which is usually the reason: a sign-in that stopped working or a plan at its limit.
-`worklens describe-pending` summarizes the backlog from a terminal.
+`daytrace describe-pending` summarizes the backlog from a terminal.
 
 When nothing could summarize them (every connected way signed out or at its limit), screenshots
 waiting longer than 72 hours are set aside, and summarized as soon as a way works again, for as
@@ -132,7 +132,7 @@ and names the override.
 ## Claude Desktop does not show the Daytrace tools
 
 Almost always the `command` path in `claude_desktop_config.json`: the client launches it with a
-minimal environment and no shell, so `~`, `$PATH` and the `worklens` symlink do not resolve. Use
+minimal environment and no shell, so `~`, `$PATH` and the `daytrace` symlink do not resolve. Use
 the absolute path to the binary, quit and reopen the client, and let Settings → Connections check
 the file for you ([claude-desktop.md](claude-desktop.md)).
 
@@ -143,8 +143,9 @@ and nothing else. The tool list is the one it read when it started the server; t
 itself has gone, and Claude Desktop does not start it again on its own. Quit Claude Desktop (⌘Q)
 and open it again. Before this was fixed, every update ended the server this way.
 
-`~/Library/Logs/Claude/mcp-server-worklens.log` has one line per request the server answered. If
-the failed calls are not in it, they never reached Daytrace.
+`~/Library/Logs/Claude/mcp-server-daytrace.log` (`mcp-server-worklens.log` for an entry an older
+build added) has one line per request the server answered. If the failed calls are not in it,
+they never reached Daytrace.
 
 ## A keychain dialog on every new build
 
@@ -191,7 +192,7 @@ You have three ways back into the window, and none of them needs the icon:
   of its windows is open anyway; this keeps the icon after you close the last one, so a click on
   it always brings that window up, and Daytrace stays in ⌘-Tab. It is off by default and
   you can turn it back off the moment the icon is findable again — no relaunch either way.
-- **Run `worklens settings`** (or `worklens settings --tab capture` for one section) — the way
+- **Run `daytrace settings`** (or `daytrace settings --tab capture` for one section) — the way
   straight to Settings in that window, where ⌘, also takes you once it is in front. From a
   checkout without installing, that is `swift run Worklens settings`, and from a built bundle
   `build/Daytrace.app/Contents/MacOS/Worklens settings`. Like re-opening the app, it fronts the
@@ -221,7 +222,7 @@ key at a time through the layers in [configuration.md](configuration.md#the-laye
 app and a checkout can disagree about `DATA_DIR` without either of them being wrong.
 
 ```bash
-worklens config-dump          # every key with the layer that supplied it, secrets masked
+daytrace config-dump          # every key with the layer that supplied it, secrets masked
 ```
 
 The `DATA_DIR` row names the file that won. To point an installed app at this checkout's data
@@ -341,9 +342,11 @@ The first build downloads two Swift packages from GitHub. Check that you are onl
 
 ## The update failed
 
-The menu's **Update and restart…** runs `scripts/update.sh --gui`, which logs every step to
-`build/update.log` in the checkout and opens that log when a step fails. Read it first — the last
-lines name the step. Running `make update` in the checkout re-runs the same steps in a terminal,
+Daytrace says so in a sheet titled **The update didn't build**: the version you had is still
+running and capture carries on. **Show log** there has the last errors; the whole run is in
+`build/update.log` in the checkout (the build itself in `build/update-build.log`), and **Try
+again** builds it again. When the update ran while no Daytrace window was open, the menu says
+**The update didn't build…** instead, and clicking it opens the same sheet. Running `make update` in the checkout re-runs the same steps in a terminal,
 where the output is easier to follow, and
 [the contributor notes](../contributing/updating.md#doing-that-by-itself) break the update into
 the individual make targets so you can restart from the one that failed.

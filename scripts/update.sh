@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Pull, rebuild, re-sign and relaunch Daytrace: the whole "main moved and I want to be running
-# it" round trip in one step. Run it as `make update`, or from the menu's "Update and restart…"
-# item, which runs it with --gui (output to build/update.log, opened if anything fails), or from
-# the app's own auto-update poll, which runs it with --log: same log, no window — nothing
-# nobody asked for should put a text editor in front of somebody mid-sentence.
+# it" round trip in one step. Run it as `make update`, or from Settings' "Update and restart…" or
+# the rail's "Update ready" pill, which run it with --gui, or from the app's own auto-update poll,
+# which runs it with --log. Both write the output to build/update.log and nothing to the screen.
+#
+# H5: the stage goes to build/update-state as one line — `pulling`, `packages`, `compiling 62`,
+# `installing`, `done` or `failed 1` — which the app reads once a second for its popover, its
+# menu row and its busy glyph. A failure is the app's to report, in a sheet with the last errors;
+# --gui opens the log itself only when no app could be put back to say so.
 #
 # Order matters. The build happens while the old app is still running, so a compile error costs
 # nothing: bundle.sh deletes build/Daytrace.app, and the app only quits once there is a new
@@ -21,6 +25,7 @@ main() {
   REPO="$PWD"
   APP="build/Daytrace.app"
   LOG="build/update.log"
+  STATE="build/update-state"
   APP_BIN="$REPO/$APP/Contents/MacOS/Worklens"
   GUI=0
   LOG_TO_FILE=0
@@ -44,6 +49,7 @@ main() {
   mkdir -p build
   if (( LOG_TO_FILE )); then exec > "$LOG" 2>&1; fi
   trap on_error ERR
+  state pulling
 
   echo "Daytrace update — $(date '+%Y-%m-%d %H:%M:%S')"
   echo "checkout: $REPO"
@@ -72,8 +78,13 @@ main() {
       export SDKROOT="$matched_sdk"
     fi
   fi
-  swift build -c release
+  # Through build-progress.sh: the compiler's output goes to its own log, the last errors come back
+  # here if it fails, and --state keeps the stage line moving for the app. Plain lines into a log
+  # or a pipe, the redrawn bar on a terminal.
+  scripts/build-progress.sh --log build/update-build.log --repo "$REPO" \
+    --estimate build/build-seconds --state "$STATE" -- swift build -c release
 
+  state installing
   step "Quitting the running Daytrace"
   quit_running_app
 
@@ -102,12 +113,18 @@ main() {
   fi
 
   step "Launching"
+  state done
   launch
   echo
   echo "Daytrace is running the new build."
 }
 
 step() { echo; echo "==> $*"; }
+
+# The one line the app reads. Written beside it and moved, so a reader never sees half a line.
+state() {
+  { printf '%s\n' "$*" > "$STATE.tmp" && mv -f "$STATE.tmp" "$STATE"; } 2>/dev/null || true
+}
 
 # Relaunch exactly the way a double-click does, which since #119 can mean the copy in
 # /Applications rather than the one in build/. scripts/launch.sh holds the whole rule — which
@@ -211,11 +228,16 @@ on_error() {
   local code=$?
   echo
   echo "update failed (exit $code) — nothing else will be replaced"
+  state failed "$code"
   # Put the user back where they were: `open` on an app that never quit just activates it.
   # Either bundle will do — if bundle.sh deleted build/Daytrace.app and then failed, the
-  # installed copy is the intact one and the one the user was running (#119).
-  if [[ -d "$APP" || -n "$(scripts/installed-app.sh || true)" ]]; then launch || true; fi
-  if (( GUI )); then open "$REPO/$LOG" || true; fi
+  # installed copy is the intact one and the one the user was running (#119). That app reads
+  # the state line above and says what happened; the log opens only when there is no app.
+  local relaunched=0
+  if [[ -d "$APP" || -n "$(scripts/installed-app.sh || true)" ]]; then
+    launch && relaunched=1 || true
+  fi
+  if (( GUI && ! relaunched )); then open "$REPO/$LOG" || true; fi
   exit "$code"
 }
 

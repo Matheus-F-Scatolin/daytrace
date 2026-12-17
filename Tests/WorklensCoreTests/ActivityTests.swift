@@ -62,7 +62,18 @@ struct UpdatePendingTests {
     func notice() {
         #expect(
             UpdatePending.notice(pending: "0ae882e1234", running: "9f3c1aa5678")
-                == "Daytrace is back: now on 9f3c1aa"
+                == "Daytrace updated."
+        )
+        // H5: the title bundle.sh stamps, never the SHA.
+        #expect(
+            UpdatePending.notice(
+                pending: "0ae882e1234", running: "9f3c1aa5678",
+                title: "Weekly view shows meetings in white"
+            ) == "Daytrace updated: Weekly view shows meetings in white"
+        )
+        #expect(
+            UpdatePending.notice(pending: "0ae882e1234", running: "9f3c1aa5678", title: "  ")
+                == "Daytrace updated."
         )
         // No update was started.
         #expect(UpdatePending.notice(pending: nil, running: "9f3c1aa") == nil)

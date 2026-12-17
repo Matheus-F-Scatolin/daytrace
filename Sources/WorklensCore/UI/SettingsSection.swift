@@ -81,6 +81,8 @@ public enum SettingsAnchor: String, Sendable, CaseIterable, Equatable, Hashable 
     case projects
     /// General → the status line and the notices under it.
     case status
+    /// Usage → the daily budget (A9: where the budget banner lands).
+    case budget
 
     /// The section the row is on.
     public var section: SettingsSection {
@@ -89,6 +91,7 @@ public enum SettingsAnchor: String, Sendable, CaseIterable, Equatable, Hashable 
         case .providers, .assistants, .sources: return .connections
         case .projects: return .projects
         case .status: return .general
+        case .budget: return .usage
         }
     }
 }
@@ -97,15 +100,24 @@ public enum SettingsAnchor: String, Sendable, CaseIterable, Equatable, Hashable 
 public struct SettingsTarget: Sendable, Equatable, Hashable {
     public let section: SettingsSection
     public let anchor: SettingsAnchor?
+    /// A4: open General's "See all" list already expanded. The menu's `2 more need you…` lands
+    /// here, so every one of them is a click away rather than behind a second disclosure.
+    public let showsAllNeeds: Bool
 
-    public init(_ section: SettingsSection, anchor: SettingsAnchor? = nil) {
+    public init(_ section: SettingsSection, anchor: SettingsAnchor? = nil, showsAllNeeds: Bool = false) {
         self.section = section
         self.anchor = anchor
+        self.showsAllNeeds = showsAllNeeds
     }
 
     /// A row, on the section it belongs to.
     public init(_ anchor: SettingsAnchor) {
         self.init(anchor.section, anchor: anchor)
+    }
+
+    /// General's status line with everything that needs you listed under it (A4).
+    public static var allNeeds: SettingsTarget {
+        SettingsTarget(.general, anchor: .status, showsAllNeeds: true)
     }
 }
 

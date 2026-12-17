@@ -34,11 +34,14 @@ public enum WeekCalendar {
         public var app: String
         public var start: Double
         public var end: Double
+        /// I2: what you were doing in this stretch, the activity block's summary.
+        public var summary: String?
 
-        public init(app: String, start: Double, end: Double) {
+        public init(app: String, start: Double, end: Double, summary: String? = nil) {
             self.app = app
             self.start = start
             self.end = end
+            self.summary = summary
         }
     }
 
@@ -57,12 +60,15 @@ public enum WeekCalendar {
         public var title: String
         public var start: Double
         public var end: Double
+        /// I2: the meeting's own summary, when the calendar or a note gave it one.
+        public var summary: String?
         public var id: String { "\(start)-\(end)-\(title)" }
 
-        public init(title: String, start: Double, end: Double) {
+        public init(title: String, start: Double, end: Double, summary: String? = nil) {
             self.title = title
             self.start = start
             self.end = end
+            self.summary = summary
         }
 
         public var minutes: Int { Int((end - start).rounded()) }
@@ -86,6 +92,8 @@ public enum WeekCalendar {
         public var end: Double
         /// The apps inside the block and their minutes, most first — the tooltip's list.
         public var apps: [Waterfall.Item]
+        /// I2: one sentence for the whole block, the summary of the longest stretch inside it.
+        public var summary: String? = nil
         public var id: String { "\(start)-\(category.name)" }
         public var minutes: Double { end - start }
     }
@@ -157,8 +165,31 @@ public enum WeekCalendar {
                 Waterfall.Item(name: app, minutes: Int(minutes.rounded()))
             }
             let apps = items.filter { $0.minutes > 0 }.sorted(by: mostFirst)
-            return Block(category: block.category, start: start, end: stop, apps: apps)
+            return Block(
+                category: block.category, start: start, end: stop, apps: apps,
+                summary: summary(start, stop, category: block.category, spans: spans, categoryOf: categoryOf)
+            )
         }
+    }
+
+    /// I2: a merged block can hold several stretches, of several apps, so one sentence is
+    /// picked for it: the summary of the stretch with the most minutes inside the block, from
+    /// the block's own category when one of those has a summary, else from any. Ties go to the
+    /// earlier stretch, so a block never flickers between two.
+    static func summary(
+        _ start: Double, _ end: Double, category: Category, spans: [Span], categoryOf: (String) -> Category
+    ) -> String? {
+        let candidates = spans.compactMap { span -> (span: Span, minutes: Double, own: Bool)? in
+            guard let text = span.summary, !text.isEmpty else { return nil }
+            let minutes = overlap(start, end, span.start, span.end)
+            guard minutes > 0.001 else { return nil }
+            return (span, minutes, categoryOf(span.app) == category)
+        }
+        let pool = candidates.contains(where: \.own) ? candidates.filter(\.own) : candidates
+        return pool.min { lhs, rhs in
+            if lhs.minutes != rhs.minutes { return lhs.minutes > rhs.minutes }
+            return lhs.span.start < rhs.span.start
+        }?.span.summary
     }
 
     static func mostFirst(_ lhs: Waterfall.Item, _ rhs: Waterfall.Item) -> Bool {
@@ -240,6 +271,13 @@ public enum WeekCalendar {
 
         public var isEmpty: Bool { !days.contains(where: \.hasData) }
 
+        /// I2: the block the tour's "Your week" stop opens, so it shows a sentence without
+        /// anybody having to find a block: the week's first block that has one, else its first.
+        public var tourBlock: (day: String, block: Block)? {
+            let all = days.flatMap { day in day.blocks.map { (day: day.day, block: $0) } }
+            return all.first { $0.block.summary != nil } ?? all.first
+        }
+
         public func colorHex(_ category: Category) -> UInt32 {
             switch category {
             case let .app(name):
@@ -281,14 +319,18 @@ public enum WeekCalendar {
             let spans = screen.map { block -> Span in
                 let name = labels.app(block.appKey)
                 if keyOf[name] == nil { keyOf[name] = block.appKey }
-                return Span(app: name, start: minute(block.startAt), end: min(end, minute(block.endAt)))
+                return Span(
+                    app: name, start: minute(block.startAt), end: min(end, minute(block.endAt)),
+                    summary: sentence(block.summaryMd)
+                )
             }
             let meetingBlocks = blocks.filter { $0.source != .screen && StatsAggregator.isMeeting($0) }
             let meetings = meetingChips(meetingBlocks.map { block -> Meeting in
                 let title = block.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 return Meeting(
                     title: title.isEmpty ? ReaderShellCopy.meeting : title,
-                    start: minute(block.startAt), end: minute(block.endAt)
+                    start: minute(block.startAt), end: minute(block.endAt),
+                    summary: sentence(block.summaryMd)
                 )
             })
             for span in spans where span.end > span.start {
@@ -352,11 +394,19 @@ public enum WeekCalendar {
                 abs($0.start - meeting.start) < 1 && abs($0.end - meeting.end) < 1
             }) {
                 if kept[index].title == ReaderShellCopy.meeting { kept[index].title = meeting.title }
+                if kept[index].summary == nil { kept[index].summary = meeting.summary }
                 continue
             }
             kept.append(meeting)
         }
         return kept
+    }
+
+    /// A stored summary as a tooltip says it: trimmed, and nil when there is nothing to say.
+    static func sentence(_ summary: String?) -> String? {
+        guard let text = summary?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty
+        else { return nil }
+        return text
     }
 
     // MARK: Labels (#357)

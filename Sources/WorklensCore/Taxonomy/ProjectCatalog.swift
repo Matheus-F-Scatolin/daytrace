@@ -4,7 +4,7 @@ import Foundation
 ///
 /// One place for both halves of the list's life: `learn` grows it from the days the describer has
 /// already named, and `rename` / `merge` / `addAlias` / `forget` are the hand edits the CLI
-/// (`worklens projects …`) and the Projects settings tab both go through, so an edit means the
+/// (`daytrace projects …`) and the Projects settings tab both go through, so an edit means the
 /// same thing wherever it was made. Every write goes through `TaxonomyStore.save`, which
 /// validates, bumps the version and writes atomically.
 public struct ProjectCatalog: Sendable {
@@ -54,7 +54,7 @@ public struct ProjectCatalog: Sendable {
         return change
     }
 
-    /// What `learn` would do, without touching the file. `worklens projects learn --dry-run`.
+    /// What `learn` would do, without touching the file. `daytrace projects learn --dry-run`.
     public func preview(upTo day: String, days: Int = ProjectCatalog.learningWindow) throws -> Change {
         let window = Self.window(endingAt: day, days: days, timeZone: timeZone)
         var byDay: [String: [ProjectNames.Observation]] = [:]
@@ -286,19 +286,63 @@ public struct ProjectCatalog: Sendable {
     /// day by day, and it can be learned again — `forget` is a correction, not a block list.
     /// The one exception is a `company:<domain>` entry (#318): its domain joins
     /// `ignored_domains`, so its meetings stop counting and the next `learn` does not bring it back.
-    public func forget(key: String) throws {
+    ///
+    /// Returns what it took away, so Settings' Undo (D7) can hand it to `restore`.
+    @discardableResult
+    public func forget(key: String) throws -> Forgotten {
         let projects = self.projects
-        guard projects.contains(where: { $0.key == key }) else {
+        guard let index = projects.firstIndex(where: { $0.key == key }) else {
             throw ProjectCatalogError.unknownProject(key)
         }
         // #324: an assignment names its project by key; forgetting the key would orphan it.
         let assigned = try ProjectAssignmentStore(db).count(projectKey: key)
         guard assigned == 0 else { throw ProjectCatalogError.assignmentsPointAt(key, assigned) }
         var ignored = taxonomy.current.ignoredDomains
+        var added: String?
         if let domain = MeetingAttribution.companyDomain(ofKey: key) {
+            let normalized = MeetingAttribution.normalized(domain)
+            if !(ignored ?? []).map(MeetingAttribution.normalized).contains(normalized) { added = normalized }
             ignored = Self.uniquedDomains((ignored ?? []) + [domain])
         }
         try write(projects.filter { $0.key != key }, ignoredDomains: ignored)
+        return Forgotten(entry: projects[index], index: index, ignoredDomain: added)
+    }
+
+    /// What `forget` took away: the entry, where it stood in the list, and the domain it added to
+    /// `ignored_domains`, if it added one.
+    public struct Forgotten: Sendable, Equatable {
+        public let entry: ProjectEntry
+        public let index: Int
+        public let ignoredDomain: String?
+    }
+
+    /// Puts a forgotten project back where it stood (D7's Undo), and takes back out of
+    /// `ignored_domains` the domain forgetting it put there. Refused, naming the owner, when one
+    /// of its spellings has since become another project's.
+    public func restore(_ forgotten: Forgotten) throws {
+        var projects = self.projects
+        let entry = forgotten.entry
+        if let owner = projects.first(where: { $0.key == entry.key }) {
+            throw ProjectCatalogError.spellingTaken(entry.name, owner.key)
+        }
+        for spelling in entry.spellings {
+            if let owner = projects.first(where: { $0.matches(spelling) }) {
+                throw ProjectCatalogError.spellingTaken(spelling, owner.key)
+            }
+        }
+        projects.insert(entry, at: min(max(0, forgotten.index), projects.count))
+        var ignored = taxonomy.current.ignoredDomains
+        if let domain = forgotten.ignoredDomain {
+            let kept = (ignored ?? []).filter { MeetingAttribution.normalized($0) != domain }
+            ignored = kept.isEmpty ? nil : kept
+        }
+        try write(projects, ignoredDomains: ignored)
+    }
+
+    /// How many stretches you filed under `key` by hand (#324): what a merge carries over, for the
+    /// question Settings asks before merging (D7).
+    public func stretchesFiled(under key: String) throws -> Int {
+        try ProjectAssignmentStore(db).count(projectKey: key)
     }
 
     // MARK: Rules (#324)
@@ -405,12 +449,12 @@ public enum ProjectCatalogError: Error, Equatable, CustomStringConvertible {
         case .emptyName: "a project name cannot be empty"
         case .houseTaken(let owner): "\"\(owner)\" is already the house project; mark it as something else first"
         case .mergeWouldDropHouse(let house, let target):
-            "\"\(house)\" is your house project and \"\(target)\" has another kind; run `worklens projects kind \(target) none` first"
+            "\"\(house)\" is your house project and \"\(target)\" has another kind; run `daytrace projects kind \(target) none` first"
         case .invalidRule(let kind, let value): "\"\(value)\" is not a usable \(kind.flag) value"
         case .ruleTaken(let value, let owner): "\"\(value)\" is already a rule on \"\(owner)\"; remove it there first"
         case .unknownRule(let kind, let value): "no project has the \(kind.flag) rule \"\(value)\""
         case .assignmentsPointAt(let key, let count):
-            "\(count) \(count == 1 ? "assignment points" : "assignments point") at \"\(key)\"; remove \(count == 1 ? "it" : "them") with `worklens projects rule remove --assignment <id>` first"
+            "\(count) \(count == 1 ? "assignment points" : "assignments point") at \"\(key)\"; remove \(count == 1 ? "it" : "them") with `daytrace projects rule remove --assignment <id>` first"
         }
     }
 }

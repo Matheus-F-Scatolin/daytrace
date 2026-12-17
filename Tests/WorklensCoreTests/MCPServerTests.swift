@@ -72,7 +72,7 @@ struct MCPProtocolTests {
         // A supported version the client asks for is echoed, not replaced with the newest.
         #expect(responses[0]["result"]?["protocolVersion"]?.stringValue == "2025-06-18")
         #expect(responses[0]["result"]?["capabilities"]?["tools"]?.objectValue != nil)
-        #expect(responses[0]["result"]?["serverInfo"]?["name"]?.stringValue == "worklens")
+        #expect(responses[0]["result"]?["serverInfo"]?["name"]?.stringValue == "daytrace")
 
         let names = responses[1]["result"]?["tools"]?.arrayValue?.compactMap { $0["name"]?.stringValue }
         #expect(names == ["echo", "boom"])

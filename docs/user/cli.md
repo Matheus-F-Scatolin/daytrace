@@ -3,11 +3,11 @@
 Moved out of the README in #127; tidied in #158.
 
 The same binary is the CLI, which is how every pipeline stage gets tested headlessly. After
-`make install` it is on your `PATH` as `worklens`; from a checkout without installing, the same
-commands are `swift run Worklens …`, which builds and runs a *different*, debug-signed binary and
-says so once on stderr.
+`make install` it is on your `PATH` as `daytrace`, and as `worklens`, its name before the rename;
+from a checkout without installing, the same commands are `swift run Worklens …`, which builds and
+runs a *different*, debug-signed binary and says so once on stderr.
 
-`worklens --help` lists the subcommands in three groups — **Everyday**, **Setup and
+`daytrace --help` lists the subcommands in three groups — **Everyday**, **Setup and
 integrations** and **Diagnostics** — rather than as one flat alphabet.
 
 The CLI keeps what MCP, setup and the app's own scripts need (#300). Everything else is a page in
@@ -16,40 +16,40 @@ Settings → Connections for Google Calendar and Granola, and the MCP `stats` to
 numbers.
 
 ```bash
-worklens --help
-worklens version                              # --json for {version, commit, pr, builtAt, dirty}
-worklens config-dump                          # resolved config: value, source layer, secrets masked
+daytrace --help
+daytrace version                              # --json for {version, commit, pr, builtAt, dirty}
+daytrace config-dump                          # resolved config: value, source layer, secrets masked
 
-worklens app                                  # launch the menu-bar app (installed Daytrace.app only)
-worklens capture-once --out frame.png         # one screenshot; --display main|mouse
-worklens settings [--tab capture]             # front the running app's window on Settings
+daytrace app                                  # launch the menu-bar app (installed Daytrace.app only)
+daytrace capture-once --out frame.png         # one screenshot; --display main|mouse
+daytrace settings [--tab capture]             # front the running app's window on Settings
 
-worklens describe-pending --dry-run           # print the exact prompt for the next call (a frame, or a batch), call nothing
-worklens describe-pending --fake              # describe with the offline fake: no key, no network, $0
-worklens describe-one 4812                    # describe one capture by id, whatever its state
+daytrace describe-pending --dry-run           # print the exact prompt for the next call (a frame, or a batch), call nothing
+daytrace describe-pending --fake              # describe with the offline fake: no key, no network, $0
+daytrace describe-one 4812                    # describe one capture by id, whatever its state
 
-worklens projects list --json                 # the canonical project list
-worklens projects kind acme company           # mark a project house, company, side or none
-worklens projects learn --dry-run             # what learning would add, companies from meetings included
-worklens projects merge company:acme.com acme # acme.com's meetings now count toward acme
-worklens projects forget company:acme.com     # acme.com's meetings stop counting toward anything
-worklens projects check --dry-run             # count the house screenshots a check would re-ask
-worklens projects coverage [--from --to]      # the last 14 complete days by default: minutes with a project, the rest by reason, next to each frame alone; counts only, never a name
-worklens projects rule add --domain acme.com --project acme --dry-run   # the minutes and days a rule would move, then run it without --dry-run; --repo owner/repo and --url-prefix work the same, and a --repo rule also moves that repo's agent minutes, which the preview does not count
-worklens projects rule list [--json]          # every rule and assignment, with each assignment's id
-worklens projects rule remove --domain acme.com   # or --assignment <id>; --dry-run shows what moves back
-worklens projects assign --from 2026-10-06T14:00 --to 2026-10-06T15:30 --project acme --dry-run   # local time, or add an offset; only screen and meeting minutes move, never idle, locked or asleep ones
-worklens shipped [--from --to --project]      # what you shipped on GitHub; --json for counts and rows
-worklens shipped sync [--days 30]             # ask gh now instead of waiting for the next sync; with MEMO_REPOS set, also reads your merged PRs there for company memos and prints memo counts
-worklens shipped forget                       # delete the shipped ledger
-worklens agents [--from --to --repo]          # your Claude Code and Codex sessions per repo; --json for rows
-worklens agents sync [--days 30]              # read the agents' logs now instead of waiting for the next sync
-worklens agents forget                        # delete what was read from them
-worklens search invoice                       # find frames by the text that was on screen
-worklens timeline --date=-3 --rebuild         # rebuild a past day's activity blocks for the Week page
+daytrace projects list --json                 # the canonical project list
+daytrace projects kind acme company           # mark a project house, company, side or none
+daytrace projects learn --dry-run             # what learning would add, companies from meetings included
+daytrace projects merge company:acme.com acme # acme.com's meetings now count toward acme
+daytrace projects forget company:acme.com     # acme.com's meetings stop counting toward anything
+daytrace projects check --dry-run             # count the house screenshots a check would re-ask
+daytrace projects coverage [--from --to]      # the last 14 complete days by default: minutes with a project, the rest by reason, next to each frame alone; counts only, never a name
+daytrace projects rule add --domain acme.com --project acme --dry-run   # the minutes and days a rule would move, then run it without --dry-run; --repo owner/repo and --url-prefix work the same, and a --repo rule also moves that repo's agent minutes, which the preview does not count
+daytrace projects rule list [--json]          # every rule and assignment, with each assignment's id
+daytrace projects rule remove --domain acme.com   # or --assignment <id>; --dry-run shows what moves back
+daytrace projects assign --from 2026-10-06T14:00 --to 2026-10-06T15:30 --project acme --dry-run   # local time, or add an offset; only screen and meeting minutes move, never idle, locked or asleep ones
+daytrace shipped [--from --to --project]      # what you shipped on GitHub; --json for counts and rows
+daytrace shipped sync [--days 30]             # ask gh now instead of waiting for the next sync; with MEMO_REPOS set, also reads your merged PRs there for company memos and prints memo counts
+daytrace shipped forget                       # delete the shipped ledger
+daytrace agents [--from --to --repo]          # your Claude Code and Codex sessions per repo; --json for rows
+daytrace agents sync [--days 30]              # read the agents' logs now instead of waiting for the next sync
+daytrace agents forget                        # delete what was read from them
+daytrace search invoice                       # find frames by the text that was on screen
+daytrace timeline --date=-3 --rebuild         # rebuild a past day's activity blocks for the Week page
 
-worklens mcp                                  # MCP server on stdio, for Claude Desktop
-worklens mcp install [--print]                # add it to Claude Desktop's configuration
+daytrace mcp                                  # MCP server on stdio, for Claude Desktop
+daytrace mcp install [--print]                # add it to Claude Desktop's configuration
 ```
 
 ## Days and exit codes
@@ -73,12 +73,12 @@ that is the case where the usage block helps.
 
 ## `app`, and the old `run`
 
-`worklens app` launches the menu bar. A bare `worklens run` still opens it too, so nothing in an
+`daytrace app` launches the menu bar. A bare `daytrace run` still opens it too, so nothing in an
 alias or a login item breaks, but it is not a subcommand and `--help` does not list it. The
 headless scheduler (formerly `run --headless`) was removed in #300: the app
 is the one capture loop.
 
-`worklens app` refuses to run from a checkout build (`swift run Worklens app`, `.build/debug`) and
+`daytrace app` refuses to run from a checkout build (`swift run Worklens app`, `.build/debug`) and
 tells you to use `make run` instead. That binary is not Daytrace.app: it has no `Info.plist`, so a
 Dock icon appears and the browser-URL probe has no automation permission, and macOS ties every
 Screen Recording and Accessibility grant to the signature, so none of the real app's grants apply
@@ -94,12 +94,12 @@ the menu-bar icon cannot be found — for everyone else, re-opening the app does
 and Settings → General → **Keep Daytrace in the Dock** is the permanent version
 ([troubleshooting.md](troubleshooting.md#i-cannot-find-the-menu-bar-icon)).
 
-Asking questions about your own day happens in Claude Desktop over `worklens mcp`, not in
+Asking questions about your own day happens in Claude Desktop over `daytrace mcp`, not in
 Daytrace: the Ask window was removed in #95. The task list is a frozen, hand-edited
 `taxonomy.json`; an update may add apps Daytrace ships, never removing or renaming yours.
 
 `capture-once` needs Screen Recording permission and exits 3 with instructions when it is
-missing. macOS grants that to whatever *runs* the binary, not to the binary, so a `worklens`
+missing. macOS grants that to whatever *runs* the binary, not to the binary, so a `daytrace`
 typed at a prompt is asking on behalf of your terminal and `Daytrace.app` asks for itself —
 neither grant counts for the other, and the first of either only takes effect after a relaunch.
 In the app that relaunch is one click: **Relaunch Daytrace**, in the menu and in
@@ -109,7 +109,7 @@ that browser; capture only reads from a browser you have already allowed, so ask
 
 ## Try it without keys
 
-Once frames are waiting, `worklens describe-pending --fake` describes them with an offline fake
+Once frames are waiting, `daytrace describe-pending --fake` describes them with an offline fake
 provider: the real worker and the real ledger, with the model client swapped for one that makes
 things up. No key, no network, $0.00. Every sentence it produces says `sample — not a real
 summary`. Point `DATA_DIR` at a scratch directory first if you do not want those rows in your own

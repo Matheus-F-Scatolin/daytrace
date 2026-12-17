@@ -26,8 +26,72 @@ and opening a fresh empty one above it.
   Codex connection that pointed into `Worklens.app` is repointed by the app on its next launch;
   Claude Desktop's only once it is quit, because while open it writes its settings back. A Dock
   icon pinned to `Worklens.app` has to be pinned again.
+- **The polish pass.** Every surface moves on one set of motion tokens (Theme.Motion), with a
+  plain crossfade under Reduce Motion; buttons press and hover with a spring, selections slide,
+  and every status pill says the same few words (Allowed, Off, Needs a yes, Connected, Not
+  connected, Needs reconnecting) and crossfades when they change.
+- **The menu bar dropdown.** Problems are listed worst first with a count, in plain words rather
+  than raw SQLite text, as real rows with an icon and their remedy one click away; they clear
+  themselves when the cause goes and can be dismissed. Capture now and a delete answer with a
+  blink of the lens, the pause hotkey with a small HUD, every notification click lands on its
+  row in Settings (ringed twice), and the menu's and Settings' delete confirms read alike.
+- **Settings.** Connections draws one pill and one fact per row: Granola takes its key in its
+  own row, Google folds into one Calendar row, the Calendar sheet shows only the path that
+  applies, and a summary provider is dragged into its place. The Access card gives one next step
+  per permission, the shortcut recorder shows live keycaps, Advanced keeps only tuning while
+  Getting started moves to General, Never look at offers a one-click recent delete with app
+  icons, a storage fault leads to a folder picker, disclosures and section changes reveal
+  smoothly, and a quieter Saved toast offers Undo.
+- **The welcome window and tour.** Four steps instead of thirteen screens, on the reader's ivory:
+  Screen Recording is one button that relaunches Daytrace by itself, the plan you are already
+  signed in to is picked for you, and the last page offers Show me around or Skip tour, which
+  opens your first day as it arrives. The sample week can be looked around, carries a clear
+  Sample pill, and leaving it lands on your own Today.
+- **Tell me when my first summary arrives (G8).** The welcome window's last page has one switch,
+  off by default. Turning it on asks macOS for notifications right then, so "Your day has
+  started." reaches you even with the window closed; a no sends the switch back off with a way
+  to System Settings → Notifications.
+- **Install and update.** The install names every macOS dialog of the first minute, prints one
+  numbered line per step with a build bar and the time left, and says how long it takes and what
+  it opens on. Daytrace can open at login, switched on from the welcome window. Updates are
+  offered on the rail with progress and a reason, and Settings → Advanced can remove Daytrace
+  with a preview of what goes.
+- **Today and Weeks move with you (E1, E3, E7).** The title pushes the way you travel and the
+  bars spring from one day's heights to the next; **Back to today** appears on any other day, and
+  T, ⌘1 and ⌘2 jump. A page still building shows its own shape instead of a spinner.
+- **Tooltips glide and pin (E2, E6, I2).** Today's tooltip glides from bar to bar and a click
+  pins it with the whole summary; on Weeks, blocks lift, the legend focuses one app, and a click
+  opens that day with its bar picked out. Blocks and busy bars show their written summaries.
+- **Waiting screenshots are said, and the window shows it is capturing (E4, E8).** A day whose
+  screenshots wait for a summary says how many and why instead of looking empty. The reader has
+  no title band: the rail runs under the window's buttons, and the window title follows the page.
 
 ### Added
+- **How full your Claude plan is, on Settings → Usage.** A card shows the 5-hour and weekly
+  windows with their percentage, when each resets and the tick where Daytrace leaves the rest of
+  the plan to you. It counts all your Claude use, not only Daytrace's, and the last reading is
+  kept across a relaunch; a window past its reset says so instead of showing 0%.
+- **The Usage page says when the plan is left to you, and stays live.** While Daytrace leaves
+  the rest of your Claude plan for your own work, or the plan is at its limit, the plan card says
+  so in the same words as Settings → Connections, until the window resets. While the page is open,
+  today's figures and bar update as summaries land.
+- **Set how much of your Claude plan Daytrace uses, on the plan itself.** A handle above the
+  5-hour and weekly meters snaps through 50 to 100% and moves the tick and the striped share left
+  for your own work on both windows as you drag; it saves when you let go, and the arrow keys move
+  it too. Settings → Advanced keeps the same setting as a menu.
+- **The Usage page moves with its numbers.** Its meters fill as the page opens and slide to a
+  new value, the screenshots-on-disk meter turns warn past 90% of its limit, changed figures roll,
+  and the 30-day bars rise left to right like Today's. Under Reduce Motion everything is simply
+  drawn at its value.
+- **The menu's tally speaks your plan.** On a Claude plan it ends in how full the plan is,
+  `Claude plan · 34% of the 5-hour window`, with a small meter, then says where Daytrace leaves
+  the plan as it gets close and who summarizes until it resets once it is there. The figure is
+  your whole plan, your own chats included. On a ChatGPT plan it counts today's summaries, and
+  dollars appear only when Gemini spent some, instead of `$0.00 of $1.50` all day.
+- **The Usage page is plain about your ChatGPT plan.** ChatGPT does not tell Daytrace how full
+  your plan is, so its card shows today's screenshots and tokens with an empty dashed track and a
+  sentence saying so, never a percentage or an estimate. When ChatGPT says the plan is at its
+  limit, the card says when Daytrace tries again.
 - **Google Calendar without Google Cloud.** Add your Google account in System Settings → Internet
   Accounts with only Calendars on, then press **Allow Calendar access…** at the top of the
   Calendar setup sheet. Daytrace reads this Mac's calendars through macOS: no OAuth client to

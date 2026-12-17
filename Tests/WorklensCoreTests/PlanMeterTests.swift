@@ -1,0 +1,242 @@
+import Foundation
+import Testing
+@testable import WorklensCore
+
+@Suite("Usage plan meter (C1)")
+struct PlanMeterTests {
+    private let utc = TimeZone(identifier: "UTC")!
+    /// Thursday 17 December 2026, 14:02 UTC.
+    private let now = Date(timeIntervalSince1970: 1_797_516_120)
+
+    private func reading(_ windows: [ClaudePlanReading.Window]) -> ClaudePlanReading {
+        ClaudePlanReading(windows: windows, observedAt: now)
+    }
+
+    @Test("two windows with their percentage, reset clock, and the footnote")
+    func windows() throws {
+        let meter = try #require(PlanMeter.claude(
+            reading([
+                .init(name: "five_hour", utilization: 0.34, resetsAt: now.addingTimeInterval(98 * 60)),
+                .init(name: "seven_day", utilization: 0.61, resetsAt: now.addingTimeInterval(86_400 + 68 * 60)),
+            ]),
+            thresholdPercent: 80, now: now, timeZone: utc))
+        #expect(meter.windows.map(\.label) == ["5-hour window", "This week"])
+        #expect(meter.windows.map(\.value) == ["34%", "61%"])
+        #expect(meter.windows[0].resetLine == "Resets at 15:40")
+        #expect(meter.windows[1].resetLine == "Resets Friday 15:10")
+        #expect(meter.windows.allSatisfy { !$0.atThreshold && $0.note == nil })
+        #expect(meter.threshold == 0.8)
+        #expect(meter.footnote == "Counts all your Claude use, not only Daytrace's. As of 14:02.")
+    }
+
+    @Test("a window at the tick says Daytrace is leaving the rest to you, unless the strip says it")
+    func atThreshold() throws {
+        let windows = [ClaudePlanReading.Window(name: "five_hour", utilization: 0.82, resetsAt: now.addingTimeInterval(3600))]
+        let meter = try #require(PlanMeter.claude(reading(windows), thresholdPercent: 80, now: now, timeZone: utc))
+        #expect(meter.windows[0].atThreshold)
+        #expect(meter.windows[0].note == "Daytrace is leaving the rest to you")
+        let quiet = try #require(PlanMeter.claude(reading(windows), thresholdPercent: 80, sayWhy: false, now: now, timeZone: utc))
+        #expect(quiet.windows[0].atThreshold)
+        #expect(quiet.windows[0].note == nil)
+        let full = try #require(PlanMeter.claude(reading(windows), thresholdPercent: 100, now: now, timeZone: utc))
+        #expect(full.threshold == nil, "at 100% nothing is held back, so there is no tick")
+        #expect(!full.windows[0].atThreshold)
+    }
+
+    @Test("a window past its reset is a stale reading, never 0%")
+    func stale() throws {
+        let meter = try #require(PlanMeter.claude(
+            reading([.init(name: "five_hour", utilization: 0.9, resetsAt: now.addingTimeInterval(-60))]),
+            thresholdPercent: 80, now: now, timeZone: utc))
+        let window = meter.windows[0]
+        #expect(window.stale)
+        #expect(window.value == "No reading")
+        #expect(window.fraction == 0)
+        #expect(!window.atThreshold)
+        #expect(window.resetLine == "Reset at 14:01; the next summary brings a new reading")
+    }
+
+    @Test("an unknown window is labelled plainly, not dropped, and sorts after the known two")
+    func unknownWindow() throws {
+        let limits = ClaudeRateLimits(status: "allowed", windows: [
+            "seven_day_opus": .init(utilization: 0.1, resetsAt: nil, status: nil),
+            "seven_day": .init(utilization: 0.2, resetsAt: nil, status: nil),
+            "five_hour": .init(utilization: 0.3, resetsAt: nil, status: nil),
+        ])
+        let stored = ClaudePlanReading(limits, observedAt: now)
+        #expect(stored.windows.map(\.name) == ["five_hour", "seven_day", "seven_day_opus"])
+        let meter = try #require(PlanMeter.claude(stored, thresholdPercent: 80, now: now, timeZone: utc))
+        #expect(meter.windows.last?.label == "Another limit")
+        #expect(meter.windows.last?.resetLine == "")
+    }
+
+    @Test("no reading, no meter")
+    func noReading() {
+        #expect(PlanMeter.claude(nil, thresholdPercent: 80, now: now) == nil)
+        #expect(PlanMeter.claude(reading([]), thresholdPercent: 80, now: now) == nil)
+    }
+
+    @Test("the reading survives a round trip through app_state")
+    func persisted() throws {
+        let db = try Database.inMemory()
+        let store = AppStateStore(db)
+        #expect(ClaudePlanReading.load(from: store) == nil)
+        let kept = reading([.init(name: "five_hour", utilization: 0.34, resetsAt: now.addingTimeInterval(600))])
+        try kept.save(in: store)
+        #expect(ClaudePlanReading.load(from: store) == kept)
+        #expect(try store.get(ClaudePlanReading.stateKey) != nil)
+    }
+}
+
+@Suite("Usage plan status strip (C6)")
+struct PlanStripTests {
+    private let utc = TimeZone(identifier: "UTC")!
+    private let now = Date(timeIntervalSince1970: 1_797_516_120)
+
+    @Test("headroom and the plan's limit get a strip with Connections' own words; a sign-in does not")
+    func strip() throws {
+        let until = now.addingTimeInterval(98 * 60)
+        let headroom = SummaryNotices.rowProblem(
+            .claude, order: [.claude, .codex],
+            skips: [.init(provider: .claude, until: until, kind: .headroom(resetsAt: until))],
+            now: now, timeZone: utc)
+        let room = try #require(PlanMeter.strip(headroom))
+        #expect(room.kind == .headroom)
+        #expect(room.help == .planHeadroom)
+        #expect(room.text == "Daytrace is leaving the rest of your Claude plan for your own work; ChatGPT is summarizing until 15:40.")
+
+        let limit = SummaryNotices.rowProblem(
+            .claude, order: [.claude, .codex],
+            skips: [.init(provider: .claude, until: until, kind: .usageLimit(resetsAt: until))],
+            now: now, timeZone: utc)
+        let full = try #require(PlanMeter.strip(limit))
+        #expect(full.kind == .limit)
+        #expect(full.text == "Your Claude plan hit its limit; ChatGPT is summarizing until 15:40.")
+
+        let signedOut = SummaryNotices.rowProblem(
+            .claude, order: [.claude, .codex],
+            skips: [.init(provider: .claude, until: until, kind: .signedOut)],
+            now: now, timeZone: utc)
+        #expect(signedOut != nil)
+        #expect(PlanMeter.strip(signedOut) == nil)
+    }
+
+    @Test("the strip goes once the window resets")
+    func goesAtReset() {
+        let until = now.addingTimeInterval(-1)
+        let problem = SummaryNotices.rowProblem(
+            .claude, order: [.claude, .codex],
+            skips: [.init(provider: .claude, until: until, kind: .headroom(resetsAt: until))],
+            now: now, timeZone: utc)
+        #expect(PlanMeter.strip(problem) == nil)
+    }
+}
+
+@Suite("ChatGPT plan card (C7)")
+struct CodexPlanCardTests {
+    private let utc = TimeZone(identifier: "UTC")!
+    private let now = Date(timeIntervalSince1970: 1_797_516_120)
+
+    @Test("no limit, no line: the card says the fill is not shared")
+    func notShared() {
+        #expect(PlanMeter.codexLimitLine(skips: [], now: now, timeZone: utc) == nil)
+        #expect(PlanMeter.codexNotShared
+            == "ChatGPT does not share how full your plan is with Daytrace. Daytrace stops only when ChatGPT says the limit is reached.")
+        #expect(!PlanMeter.codexNotShared.contains("%"))
+    }
+
+    @Test("at its limit with no reset time, the chain's quarter hour, counted down")
+    func limitWithoutReset() {
+        let skips = [SummaryNotices.Skip(
+            provider: .codex, until: now.addingTimeInterval(DescriberChain.skipFor), kind: .usageLimit(resetsAt: nil))]
+        #expect(PlanMeter.codexLimitLine(skips: skips, now: now, timeZone: utc)
+            == "At its limit; Daytrace tries again in 15 minutes.")
+        #expect(PlanMeter.codexLimitLine(skips: skips, now: now.addingTimeInterval(14 * 60 + 30), timeZone: utc)
+            == "At its limit; Daytrace tries again in 1 minute.")
+        #expect(PlanMeter.codexLimitLine(skips: skips, now: now.addingTimeInterval(DescriberChain.skipFor), timeZone: utc) == nil)
+    }
+
+    @Test("at its limit with a reset time, the clock; other skips and other providers say nothing")
+    func limitWithReset() {
+        let until = now.addingTimeInterval(98 * 60)
+        let skips = [SummaryNotices.Skip(provider: .codex, until: until, kind: .usageLimit(resetsAt: until))]
+        #expect(PlanMeter.codexLimitLine(skips: skips, now: now, timeZone: utc)
+            == "At its limit; Daytrace tries again at 15:40.")
+        let signedOut = [SummaryNotices.Skip(provider: .codex, until: until, kind: .signedOut)]
+        #expect(PlanMeter.codexLimitLine(skips: signedOut, now: now, timeZone: utc) == nil)
+        let claude = [SummaryNotices.Skip(provider: .claude, until: until, kind: .usageLimit(resetsAt: until))]
+        #expect(PlanMeter.codexLimitLine(skips: claude, now: now, timeZone: utc) == nil)
+    }
+
+    @Test("screenshots and tokens today, or nothing summarized")
+    func usageLine() {
+        #expect(PlanMeter.usageLine(nil) == "Nothing summarized today")
+        #expect(PlanMeter.usageLine(ProviderUsage()) == "Nothing summarized today")
+        let usage = ProviderUsage(calls: 9, screenshots: 14, costUSD: 0, promptTokens: 39_210, outputTokens: 2_874)
+        #expect(PlanMeter.usageLine(usage) == "14 screenshots today · 39k sent · 2.9k returned")
+        #expect(PlanMeter.usageLine(ProviderUsage(calls: 1, screenshots: 1, promptTokens: 940, outputTokens: 12))
+            == "1 screenshot today · 940 sent · 12 returned")
+    }
+
+    @Test("token counts at a glance")
+    func tokens() {
+        #expect(Format.tokens(-3) == "0")
+        #expect(Format.tokens(940) == "940")
+        #expect(Format.tokens(1_000) == "1k")
+        #expect(Format.tokens(2_874) == "2.9k")
+        #expect(Format.tokens(9_999) == "10k")
+        #expect(Format.tokens(391_983) == "392k")
+        #expect(Format.tokens(999_499) == "999k")
+        #expect(Format.tokens(999_500) == "1M")
+        #expect(Format.tokens(1_240_000) == "1.2M")
+        #expect(Format.tokens(12_400_000) == "12M")
+        #expect(Format.tokens(2_874, locale: Locale(identifier: "pt_BR")) == "2,9k")
+    }
+}
+
+@Suite("Plan threshold handle (C5)")
+struct PlanThresholdTests {
+    @Test("a position along the meter snaps to the nearest stop, never below 50 or above 100")
+    func snaps() {
+        #expect(PlanThreshold.snap(0) == 50)
+        #expect(PlanThreshold.snap(54.9) == 50)
+        #expect(PlanThreshold.snap(55.1) == 60)
+        #expect(PlanThreshold.snap(83) == 80)
+        #expect(PlanThreshold.snap(97) == 100)
+        #expect(PlanThreshold.snap(140) == 100)
+        #expect(PlanThreshold.snap(.nan) == PlanHeadroom.defaultPercent)
+        #expect(PlanThreshold.stops == PlanHeadroom.choices(current: 80))
+    }
+
+    @Test("a key moves one stop, stays put at either end, and leaves a value between stops for the next one")
+    func steps() {
+        #expect(PlanThreshold.step(from: 80, by: 1) == 90)
+        #expect(PlanThreshold.step(from: 80, by: -1) == 70)
+        #expect(PlanThreshold.step(from: 100, by: 1) == 100)
+        #expect(PlanThreshold.step(from: 50, by: -1) == 50)
+        #expect(PlanThreshold.step(from: 75, by: 1) == 80)
+        #expect(PlanThreshold.step(from: 75, by: -1) == 70)
+        #expect(PlanThreshold.step(from: 30, by: -1) == 50)
+        #expect(PlanThreshold.step(from: 60, by: 2) == 80)
+        #expect(PlanThreshold.step(from: 60, by: 0) == 60)
+    }
+
+    @Test("the handle and the sentence under the windows")
+    func words() {
+        #expect(PlanThreshold.handleLabel(80) == "Up to 80%")
+        #expect(PlanThreshold.caption(80) == "Daytrace uses either window up to 80%; the other 20% of each is left for your own work.")
+        #expect(PlanThreshold.caption(100) == "Daytrace uses either window until your plan says it is at its limit.")
+    }
+
+    @Test("a kept reading turns back into the windows the describer holds")
+    func rateLimits() {
+        let reset = Date(timeIntervalSince1970: 1_797_520_000)
+        let reading = ClaudePlanReading(
+            windows: [.init(name: "five_hour", utilization: 0.85, resetsAt: reset), .init(name: "seven_day", utilization: 0.4, resetsAt: nil)],
+            observedAt: Date(timeIntervalSince1970: 1_797_516_000))
+        let limits = reading.rateLimits
+        #expect(limits.windows["five_hour"]?.utilization == 0.85)
+        #expect(limits.windows["five_hour"]?.resetsAt == reset)
+        #expect(limits.windows["seven_day"]?.resetsAt == nil)
+    }
+}

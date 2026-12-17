@@ -47,7 +47,7 @@ struct MCPClientConfigTests {
         #expect(parse("{ not json") == .unreadable("not valid JSON"))
         #expect(parse("""
             {"mcpServers": {"worklens": {"args": ["mcp"]}}}
-            """) == .unreadable("the worklens entry has no \"command\""))
+            """) == .unreadable("the daytrace entry has no \"command\""))
     }
 
     @Test("a missing file is not an error")

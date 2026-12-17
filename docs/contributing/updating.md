@@ -23,8 +23,15 @@ first if you would rather it be clean.
 
 Settings → General → **Updates** has the same thing as **Update and restart…** (#136 moved it out
 of the menu, where it sat above Quit) — it runs
-`scripts/update.sh --gui`, which logs to `build/update.log` and opens that log if any step
-fails. An installed `/Applications/Daytrace.app` gets the item too: `make bundle` stamps the
+`scripts/update.sh --gui`, which logs to `build/update.log`. The script writes its stage to
+`build/update-state` (`pulling`, `compiling 62`, `installing`, `done`, `failed 1`), and the app
+reads that line once a second for the rail's **Update ready** pill, its popover, the menu row and
+the busy ring (H5). It also writes where the reader window was to `app_state` (`update_resume`),
+so the relaunch opens on the same page and says **Updated just now**. A failure is a sheet with
+the last errors and **Try again**, not a text editor; `--gui` only opens the log when no app is
+left to report it. An update the poller finds while a Daytrace window is in use, or was in the
+last two minutes, is offered instead of run: **Restart now**, or **Tonight**, which waits for the
+screen to lock or sleep. An installed `/Applications/Daytrace.app` gets the item too: `make bundle` stamps the
 checkout's path into the bundle, so the copy knows where it came from, and `make update` quits,
 rebuilds, re-installs and relaunches *that* copy rather than leaving you on the old one. A bundle
 with no checkout behind it any more — moved by hand from another Mac, or built from a repository
