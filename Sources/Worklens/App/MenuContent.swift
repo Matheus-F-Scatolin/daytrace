@@ -136,13 +136,13 @@ struct MenuContent: View {
                         }
                     }
                 }
-            } else if let attention = menu.integrationAttentionLine {
+            } else if let attention = menu.integrationAttentionMenu {
                 // #141: a source whose token was refused or whose grant was revoked.
-                Button(attention) { model.openSettings(SettingsTarget(.sources)) }
-            } else if let health = menu.describeHealthLine {
+                MenuLineButton(line: attention) { model.openSettings(SettingsTarget(.sources)) }
+            } else if let health = menu.describeHealthMenu {
                 // #299: a 503 or a schema stall puts "!" on the icon; this is the reason, now
                 // that the hover text that used to carry it is gone.
-                Button(health) {
+                MenuLineButton(line: health) {
                     if let action = menu.describeFixAction {
                         model.perform(action)
                     } else {

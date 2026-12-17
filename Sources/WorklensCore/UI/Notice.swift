@@ -171,6 +171,54 @@ public enum SetupIssue: String, Codable, Sendable, CaseIterable, Equatable {
         }
     }
 
+    /// A3: what the menu says, in place of `message`, which is written for Settings and is too
+    /// long for a menu row. A fact of about 40 characters that stands alone (macOS before 14.4
+    /// draws no subtitle), and under it the consequence or the fix, ending in `…` only when the
+    /// click opens a window. No configuration key, filename or HTTP code. These are the words
+    /// for a condition alone; a caller that knows more (who took over, until when) raises the
+    /// notice with its own `MenuLine`.
+    public var menuLine: MenuLine {
+        let connections = NoticeAction.openAccountSettings.label
+        switch self {
+        case .screenRecordingDenied:
+            return MenuLine(title: L10n.string("Screen Recording is off"), subtitle: ScreenRecordingCopy.askLabel)
+        case .dataDirNotLocal:
+            return MenuLine(
+                title: L10n.string("Data folder is in a synced folder"),
+                subtitle: L10n.string("Capture is off to protect it"))
+        case .dataDirAnotherMac:
+            return MenuLine(
+                title: L10n.string("Data folder came from another Mac"),
+                subtitle: L10n.string("Details in Settings\u{2026}"))
+        case .keyRejected:
+            return MenuLine(title: L10n.string("Your key was rejected"), subtitle: connections)
+        case .noSummarizer:
+            return MenuLine(
+                title: L10n.string("Nothing is summarizing"),
+                subtitle: L10n.string("Connect Claude, ChatGPT or Gemini\u{2026}"))
+        case .noAnthropicKey:
+            return MenuLine(title: L10n.string("Reports are off"))
+        case .googleReconnect:
+            return MenuLine(
+                title: L10n.string("Google sign-in expired"),
+                subtitle: NoticeAction.reconnectGoogle.label)
+        case .mcpDisconnected:
+            return MenuLine(
+                title: L10n.string("An assistant lost its link"),
+                subtitle: L10n.string("Reconnect\u{2026}"))
+        case .claudeSignedOut:
+            return SummaryNotices.signedOutMenu(.claude, summarizing: nil)
+        case .codexSignedOut:
+            return SummaryNotices.signedOutMenu(.codex, summarizing: nil)
+        case .claudeSignInEnding:
+            return MenuLine(title: L10n.string("Claude sign-in ends soon"), subtitle: connections)
+        case .subscriptionLimit:
+            return MenuLine(title: L10n.string("Your plan is at its limit"), subtitle: connections)
+        case .summariesWaiting:
+            return MenuLine(title: L10n.string("Screenshots are waiting"), subtitle: connections)
+        }
+    }
+
     public var action: NoticeAction? {
         switch self {
         case .screenRecordingDenied: return .grantScreenRecording
@@ -259,10 +307,10 @@ public struct Notice: Codable, Sendable, Equatable, Identifiable {
         self.menu = menu
     }
 
-    /// The two lines the menu draws for this notice: the caller's own, or the sentence split at
-    /// its first colon. Never the whole sentence trimmed in the middle.
+    /// The two lines the menu draws for this notice: the caller's own, the condition's (A3), or
+    /// the sentence split at its first colon. Never the whole sentence trimmed in the middle.
     public var menuLine: MenuLine {
-        menu ?? MenuLine.splitting(message)
+        menu ?? issue?.menuLine ?? MenuLine.splitting(message)
     }
 
     /// `message` overrides `issue.message` where the condition alone cannot say everything: the
@@ -270,10 +318,10 @@ public struct Notice: Codable, Sendable, Equatable, Identifiable {
     /// or a detail only the caller knows — which folder, which other Mac (#122). The issue is
     /// unchanged, so `raise`/`clear` still pair up and a persisted notice still knows what
     /// raised it.
-    public init(_ issue: SetupIssue, message: String? = nil, at: Date = Date()) {
+    public init(_ issue: SetupIssue, message: String? = nil, menu: MenuLine? = nil, at: Date = Date()) {
         self.init(
             id: UUID(), kind: .problem, message: message ?? issue.message, at: at,
-            action: issue.action, issue: issue
+            action: issue.action, issue: issue, menu: menu
         )
     }
 

@@ -73,6 +73,12 @@ sentence in the alert that confirms it, and the notice that says it is done.
 - **A disabled item carries its reason**, `Syncing integrations: this comes back when that
   finishes.`, never a greyed-out row with nothing to read.
 - **Status rows are one clause, about 40 characters.** They are read at a glance, beside an icon.
+- **A problem in the menu is two lines, written for the menu** (`MenuLine`): a fact of 40
+  characters or fewer that stands alone (`Claude plan at its limit`), and in grey under it the
+  consequence or the fix (`ChatGPT takes over until 15:40`, `Reconnect…`). Settings keeps the
+  whole sentence; the menu never trims one in half. A failure names the action as its subject
+  and the cause in plain words (`Couldn't delete the last hour` / `The database was busy`,
+  `ErrorSentence`), never the raw error, an HTTP code or a path.
 - **A status pill has one set of words per kind of fact** (F6, `StatusWord`): a permission is
   `Allowed`, `Off` or `Needs a yes`; an account is `Connected`, `Not connected` or
   `Needs reconnecting`. Never `Granted`, `Not granted`, `Unknown` or `Signed out` for the same

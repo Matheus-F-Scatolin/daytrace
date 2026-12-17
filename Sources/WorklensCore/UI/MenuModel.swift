@@ -429,11 +429,13 @@ public struct MenuModel: Equatable, Sendable {
     /// A2, A3: what the menu draws for `problem`: a short title, and the cause or the fix in
     /// grey under it. `problemLine` stays the sentence, for the places that still quote it.
     public let problemMenu: MenuLine?
-    /// #125: `Not summarizing — Gemini rejected the key (HTTP 403)`, or nil while the queue is
+    /// #125: `Not summarizing — Gemini rejected the key`, or nil while the queue is
     /// moving. A persistent row, not a ten-minute note: the condition is still true tomorrow
     /// morning, and it is the single most expensive thing that can fail quietly here. Nil when an
     /// open problem already says the same sentence, so a rejected key is one row and not two.
     public let describeHealthLine: String?
+    /// A3: what the menu draws for `describeHealthLine`: `Summaries stopped` and, in grey, why.
+    public let describeHealthMenu: MenuLine?
     /// The button next to `describeHealthLine`, or nil. Only a failure with something to fix
     /// carries one — a hold clears itself, and a button that cannot help is worse than no button.
     ///
@@ -450,6 +452,8 @@ public struct MenuModel: Equatable, Sendable {
     /// rather than a notice: it is derived from the scheduler's live state, it goes the moment a
     /// round succeeds, and it has to survive a relaunch, which a dismissed notice would not.
     public let integrationAttentionLine: String?
+    /// A3: `Granola needs attention` / `Reconnect in Settings…`.
+    public let integrationAttentionMenu: MenuLine?
     public let spendLevel: SpendLevel
     /// #137: what a one-click raise would set today's budget to, or nil unless today's spend is
     /// over the budget in force: the spend so far rounded up to the dollar, plus fifty cents.
@@ -528,11 +532,13 @@ public struct MenuModel: Equatable, Sendable {
             problemLine = nil
             problemMenu = nil
             describeHealthLine = nil
+            describeHealthMenu = nil
             describeFixAction = nil
             permissionFixLine = nil
             spendLevel = .nominal
             budgetRaiseTarget = nil
             integrationAttentionLine = nil
+            integrationAttentionMenu = nil
             canPause = false
             canResume = false
             canCaptureNow = false
@@ -553,6 +559,9 @@ public struct MenuModel: Equatable, Sendable {
         describeHealthLine = problems.contains(where: { $0.message == healthLine })
             ? nil
             : healthLine.map { MenuRow.quoted($0) }
+        describeHealthMenu = describeHealthLine == nil
+            ? nil
+            : state.describeHealth.menuLine(now: now, timeZone: timeZone, locale: state.locale)
         // #124 moved the keys into Settings, so the Fix… button leads to the Accounts section
         // rather than into a text editor — the same place the rejected-key problem row goes.
         // #191: which is why only a key rejection carries it. `isKeyRejection` is the same
@@ -598,6 +607,9 @@ public struct MenuModel: Equatable, Sendable {
             ? ScreenRecordingCopy.menuFixLine(everGranted: state.screenRecordingEverGranted)
             : nil
         integrationAttentionLine = MenuModel.integrationAttentionLine(
+            state.integrationsNeedingAttention
+        )
+        integrationAttentionMenu = MenuModel.integrationAttentionMenu(
             state.integrationsNeedingAttention
         )
 
@@ -669,6 +681,21 @@ public struct MenuModel: Equatable, Sendable {
             "%@ and %@",
             names.dropLast().joined(separator: ", "), names[names.count - 1])
         return L10n.format("%@ need attention: reconnect them in Settings", list)
+    }
+
+    /// A3: the same, as the menu's two lines.
+    public static func integrationAttentionMenu(_ names: [String]) -> MenuLine? {
+        guard !names.isEmpty else { return nil }
+        let title: String
+        if names.count == 1 {
+            title = L10n.format("%@ needs attention", names[0])
+        } else {
+            let list = L10n.format(
+                "%@ and %@",
+                names.dropLast().joined(separator: ", "), names[names.count - 1])
+            title = L10n.format("%@ need attention", list)
+        }
+        return MenuLine(title: title, subtitle: L10n.string("Reconnect in Settings\u{2026}"))
     }
 
     /// #136: what "Capture now" says when the forced tick deliberately collected nothing, and

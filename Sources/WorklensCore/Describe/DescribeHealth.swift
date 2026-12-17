@@ -67,10 +67,59 @@ public enum DescribeHealth: Sendable, Equatable {
             guard until > now else { return "Not summarizing: \(reason); trying again now" }
             return "Not summarizing: \(reason); trying again at "
                 + DescribeHealth.clock(until, timeZone: timeZone)
-        case let .failing(message, status):
-            guard let status else { return "Not summarizing: \(message)" }
-            return "Not summarizing: \(message) (HTTP \(status))"
+        // A3: no HTTP code. "(HTTP 403)" told nobody anything "rejected the key" had not; the
+        // status still travels as `httpStatus`, for the code that decides which button to show.
+        case let .failing(message, _):
+            return "Not summarizing: \(message)"
         }
+    }
+
+    /// A3: the menu's two lines. Nil while summarizing normally.
+    ///
+    /// A rejected key is the fact itself, `Gemini rejected your key`, with the way to fix it
+    /// under it; everything else is `Summaries stopped` with the reason in grey, in fewer words
+    /// than `line` uses and without the class names a log would want ("stopped with an error",
+    /// "did not fit the schema").
+    public func menuLine(
+        now: Date = Date(), timeZone: TimeZone = .current, locale: Locale = Format.fixed
+    ) -> MenuLine? {
+        let stopped = L10n.string("Summaries stopped")
+        switch self {
+        case .ok:
+            return nil
+        case let .holding(until, reason):
+            let short = DescribeHealth.menuReason(reason)
+            guard until > now else {
+                return MenuLine(title: stopped, subtitle: L10n.format("%@, retrying now", short))
+            }
+            let clock = Format.clock(until, timeZone: timeZone, locale: locale)
+            return MenuLine(title: stopped, subtitle: L10n.format("%@, retrying at %@", short, clock))
+        case let .failing(message, _):
+            guard isKeyRejection else {
+                return MenuLine(title: stopped, subtitle: DescribeHealth.menuReason(message))
+            }
+            let rejected = " rejected the key"
+            let title = message.hasSuffix(rejected)
+                ? L10n.format("%@ rejected your key", String(message.dropLast(rejected.count)))
+                : stopped
+            return MenuLine(title: title, subtitle: NoticeAction.openAccountSettings.label)
+        }
+    }
+
+    /// A `Failure.reason` in the menu's words: `Claude Code stopped with an error` becomes
+    /// `Claude Code failed`, and a configuration key is never the explanation.
+    static func menuReason(_ reason: String) -> String {
+        var short = reason
+        let rewrites = [
+            (" stopped with an error", " failed"),
+            ("'s answers did not fit the schema", "'s answers could not be used"),
+        ]
+        for (long, plain) in rewrites where short.hasSuffix(long) {
+            short = String(short.dropLast(long.count)) + plain
+        }
+        if short == "the describe call failed" { short = "a summary request failed" }
+        if short.hasSuffix(" is not set") { short = "no key is set" }
+        return MenuLine.capitalizedFirst(short)
     }
 
     /// What Settings → Models & cost puts next to "Summarizing". Settings has room for a calm

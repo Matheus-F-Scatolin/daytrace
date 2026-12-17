@@ -1451,13 +1451,16 @@ final class AppModel: ObservableObject {
     /// A live row is left alone only while it still says the same thing: a `DATA_DIR` that moved
     /// from one synced folder to another is the same condition with a different answer, and the
     /// stale sentence would name a folder that is no longer the problem.
-    func raise(_ issue: SetupIssue, message: String? = nil) {
+    ///
+    /// `menu` is what the menu says instead (A3), where the caller knows more than the condition
+    /// does: who took over, until when.
+    func raise(_ issue: SetupIssue, message: String? = nil, menu: MenuLine? = nil) {
         let text = message ?? issue.message
         if state.notices.contains(where: {
-            $0.issue == issue && $0.dismissedAt == nil && $0.message == text
+            $0.issue == issue && $0.dismissedAt == nil && $0.message == text && $0.menu == menu
         }) { return }
         state.notices.removeAll { $0.issue == issue }
-        add(Notice(issue, message: message))
+        add(Notice(issue, message: message, menu: menu))
         Log.ui.warn(text)
     }
 
@@ -1478,7 +1481,7 @@ final class AppModel: ObservableObject {
         state.describeHealth = health
 
         if health.isKeyRejection, let line = health.line() {
-            raise(.keyRejected, message: line)
+            raise(.keyRejected, message: line, menu: health.menuLine())
         } else if !health.isKeyRejection {
             // Cleared on anything that is no longer a key rejection, not only on recovery: a 403
             // that becomes a 503 has stopped being about the key, and leaving the old problem row

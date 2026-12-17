@@ -171,7 +171,7 @@ extension AppModel {
         let statuses = subscriptionStatuses
         let signedOut = SummaryAlerts.signedOutTools(order: order, skips: skips, statuses: statuses, now: now)
         let summarizing = SummaryAlerts.summarizing(order: order, skips: skips, signedOut: signedOut, now: now)
-        var open = SummaryNotices.derive(
+        var open = SummaryNotices.deriveWords(
             order: order, skips: skips, now: now,
             timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent
         )
@@ -180,11 +180,17 @@ extension AppModel {
         for tool in signedOut {
             let issue: SetupIssue = tool == .claude ? .claudeSignedOut : .codexSignedOut
             if open[issue] == nil {
-                open[issue] = SummaryNotices.signedOutMessage(tool, summarizing: summarizing)
+                open[issue] = SummaryNotices.Words(
+                    message: SummaryNotices.signedOutMessage(tool, summarizing: summarizing),
+                    menu: SummaryNotices.signedOutMenu(tool, summarizing: summarizing))
             }
         }
         for issue in SummaryNotices.derivedIssues {
-            if let message = open[issue] { raise(issue, message: message) } else { clear(issue) }
+            if let words = open[issue] {
+                raise(issue, message: words.message, menu: words.menu)
+            } else {
+                clear(issue)
+            }
         }
 
         if order.contains(.claude), !signedOut.contains(.claude),
@@ -200,7 +206,9 @@ extension AppModel {
             ? try? queries.waitingCount(capturedBefore: now.addingTimeInterval(-SummaryNotices.pastDueAfter))
             : nil
         if let waiting, let message = SummaryNotices.backlogMessage(waiting: waiting, locale: .autoupdatingCurrent) {
-            raise(.summariesWaiting, message: message)
+            raise(
+                .summariesWaiting, message: message,
+                menu: SummaryNotices.backlogMenu(waiting: waiting, locale: .autoupdatingCurrent))
         } else {
             clear(.summariesWaiting)
         }
