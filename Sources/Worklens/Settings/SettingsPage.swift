@@ -11,15 +11,35 @@ import WorklensCore
 struct SettingsPage: View {
     @ObservedObject var model: AppModel
     let section: SettingsSection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {
             SettingsSectionList(model: model, selected: section)
-            SettingsContent(model: model, section: section)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ZStack {
+                // A new section starts at its top, not at the old one's scroll offset: the page
+                // is a new view each time. D6: the page you leave fades out, the next fades in
+                // and its groups rise in turn (`SettingsRise`); a plain crossfade under Reduce
+                // Motion.
+                SettingsContent(model: model, section: section)
+                    .id(section)
+                    .transition(pageTransition)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(Theme.Motion.crossfade, value: section)
         }
         .overlay(alignment: .bottom) { SettingsToastView(model: model) }
         .background(SettingsEscape { model.closeSettings() })
+    }
+}
+
+extension SettingsPage {
+    private var pageTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: SettingsEntrance.incomingFade).delay(SettingsEntrance.outgoingFade)),
+            removal: .opacity.animation(.easeOut(duration: SettingsEntrance.outgoingFade))
+        )
     }
 }
 
@@ -94,6 +114,7 @@ private struct SettingsSectionRow: View {
     let highlight: Namespace.ID
     let action: () -> Void
     @State private var hovered = false
+    @State private var pulses = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -105,6 +126,22 @@ private struct SettingsSectionRow: View {
                 Spacer(minLength: 0)
                 if needsYou {
                     Circle().fill(ReaderTheme.accent).frame(width: 6, height: 6)
+                        // D6: pulses once when it first appears, so the eye finds it.
+                        .keyframeAnimator(initialValue: 1.0, trigger: pulses) { dot, scale in
+                            dot.scaleEffect(scale)
+                        } keyframes: { _ in
+                            KeyframeTrack {
+                                CubicKeyframe(1.6, duration: 0.24)
+                                CubicKeyframe(1, duration: 0.36)
+                            }
+                        }
+                        .onAppear {
+                            guard !reduceMotion else { return }
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(300))
+                                pulses += 1
+                            }
+                        }
                         .accessibilityHidden(true)
                 }
             }
@@ -141,6 +178,8 @@ private struct SettingsContent: View {
     @ObservedObject var model: AppModel
     let section: SettingsSection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// D6: the order this page's groups rise in. A page is a new view per section, so a new one.
+    @State private var entrance = SettingsEntrance()
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -161,8 +200,7 @@ private struct SettingsContent: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.automatic)
-            // A new section starts at its top, not at the old one's scroll offset.
-            .id(section)
+            .environment(\.settingsEntrance, entrance)
             .onAppear {
                 scroll(proxy)
                 // AppKit hands a fronted window's focus to its first text field, which would put

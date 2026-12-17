@@ -365,6 +365,7 @@ struct SettingsStatusLine: View {
                         ForEach(Array(needs.enumerated()), id: \.offset) { row($0.element) }
                     }
                     .onAppear { seen.formUnion(needs.compactMap(\.noticeID)) }
+                    .settingsReveal()
                 }
             }
         }

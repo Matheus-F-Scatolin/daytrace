@@ -131,7 +131,7 @@ struct PrivacySection: View {
                             .disabled(deleting)
                     }
                     .padding(.top, 10)
-                    .transition(reveal)
+                    .settingsReveal(from: 8)
                 }
                 if let confirming {
                     SettingsConfirm(
@@ -143,7 +143,6 @@ struct PrivacySection: View {
                     }
                     .contentTransition(.numericText(countsDown: true))
                     .disabled(deleting)
-                    .transition(reveal)
                 }
             }
             .padding(.vertical, 12)
@@ -154,11 +153,6 @@ struct PrivacySection: View {
     }
 
     private var layout: Animation { Theme.Motion.animation(.layout, reduceMotion: reduceMotion) }
-
-    /// A height reveal from the row above: slides down and fades in, or only fades under Reduce Motion.
-    private var reveal: AnyTransition {
-        Theme.Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion)
-    }
 
     private func chooseDays() {
         withAnimation(layout) {

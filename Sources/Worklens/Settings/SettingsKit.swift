@@ -52,6 +52,8 @@ struct SettingsGroup<Content: View, Trailing: View>: View {
             VStack(alignment: .leading, spacing: 0) { content }
                 .overlay(alignment: .top) { SettingsHairline() }
         }
+        // D6: a page's groups rise in, one after another, as it opens.
+        .modifier(SettingsRise())
     }
 }
 
@@ -692,7 +694,10 @@ struct SettingsDisclosureButton: View {
 
     var body: some View {
         Button {
-            isOpen.toggle()
+            // D6: the content under the button unfolds and the rows below glide, rather than
+            // popping in; a crossfade under Reduce Motion. Each site marks what it reveals with
+            // `.settingsReveal()`.
+            withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { isOpen.toggle() }
         } label: {
             HStack(spacing: 4) {
                 Text(title)
@@ -748,6 +753,8 @@ struct SettingsConfirm: View {
         .padding(.vertical, 12)
         .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel).fill(ReaderTheme.accentSoft))
         .padding(.top, 10)
+        // D6: slides down from under its row, 8 pt, on the accent wash.
+        .settingsReveal(from: 8)
     }
 }
 
@@ -787,26 +794,36 @@ struct SettingsMeter: View {
 
 // MARK: - Lighting up a row a route named
 
-/// Scrolls to and flashes the row a route asked for (`AppModel.settingsHighlight`), once.
+/// Breathes a soft wash on the row a route asked for (`AppModel.settingsHighlight`), once, after
+/// `SettingsContent` has scrolled it into view (D6): the accent wash and a thin accent line fade
+/// in, hold, and fade out. Under Reduce Motion the scroll jumps and the wash shows and hides with
+/// no fade.
 struct SettingsAnchorModifier: ViewModifier {
     @ObservedObject var model: AppModel
     let anchor: SettingsAnchor
     var cornerRadius: CGFloat = ReaderTheme.Radius.card
     @State private var lit = false
+    @State private var generation = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The flash fades slowly enough to be seen landing: a named exception to the tokens, and
-    /// the plain crossfade under Reduce Motion.
-    private static let fade: Animation = .easeOut(duration: 0.7)
+    /// A named exception to the tokens: slow enough to be seen landing, soft enough not to read
+    /// as an error. The wash starts once the scroll (`Theme.Motion.layout`) has about settled.
+    private static let settle: Duration = .milliseconds(360)
+    private static let washIn: Animation = .easeOut(duration: 0.18)
+    private static let hold: Duration = .milliseconds(1080)
+    private static let washOut: Animation = .easeInOut(duration: 0.6)
 
     func body(content: Content) -> some View {
         content
             .id(anchor)
-            .overlay(
+            .background(
                 RoundedRectangle(cornerRadius: cornerRadius)
-                    .stroke(ReaderTheme.accent.opacity(lit ? 0.45 : 0), lineWidth: 3)
-                    .padding(-3)
+                    .fill(ReaderTheme.accentSoft)
+                    .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(ReaderTheme.accent.opacity(0.55), lineWidth: 1.5))
+                    .padding(-4)
+                    .opacity(lit ? 1 : 0)
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             )
             .onAppear { flashIfAsked() }
             .onChange(of: model.settingsHighlight) { _, _ in flashIfAsked() }
@@ -814,10 +831,16 @@ struct SettingsAnchorModifier: ViewModifier {
 
     private func flashIfAsked() {
         guard model.settingsHighlight == anchor else { return }
-        lit = true
+        generation += 1
+        let mine = generation
+        let reduce = reduceMotion
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(700))
-            withAnimation(reduceMotion ? Theme.Motion.crossfade : Self.fade) { lit = false }
+            try? await Task.sleep(for: reduce ? .milliseconds(80) : Self.settle)
+            guard mine == generation else { return }
+            withAnimation(Theme.Motion.animation(reduceMotion: reduce, Self.washIn)) { lit = true }
+            try? await Task.sleep(for: Self.hold)
+            guard mine == generation else { return }
+            withAnimation(Theme.Motion.animation(reduceMotion: reduce, Self.washOut)) { lit = false }
             if model.settingsHighlight == anchor { model.settingsHighlight = nil }
         }
     }
@@ -826,5 +849,88 @@ struct SettingsAnchorModifier: ViewModifier {
 extension View {
     func settingsAnchor(_ anchor: SettingsAnchor, model: AppModel, cornerRadius: CGFloat = ReaderTheme.Radius.card) -> some View {
         modifier(SettingsAnchorModifier(model: model, anchor: anchor, cornerRadius: cornerRadius))
+    }
+}
+
+// MARK: - Revealing and rising (D6)
+
+extension View {
+    /// What a disclosure or an inline confirm reveals: it fades in from a few points above, so it
+    /// unfolds out of the row that opened it while the rows below glide down, and only fades
+    /// away. Under Reduce Motion it only fades. Animate the change that inserts it: a
+    /// `SettingsDisclosureButton` already does.
+    func settingsReveal(from offset: CGFloat = 6) -> some View {
+        modifier(SettingsReveal(offset: offset))
+    }
+}
+
+private struct SettingsReveal: ViewModifier {
+    let offset: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.transition(
+            Theme.Motion.transition(
+                .asymmetric(insertion: .opacity.combined(with: .offset(y: -offset)), removal: .opacity),
+                reduceMotion: reduceMotion
+            )
+        )
+    }
+}
+
+/// The order a page's groups rise in while it opens (D6). `SettingsContent` makes one per page
+/// and hands it down; each `SettingsGroup` that appears while the page is opening takes the next
+/// place, and one that appears later (a group a switch reveals) is simply there.
+@MainActor
+final class SettingsEntrance {
+    private let opened = Date()
+    private var taken = 0
+
+    /// The first few tenths of a second of the page.
+    var isOpening: Bool { Date().timeIntervalSince(opened) < 0.3 }
+
+    /// This group's delay: 30 ms a place after the outgoing page's fade, the fifth and later
+    /// together.
+    func nextDelay() -> Double {
+        defer { taken += 1 }
+        return SettingsEntrance.outgoingFade + Double(min(taken, 4)) * 0.03
+    }
+
+    /// How long the page you leave takes to fade out, and the incoming page's own fade.
+    static let outgoingFade = 0.12
+    static let incomingFade = 0.22
+}
+
+private struct SettingsEntranceKey: EnvironmentKey {
+    static let defaultValue: SettingsEntrance? = nil
+}
+
+extension EnvironmentValues {
+    var settingsEntrance: SettingsEntrance? {
+        get { self[SettingsEntranceKey.self] }
+        set { self[SettingsEntranceKey.self] = newValue }
+    }
+}
+
+/// A group rising 6 pt into place as its page opens, in its turn. Nothing under Reduce Motion,
+/// where the page's crossfade is the whole change.
+private struct SettingsRise: ViewModifier {
+    @Environment(\.settingsEntrance) private var entrance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var risen = false
+
+    func body(content: Content) -> some View {
+        let waiting = !risen && !reduceMotion && (entrance?.isOpening ?? false)
+        content
+            .opacity(waiting ? 0 : 1)
+            .offset(y: waiting ? 6 : 0)
+            .onAppear {
+                guard !risen else { return }
+                guard let entrance, entrance.isOpening, !reduceMotion else {
+                    risen = true
+                    return
+                }
+                withAnimation(Theme.Motion.entrance.delay(entrance.nextDelay())) { risen = true }
+            }
     }
 }

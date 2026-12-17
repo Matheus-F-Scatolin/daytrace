@@ -302,6 +302,7 @@ struct AdvancedSection: View {
                     .buttonStyle(.settings)
                 }
                 .padding(.vertical, 10)
+                .settingsReveal()
             }
         }
     }
@@ -342,6 +343,7 @@ struct AdvancedSection: View {
             if provenanceShown {
                 ProvenanceTable(model: model)
                     .padding(.vertical, 10)
+                    .settingsReveal()
             }
             SettingsRow(
                 String(localized: "Log level", comment: "Label"),
