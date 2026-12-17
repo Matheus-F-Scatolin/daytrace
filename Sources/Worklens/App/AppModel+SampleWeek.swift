@@ -264,6 +264,8 @@ extension AppModel {
             }
             try? AppStateStore(db).setDate(SampleWeekHandoff.Key.handedOffAt, Date())
             Log.ui.info("sample week: your first summary arrived; handing over")
+            // G4: the menu-bar lens blinks once, the one time this happens, wherever you are.
+            MenuBarIconMotion.shared.shutter()
         }
         if decision.offer {
             // The quote is shown on the ribbon, never logged.
