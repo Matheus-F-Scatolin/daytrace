@@ -205,6 +205,12 @@ extension AppModel {
     /// you after the welcome is what it saw; a click opens the Today page. The quote is the
     /// stored summary, never a window title or a URL, and it is never logged: only the title is.
     private func postSampleWeekBanner() {
+        // G8: the Ready page asked macOS a moment ago and the dialog is still up. Decided now,
+        // the banner would be quiet (`.notAsked`) and spent; it waits for the answer instead.
+        if FirstSummaryNotice.holdsBanner(askInFlight: firstSummaryAskInFlight) {
+            firstSummaryBannerHeld = true
+            return
+        }
         let summary = db.flatMap(SampleWeekHandoff.firstSummary)
         postBanner(
             title: SampleWeekCopy.startedTitle,
@@ -215,6 +221,14 @@ extension AppModel {
             // G8: the Ready page's switch decides it, through the same consent rule.
             moment: .firstSummary
         )
+    }
+
+    /// G8: the Ready page's dialog has been answered; a banner held for it goes through the
+    /// consent rule now, once.
+    func releaseHeldFirstSummaryBanner() {
+        guard firstSummaryBannerHeld else { return }
+        firstSummaryBannerHeld = false
+        postSampleWeekBanner()
     }
 
     /// Rebuilt on demand, so the folder has no reason to stay once you have days of your own.

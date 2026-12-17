@@ -61,6 +61,14 @@ public enum FirstSummaryNotice {
         }
     }
 
+    /// Whether a first-summary banner waits rather than being decided now: the Ready page raised
+    /// the macOS dialog and it has not been answered yet. Decided under that dialog, the banner
+    /// would read `.notAsked`, stay quiet and be spent, so the one notification asked for would
+    /// never come; it is decided again once the answer is in.
+    public static func holdsBanner(askInFlight: Bool) -> Bool {
+        askInFlight
+    }
+
     /// What flipping the switch on does under what macOS has been told.
     public static func turnOn(system: NotificationConsent.SystemState) -> TurnOn {
         switch system {
@@ -73,18 +81,23 @@ public enum FirstSummaryNotice {
     // MARK: Words
 
     public static let title = L10n.string("Tell me when my first summary arrives")
-    /// Under the switch while it is off: what it does, and that macOS asks first.
+    /// Under the switch while it is off and macOS has never been asked: what it does, and that
+    /// macOS asks first.
     public static let offLine = L10n.string("One notification, quoting your first summary. macOS asks you first.")
+    /// Under the switch while it is off and macOS has already answered, so turning it on asks
+    /// nothing: what it does, without promising a dialog that will not come.
+    public static let offLineAnswered = L10n.string("One notification, quoting your first summary.")
     /// Under the switch once macOS has said yes.
     public static let onLine = L10n.string("You get one notification when it arrives.")
     /// Under the switch when macOS says no.
     public static let blockedLine = L10n.string(
         "Notifications are off for Daytrace. You can turn them on in System Settings.")
 
-    /// The line under the switch for a row.
-    public static func line(for row: Row) -> String {
+    /// The line under the switch for a row. An off switch says macOS asks first only where it
+    /// will: allowed or denied, turning it on raises no dialog.
+    public static func line(for row: Row, system: NotificationConsent.SystemState) -> String {
         switch row {
-        case .off: return offLine
+        case .off: return system == .notAsked ? offLine : offLineAnswered
         case .on: return onLine
         case .blocked: return blockedLine
         }

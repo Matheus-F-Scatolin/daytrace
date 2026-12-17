@@ -98,13 +98,34 @@ struct FirstSummaryNoticeTests {
 
     @Test("the words are second person, short, and have no ellipsis")
     func copy() {
-        let lines = [FirstSummaryNotice.title] + FirstSummaryNotice.Row.allCases.map(FirstSummaryNotice.line(for:))
+        let lines = [FirstSummaryNotice.title, FirstSummaryNotice.offLineAnswered]
+            + FirstSummaryNotice.Row.allCases.map { FirstSummaryNotice.line(for: $0, system: .notAsked) }
         for line in lines {
             #expect(!line.contains("\u{2026}"))
             #expect(line.split(separator: " ").count <= 20)
             #expect(!line.contains("the user"))
         }
-        #expect(FirstSummaryNotice.line(for: .blocked).contains("System Settings"))
+        #expect(FirstSummaryNotice.line(for: .blocked, system: .denied).contains("System Settings"))
         #expect(Set(lines).count == lines.count)
+    }
+
+    /// Only where turning the switch on raises the dialog does the off line promise it.
+    @Test("the off line says macOS asks first only when it will")
+    func offLineFollowsWhatMacOSWasTold() {
+        #expect(FirstSummaryNotice.line(for: .off, system: .notAsked) == FirstSummaryNotice.offLine)
+        #expect(FirstSummaryNotice.line(for: .off, system: .allowed) == FirstSummaryNotice.offLineAnswered)
+        #expect(FirstSummaryNotice.line(for: .off, system: .denied) == FirstSummaryNotice.offLineAnswered)
+        #expect(!FirstSummaryNotice.offLineAnswered.contains("macOS"))
+    }
+
+    /// A summary that lands while the Ready page's dialog is still up is not decided under it:
+    /// `.notAsked` there would spend the one banner on silence.
+    @Test("a first summary waits for the dialog the switch raised")
+    func bannerWaitsForTheAnswer() {
+        #expect(FirstSummaryNotice.holdsBanner(askInFlight: true))
+        #expect(!FirstSummaryNotice.holdsBanner(askInFlight: false))
+        // Under the dialog the banner would have been spent quiet; after an Allow it posts.
+        #expect(decide(.notAsked, choice: .on, alreadyAsked: true) == .quiet)
+        #expect(decide(.allowed, choice: .on, alreadyAsked: true) == .post)
     }
 }

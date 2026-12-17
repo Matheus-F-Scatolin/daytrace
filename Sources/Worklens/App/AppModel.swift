@@ -3307,6 +3307,11 @@ final class AppModel: ObservableObject {
     /// Read once at launch, so a summary does not cost an `app_state` read each. Published since
     /// G4: your own Today waits for it with a breathing dot and stops waiting when it flips.
     @Published var sampleWeekHandedOff = true
+    /// G8: the Ready page's switch has the macOS Notifications dialog up. A first summary that
+    /// lands meanwhile holds its banner (`firstSummaryBannerHeld`) until the answer is in, so
+    /// the one notification asked for is not decided against a dialog still on screen.
+    var firstSummaryAskInFlight = false
+    var firstSummaryBannerHeld = false
     /// I1: your first summary landed while you were reading the sample, so its ribbon offers your
     /// day instead of the page being swapped. The offer's quoted line; nil when there is none.
     @Published var sampleWeekOffer: String?

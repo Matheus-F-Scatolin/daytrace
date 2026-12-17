@@ -31,7 +31,11 @@ struct SetupFirstSummaryNoticeCard: View {
             }
         }
         .task {
-            choice = model.firstSummaryChoice
+            // The stored choice lands without the row's animation, so a switch you turned off
+            // does not slide from on to off as the page opens.
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            withTransaction(quiet) { choice = model.firstSummaryChoice }
             await model.refreshNotificationStatus()
         }
         // Back from System Settings with notifications turned on: the row follows.
@@ -45,7 +49,7 @@ struct SetupFirstSummaryNoticeCard: View {
             VStack(alignment: .leading, spacing: Theme.Space.row) {
                 Text(FirstSummaryNotice.title)
                     .font(Theme.Text.statusTitle)
-                Text(FirstSummaryNotice.line(for: row))
+                Text(FirstSummaryNotice.line(for: row, system: model.notificationSystemState))
                     .font(Theme.Text.rowBody)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -101,7 +105,11 @@ extension AppModel {
     func askForFirstSummaryNotice() async {
         recordNotificationAsk()
         Log.ui.info("asking macOS for notifications: you turned on the first-summary notification")
+        firstSummaryAskInFlight = true
         await Notifier.requestAuthorization()
         await refreshNotificationStatus()
+        firstSummaryAskInFlight = false
+        // A first summary that landed while the dialog was up is decided now, on the answer.
+        releaseHeldFirstSummaryBanner()
     }
 }
