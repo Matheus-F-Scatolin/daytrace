@@ -515,3 +515,9 @@
 "This Mac does not allow apps to read calendars. Use Google Cloud below instead." = "Este Mac não deixa apps lerem calendários. Use o Google Cloud abaixo.";
 "Use this Mac's calendars instead" = "Usar os calendários deste Mac";
 "While your project is in Testing, Google asks you to sign in again every 7 days." = "Enquanto seu projeto estiver em Teste, o Google pede um novo login a cada 7 dias.";
+
+/* Connections: the setup sheet in the Settings style (B7) */
+"Close" = "Fechar";
+"Learn more…" = "Saiba mais…";
+"Save" = "Salvar";
+"Test" = "Testar";

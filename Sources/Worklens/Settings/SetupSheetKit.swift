@@ -110,3 +110,58 @@ extension SetupSheetFooter where Leading == EmptyView {
         self.init(leading: { EmptyView() }, trailing: trailing)
     }
 }
+
+/// The numbered steps, each with the page it sends you to, in a panel: numbers in small rings,
+/// the words in the text colour, the link in the accent's ink.
+struct SetupSheetSteps: View {
+    let steps: [IntegrationStep]
+
+    var body: some View {
+        SettingsPanel {
+            VStack(alignment: .leading, spacing: 9) {
+                ForEach(steps) { step in
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(verbatim: "\(step.number)")
+                            .font(ReaderTheme.Size.axis.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(ReaderTheme.muted)
+                            .frame(width: 20, height: 20)
+                            .background(Circle().fill(ReaderTheme.surface))
+                            .overlay(Circle().strokeBorder(ReaderTheme.line))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(step.text)
+                                .foregroundStyle(ReaderTheme.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if let link = step.link, let label = step.linkLabel {
+                                Link(label, destination: link)
+                                    .foregroundStyle(ReaderTheme.accentInk)
+                            }
+                        }
+                        .padding(.top, 1)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+}
+
+/// The sheet's content arriving (B7): macOS slides the sheet down from the title bar, and what is
+/// in it settles a few points after, on the entrance spring. Only a fade under Reduce Motion.
+private struct SetupSheetEntrance: ViewModifier {
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : -10)
+            .onAppear {
+                withAnimation(Theme.Motion.animation(.entrance, reduceMotion: reduceMotion)) { shown = true }
+            }
+    }
+}
+
+extension View {
+    func setupSheetEntrance() -> some View { modifier(SetupSheetEntrance()) }
+}

@@ -21,10 +21,11 @@ struct IntegrationSetupSheet: View {
     /// credential in memory for longer than the save takes.
     @State private var typed: [String: String] = [:]
     @State private var caption: String?
-    @State private var captionLevel: StatusLevel = .neutral
+    @State private var captionLevel: StatusLevel = .muted
     @State private var testing = false
+    /// The test that follows a Save, so the spinner sits in Save rather than in Test.
+    @State private var verifying = false
     @State private var outcome: IntegrationTester.Outcome?
-    @ScaledMetric(relativeTo: .body) private var fieldWidth = Theme.Layout.field
 
     private var fields: [IntegrationField] { IntegrationSetup.fields(for: source) }
 
@@ -36,93 +37,63 @@ struct IntegrationSetupSheet: View {
         }
     }
 
+    /// Drawn with the Settings kit (B7), so the sheet looks like the ivory page that opened it: the
+    /// glyph beside a serif title, the requirement as a warn line, the steps in a panel, ivory
+    /// fields with an accent ring, and a hairline footer with Save in the accent.
     private var walkthrough: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.section) {
-            header
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.section) {
-                    if let requirement = IntegrationSetup.requirement(for: source) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            SettingsNote(text: requirement, level: .attention)
-                            Button(String(localized: "Learn more\u{2026}", comment: "Button")) { model.openHelp(.integrations) }
-                                .buttonStyle(.settingsLink)
-                        }
-                    }
-                    steps
-                    credentials
-                    if let caption {
-                        SettingsNote(text: caption, level: captionLevel)
-                    }
-                    if let outcome {
-                        SettingsNote(text: outcome.line, level: outcome.level)
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 16) {
+                SetupSheetHeader(
+                    systemName: "note.text",
+                    title: L10n.format("Set up %@", displayName),
+                    subtitle: IntegrationSetup.value(for: source)
+                )
+                if let requirement = IntegrationSetup.requirement(for: source) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        SetupSheetLine(text: requirement, level: .attention)
+                        Button(String(localized: "Learn more\u{2026}", comment: "Button")) { model.openHelp(.integrations) }
+                            .buttonStyle(.settingsLink)
+                            .padding(.leading, 18)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                SetupSheetSteps(steps: IntegrationSetup.steps(for: source))
+                credentials
+                if let caption {
+                    SetupSheetLine(text: caption, level: captionLevel)
+                }
+                if let outcome {
+                    SetupSheetLine(text: outcome.line, level: outcome.level)
+                }
             }
+            .padding(.horizontal, 24)
+            .padding(.top, 22)
+            .padding(.bottom, 18)
+            .setupSheetEntrance()
             footer
         }
-        .padding(Theme.Space.pane)
-        .frame(width: 520, height: 560)
+        .frame(width: 520)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(ReaderTheme.canvas)
     }
 
     // MARK: Pieces
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Set up \(displayName)")
-                .font(.title2.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-            Text(IntegrationSetup.value(for: source))
-                .font(Theme.Text.rowBody)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var steps: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            ForEach(IntegrationSetup.steps(for: source)) { step in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(step.number).")
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(step.text).fixedSize(horizontal: false, vertical: true)
-                        if let link = step.link, let label = step.linkLabel {
-                            Link(label, destination: link).font(Theme.Text.rowBody)
-                        }
-                    }
-                }
-                .font(Theme.Text.rowBody)
-            }
-        }
-    }
-
     private var credentials: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(fields) { field in
-                VStack(alignment: .leading, spacing: 2) {
-                    LabeledContent(field.label) {
-                        // `SecureField`, never a `TextField` with a reveal toggle: paste works,
-                        // the value is never drawn, and this app takes screenshots for a living.
-                        SecureField(field.prompt, text: binding(for: field))
-                            .labelsHidden()
-                            .frame(width: fieldWidth)
-                            .disabled(!isEditable(field))
-                    }
+                VStack(alignment: .leading, spacing: 4) {
+                    SetupSheetSecureField(
+                        label: field.label, prompt: field.prompt,
+                        text: binding(for: field), editable: isEditable(field)
+                    )
                     if let note = layer(of: field).lockedNote {
-                        Text(note)
-                            .font(Theme.Text.rowBody)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        SetupSheetLine(text: note)
                     } else if let problem = liveProblem(field) {
-                        SettingsNote(text: problem, level: .problem)
+                        SetupSheetLine(text: problem, level: .problem)
                     } else if let warning = liveWarning(field) {
-                        SettingsNote(text: warning, level: .attention)
+                        SetupSheetLine(text: warning, level: .attention)
                     } else if isSet(field) {
-                        Text(String(localized: "Already set. Paste a new one to replace it.", comment: "Label"))
-                            .font(Theme.Text.rowBody)
-                            .foregroundStyle(.secondary)
+                        SetupSheetLine(text: String(localized: "Already set. Paste a new one to replace it.", comment: "Label"))
                     }
                 }
             }
@@ -130,16 +101,24 @@ struct IntegrationSetupSheet: View {
     }
 
     private var footer: some View {
-        HStack {
+        SetupSheetFooter {
             if IntegrationSetup.isTestable(source) {
-                Button(testing ? "Testing\u{2026}" : "Test", action: test)
-                    .disabled(testing || !hasSomethingToTest)
+                Button(action: test) {
+                    BusyButtonLabel(title: String(localized: "Test", comment: "Button"), busy: testing && !verifying)
+                }
+                .buttonStyle(.settings)
+                .disabled(testing || !hasSomethingToTest)
             }
-            Spacer(minLength: 0)
+        } trailing: {
             Button(String(localized: "Close", comment: "Button")) { dismiss() }
-            Button(String(localized: "Save", comment: "Button"), action: save)
-                .keyboardShortcut(.defaultAction)
-                .disabled(!canSave)
+                .buttonStyle(.settings)
+                .keyboardShortcut(.cancelAction)
+            Button(action: save) {
+                BusyButtonLabel(title: String(localized: "Save", comment: "Button"), busy: verifying)
+            }
+            .buttonStyle(.settingsPrimary)
+            .keyboardShortcut(.defaultAction)
+            .disabled(!canSave || testing)
         }
     }
 
@@ -248,10 +227,12 @@ struct IntegrationSetupSheet: View {
 
     private func saveThenTest(_ credential: String) {
         testing = true
+        verifying = true
         caption = nil
         Task {
             let answer = await model.testIntegration(source, credential: credential)
             testing = false
+            verifying = false
             if case .ok = answer {
                 dismiss()
                 model.settingsToast(L10n.format("%@ key saved and verified", displayName))
