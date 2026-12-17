@@ -175,7 +175,9 @@ extension AppModel {
     }
 
     /// A day header on the Weeks grid: that day's Today page.
-    func openDayFromWeek(_ day: String) {
+    /// E6: from a block or a meeting chip, the day opens with that block's bar pinned.
+    func openDayFromWeek(_ day: String, opening target: WaterfallFocus.Target? = nil) {
+        readerOpenBar = target.map { WaterfallFocus(day: day, target: $0) }
         readerPlace = .today
         select(.day(day))
     }

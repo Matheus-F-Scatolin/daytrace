@@ -2973,6 +2973,9 @@ final class AppModel: ObservableObject {
     @Published var readerPlace: ReaderPlace = .today
     /// The last day the reader was on, so Weeks → Today lands back on it.
     var readerFocusDay: String?
+    /// E6: the bar Today pins open once its day is drawn, after a click on Weeks. The chart
+    /// takes it (and clears it) when it draws that day.
+    @Published var readerOpenBar: WaterfallFocus?
     @Published var readerDocument: ReaderDocument? {
         // E1: which way the page on screen just turned, read by the title and the week grid as
         // they draw the new page.

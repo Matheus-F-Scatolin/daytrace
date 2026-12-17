@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import WorklensCore
 
@@ -10,6 +11,9 @@ struct WeekPage: View {
     /// D2: ‹ › or ← → pressed on the newest or oldest week nudges the title. The reader window
     /// owns it, because its keyboard shortcuts bump it too.
     var nudge: Binding<ReaderNudge> = .constant(ReaderNudge())
+    /// E6: the legend entry under the pointer, and the one a click keeps lit.
+    @State private var legendHovered: WeekCalendar.LegendKey?
+    @State private var legendKept: WeekCalendar.LegendKey?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -21,8 +25,8 @@ struct WeekPage: View {
             if let calendar = document.calendar, !calendar.isEmpty {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        WeekLegend(week: calendar)
-                        WeekGrid(model: model, week: calendar)
+                        WeekLegend(week: calendar, hovered: $legendHovered, kept: $legendKept)
+                        WeekGrid(model: model, week: calendar, legendFocus: legendHovered ?? legendKept)
                             .tourAnchor(.week)
                     }
                     .padding(.horizontal, 28)
@@ -38,6 +42,8 @@ struct WeekPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // A kept entry belongs to the week it was picked on: the next week has its own apps.
+        .onChange(of: weekKey) { _, _ in legendKept = nil }
     }
 
     private var weekKey: String {
@@ -83,36 +89,79 @@ struct WeekPage: View {
 
 /// The week's named apps, Others when a block is drawn as Others, and the meeting swatch, above
 /// the grid.
+///
+/// E6: each entry is a control. Hovering one dims every block and chip that is not it, so one
+/// app's week stands out; a click keeps it lit until a second click, or another week.
 struct WeekLegend: View {
     let week: WeekCalendar.Week
+    @Binding var hovered: WeekCalendar.LegendKey?
+    @Binding var kept: WeekCalendar.LegendKey?
 
     var body: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: 6) {
             ForEach(week.top, id: \.self) { app in
-                item(app.name, swatch: RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch).fill(Color(hex: app.colorHex)))
+                item(
+                    .category(.app(app.name)), app.name,
+                    swatch: RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch).fill(Color(hex: app.colorHex))
+                )
             }
             if week.days.contains(where: { $0.blocks.contains { $0.category == .others } }) {
                 item(
-                    ReaderShellCopy.others,
+                    .category(.others), ReaderShellCopy.others,
                     swatch: RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch).fill(ReaderTheme.others)
                 )
             }
             item(
-                ReaderShellCopy.meeting,
+                .meeting, ReaderShellCopy.meeting,
                 swatch: RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch).fill(ReaderTheme.surface)
                     .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch).strokeBorder(ReaderTheme.faint))
             )
         }
         .font(ReaderTheme.Size.rowDetail)
-        .foregroundStyle(ReaderTheme.muted)
-        .padding(.bottom, 20)
+        .padding(.leading, -6)
+        .padding(.bottom, 18)
     }
 
-    private func item(_ name: String, swatch: some View) -> some View {
-        HStack(spacing: 7) {
-            swatch.frame(width: 10, height: 10)
-            Text(name)
+    private func item(_ key: WeekCalendar.LegendKey, _ name: String, swatch: some View) -> some View {
+        WeekLegendEntry(
+            name: name, swatch: swatch, isLit: (hovered ?? kept) == key, isKept: kept == key
+        ) {
+            kept = kept == key ? nil : key
         }
+        .onHover { inside in
+            if inside { hovered = key } else if hovered == key { hovered = nil }
+        }
+    }
+}
+
+/// One legend entry: its swatch and name, lit while it has the focus.
+private struct WeekLegendEntry<Swatch: View>: View {
+    let name: String
+    let swatch: Swatch
+    let isLit: Bool
+    let isKept: Bool
+    let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                swatch.frame(width: 10, height: 10)
+                Text(name)
+            }
+            .foregroundStyle(isLit ? ReaderTheme.text : ReaderTheme.muted)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(
+                RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip).fill(ReaderTheme.active)
+                    .opacity(isLit ? 1 : 0)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip))
+        }
+        .buttonStyle(ReaderPressStyle())
+        .modifier(PointingHandCursor())
+        .animation(Theme.Motion.wash(entering: isLit, reduceMotion: reduceMotion), value: isLit)
+        .accessibilityAddTraits(isKept ? .isSelected : [])
     }
 }
 
@@ -121,8 +170,17 @@ struct WeekLegend: View {
 struct WeekGrid: View {
     @ObservedObject var model: AppModel
     let week: WeekCalendar.Week
+    /// E6: the legend entry being looked at; everything else steps back.
+    var legendFocus: WeekCalendar.LegendKey? = nil
 
+    /// The block or chip under the pointer, as `day|b|id` or `day|m|id`.
     @State private var hot: String?
+    /// E6: where the tooltip is drawn. It outlives `hot` so the card fades out where it was, and
+    /// it is one view throughout, so it glides from block to block rather than popping.
+    @State private var shownTip: String?
+    @State private var tipVisible = false
+    /// E6: the day whose header is under the pointer; its column takes a faint wash.
+    @State private var hoveredDay: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let hoursWidth: CGFloat = 50
@@ -147,7 +205,7 @@ struct WeekGrid: View {
                 // beside it stays put.
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(week.days.enumerated()), id: \.element.id) { index, day in
-                        dayHeader(day)
+                        dayHeader(day, width: column)
                             .frame(width: column, height: headerHeight, alignment: .topLeading)
                             .offset(x: hoursWidth + CGFloat(index) * column)
                         dayColumn(day, width: column)
@@ -172,6 +230,29 @@ struct WeekGrid: View {
         }
         .frame(minWidth: hoursWidth + 7 * 84)
         .frame(height: headerHeight + gridHeight + 8)
+        .onChange(of: hot) { old, new in present(new, from: old) }
+        .onChange(of: week.monday) { _, _ in
+            hot = nil
+            shownTip = nil
+            tipVisible = false
+            hoveredDay = nil
+        }
+    }
+
+    /// Like Today's: the card fades in where it lands, glides between blocks, fades out in place.
+    private func present(_ new: String?, from old: String?) {
+        guard let new else {
+            withAnimation(Theme.Motion.crossfade) { tipVisible = false }
+            return
+        }
+        if old == nil || !tipVisible {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { shownTip = new }
+            withAnimation(Theme.Motion.crossfade) { tipVisible = true }
+        } else {
+            withAnimation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.select)) { shownTip = new }
+        }
     }
 
     private func y(_ minute: Double) -> CGFloat { CGFloat(minute - week.windowStart) * perMinute }
@@ -215,7 +296,7 @@ struct WeekGrid: View {
     }
 
     @ViewBuilder
-    private func dayHeader(_ day: WeekCalendar.Day) -> some View {
+    private func dayHeader(_ day: WeekCalendar.Day, width: CGFloat) -> some View {
         let label = VStack(alignment: .leading, spacing: 1) {
             Text(day.label)
                 .font(ReaderTheme.Size.control.weight(.semibold))
@@ -227,18 +308,52 @@ struct WeekGrid: View {
         }
         .padding(.horizontal, 6)
         if day.hasData {
-            Button { model.openDayFromWeek(day.day) } label: { label.contentShape(Rectangle()) }
-                .buttonStyle(.plain)
-                .help(ReaderShellCopy.openDay(day.label))
-                .accessibilityLabel(ReaderShellCopy.openDay(day.label))
+            // E6: the header says it opens its day: a rail-toned tint, a chevron sliding in
+            // beside the date, the pointing hand, and its column washed under it.
+            let hovered = hoveredDay == day.day
+            Button { model.openDayFromWeek(day.day) } label: {
+                label
+                    .padding(.vertical, 3)
+                    .frame(width: max(0, width - 6), alignment: .topLeading)
+                    .background(
+                        RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment).fill(ReaderTheme.rail)
+                            .opacity(hovered ? 1 : 0)
+                    )
+                    .overlay(alignment: .topTrailing) {
+                        Image(systemName: "chevron.right")
+                            .font(ReaderTheme.Size.axis.weight(.semibold))
+                            .foregroundStyle(ReaderTheme.muted)
+                            .padding(.top, 6)
+                            .padding(.trailing, 7)
+                            .opacity(hovered ? 1 : 0)
+                            .offset(x: hovered || reduceMotion ? 0 : -4)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment))
+            }
+            .buttonStyle(ReaderPressStyle())
+            .modifier(PointingHandCursor())
+            .onHover { inside in
+                if inside { hoveredDay = day.day } else if hoveredDay == day.day { hoveredDay = nil }
+            }
+            .animation(Theme.Motion.wash(entering: hovered, reduceMotion: reduceMotion), value: hovered)
+            .help(ReaderShellCopy.openDay(day.label))
+            .accessibilityLabel(ReaderShellCopy.openDay(day.label))
         } else {
             label
+                .padding(.vertical, 3)
         }
     }
 
     private func dayColumn(_ day: WeekCalendar.Day, width: CGFloat) -> some View {
         let placed = placement(day)
         return ZStack(alignment: .topLeading) {
+            // E6: the column a hovered header would open.
+            Rectangle().fill(ReaderTheme.text.opacity(0.04))
+                .frame(width: width, height: gridHeight)
+                .opacity(hoveredDay == day.day ? 1 : 0)
+                .animation(Theme.Motion.wash(entering: hoveredDay == day.day, reduceMotion: reduceMotion), value: hoveredDay)
+                .accessibilityHidden(true)
             // Faint lines every two hours, and the column's left edge.
             Rectangle().fill(ReaderTheme.line.opacity(0.7)).frame(width: width, height: 1)
             ForEach(evenHours, id: \.self) { hour in
@@ -302,15 +417,32 @@ struct WeekGrid: View {
         .padding(.bottom, room >= 22 ? 5 : 0)
         .frame(width: width - 8, height: height, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.block).fill(Color(hex: week.colorHex(block.category))))
-        .brightness(hot == id ? 0.04 : 0)
         .clipped()
+        // E6: the block lifts under the pointer. The shadow goes on after the clip, or the clip
+        // would cut it off.
+        .lifted(hot == id, by: 1.5, shadow: 0.2, radius: 6, y: 5, reduceMotion: reduceMotion)
+        .opacity(legendFocus?.dims(block) == true ? 0.16 : 1)
+        .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: legendFocus)
         .contentShape(Rectangle())
         .onHover { inside in
             if inside { hot = id } else if hot == id { hot = nil }
         }
+        .onTapGesture { openDay(day, block.focusTarget) }
+        .modifier(PointingHandCursor())
         .offset(x: 4, y: y(drawn.start) + 1)
+        .zIndex(hot == id ? 2 : 0)
         .accessibilityElement()
         .accessibilityLabel("\(block.category.name), \(WeekCalendar.range(block.start, block.end))")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { openDay(day, block.focusTarget) }
+    }
+
+    /// E6: a block or a chip opens its day with its bar pinned (the day page arrives with the
+    /// reader's own page turn).
+    private func openDay(_ day: WeekCalendar.Day, _ target: WaterfallFocus.Target?) {
+        guard day.hasData else { return }
+        hot = nil
+        model.openDayFromWeek(day.day, opening: target)
     }
 
     private func meetingView(
@@ -336,24 +468,32 @@ struct WeekGrid: View {
         .frame(width: width - 8, height: height, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: ReaderTheme.Radius.block)
-                .fill(hot == id ? ReaderTheme.rail : ReaderTheme.surface)
+                .fill(ReaderTheme.surface)
                 .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.block).strokeBorder(ReaderTheme.line))
         )
         .clipped()
+        .lifted(hot == id, by: 1, shadow: 0.14, radius: 4, y: 3, reduceMotion: reduceMotion)
+        .opacity(legendFocus?.dimsMeetings == true ? 0.16 : 1)
+        .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: legendFocus)
         .contentShape(Rectangle())
         .onHover { inside in
             if inside { hot = id } else if hot == id { hot = nil }
         }
+        .onTapGesture { openDay(day, .meetings) }
+        .modifier(PointingHandCursor())
         .offset(x: 4, y: y(top) + 1)
         .opacity(bottom > top ? 1 : 0)
+        .zIndex(hot == id ? 3 : 1)
         .accessibilityElement()
         .accessibilityLabel("\(meeting.title), \(WeekCalendar.range(meeting.start, meeting.end))")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { openDay(day, .meetings) }
     }
 
     /// The hovered block's apps, or the hovered meeting's time, beside it.
     @ViewBuilder
     private func tooltip(column: CGFloat) -> some View {
-        if let hot, let found = lookup(hot) {
+        if let shownTip, let found = lookup(shownTip) {
             let flip = found.index >= week.days.count - 2
             let x = hoursWidth + CGFloat(found.index) * column + (flip ? -8 : column + 8)
             Group {
@@ -375,6 +515,7 @@ struct WeekGrid: View {
             }
             .alignmentGuide(.leading) { flip ? $0.width : 0 }
             .offset(x: x, y: headerHeight + max(0, min(found.top, gridHeight - 140)))
+            .opacity(tipVisible ? 1 : 0)
         }
     }
 
@@ -392,5 +533,45 @@ struct WeekGrid: View {
             return (index, y(max(week.windowStart, meeting.start)), nil, meeting)
         }
         return nil
+    }
+}
+
+// MARK: - E6 helpers
+
+private extension View {
+    /// A block or a chip rising a point or two off the grid with a soft shadow under it. Under
+    /// Reduce Motion it stays put and only the shadow fades in.
+    func lifted(
+        _ isLifted: Bool, by rise: CGFloat, shadow: Double, radius: CGFloat, y: CGFloat, reduceMotion: Bool
+    ) -> some View {
+        self
+            .shadow(color: .black.opacity(isLifted ? shadow : 0), radius: radius, y: y)
+            .offset(y: isLifted && !reduceMotion ? -rise : 0)
+            .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: isLifted)
+    }
+}
+
+/// The pointing hand over something that opens a day, as a link would show. Pushed on entering
+/// and popped on leaving, or when the view goes while the pointer is still on it.
+struct PointingHandCursor: ViewModifier {
+    @State private var pushed = false
+
+    func body(content: Content) -> some View {
+        content
+            .onHover { inside in
+                if inside, !pushed {
+                    NSCursor.pointingHand.push()
+                    pushed = true
+                } else if !inside, pushed {
+                    NSCursor.pop()
+                    pushed = false
+                }
+            }
+            .onDisappear {
+                if pushed {
+                    NSCursor.pop()
+                    pushed = false
+                }
+            }
     }
 }

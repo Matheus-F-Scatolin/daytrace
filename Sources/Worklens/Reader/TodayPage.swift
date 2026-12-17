@@ -24,7 +24,10 @@ struct TodayPage: View {
                 if let chart = model.readerDocument?.waterfall {
                     VStack(spacing: 12) {
                         facts(chart)
-                        WaterfallChart(chart: chart, dayKey: dayKey, keysTaken: chartHasKeys)
+                        WaterfallChart(
+                            chart: chart, dayKey: dayKey, keysTaken: chartHasKeys,
+                            openBar: $model.readerOpenBar
+                        )
                             // E1: the bars morph from one day to the next; under Reduce Motion
                             // the chart is a new one each day, crossfading in place.
                             .id(reduceMotion ? dayKey : "")
@@ -193,6 +196,8 @@ struct WaterfallChart: View {
     /// E2: true while the chart has the keyboard, so the window leaves ← → to it rather than
     /// stepping days.
     var keysTaken: Binding<Bool> = .constant(false)
+    /// E6: a bar to pin open once this day is drawn, from a click on Weeks.
+    var openBar: Binding<WaterfallFocus?> = .constant(nil)
 
     /// The column under the pointer, or the keyboard's.
     @State private var hot: Int?
@@ -205,6 +210,9 @@ struct WaterfallChart: View {
     @State private var tipVisible = false
     @State private var pointerInPlot = false
     @State private var pointerOnTip = false
+    /// E6: the app picked out in the pinned Others bar's list, when Weeks opened it for an app
+    /// that is inside Others on this day.
+    @State private var highlight: String?
     /// The keyboard reached the chart (Tab), rather than a click: only then the focus ring.
     @State private var keyboardFocus = false
     @State private var risen = false
@@ -232,13 +240,19 @@ struct WaterfallChart: View {
         // E1: the rise plays once, when the chart arrives (the window opening, Today from Weeks);
         // a day turning after that morphs the bars instead.
         .task { await rise() }
-        .onChange(of: dayKey) { _, _ in
+        .task(id: openBar.wrappedValue?.day == dayKey ? dayKey : "") { await pinFromWeeks() }
+        .onChange(of: dayKey) { _, day in
             hot = nil
             pinned = nil
+            if let request = openBar.wrappedValue, request.day != day { openBar.wrappedValue = nil }
         }
         .onChange(of: opened) { old, new in present(new, from: old) }
         // An unpinned card lets the pointer through, so it never hears the pointer leave it.
-        .onChange(of: pinned) { _, value in if value == nil { pointerOnTip = false } }
+        .onChange(of: pinned) { old, new in
+            if new == nil { pointerOnTip = false }
+            // The picked-out row belongs to the bar Weeks opened, and goes when that bar does.
+            if old != nil { highlight = nil }
+        }
         .onChange(of: focused) { _, isFocused in
             keysTaken.wrappedValue = isFocused
             if isFocused {
@@ -411,6 +425,18 @@ struct WaterfallChart: View {
         pinned = index
     }
 
+    /// E6: Weeks asked for a bar on this day. It opens once the bars have risen, so the card
+    /// lands beside a bar that is already there.
+    private func pinFromWeeks() async {
+        guard let request = openBar.wrappedValue, request.day == dayKey else { return }
+        openBar.wrappedValue = nil
+        guard let found = chart.bar(for: request.target) else { return }
+        if !reduceMotion { try? await Task.sleep(for: .milliseconds(420)) }
+        guard !Task.isCancelled else { return }
+        pin(found.index)
+        highlight = found.highlight
+    }
+
     private func unpin() {
         pinned = nil
         if !pointerInPlot { hot = nil }
@@ -475,6 +501,7 @@ struct WaterfallChart: View {
             detail: chart.summary(for: step),
             rows: chart.rows(for: step),
             sentences: chart.sentence(for: step).map { [$0] } ?? [],
+            highlightedRow: step.kind == .others ? highlight : nil,
             pinned: pinned != nil && !tourOpens,
             showsWholeDetail: tourOpens,
             footer: String(

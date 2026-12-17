@@ -127,6 +127,8 @@ struct ReaderTooltip: View {
     var detail: String? = nil
     var rows: [(label: String, value: String)] = []
     var sentences: [String] = []
+    /// E6: the row to pick out, by its label: the app you clicked on Weeks, inside Others.
+    var highlightedRow: String? = nil
     /// E2: held open by a click. The whole summary shows, the card takes the pointer (so it can
     /// be read without closing), and an accent ring says it stays.
     var pinned = false
@@ -156,11 +158,15 @@ struct ReaderTooltip: View {
             if !rows.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        let picked = row.label == highlightedRow
                         HStack(spacing: 18) {
                             Text(row.label)
                             Spacer(minLength: 0)
-                            Text(row.value).foregroundStyle(ReaderTheme.muted).monospacedDigit()
+                            Text(row.value)
+                                .foregroundStyle(picked ? ReaderTheme.text : ReaderTheme.muted)
+                                .monospacedDigit()
                         }
+                        .fontWeight(picked ? .semibold : .regular)
                     }
                 }
             }
