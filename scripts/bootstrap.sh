@@ -3,7 +3,8 @@
 #
 #   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)"
 #
-# It checks the toolchain, asks once — naming every write before the first one happens — installs
+# It checks the toolchain, asks once — naming every write before the first one happens — makes the
+# signing certificate (so every password and macOS dialog comes in the first minute), installs
 # Apple's command line tools when they are missing (Apple's own dialog asks the person, and this
 # waits for it), clones the source into one fixed path, and hands over to scripts/setup.sh, which
 # does the rest.
@@ -29,6 +30,9 @@ set -euo pipefail
 
 REPO_URL="https://github.com/Matheus-F-Scatolin/daytrace.git"
 SRC="$HOME/Library/Application Support/Worklens/src"
+# The certificate script, for a run with no checkout yet: the same place this script came from.
+CERT_URL="https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/make-dev-cert.sh"
+CERT_NAME="Worklens Dev"
 
 DRY_RUN=0
 ASSUME_YES=0
@@ -137,6 +141,10 @@ EOF
 
   detail "macOS is showing its own dialog for this. Click Install there and agree to Apple's"
   detail "license; the download is about a gigabyte and can take a while."
+  if (( ! CLONE_ONLY )); then
+    detail "Once you have agreed, you can walk away. Nothing else needs you until Daytrace opens"
+    detail "on its welcome window."
+  fi
   detail "This waits up to $(span "$CLT_TIMEOUT") for the tools, then carries on by itself."
   if [[ -t 1 ]]; then
     detail "Press Control-C to stop waiting; running this line again is safe."
@@ -195,27 +203,98 @@ EOF
   detail "$(swift --version 2>&1 | head -1)"
 }
 
+# ------------------------------------------------------------------ the certificate, up front
+
+# The certificate used to be made by setup.sh, after the tools download and the clone, so its
+# password prompt and trust dialog landed ten minutes in, when the person had walked away. It is
+# made here instead, right after the one yes and before anything slow: security, codesign and
+# /usr/bin/openssl come with macOS, so it needs no developer tools. setup.sh's own certificate
+# step then finds it there and does nothing.
+cert_ready() { security find-identity -v -p codesigning 2>/dev/null | grep -Fq "\"$CERT_NAME\""; }
+
+needs_cert=0
+if (( ! CLONE_ONLY )) && ! cert_ready; then needs_cert=1; fi
+
+# make-dev-cert.sh from the nearest place that has it: a test's stand-in, the checkout this file
+# sits in (`bash scripts/bootstrap.sh`), the fixed checkout from an earlier run, or else the same
+# address the one pasteable line came from.
+make_certificate() {
+  local here="${BASH_SOURCE[0]:-}" script="" tmp="" status=0
+  step "Signing certificate"
+  detail "macOS will ask for your password to trust Daytrace's signing certificate."
+  if [[ -n "${WORKLENS_DEV_CERT_SCRIPT:-}" ]]; then
+    script="$WORKLENS_DEV_CERT_SCRIPT"
+  elif [[ "$(basename -- "$here")" == bootstrap.sh && -f "$(dirname -- "$here")/make-dev-cert.sh" ]]; then
+    script="$(dirname -- "$here")/make-dev-cert.sh"
+  elif [[ -f "$SRC/scripts/make-dev-cert.sh" ]]; then
+    script="$SRC/scripts/make-dev-cert.sh"
+  else
+    tmp="$(mktemp -d)"
+    if ! curl -fsSL "$CERT_URL" -o "$tmp/make-dev-cert.sh"; then
+      rm -rf "$tmp"
+      die "could not download the certificate script. Nothing was changed; run this line again."
+    fi
+    script="$tmp/make-dev-cert.sh"
+  fi
+  bash "$script" || status=$?
+  [[ -z "$tmp" ]] || rm -rf "$tmp"
+  if (( status != 0 )); then
+    cat >&2 <<EOF
+
+The signing certificate was not made, so nothing else was changed. Run this line again when you
+are ready; that is safe.
+EOF
+    exit 1
+  fi
+}
+
+# What needs the person after their yes, in the order it comes, all of it in the first minute. A
+# terminal types the key's partition-list password; a run with no terminal (an agent's) gets a
+# keychain Always Allow instead, at the throwaway signature make-dev-cert.sh makes at once.
+asks=()
+if (( needs_cert )); then
+  if [[ -t 0 ]]; then asks+=("your login password, typed here, so builds can use the certificate"); fi
+  asks+=("macOS: your password, to trust Daytrace's signing certificate")
+  if [[ ! -t 0 ]]; then asks+=("your keychain: Always Allow, so builds can use the certificate"); fi
+fi
+if [[ "$toolchain" != ready ]]; then asks+=("Apple: Install for its command line tools, then its license"); fi
+
 # ------------------------------------------------------------------ 2. one consent
 
 step "What this will do"
 echo "Daytrace will:"
+if (( needs_cert )); then
+  echo "  • create a certificate in your login keychain, so macOS remembers your permissions"
+fi
 if [[ "$toolchain" != ready ]]; then
   echo "  • install Apple's command line tools (about a gigabyte), through Apple's own dialog"
 fi
 cat <<EOF
   • download its source to ~/Library/Application Support/Worklens/src
   • build it (a few minutes the first time, shown as one progress line)
-  • create a certificate in your login keychain, so macOS remembers your permissions
   • install Daytrace to /Applications
   • put a \`worklens\` command on your PATH
   • open Daytrace, which starts on its welcome window
 EOF
 detail "Nothing here uses sudo, and your keys and database stay in"
 detail "~/Library/Application Support/Worklens, beside that folder and never inside it."
+echo
+if (( ${#asks[@]} == 0 )); then
+  echo "Nothing needs you after your yes: you can walk away."
+else
+  if (( ${#asks[@]} == 1 )); then things="1 thing"; else things="${#asks[@]} things"; fi
+  echo "$things to answer in the first minute, then you can walk away:"
+  i=0
+  for a in "${asks[@]}"; do i=$((i + 1)); echo "  $i. $a"; done
+fi
 
 if (( DRY_RUN )); then
   echo
   detail "dry run: that is the whole plan, and nothing above or below has happened."
+  if (( needs_cert )); then
+    detail "would make the signing certificate first (scripts/make-dev-cert.sh), so its password"
+    detail "and dialogs come now rather than after the tools download."
+  fi
   if [[ "$toolchain" != ready ]]; then
     detail "would run 'xcode-select --install', which opens Apple's dialog for you to answer,"
     detail "then wait up to $(span "$CLT_TIMEOUT") for the tools before going on."
@@ -246,7 +325,12 @@ fi
 # Declining is a supported outcome, not an error — the same rule scripts/setup.sh states.
 [[ "$reply" == [Yy]* ]] || { echo "Nothing was changed."; exit 0; }
 
-[[ "$toolchain" == ready ]] || install_toolchain
+(( ! needs_cert )) || make_certificate
+if [[ "$toolchain" != ready ]]; then
+  install_toolchain
+elif (( needs_cert )); then
+  detail "You can walk away now. Nothing else needs you until Daytrace opens on its welcome window."
+fi
 
 # ------------------------------------------------------------------ 3. the fixed checkout
 

@@ -41,11 +41,23 @@ This creates a self-signed code-signing certificate called "$NAME" in your login
 so Daytrace keeps its Screen Recording and Accessibility grants across rebuilds.
 
 You will be asked for:
+EOF
+# The list matches the path this run is on: a terminal types the partition-list password, and a
+# run with no terminal (an agent's) gets a keychain Always Allow at the test signature below.
+if [[ -t 0 ]]; then
+  cat <<'EOF'
   • your login password, typed here, for the key's partition list (without it codesign
     raises a keychain dialog on every build, which would also wedge unattended auto-updates)
   • an authentication prompt from macOS, to mark the certificate as trusted for code signing
 
 EOF
+else
+  cat <<'EOF'
+  • an authentication prompt from macOS, to mark the certificate as trusted for code signing
+  • a keychain dialog asking whether codesign may use the key: click "Always Allow"
+
+EOF
+fi
 
 WORK=$(mktemp -d)
 # The private key is on disk for a few seconds. It leaves with the shell, whatever happens.
@@ -99,8 +111,7 @@ if [[ -t 0 ]]; then
   fi
   unset LOGIN_PASSWORD
 else
-  echo "warning: not a terminal, so the partition list was left alone — the first 'make sign'" >&2
-  echo "         will raise a keychain dialog; click \"Always Allow\"." >&2
+  echo "not a terminal, so the partition list was left alone: the keychain asks once instead, below"
 fi
 
 echo "==> trusting it for code signing (macOS will ask you to authenticate)"
@@ -111,6 +122,19 @@ security add-trusted-cert -p codeSign -k "$KEYCHAIN" "$WORK/cert.pem"
 echo
 if security find-identity -v -p codesigning | grep -Fq "\"$NAME\""; then
   security find-identity -v -p codesigning | grep -F "\"$NAME\""
+
+  # One throwaway signature now, so any keychain dialog for the key comes while the person is
+  # still here, not at the first build minutes later. With the partition list set it passes
+  # silently; without it (no terminal, or the password did not take) macOS asks once, and
+  # "Always Allow" there is what the build and later updates rely on.
+  echo "==> signing a test file with it (click \"Always Allow\" if the keychain asks)"
+  cp /usr/bin/true "$WORK/probe"
+  if codesign --force --sign "$NAME" "$WORK/probe" >/dev/null 2>&1; then
+    echo "codesign can use it"
+  else
+    echo "warning: codesign could not use the key yet, so the first 'make sign' will ask again;" >&2
+    echo "         click \"Always Allow\" there." >&2
+  fi
   cat <<EOF
 
 Done. Now: make bundle sign run

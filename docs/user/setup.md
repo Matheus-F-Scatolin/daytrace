@@ -41,15 +41,26 @@ new Macs), that block starts with installing them:
 
 ```
 Daytrace will:
+  • create a certificate in your login keychain, so macOS remembers your permissions
   • install Apple's command line tools (about a gigabyte), through Apple's own dialog
   • download its source to ~/Library/Application Support/Worklens/src
   • build it (a few minutes the first time, shown as one progress line)
-  • create a certificate in your login keychain, so macOS remembers your permissions
   • install Daytrace to /Applications
   • put a `worklens` command on your PATH
   • open Daytrace, which starts on its welcome window
+
+3 things to answer in the first minute, then you can walk away:
+  1. your login password, typed here, so builds can use the certificate
+  2. macOS: your password, to trust Daytrace's signing certificate
+  3. Apple: Install for its command line tools, then its license
 Continue? [y/N]
 ```
+
+Everything that needs you comes straight after your yes: the certificate is made first, so its
+password and macOS's trust dialog arrive before the long download rather than ten minutes into
+it. Run by an agent, with no terminal to type in, the password line becomes a keychain dialog
+instead: click **Always Allow** there. After Apple's license nothing needs you until Daytrace
+opens on its welcome window.
 
 When the tools are missing, or are there but Swift will not run from them, your yes starts
 `xcode-select --install`. macOS shows its own dialog: click **Install** and agree to Apple's
