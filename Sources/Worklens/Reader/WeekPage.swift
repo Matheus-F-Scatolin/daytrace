@@ -50,7 +50,7 @@ struct WeekPage: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     ReaderChevron(
-                        systemName: "chevron.left", label: ReaderShellCopy.previousWeek,
+                        systemName: "chevron.left", label: ReaderShellCopy.previousWeek, key: "\u{2190}",
                         enabled: model.canStepReader(by: 1), atEnd: { nudge.wrappedValue.bump(step: 1) }
                     ) { model.stepWeek(by: 1) }
                     // E1: pushes the way you travelled, with the grid under it.
@@ -63,7 +63,7 @@ struct WeekPage: View {
                         .readerNudge(nudge.wrappedValue)
                         .accessibilityAddTraits(.isHeader)
                     ReaderChevron(
-                        systemName: "chevron.right", label: ReaderShellCopy.nextWeek,
+                        systemName: "chevron.right", label: ReaderShellCopy.nextWeek, key: "\u{2192}",
                         enabled: model.canStepReader(by: -1), atEnd: { nudge.wrappedValue.bump(step: -1) }
                     ) { model.stepWeek(by: -1) }
                 }

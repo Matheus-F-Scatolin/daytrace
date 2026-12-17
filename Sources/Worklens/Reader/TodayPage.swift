@@ -8,6 +8,9 @@ struct TodayPage: View {
     /// D2: ‹ › or ← → pressed on the newest or oldest day nudges the title. The reader window
     /// owns it, because its keyboard shortcuts bump it too.
     var nudge: Binding<ReaderNudge> = .constant(ReaderNudge())
+    /// E7: the once-only "← → to change day" hint. The window owns it, because its arrow keys
+    /// put it away.
+    var arrowHint: Binding<Bool> = .constant(false)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -27,22 +30,57 @@ struct TodayPage: View {
                     }
                     .animation(reduceMotion ? Theme.Motion.crossfade : nil, value: dayKey)
                     .readerTurningDim(model.readerIsTurning)
+                    .transition(.opacity)
                 } else if model.readerLoading {
-                    ProgressView().padding(.top, 80)
+                    // E7: the page's own shape while it builds, not a spinner.
+                    ReaderSkeleton(place: .today, showsTitle: false)
+                        .transition(.opacity)
                 } else {
                     EmptyPageLines(
                         title: ReaderShellCopy.todayNothing,
                         detail: model.readerEmptyDetail(for: model.readerDocument?.selection)
                     )
                     .padding(.top, 80)
+                    .transition(.opacity)
                 }
             }
+            // E7: the built page crossfades in over its skeleton.
+            .animation(.easeOut(duration: ReaderLoading.contentFade), value: contentPhase)
             .frame(maxWidth: ReaderTheme.columnWidth)
             .padding(.top, 26)
             .padding(.horizontal, 28)
             .padding(.bottom, 36)
             .frame(maxWidth: .infinity)
         }
+        // E7: floats over the page's foot and takes no room, so nothing moves as it fades.
+        .overlay(alignment: .bottom) {
+            if arrowHint.wrappedValue {
+                ReaderArrowHintCapsule()
+                    .padding(.bottom, 12)
+                    .transition(Theme.Motion.transition(
+                        .opacity.combined(with: .offset(y: 4)), reduceMotion: reduceMotion
+                    ))
+            }
+        }
+        .task(id: hasChart) { await offerArrowHint() }
+    }
+
+    private var hasChart: Bool { model.readerDocument?.waterfall != nil }
+
+    /// Which of its three states the page is in, so a change between them crossfades.
+    private var contentPhase: Int {
+        hasChart ? 0 : model.readerLoading ? 1 : 2
+    }
+
+    /// The first time a day's chart is up, the arrow hint fades in, stays three seconds and
+    /// fades out. It is claimed at once, so it never comes back, whatever happens next.
+    private func offerArrowHint() async {
+        guard hasChart, model.readerClaimsArrowHint() else { return }
+        try? await Task.sleep(for: .seconds(ReaderArrowHint.delay))
+        guard !Task.isCancelled else { return }
+        withAnimation(.easeOut(duration: ReaderArrowHint.fadeIn)) { arrowHint.wrappedValue = true }
+        try? await Task.sleep(for: .seconds(ReaderArrowHint.visible))
+        withAnimation(.easeOut(duration: ReaderArrowHint.fadeOut)) { arrowHint.wrappedValue = false }
     }
 
     /// The day on screen. E1: the page's own day once it is built, so the title turns together
@@ -99,7 +137,7 @@ struct TodayPage: View {
         HStack(spacing: 6) {
             // ⌘← is "previous day", which is one step further down a newest-first list.
             ReaderChevron(
-                systemName: "chevron.left", label: ReaderShellCopy.previousDay,
+                systemName: "chevron.left", label: ReaderShellCopy.previousDay, key: "\u{2190}",
                 enabled: model.canStepReader(by: 1), atEnd: { nudge.wrappedValue.bump(step: 1) }
             ) { model.stepReader(by: 1) }
             ReaderTurningTitle(
@@ -110,7 +148,7 @@ struct TodayPage: View {
                 .readerNudge(nudge.wrappedValue)
                 .accessibilityAddTraits(.isHeader)
             ReaderChevron(
-                systemName: "chevron.right", label: ReaderShellCopy.nextDay,
+                systemName: "chevron.right", label: ReaderShellCopy.nextDay, key: "\u{2192}",
                 enabled: model.canStepReader(by: -1), atEnd: { nudge.wrappedValue.bump(step: -1) }
             ) { model.stepReader(by: -1) }
         }

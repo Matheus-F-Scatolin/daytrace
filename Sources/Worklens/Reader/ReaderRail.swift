@@ -22,6 +22,8 @@ struct ReaderRail: View {
                 ReaderRailItem(
                     symbolName: place.symbolName,
                     title: place.title,
+                    // E7: ⌘1 and ⌘2, beside the name, as Settings carries ⌘,.
+                    hint: place == .today ? "\u{2318}1" : "\u{2318}2",
                     isActive: model.settingsSection == nil && model.readerPlace == place,
                     badge: false,
                     accessibilityLabel: place.title,

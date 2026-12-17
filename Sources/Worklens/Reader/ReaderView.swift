@@ -13,6 +13,8 @@ struct ReaderView: View {
     @ObservedObject var model: AppModel
     /// D2: the title nudge, bumped by the pages' chevrons and by the arrow keys below.
     @State private var nudge = ReaderNudge()
+    /// E7: the once-only arrow hint over Today, put away by the first arrow.
+    @State private var arrowHint = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -34,6 +36,8 @@ struct ReaderView: View {
                         if model.isShowingSampleWeek { SampleWeekRibbon(model: model) }
                         page
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            // E7: a built page crossfades in over its skeleton.
+                            .animation(.easeOut(duration: ReaderLoading.contentFade), value: pagePhase)
                     }
                     .id(pageKey)
                     .transition(pageTransition(settings: false))
@@ -68,6 +72,13 @@ struct ReaderView: View {
 
     // MARK: The page
 
+    /// The skeleton, or what replaced it.
+    private var pagePhase: Int {
+        if !model.readerIndexLoaded { return 0 }
+        if model.readerPlace == .weeks, model.readerDocument?.kind != .weekly, model.readerLoading { return 1 }
+        return 2
+    }
+
     /// Which page is up: Settings (whichever section; Settings moves between its own), or a
     /// reading place, in your days or the sample week's.
     private var pageKey: String {
@@ -90,7 +101,9 @@ struct ReaderView: View {
     @ViewBuilder
     private var page: some View {
         if !model.readerIndexLoaded {
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            // E7: the first open, and the sample week building: the page's own shape.
+            ReaderSkeleton(place: model.readerPlace)
+                .transition(.opacity)
         } else if !model.readerHasDays {
             // Nothing recorded yet: Today's own plain sentence, nothing invented to fill it, and
             // under it that the page fills in by itself, or the one thing in the way.
@@ -101,12 +114,13 @@ struct ReaderView: View {
         } else {
             switch model.readerPlace {
             case .today:
-                TodayPage(model: model, nudge: $nudge)
+                TodayPage(model: model, nudge: $nudge, arrowHint: $arrowHint)
             case .weeks:
                 if let document = model.readerDocument, document.kind == .weekly {
                     WeekPage(model: model, document: document, nudge: $nudge)
                 } else if model.readerLoading {
-                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ReaderSkeleton(place: .weeks)
+                        .transition(.opacity)
                 } else {
                     ReaderMessage(
                         symbol: "calendar", title: ReaderShellCopy.weekNothing,
@@ -144,6 +158,13 @@ struct ReaderView: View {
                 .disabled(model.settingsSection != nil)
             // E3: T, back to today (on Weeks, to this week). Off in Settings, which has text
             // fields, and while the tour is walking you through the pages.
+            // E7: ⌘1 and ⌘2, the rail's Today and Weeks. Off in Settings, like the arrows.
+            Button(ReaderPlace.today.title) { model.showToday() }
+                .keyboardShortcut("1", modifiers: .command)
+                .disabled(model.settingsSection != nil)
+            Button(ReaderPlace.weeks.title) { model.show(.weeks) }
+                .keyboardShortcut("2", modifiers: .command)
+                .disabled(model.settingsSection != nil)
             Button(ReaderShellCopy.backToToday) { model.showTodayFromKeyboard() }
                 .keyboardShortcut("t", modifiers: [])
                 .disabled(model.settingsSection != nil || model.tour.state != nil)
@@ -153,6 +174,8 @@ struct ReaderView: View {
     }
 
     private func step(by offset: Int) {
+        // E7: the first arrow is the hint understood.
+        if arrowHint { withAnimation(.easeOut(duration: ReaderArrowHint.fadeOut)) { arrowHint = false } }
         // D2: at the newest or oldest day or week the title nudges, rather than nothing happening.
         // With nothing selected yet a step lands on the newest day, so that is not an end.
         if model.readerSelection != nil, !model.canStepReader(by: offset) { nudge.bump(step: offset) }

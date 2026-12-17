@@ -176,6 +176,8 @@ struct ReaderTooltip: View {
 struct ReaderChevron: View {
     let systemName: String
     let label: String
+    /// E7: the key that does the same, beside the label in the hover help: `Previous day  ←`.
+    var key: String?
     let enabled: Bool
     /// Pressed while there is nothing further this way.
     var atEnd: (() -> Void)?
@@ -201,7 +203,7 @@ struct ReaderChevron: View {
             }
         }
         .onHover { hovered = $0 }
-        .help(label)
+        .help(key.map { "\(label)  \($0)" } ?? label)
         .accessibilityLabel(label)
     }
 }

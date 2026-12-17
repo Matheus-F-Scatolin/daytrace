@@ -156,6 +156,16 @@ extension AppModel {
         select(.week(monday))
     }
 
+    /// E7: true once, the first time a day's chart is up outside the tour: the arrow hint may
+    /// show, and is written down as shown at once, so it never shows again.
+    func readerClaimsArrowHint() -> Bool {
+        guard tour.state == nil, let db else { return false }
+        let store = AppStateStore(db)
+        guard ReaderArrowHint.isDue(in: store) else { return false }
+        try? ReaderArrowHint.record(in: store)
+        return true
+    }
+
     /// E3: whether the Today page on `day` offers Back to today.
     func readerOffersBackToToday(from day: String?) -> Bool {
         ReaderTodayLink.offersBackToToday(
