@@ -26,6 +26,41 @@ and opening a fresh empty one above it.
   Codex connection that pointed into `Worklens.app` is repointed by the app on its next launch;
   Claude Desktop's only once it is quit, because while open it writes its settings back. A Dock
   icon pinned to `Worklens.app` has to be pinned again.
+- **The polish pass.** Every surface moves on one set of motion tokens (Theme.Motion), with a
+  plain crossfade under Reduce Motion; buttons press and hover with a spring, selections slide,
+  and every status pill says the same few words (Allowed, Off, Needs a yes, Connected, Not
+  connected, Needs reconnecting) and crossfades when they change.
+- **The menu bar dropdown.** Problems are listed worst first with a count, in plain words rather
+  than raw SQLite text, as real rows with an icon and their remedy one click away; they clear
+  themselves when the cause goes and can be dismissed. Capture now and a delete answer with a
+  blink of the lens, the pause hotkey with a small HUD, every notification click lands on its
+  row in Settings (ringed twice), and the menu's and Settings' delete confirms read alike.
+- **Settings.** Connections draws one pill and one fact per row: Granola takes its key in its
+  own row, Google folds into one Calendar row, the Calendar sheet shows only the path that
+  applies, and a summary provider is dragged into its place. The Access card gives one next step
+  per permission, the shortcut recorder shows live keycaps, Advanced keeps only tuning while
+  Getting started moves to General, Never look at offers a one-click recent delete with app
+  icons, a storage fault leads to a folder picker, disclosures and section changes reveal
+  smoothly, and a quieter Saved toast offers Undo.
+- **The welcome window and tour.** Four steps instead of thirteen screens, on the reader's ivory:
+  Screen Recording is one button that relaunches Daytrace by itself, the plan you are already
+  signed in to is picked for you, and the last page offers Show me around or Skip tour, which
+  opens your first day as it arrives. The sample week can be looked around, carries a clear
+  Sample pill, and leaving it lands on your own Today.
+- **Install and update.** The install names every macOS dialog of the first minute, prints one
+  numbered line per step with a build bar and the time left, and says how long it takes and what
+  it opens on. Daytrace can open at login, switched on from the welcome window. Updates are
+  offered on the rail with progress and a reason, and Settings → Advanced can remove Daytrace
+  with a preview of what goes.
+- **Today and Weeks move with you (E1, E3, E7).** The title pushes the way you travel and the
+  bars spring from one day's heights to the next; **Back to today** appears on any other day, and
+  T, ⌘1 and ⌘2 jump. A page still building shows its own shape instead of a spinner.
+- **Tooltips glide and pin (E2, E6, I2).** Today's tooltip glides from bar to bar and a click
+  pins it with the whole summary; on Weeks, blocks lift, the legend focuses one app, and a click
+  opens that day with its bar picked out. Blocks and busy bars show their written summaries.
+- **Waiting screenshots are said, and the window shows it is capturing (E4, E8).** A day whose
+  screenshots wait for a summary says how many and why instead of looking empty. The reader has
+  no title band: the rail runs under the window's buttons, and the window title follows the page.
 
 ### Added
 - **How full your Claude plan is, on Settings → Usage.** A card shows the 5-hour and weekly
