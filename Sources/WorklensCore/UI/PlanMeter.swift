@@ -1,0 +1,101 @@
+import Foundation
+
+/// What Settings → Usage's "Your Claude plan" card shows (C1): one meter per plan window, with
+/// its percentage, when it resets, and the tick where Daytrace leaves the rest of the plan to you
+/// (`SUBSCRIPTION_HEADROOM_PERCENT`).
+///
+/// The windows count all of your Claude use, so the card never shows a Daytrace share. A window
+/// past its reset time is a stale reading: your use since the reset is unknown, so it says so
+/// rather than showing 0%.
+public struct PlanMeter: Equatable, Sendable {
+    public struct Window: Equatable, Sendable, Identifiable {
+        public var id: String
+        public var label: String
+        /// 0…1, for the bar. Zero when stale.
+        public var fraction: Double
+        /// `34%`, or `No reading` when stale.
+        public var value: String
+        /// `Resets at 15:40`, `Resets Thursday 09:00`, or the stale sentence.
+        public var resetLine: String
+        /// `Daytrace is leaving the rest to you`, after the reset line, for a window at the tick.
+        public var note: String?
+        public var stale: Bool
+        /// At the pause tick or past it, while the tick means something (below 100%).
+        public var atThreshold: Bool
+    }
+
+    public var windows: [Window]
+    /// Where the pause tick sits, 0…1, or nil at 100%, where nothing is held back.
+    public var threshold: Double?
+    /// `Counts all your Claude use, not only Daytrace's. As of 14:02.`
+    public var footnote: String
+
+    /// - Parameter sayWhy: adds "Daytrace is leaving the rest to you" to a window at the tick.
+    ///   Off when a status strip on the card already says it (C6).
+    public static func claude(
+        _ reading: ClaudePlanReading?, thresholdPercent: Int, sayWhy: Bool = true, now: Date,
+        timeZone: TimeZone = .current, locale: Locale = Format.fixed
+    ) -> PlanMeter? {
+        guard let reading, !reading.windows.isEmpty else { return nil }
+        let percent = min(max(thresholdPercent, PlanHeadroom.percentRange.lowerBound), PlanHeadroom.percentRange.upperBound)
+        let threshold: Double? = percent < 100 ? Double(percent) / 100 : nil
+        let windows = reading.windows.map { window -> Window in
+            let label = label(window.name)
+            let stale = window.resetsAt.map { $0 <= now } ?? false
+            if stale, let resetsAt = window.resetsAt {
+                return Window(
+                    id: window.name, label: label, fraction: 0, value: L10n.string("No reading"),
+                    resetLine: resetLine(resetsAt, past: true, now: now, timeZone: timeZone, locale: locale),
+                    note: nil, stale: true, atThreshold: false
+                )
+            }
+            let fraction = min(max(window.utilization, 0), 1)
+            let rounded = Int((fraction * 100).rounded())
+            let atThreshold = threshold.map { window.utilization >= $0 - 1e-9 } ?? false
+            let line = window.resetsAt.map {
+                resetLine($0, past: false, now: now, timeZone: timeZone, locale: locale)
+            } ?? ""
+            return Window(
+                id: window.name, label: label, fraction: fraction, value: Format.percent(rounded, locale: locale),
+                resetLine: line, note: atThreshold && sayWhy ? L10n.string("Daytrace is leaving the rest to you") : nil,
+                stale: false, atThreshold: atThreshold
+            )
+        }
+        let footnote = L10n.format(
+            "Counts all your Claude use, not only Daytrace's. As of %@.",
+            Format.clockOrDay(reading.observedAt, now: now, timeZone: timeZone, locale: locale)
+        )
+        return PlanMeter(windows: windows, threshold: threshold, footnote: footnote)
+    }
+
+    /// `5-hour window`, `This week`, and a plain name for a window not seen when this was built.
+    public static func label(_ name: String) -> String {
+        switch name {
+        case "five_hour": L10n.string("5-hour window")
+        case "seven_day": L10n.string("This week")
+        default: L10n.string("Another limit")
+        }
+    }
+
+    /// One reset wording, the clock: `Resets at 15:40` today, `Resets Thursday 09:00` later on;
+    /// `Reset at 15:40; the next summary brings a new reading` once it has passed.
+    static func resetLine(
+        _ resetsAt: Date, past: Bool, now: Date, timeZone: TimeZone, locale: Locale
+    ) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let today = calendar.isDate(resetsAt, inSameDayAs: now)
+        let when = Format.clockOrDay(resetsAt, now: now, timeZone: timeZone, locale: locale)
+        switch (past, today) {
+        case (false, true): return L10n.format("Resets at %@", when)
+        case (false, false): return L10n.format("Resets %@", when)
+        case (true, true): return L10n.format("Reset at %@; the next summary brings a new reading", when)
+        case (true, false): return L10n.format("Reset %@; the next summary brings a new reading", when)
+        }
+    }
+
+    /// Said when Claude is in the order but no call has reported the plan yet.
+    public static var noReading: String {
+        L10n.string("The next summary through your Claude plan shows how full it is.")
+    }
+}

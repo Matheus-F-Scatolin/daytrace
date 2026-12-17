@@ -424,6 +424,20 @@
 "Your Claude sign-in ends soon: run claude auth login before then to keep your screenshots summarized." = "O seu login do Claude acaba em breve: rode claude auth login antes disso para continuar resumindo suas capturas.";
 "The rehearsal never updates itself. Run make rehearse again for a newer build." = "O ensaio nunca se atualiza sozinho. Rode make rehearse de novo para ter uma versão mais nova.";
 
+/* C1, C6, C7: Settings → Usage, the plan cards */
+"5-hour window" = "Janela de 5 horas";
+"Another limit" = "Outro limite";
+"Counts all your Claude use, not only Daytrace's. As of %@." = "Conta todo o seu uso do Claude, não só o do Daytrace. Leitura de %@.";
+"Daytrace is leaving the rest to you" = "O Daytrace está deixando o resto para você";
+"No reading" = "Sem leitura";
+"Reset %@; the next summary brings a new reading" = "Renovou %@; o próximo resumo traz uma nova leitura";
+"Reset at %@; the next summary brings a new reading" = "Renovou às %@; o próximo resumo traz uma nova leitura";
+"Resets %@" = "Renova %@";
+"Resets at %@" = "Renova às %@";
+"The next summary through your Claude plan shows how full it is." = "O próximo resumo pelo seu plano Claude mostra o quanto ele está cheio.";
+"This week" = "Esta semana";
+"Your Claude plan" = "Seu plano Claude";
+
 /* F6: the status pill's words, the same in the welcome window, Settings and the setup sheets */
 "Allowed" = "Permitido";
 "Off" = "Desligado";

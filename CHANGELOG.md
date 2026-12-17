@@ -28,6 +28,10 @@ and opening a fresh empty one above it.
   icon pinned to `Worklens.app` has to be pinned again.
 
 ### Added
+- **How full your Claude plan is, on Settings → Usage.** A card shows the 5-hour and weekly
+  windows with their percentage, when each resets and the tick where Daytrace leaves the rest of
+  the plan to you. It counts all your Claude use, not only Daytrace's, and the last reading is
+  kept across a relaunch; a window past its reset says so instead of showing 0%.
 - **Google Calendar without Google Cloud.** Add your Google account in System Settings → Internet
   Accounts with only Calendars on, then press **Allow Calendar access…** at the top of the
   Calendar setup sheet. Daytrace reads this Mac's calendars through macOS: no OAuth client to

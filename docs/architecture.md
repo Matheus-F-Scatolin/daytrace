@@ -580,6 +580,8 @@ raised budget; the rollover deletes every row but today's, so a raise never outl
 `last_erase` (`DataEraser`), `last_ax_text_hash` (`CaptureStore`, #53 — the
 previous frame's *redacted* accessibility text hash, cleared whenever the frontmost bundle
 changes or continuity breaks), `projects_learned_day` (`ProjectCatalog`, #298),
+`claude_plan_windows` (`ClaudePlanReading`, C1 — the last Claude call's plan windows and when
+they were read, as JSON, so Settings → Usage's plan card outlives a relaunch or a Settings save),
 `retired_sources_removed` (#285 — set by the one-time Slack and Gmail cleanup, which #299
 removed; an older database may still hold it, and nothing reads or writes it now), `context_sync_status_<source>` (`SourceStatus.statusKey`, #141 — the last
 round's time, inserted count, error, actionable flag and consecutive-failure count as one JSON

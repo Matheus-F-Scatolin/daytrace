@@ -18,6 +18,7 @@ struct UsageSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
+            plans
             hero
             SettingsGroup {
                 budgetRow
@@ -46,6 +47,16 @@ struct UsageSection: View {
             await model.refreshCounters()
             await model.refreshSpendHistory()
             await model.refreshScreenshotBytes()
+        }
+    }
+
+    // MARK: Plans
+
+    /// C1: how full each plan in the order is, first, since on a plan the dollars below are $0.
+    @ViewBuilder private var plans: some View {
+        let order = SummaryProviders.effective(model.config)
+        if order.contains(.claude) {
+            ClaudePlanCard(model: model)
         }
     }
 

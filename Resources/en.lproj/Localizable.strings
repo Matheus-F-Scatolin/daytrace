@@ -56,6 +56,7 @@
 "1 year" = "1 year";
 "15 minutes" = "15 minutes";
 "1Password and Password are blocked by default" = "1Password and Password are blocked by default";
+"5-hour window" = "5-hour window";
 "A new build is available: Daytrace restarts in about a minute, capturing nothing meanwhile." = "A new build is available: Daytrace restarts in about a minute, capturing nothing meanwhile.";
 "A picture only" = "A picture only";
 "A screenshot each time Daytrace looks, and no text." = "A screenshot each time Daytrace looks, and no text.";
@@ -87,6 +88,7 @@
 "An assistant on this Mac can no longer reach Daytrace: reconnect it in Settings → Connections." = "An assistant on this Mac can no longer reach Daytrace: reconnect it in Settings → Connections.";
 "Another MCP client" = "Another MCP client";
 "Another app already uses this combination. Pick another." = "Another app already uses this combination. Pick another.";
+"Another limit" = "Another limit";
 "Another name for %@" = "Another name for %@";
 "Anything at all while paused, locked, asleep, idle, or in front of a blocked app." = "Anything at all while paused, locked, asleep, idle, or in front of a blocked app.";
 "App" = "App";
@@ -149,6 +151,7 @@
 "Copy JSON" = "Copy JSON";
 "Copy as CSV" = "Copy as CSV";
 "Could not ask %1$@ (%2$@): a network problem, not necessarily the key." = "Could not ask %1$@ (%2$@): a network problem, not necessarily the key.";
+"Counts all your Claude use, not only Daytrace's. As of %@." = "Counts all your Claude use, not only Daytrace's. As of %@.";
 "Custom" = "Custom";
 "DATA_DIR is in a synced folder: capture is off so the database is not risked." = "DATA_DIR is in a synced folder: capture is off so the database is not risked.";
 "Daily budget" = "Daily budget";
@@ -158,6 +161,7 @@
 "Dark" = "Dark";
 "Data folder" = "Data folder";
 "Data folder problem" = "Data folder problem";
+"Daytrace is leaving the rest to you" = "Daytrace is leaving the rest to you";
 "Delete" = "Delete";
 "Delete %@" = "Delete %@";
 "Delete %@ screenshots from %@?" = "Delete %@ screenshots from %@?";
@@ -268,6 +272,7 @@
 "No activity" = "No activity";
 "No keyboard or mouse for this long pauses capture." = "No keyboard or mouse for this long pauses capture.";
 "No projects yet. A name seen on two separate days becomes one." = "No projects yet. A name seen on two separate days becomes one.";
+"No reading" = "No reading";
 "Not asked" = "Not asked";
 "Not captured this time." = "Not captured this time.";
 "Not captured: that app is on your never-capture list." = "Not captured: that app is on your never-capture list.";
@@ -366,6 +371,10 @@
 "Reports" = "Reports";
 "Reports are off: add a Claude key in Settings to turn them on." = "Reports are off: add a Claude key in Settings to turn them on.";
 "Reset" = "Reset";
+"Reset %@; the next summary brings a new reading" = "Reset %@; the next summary brings a new reading";
+"Reset at %@; the next summary brings a new reading" = "Reset at %@; the next summary brings a new reading";
+"Resets %@" = "Resets %@";
+"Resets at %@" = "Resets at %@";
 "Restore" = "Restore";
 "Resume" = "Resume";
 "Review" = "Review";
@@ -442,6 +451,7 @@
 "The longest edge, in pixels. Balanced on Capture is %@." = "The longest edge, in pixels. Balanced on Capture is %@.";
 "The menu and the gear stop pointing at it." = "The menu and the gear stop pointing at it.";
 "The menu and the gear stop pointing at them." = "The menu and the gear stop pointing at them.";
+"The next summary through your Claude plan shows how full it is." = "The next summary through your Claude plan shows how full it is.";
 "The old one could not be opened and was kept as %@." = "The old one could not be opened and was kept as %@.";
 "The oldest are deleted first when the limit is reached." = "The oldest are deleted first when the limit is reached.";
 "The screenshots, their descriptions and the timeline for that stretch are removed for good. What the model calls cost stays in the ledger, so the budget keeps adding up." = "The screenshots, their descriptions and the timeline for that stretch are removed for good. What the model calls cost stays in the ledger, so the budget keeps adding up.";
@@ -454,6 +464,7 @@
 "These keys no longer do anything and can be deleted: %@" = "These keys no longer do anything and can be deleted: %@";
 "This data directory was last written by a different Mac." = "This data directory was last written by a different Mac.";
 "This removes %@ from this Mac and redraws those days. It does not disconnect the source." = "This removes %@ from this Mac and redraws those days. It does not disconnect the source.";
+"This week" = "This week";
 "Timelines older than this are deleted too." = "Timelines older than this are deleted too.";
 "Timelines stay after the screenshots behind them are deleted." = "Timelines stay after the screenshots behind them are deleted.";
 "To" = "To";
@@ -543,6 +554,7 @@
 "Write this week's report" = "Write this week's report";
 "Write today's report" = "Write today's report";
 "You get your day, searchable, here and in Claude Desktop." = "You get your day, searchable, here and in Claude Desktop.";
+"Your Claude plan" = "Your Claude plan";
 "Your Google sign-in expired, so Calendar is paused." = "Your Google sign-in expired, so Calendar is paused.";
 "Your Google sign-in expired: Calendar is paused until you reconnect." = "Your Google sign-in expired: Calendar is paused until you reconnect.";
 "Your day and your week, drawn from what Daytrace recorded, live in one window. The menu-bar icon opens it whenever you like." = "Your day and your week, drawn from what Daytrace recorded, live in one window. The menu-bar icon opens it whenever you like.";

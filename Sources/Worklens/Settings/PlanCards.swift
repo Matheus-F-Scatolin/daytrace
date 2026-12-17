@@ -1,0 +1,224 @@
+import SwiftUI
+import WorklensCore
+
+/// Settings → Usage's plan cards (C1): how full your Claude plan is, window by window, read from
+/// the last call (`ClaudePlanReading`), with the tick where Daytrace leaves the rest to you.
+struct ClaudePlanCard: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        // Re-read every half minute, so a window that resets while the page is open turns into
+        // its stale sentence without waiting for a call.
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            PlanCardFrame(brand: .claude, title: String(localized: "Your Claude plan", comment: "Usage card")) {
+                if let meter = PlanMeter.claude(
+                    model.claudePlan, thresholdPercent: model.config.subscriptionHeadroomPercent,
+                    now: context.date, timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent
+                ) {
+                    ForEach(meter.windows) { window in
+                        PlanWindowRow(window: window, threshold: meter.threshold)
+                    }
+                    Text(meter.footnote)
+                        .font(ReaderTheme.Size.chip)
+                        .foregroundStyle(ReaderTheme.faint)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 10)
+                } else {
+                    Text(PlanMeter.noReading)
+                        .font(ReaderTheme.Size.rowDetail)
+                        .foregroundStyle(ReaderTheme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 10)
+                }
+            }
+        }
+    }
+}
+
+/// The boxed card a plan sits in: its brand mark and name, then whatever it shows.
+struct PlanCardFrame<Content: View, Accessory: View>: View {
+    let brand: BrandMark
+    let title: String
+    @ViewBuilder var accessory: Accessory
+    @ViewBuilder var content: Content
+
+    init(
+        brand: BrandMark, title: String,
+        @ViewBuilder accessory: () -> Accessory, @ViewBuilder content: () -> Content
+    ) {
+        self.brand = brand
+        self.title = title
+        self.accessory = accessory()
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image(nsImage: brand.image)
+                    .resizable()
+                    .renderingMode(brand.isTemplate ? .template : .original)
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 16, height: 16)
+                    .foregroundStyle(ReaderTheme.ink)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(ReaderTheme.Size.rowTitle.weight(.semibold))
+                    .foregroundStyle(ReaderTheme.text)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                accessory
+            }
+            content
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.card).fill(ReaderTheme.surface))
+        .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.card).strokeBorder(ReaderTheme.line))
+        .accessibilityElement(children: .contain)
+    }
+}
+
+extension PlanCardFrame where Accessory == EmptyView {
+    init(brand: BrandMark, title: String, @ViewBuilder content: () -> Content) {
+        self.init(brand: brand, title: title, accessory: { EmptyView() }, content: content)
+    }
+}
+
+/// One window: its name and percentage, the meter with the pause tick, and when it resets. A new
+/// reading rolls the figure, slides the fill, and floats the change beside the figure.
+private struct PlanWindowRow: View {
+    let window: PlanMeter.Window
+    let threshold: Double?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    @State private var delta: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(window.label)
+                    .font(ReaderTheme.Size.control)
+                    .foregroundStyle(ReaderTheme.text)
+                Spacer(minLength: 0)
+                if let delta {
+                    Text(delta > 0 ? "+\(delta)" : "\(delta)")
+                        .font(ReaderTheme.Size.axis.weight(.semibold))
+                        .foregroundStyle(ReaderTheme.accentInk)
+                        .monospacedDigit()
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .offset(y: 4)),
+                            removal: .opacity.combined(with: .offset(y: -6))
+                        ))
+                        .accessibilityHidden(true)
+                }
+                Text(window.value)
+                    .font(ReaderTheme.Size.control.weight(window.stale ? .medium : .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(valueColor)
+                    .contentTransition(reduceMotion ? .opacity : .numericText(value: window.fraction))
+            }
+            PlanMeterBar(
+                fraction: shown ? window.fraction : 0, threshold: threshold,
+                stale: window.stale, atThreshold: window.atThreshold
+            )
+            .padding(.top, 6)
+            (Text(window.resetLine).foregroundStyle(ReaderTheme.muted)
+                + Text(window.note.map { window.resetLine.isEmpty ? $0 : " \u{00B7} \($0)" } ?? "")
+                .foregroundStyle(ReaderTheme.warn))
+                .font(ReaderTheme.Size.small)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 17, alignment: .topLeading)
+                .padding(.top, 5)
+        }
+        .padding(.top, 12)
+        .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: window)
+        .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: shown)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(window.label)
+        .accessibilityValue([window.value, window.resetLine, window.note].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
+        .onAppear {
+            // The meters fill in once, as the page arrives; under Reduce Motion they are simply there.
+            if reduceMotion { shown = true } else { DispatchQueue.main.async { shown = true } }
+        }
+        .onChange(of: window.fraction) { old, new in
+            guard !reduceMotion, !window.stale else { return }
+            let change = Int((new * 100).rounded()) - Int((old * 100).rounded())
+            guard change != 0 else { return }
+            withAnimation(Theme.Motion.lift) { delta = change }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                withAnimation(Theme.Motion.crossfade) { if delta == change { delta = nil } }
+            }
+        }
+    }
+
+    private var valueColor: Color {
+        if window.stale { return ReaderTheme.faint }
+        return window.atThreshold ? ReaderTheme.warn : ReaderTheme.text
+    }
+}
+
+/// An 8 pt track: terracotta up to the pause tick, hatched warn past it, and the tick itself. A
+/// stale window is an empty dashed outline: its use since the reset is unknown.
+struct PlanMeterBar: View {
+    let fraction: Double
+    let threshold: Double?
+    var stale = false
+    var atThreshold = false
+
+    private static let height: CGFloat = 8
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let cut = threshold ?? 1
+            let below = min(fraction, cut)
+            let over = max(0, fraction - cut)
+            ZStack(alignment: .leading) {
+                if stale {
+                    Capsule()
+                        .strokeBorder(ReaderTheme.faint, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                } else {
+                    Capsule().fill(ReaderTheme.line)
+                    // One clipped strip, so the fill and the hatch read as one bar with round ends.
+                    HStack(spacing: 0) {
+                        Rectangle().fill(ReaderTheme.accent)
+                            .frame(width: width * below)
+                        HatchFill()
+                            .frame(width: width * over)
+                    }
+                    .frame(width: width * (below + over), alignment: .leading)
+                    .clipShape(Capsule())
+                }
+                if let threshold {
+                    Capsule()
+                        .fill(ReaderTheme.text.opacity(stale ? 0.25 : 0.55))
+                        .frame(width: 2, height: Self.height + 8)
+                        .offset(x: width * threshold - 1)
+                }
+            }
+        }
+        .frame(height: Self.height)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The part of a window past the pause tick: diagonal warn stripes.
+private struct HatchFill: View {
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(ReaderTheme.warn.opacity(0.62)))
+            var stripes = Path()
+            var x: CGFloat = -size.height
+            while x < size.width + size.height {
+                stripes.move(to: CGPoint(x: x, y: size.height))
+                stripes.addLine(to: CGPoint(x: x + size.height, y: 0))
+                x += 6
+            }
+            context.stroke(stripes, with: .color(ReaderTheme.warn), lineWidth: 3)
+        }
+    }
+}

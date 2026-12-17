@@ -32,6 +32,9 @@ final class AppModel: ObservableObject {
     /// Today's summaries per summarizer, for Settings → Usage (Part 4: calls and screenshots for
     /// every one, dollars only for Gemini).
     @Published private(set) var summaryUsageToday: [String: ProviderUsage] = [:]
+    /// C1: the last Claude plan reading, from `app_state` at launch and from every Claude call
+    /// after, for Settings → Usage's plan card.
+    @Published var claudePlan: ClaudePlanReading?
     /// What `DATA_DIR/screenshots` weighs right now, for Settings → Models & cost. Measured at
     /// launch and after every sweep, not on every render: it is a directory walk.
     @Published private(set) var screenshotBytes: Int64 = 0
@@ -501,7 +504,10 @@ final class AppModel: ObservableObject {
             // SUMMARY_PROVIDERS, built before the scheduler so both see the same budget: with a
             // Claude or ChatGPT plan in the order, a spent budget stops only Gemini's calls
             // (`SummaryBudgetGate`), and the chain asks `cost` before each one.
-            let summarizer = SummaryProviders.describer(config: config, budget: cost)
+            let summarizer = SummaryProviders.describer(
+                config: config, budget: cost, claudePlanReading: claudePlanRecorder(db: db)
+            )
+            claudePlan = ClaudePlanReading.load(from: AppStateStore(db))
             let summaryGate = SummaryBudgetGate(cost, describer: summarizer)
 
             // Held rather than built inline: the context sync scheduler feeds it the meetings

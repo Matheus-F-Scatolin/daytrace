@@ -23,6 +23,7 @@ public final class ClaudeDescriber: VisionDescriber {
     private let timeout: TimeInterval
     private let headroomPercent: Int
     private let now: @Sendable () -> Date
+    private let onReading: (@Sendable (ClaudePlanReading) -> Void)?
     private let state = LockedBox(State())
 
     struct State {
@@ -32,6 +33,8 @@ public final class ClaudeDescriber: VisionDescriber {
         var rateLimitsAt: Date?
     }
 
+    /// - Parameter onReading: told every plan reading a call brings, so Settings → Usage can keep
+    ///   it (`ClaudePlanReading`, C1).
     /// - Parameter model: an alias (`sonnet`, `haiku`), never a full id: the CLI resolves it to
     ///   the newest model of that family it knows, so a release needs no change here.
     public init(
@@ -40,7 +43,8 @@ public final class ClaudeDescriber: VisionDescriber {
         workspace: SubscriptionWorkspace,
         timeout: TimeInterval = SubscriptionCLIRunner.defaultTimeout,
         headroomPercent: Int = PlanHeadroom.defaultPercent,
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping @Sendable () -> Date = { Date() },
+        onReading: (@Sendable (ClaudePlanReading) -> Void)? = nil
     ) {
         self.cli = cli
         self.model = model
@@ -48,6 +52,7 @@ public final class ClaudeDescriber: VisionDescriber {
         self.timeout = timeout
         self.headroomPercent = headroomPercent
         self.now = now
+        self.onReading = onReading
     }
 
     public var provider: String { ClaudeDescriber.provider }
@@ -63,6 +68,14 @@ public final class ClaudeDescriber: VisionDescriber {
 
     /// The plan windows the last call reported, for leaving room in the plan (Part 4).
     public var lastRateLimits: ClaudeRateLimits? { state.withLock { $0.rateLimits } }
+
+    /// The last reading and when it was taken, for Settings → Usage's plan card (C1).
+    public var lastReading: ClaudePlanReading? {
+        state.withLock { current in
+            guard let limits = current.rateLimits, let at = current.rateLimitsAt else { return nil }
+            return ClaudePlanReading(limits, observedAt: at)
+        }
+    }
 
     // MARK: - The command
 
@@ -186,6 +199,7 @@ public final class ClaudeDescriber: VisionDescriber {
                 $0.rateLimits = limits
                 $0.rateLimitsAt = instant
             }
+            onReading?(ClaudePlanReading(limits, observedAt: instant))
         }
         switch parsed.outcome {
         case let .answer(json, usage, answeringModel):
