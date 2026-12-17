@@ -8,12 +8,14 @@
 your day actually went.**
 
 <p align="center">
-  <a href="https://youtu.be/6wgLnOz1ZNs">
-    <img src="docs/media/demo-thumbnail.png" width="760"
-         alt="Watch the Daytrace demo on YouTube.">
-  </a>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/today.png">
+    <img src="docs/media/hero.webp" width="760"
+         alt="Daytrace's Today page: the day's bars rise and one opens up to say what you did there; then the Weeks page fills in and one of its blocks opens up.">
+  </picture>
   <br>
-  <sub><a href="https://youtu.be/6wgLnOz1ZNs">Watch the demo on YouTube</a></sub>
+  <sub>The built-in sample week. Invented days, not a real one.
+  <a href="https://youtu.be/6wgLnOz1ZNs">Watch the demo on YouTube</a></sub>
 </p>
 
 <p align="center">
@@ -26,7 +28,7 @@ your day actually went.**
        alt="The Weeks page: one column per day, each block of work colored by app, meetings in white.">
 </p>
 
-<sub>The built-in sample week, which the welcome window's tour opens. Invented days, not a real one.</sub>
+<sub>Today and Weeks on Monday, 5 October, the same day the loop plays.</sub>
 
 ## Install
 

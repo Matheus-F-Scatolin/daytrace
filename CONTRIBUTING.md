@@ -51,6 +51,7 @@ These are all of them — `make help` prints the same list.
 | `make check` | `format-check`, `lint-strings`, `lint-design`, `test-scripts`, then `test` |
 | `make doctor-toolchain` | Check the build toolchain — `make build` runs these first and never fails on them |
 | `make icon` | Re-render `Resources/AppIcon.icns`, the glyph previews, `docs/media/social-preview.png` and `docs/media/demo-thumbnail.png` from `WorklensMark.swift`; `ARGS=--banner` renders those two images alone. Uploading the card to the repository is the owner's step — see [docs/decisions.md](docs/decisions.md) → "Things only the user can do" |
+| `make demo-media` | Re-render the README's `docs/media/today.png`, `week.png` and the moving `hero.webp` from the sample week, with the hidden `worklens render-demo` under a throwaway home and data folder. The date is pinned (`DEMO_DATE`, default `2026-10-05`), so a re-render of unchanged pages changes no file. The hero's frames are stepped from `HeroLoop` with animations off, then encoded by `img2webp` (`brew install webp`) |
 | `make clean` | Remove build products |
 
 `make check` fails today, and that is expected: 45 k lines of Swift predate `.swift-format`, so

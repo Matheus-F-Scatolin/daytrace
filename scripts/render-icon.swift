@@ -8,7 +8,7 @@
 // Outputs, all relative to the repo root given as the first argument:
 //   Resources/AppIcon.iconset/*.png   the ten tiles `iconutil` packs into AppIcon.icns
 //   docs/media/social-preview.png     the 1280×640 card GitHub unfurls a link with
-//   docs/media/demo-thumbnail.png     the 1920×1080 poster the README links to the demo with
+//   docs/media/demo-thumbnail.png     the 1920×1080 poster for the demo video (the README hero is `make demo-media`'s hero.webp)
 //   build/icon-preview/                previews, never committed (build/ is gitignored):
 //     concept-*.png                    the three directions, for the owner to judge
 //     contact-sheet.png                the icon and every menu-bar state at 1x and 2x,

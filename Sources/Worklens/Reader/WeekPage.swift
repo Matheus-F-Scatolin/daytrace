@@ -114,6 +114,8 @@ struct WeekGrid: View {
     let week: WeekCalendar.Week
 
     @State private var hot: String?
+    /// I3: a frame of the README's hero loop, set only by `render-demo`.
+    @Environment(\.demoFrame) private var demo
 
     private let hoursWidth: CGFloat = 50
     private let headerHeight: CGFloat = 44
@@ -148,6 +150,21 @@ struct WeekGrid: View {
     }
 
     private func y(_ minute: Double) -> CGFloat { CGFloat(minute - week.windowStart) * perMinute }
+
+    /// The hovered block or chip, or the hero frame's pinned block while `render-demo` draws one.
+    private var shown: String? {
+        guard let demo else { return hot }
+        return demo.pinnedBlock.map { "\($0.day)|b|\($0.block)" }
+    }
+
+    /// How far a block or chip has filled in, while a hero frame is drawn: column by column, and
+    /// the blocks of a column, then its chips, one after another. Nil in the app.
+    private func fill(_ day: WeekCalendar.Day, _ id: String) -> Double? {
+        guard let demo, let column = week.days.firstIndex(where: { $0.day == day.day }) else { return nil }
+        let order = day.blocks.firstIndex { $0.id == id }
+            ?? day.meetings.firstIndex { $0.id == id }.map { day.blocks.count + $0 } ?? 0
+        return HeroLoop.blockFill(column: column, block: order, elapsed: demo.elapsed)
+    }
 
     /// One line of a chip's title, padding included, and a block's label: the heights
     /// `WeekCalendar.placement` keeps clear of each other (#357). A block's label is one line with
@@ -275,12 +292,13 @@ struct WeekGrid: View {
         .padding(.bottom, room >= 22 ? 5 : 0)
         .frame(width: width - 8, height: height, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.block).fill(Color(hex: week.colorHex(block.category))))
-        .brightness(hot == id ? 0.04 : 0)
+        .brightness(shown == id ? 0.04 : 0)
         .clipped()
         .contentShape(Rectangle())
         .onHover { inside in
             if inside { hot = id } else if hot == id { hot = nil }
         }
+        .modifier(DemoFill(progress: fill(day, block.id)))
         .offset(x: 4, y: y(drawn.start) + 1)
         .accessibilityElement()
         .accessibilityLabel("\(block.category.name), \(WeekCalendar.range(block.start, block.end))")
@@ -309,7 +327,7 @@ struct WeekGrid: View {
         .frame(width: width - 8, height: height, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: ReaderTheme.Radius.block)
-                .fill(hot == id ? ReaderTheme.rail : ReaderTheme.surface)
+                .fill(shown == id ? ReaderTheme.rail : ReaderTheme.surface)
                 .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.block).strokeBorder(ReaderTheme.line))
         )
         .clipped()
@@ -317,6 +335,7 @@ struct WeekGrid: View {
         .onHover { inside in
             if inside { hot = id } else if hot == id { hot = nil }
         }
+        .modifier(DemoFill(progress: fill(day, meeting.id)))
         .offset(x: 4, y: y(top) + 1)
         .opacity(bottom > top ? 1 : 0)
         .accessibilityElement()
@@ -326,7 +345,7 @@ struct WeekGrid: View {
     /// The hovered block's apps, or the hovered meeting's time, beside it.
     @ViewBuilder
     private func tooltip(column: CGFloat) -> some View {
-        if let hot, let found = lookup(hot) {
+        if let hot = shown, let found = lookup(hot) {
             let flip = found.index >= week.days.count - 2
             let x = hoursWidth + CGFloat(found.index) * column + (flip ? -8 : column + 8)
             Group {

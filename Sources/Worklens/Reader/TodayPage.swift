@@ -102,6 +102,8 @@ struct WaterfallChart: View {
     @ObservedObject private var tour = AppModel.shared.tour
     @FocusState private var focused: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// I3: a frame of the README's hero loop, set only by `render-demo`.
+    @Environment(\.demoFrame) private var demo
 
     private let plotHeight: CGFloat = 300
     private let axisWidth: CGFloat = 34
@@ -130,6 +132,14 @@ struct WaterfallChart: View {
         tour.state?.stop == .moment ? chart.momentIndex : hot
     }
     private var scale: CGFloat { CGFloat(chart.scaleMinutes) }
+
+    /// The open tooltip, or the hero frame's pinned bar while `render-demo` draws one.
+    private var shown: Int? { demo.map(\.pinnedBar) ?? opened }
+
+    /// How far bar `index` stands, 0 to 1: animated from `risen`, or stepped by a hero frame.
+    private func height(_ index: Int) -> CGFloat {
+        demo.map { CGFloat(HeroLoop.barRise(index: index, elapsed: $0.elapsed)) } ?? (risen ? 1 : 0)
+    }
 
     private func y(_ minutes: Int) -> CGFloat { plotHeight - CGFloat(minutes) / scale * plotHeight }
 
@@ -160,7 +170,7 @@ struct WaterfallChart: View {
                     .stroke(ReaderTheme.faint, style: StrokeStyle(lineWidth: 1.5, dash: [1.5, 3]))
                     .frame(width: gap - barWidth, height: 1)
                     .offset(x: CGFloat(index) * gap + inset + barWidth, y: y(step.to))
-                    .opacity(risen ? 1 : 0)
+                    .opacity(height(index))
                     .accessibilityHidden(true)
                 }
                 bar(step, index: index)
@@ -170,7 +180,7 @@ struct WaterfallChart: View {
         }
         .frame(width: width, height: plotHeight, alignment: .topLeading)
         .overlay(alignment: .topLeading) {
-            if let hot = opened, steps.indices.contains(hot) {
+            if let hot = shown, steps.indices.contains(hot) {
                 let step = steps[hot]
                 let flip = hot >= steps.count - 2
                 tooltip(step)
@@ -187,7 +197,7 @@ struct WaterfallChart: View {
     }
 
     private func bar(_ step: Waterfall.Step, index: Int) -> some View {
-        let isHot = opened == index
+        let isHot = shown == index
         return RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip)
             .fill(fill(step))
             .overlay {
@@ -196,7 +206,7 @@ struct WaterfallChart: View {
                 }
             }
             .brightness(isHot && step.kind != .meetings ? 0.04 : 0)
-            .scaleEffect(x: 1, y: risen ? 1 : 0, anchor: .bottom)
+            .scaleEffect(x: 1, y: height(index), anchor: .bottom)
             .animation(
                 reduceMotion ? nil : .timingCurve(0.2, 0.7, 0.2, 1, duration: 0.5)
                     .delay(Double(index) * 0.09),
