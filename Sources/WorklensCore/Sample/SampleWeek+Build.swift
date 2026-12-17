@@ -85,28 +85,10 @@ extension SampleWeek {
                 guard start < cutoff else { continue }
                 end = min(end, cutoff)
             }
-            let frames = max(1, Int(end.timeIntervalSince(start)) / intervalSeconds)
-            let blockID = "\(idPrefix)\(day)-b\(index)"
-            for frame in 0..<frames {
-                let at = start.addingTimeInterval(TimeInterval(frame * intervalSeconds))
-                content.captures.append(Capture(
-                    id: "\(idPrefix)\(day)-c\(index)-\(frame)",
-                    capturedAt: at,
-                    appBundleId: run.app.bundleID,
-                    appName: run.app.name,
-                    windowTitle: run.title,
-                    urlHost: run.app.host,
-                    captureSource: .screenshot,
-                    intervalSeconds: intervalSeconds,
-                    describeStatus: .described,
-                    createdAt: at
-                ))
+            // A meeting off the screen (I4) is the calendar event alone.
+            if run.onScreen {
+                appendScreen(run, index: index, day: day, start: start, end: end, into: &content)
             }
-            content.blocks.append(ActivityBlock(
-                id: blockID, day: day, startAt: start, endAt: end,
-                appKey: run.app.key, taskKey: run.task, title: run.title, summaryMd: run.summary,
-                captureCount: frames, source: .screen, createdAt: start, updatedAt: start
-            ))
             if let meeting = run.meeting {
                 // Cut at the same place as the screen block beside it, so a meeting running at
                 // `now` does not draw into the rest of today.
@@ -134,6 +116,33 @@ extension SampleWeek {
             }
         content.events.append(contentsOf: events)
         content.blocks.append(contentsOf: meetingBlocks)
+    }
+
+    /// A run's screenshots, one every `intervalSeconds`, and the screen block they make.
+    private static func appendScreen(
+        _ run: Run, index: Int, day: String, start: Date, end: Date, into content: inout Content
+    ) {
+        let frames = max(1, Int(end.timeIntervalSince(start)) / intervalSeconds)
+        for frame in 0..<frames {
+            let at = start.addingTimeInterval(TimeInterval(frame * intervalSeconds))
+            content.captures.append(Capture(
+                id: "\(idPrefix)\(day)-c\(index)-\(frame)",
+                capturedAt: at,
+                appBundleId: run.app.bundleID,
+                appName: run.app.name,
+                windowTitle: run.title,
+                urlHost: run.app.host,
+                captureSource: .screenshot,
+                intervalSeconds: intervalSeconds,
+                describeStatus: .described,
+                createdAt: at
+            ))
+        }
+        content.blocks.append(ActivityBlock(
+            id: "\(idPrefix)\(day)-b\(index)", day: day, startAt: start, endAt: end,
+            appKey: run.app.key, taskKey: run.task, title: run.title, summaryMd: run.summary,
+            captureCount: frames, source: .screen, createdAt: start, updatedAt: start
+        ))
     }
 
     private static func moment(_ clock: String, on date: Date, calendar: Calendar) -> Date? {
