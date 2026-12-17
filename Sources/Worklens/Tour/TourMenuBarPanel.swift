@@ -27,12 +27,33 @@ final class TourMenuBarPanel {
             tour: tour, arrowOffset: TourLayout.arrowOffset(item: item, panel: frame)
         )
 
+        let arriving = self.panel?.isVisible != true
         let panel = self.panel ?? TourMenuBarPanel.makePanel()
         panel.contentView = host
-        panel.setFrame(frame, display: true)
-        panel.orderFrontRegardless()
         self.panel = panel
+        guard arriving else {
+            panel.setFrame(frame, display: true)
+            return true
+        }
+        TourMenuBarPanel.fadeIn(panel, to: frame)
         return true
+    }
+
+    /// G7: the panel arrives rather than popping in: it fades in over 0.2 s as it drops the last
+    /// few points toward its place under the ring. Under Reduce Motion it only fades, shorter.
+    private static func fadeIn(_ panel: NSPanel, to frame: CGRect) {
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let drop = reduce ? 0 : CGFloat(TourMotion.panelDrop)
+        // Screen coordinates grow upward, so "higher" is a larger y.
+        panel.setFrame(frame.offsetBy(dx: 0, dy: drop), display: true)
+        panel.alphaValue = 0
+        panel.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = reduce ? MotionToken.reducedDuration : TourMotion.panelFade
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().alphaValue = 1
+            panel.animator().setFrame(frame, display: true)
+        }
     }
 
     /// Whether the ring is on screen right now, asked before `show` so the card the panel
