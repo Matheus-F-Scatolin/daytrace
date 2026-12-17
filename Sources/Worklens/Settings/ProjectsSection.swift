@@ -289,6 +289,8 @@ struct ProjectsList: View {
     private func delete(_ project: ProjectEntry) {
         var forgotten: ProjectCatalog.Forgotten?
         guard edit(project.key, toast: nil, { forgotten = try $0.forget(key: project.key) }), let forgotten else { return }
+        // A merge waiting on either end of it has nothing left to ask about.
+        if let merging, merging.source.key == project.key || merging.target.key == project.key { self.merging = nil }
         model.settingsToast(L10n.format("Deleted %@", project.name)) {
             undo(project.key) { try $0.restore(forgotten) }
         }

@@ -97,6 +97,22 @@ struct BlocklistsTests {
         #expect(overlay.isEmpty)
     }
 
+    @Test("Undo puts an entry of yours back where it stood among your additions (D7)")
+    func blockAtPositionPutsItBackInPlace() {
+        var overlay = BlocklistOverlay()
+        for app in ["com.acme.a", "com.acme.b", "com.acme.c"] { overlay.block(app, in: .apps) }
+        let position = overlay.position(of: "com.acme.b", in: .apps)
+        #expect(position == 1)
+        overlay.unblock("com.acme.b", in: .apps, base: Config.defaultBlockedBundleIDs)
+        #expect(overlay.position(of: "com.acme.b", in: .apps) == nil)
+        overlay.block("com.acme.b", in: .apps, at: position)
+        #expect(overlay.additions(to: .apps) == ["com.acme.a", "com.acme.b", "com.acme.c"])
+        // A stale place past the end goes last rather than trapping.
+        overlay.unblock("com.acme.c", in: .apps, base: Config.defaultBlockedBundleIDs)
+        overlay.block("com.acme.c", in: .apps, at: 9)
+        #expect(overlay.additions(to: .apps) == ["com.acme.a", "com.acme.b", "com.acme.c"])
+    }
+
     // MARK: The file
 
     @Test("a change survives a round trip, and the file is 0600")

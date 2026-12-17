@@ -138,7 +138,8 @@ extension AppModel {
         guard list != SummaryProviders.listed(config) else { return }
         saveSetting(
             summaryProvidersKey, SummaryProviders.value(list),
-            as: String(localized: "Summary order", comment: "Toast")
+            // No row is titled this, so no check could answer it: a reorder keeps its toast (D7).
+            as: String(localized: "Summary order", comment: "Toast"), toast: true
         )
     }
 

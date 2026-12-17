@@ -1855,8 +1855,8 @@ final class AppModel: ObservableObject {
     ///
     /// Only the list is logged, never the entry: a blocked host is a site you use, which is
     /// exactly the kind of thing the log must not learn.
-    func block(_ raw: String, in list: Blocklist) throws {
-        try blocklists.block(raw, in: list)
+    func block(_ raw: String, in list: Blocklist, at index: Int? = nil) throws {
+        try blocklists.block(raw, in: list, at: index)
         blocklistOverlay = blocklists.load()
         Log.ui.info("blocklists: one entry added to \(list.configKey)")
         reloadConfig()

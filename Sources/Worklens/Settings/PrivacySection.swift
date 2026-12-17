@@ -557,14 +557,17 @@ struct NeverLookAtList: View {
         let name = title(entry.list, entry.row.value)
         let list = entry.list
         let value = entry.row.value
+        // An entry of yours goes back where it stood, not to the foot of the list.
+        let position = model.blocklistOverlay.position(of: value, in: list)
         act {
             try model.unblock(value, in: list)
             model.settingsToast(L10n.format("Took %@ off Never look at", name)) { [model] in
                 do {
-                    if model.blocklistOverlay.removals(from: list).contains(value) {
+                    let key = list.canonical(value)
+                    if model.blocklistOverlay.removals(from: list).contains(where: { list.canonical($0) == key }) {
                         try model.restoreBlock(value, in: list)
                     } else {
-                        try model.block(value, in: list)
+                        try model.block(value, in: list, at: position)
                     }
                 } catch {
                     model.settingsToast(String(localized: "Daytrace could not put it back. Add it again below.", comment: "Toast"))
