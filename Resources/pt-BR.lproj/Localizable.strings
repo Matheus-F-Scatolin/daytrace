@@ -498,3 +498,10 @@
 "One setting needs fixing" = "Um ajuste precisa de correção";
 "%@ settings need fixing" = "%@ ajustes precisam de correção";
 "Daily budget" = "Orçamento diário";
+"just now" = "agora mesmo";
+"%@ s ago" = "há %@ s";
+"Captured this screen" = "Esta tela foi capturada";
+"Budget raised to %@ for today" = "Orçamento de hoje aumentado para %@";
+"Configuration reloaded" = "Configuração recarregada";
+"Freed %@" = "%@ liberados";
+"Descriptions and timelines are untouched" = "Descrições e linhas do tempo continuam intactas";

@@ -93,6 +93,8 @@ public enum StatusGlyph: String, Sendable, Equatable, CaseIterable {
     case stopped = "stop.circle"
     /// An advisory: true, worth saying, nothing has gone wrong.
     case info = "info.circle"
+    /// A1: something you asked for finished — a capture, a delete, a raise.
+    case done = "checkmark.circle"
     /// Today's tally.
     case tally = "list.bullet"
 

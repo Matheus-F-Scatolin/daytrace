@@ -34,6 +34,7 @@ struct MenuContent: View {
         // A6: six blocks, a separator between each: status, what needs you, capture, the window,
         // delete, the app. Each separator hangs off the block after it, so a block that draws
         // nothing takes its separator with it and two never stand in a row.
+        confirmationRow()
         statusRow(menu)
         calmRows(menu)
         attentionRows(menu)
@@ -93,6 +94,17 @@ struct MenuContent: View {
             Button(menu.statusLine, systemImage: menu.statusRow.glyph.symbol) { model.openToday() }
             // The tally is left out entirely before anything has been tracked.
             if let tally = model.menuTallyLine { Text(tally) }
+        }
+    }
+
+    /// A1: what you just asked for, said back for a minute above the status — `Captured this
+    /// screen · just now` with a check, or the info glyph for a capture that was skipped. Picked
+    /// as the menu opens, so its age is the age now. A click opens Today, where a capture lands
+    /// and a deleted stretch has gone.
+    @ViewBuilder
+    private func confirmationRow() -> some View {
+        if let confirmation = model.menuConfirmation {
+            MenuLineButton(line: confirmation.line, symbol: confirmation.glyph.symbol) { model.openToday() }
         }
     }
 

@@ -32,6 +32,38 @@ enum MenuBarGlyph {
     }
 
     private static func draw(_ icon: MenuIcon, busy: Bool) -> NSImage? {
+        template { ctx, side in WorklensMark.drawGlyph(icon.badge, busy: busy, in: ctx, size: side) }
+    }
+
+    /// A1: the check that sits in the ring for a moment after the shutter. Kept like the states.
+    static func check() -> NSImage? {
+        if let checkImage { return checkImage }
+        checkImage = template { ctx, side in WorklensMark.drawGlyph(.check, in: ctx, size: side) }
+        return checkImage
+    }
+
+    private static var checkImage: NSImage?
+
+    /// A1: one frame of the shutter blink. Not kept: eight of them are drawn per blink.
+    static func shutter(dotScale: Double) -> NSImage? {
+        template { ctx, side in WorklensMark.drawShutter(dotScale: CGFloat(dotScale), in: ctx, size: side) }
+    }
+
+    /// E9: `from` fading into `to`, `fraction` of the way. Still a template image: the blend is
+    /// in the alpha channel, which is the shape, so macOS tints the frame like any other.
+    static func blend(_ from: NSImage, into to: NSImage, fraction: Double) -> NSImage {
+        let side = WorklensMark.glyphDesignSize
+        let rect = NSRect(x: 0, y: 0, width: side, height: side)
+        let image = NSImage(size: rect.size, flipped: false) { _ in
+            from.draw(in: rect, from: .zero, operation: .sourceOver, fraction: CGFloat(1 - fraction))
+            to.draw(in: rect, from: .zero, operation: .sourceOver, fraction: CGFloat(fraction))
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
+    private static func template(_ body: @escaping (CGContext, CGFloat) -> Void) -> NSImage? {
         let side = WorklensMark.glyphDesignSize
         let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { _ in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
@@ -39,7 +71,7 @@ enum MenuBarGlyph {
             // macOS's to choose.
             ctx.setFillColor(.black)
             ctx.setStrokeColor(.black)
-            WorklensMark.drawGlyph(icon.badge, busy: busy, in: ctx, size: side)
+            body(ctx, side)
             return true
         }
         image.isTemplate = true
@@ -50,6 +82,75 @@ enum MenuBarGlyph {
             return nil
         }
         return image
+    }
+}
+
+/// The menu-bar icon's two motions (A1, E9), as frames swapped in on a timer.
+///
+/// `MenuBarLabel` draws `frame` when there is one and the state's own glyph otherwise, so the
+/// motion is an override that always ends by handing the icon back. `MenuBarMotion` (Core) holds
+/// the timings; this draws and swaps. A newer motion cancels an older one mid-way, by
+/// generation, so a pause pressed during a shutter blends from wherever the icon is.
+@MainActor
+final class MenuBarIconMotion: ObservableObject {
+    static let shared = MenuBarIconMotion()
+
+    /// What the menu bar shows instead of the state's glyph while a motion runs.
+    @Published private(set) var frame: NSImage?
+    private var generation = 0
+    /// What the icon is showing at rest, so a blend knows where to start.
+    private var resting: (icon: MenuIcon, busy: Bool)?
+
+    private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    /// E9: the state changed; blend the old glyph into the new one over 200 ms.
+    func iconChanged(to icon: MenuIcon, busy: Bool) {
+        let previous = resting
+        resting = (icon, busy)
+        guard let previous, previous.icon != icon || previous.busy != busy else { return }
+        let from = frame ?? MenuBarGlyph.image(for: previous.icon, busy: previous.busy)
+        guard let from, let to = MenuBarGlyph.image(for: icon, busy: busy) else { return }
+        run(blending: from, into: to)
+    }
+
+    /// A1: Capture now or a delete finished. The lens blinks, a check sits in it for a moment,
+    /// and the icon blends back to its state.
+    func shutter() {
+        generation += 1
+        let mine = generation
+        let scales = MenuBarMotion.shutterScales(reduceMotion: reduceMotion)
+        Task { @MainActor [weak self] in
+            for scale in scales {
+                guard let self, self.generation == mine else { return }
+                self.frame = MenuBarGlyph.shutter(dotScale: scale)
+                try? await Task.sleep(for: .seconds(MenuBarMotion.shutterInterval))
+            }
+            guard let self, self.generation == mine, let check = MenuBarGlyph.check() else { return }
+            self.frame = check
+            try? await Task.sleep(for: .seconds(MenuBarMotion.checkHold))
+            guard self.generation == mine else { return }
+            guard let resting = self.resting, let to = MenuBarGlyph.image(for: resting.icon, busy: resting.busy)
+            else {
+                self.frame = nil
+                return
+            }
+            self.run(blending: check, into: to)
+        }
+    }
+
+    private func run(blending from: NSImage, into to: NSImage) {
+        generation += 1
+        let mine = generation
+        let steps = MenuBarMotion.crossfadeSteps(reduceMotion: reduceMotion)
+        Task { @MainActor [weak self] in
+            for fraction in steps where fraction < 1 {
+                guard let self, self.generation == mine else { return }
+                self.frame = MenuBarGlyph.blend(from, into: to, fraction: fraction)
+                try? await Task.sleep(for: .seconds(MenuBarMotion.crossfadeInterval))
+            }
+            guard let self, self.generation == mine else { return }
+            self.frame = nil
+        }
     }
 }
 

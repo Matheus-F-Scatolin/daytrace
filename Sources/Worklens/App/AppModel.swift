@@ -1266,10 +1266,18 @@ final class AppModel: ObservableObject {
                 let requeued = try await cost.raiseBudgetToday(to: amount)
                 Log.ui.info("budget raised for today; \(requeued) frames requeued")
                 self.resolve(.budgetRaise)
+                // A1: the menu's words, a short fact and what followed from it.
+                let raised = MenuLine(
+                    title: L10n.format("Budget raised to %@ for today", Format.money(amount, locale: self.state.locale)),
+                    subtitle: requeued == 0
+                        ? nil
+                        : L10n.plural(
+                            count: requeued, one: "%lld screenshot back in the queue",
+                            other: "%lld screenshots back in the queue"))
                 self.note(done: requeued == 0
                     ? "Budget raised for today."
                     : "Budget raised for today: \(requeued) screenshot"
-                        + "\(requeued == 1 ? "" : "s") back in the queue.")
+                        + "\(requeued == 1 ? "" : "s") back in the queue.", menu: raised)
                 await self.refreshCounters()
             } catch {
                 self.note(
@@ -1424,8 +1432,11 @@ final class AppModel: ObservableObject {
 
     /// Something that is not going wrong and is not worth keeping — a folder opened because the
     /// file was missing. Gone after `Notice.infoVisibility`.
-    func note(notice message: String, action: NoticeAction? = nil) {
-        add(Notice(kind: .info, message: message, action: action))
+    ///
+    /// `menu` (A1) is what the menu's confirmation row says instead, when the sentence is longer
+    /// than a menu row.
+    func note(notice message: String, action: NoticeAction? = nil, menu: MenuLine? = nil) {
+        add(Notice(kind: .info, message: message, action: action, menu: menu))
         Log.ui.info(message)
     }
 
@@ -1473,8 +1484,12 @@ final class AppModel: ObservableObject {
 
     /// Something the user asked for, finished: a delete, a sweep. Long enough to read, then gone,
     /// so a confirmation never sits in the same slot as a real failure.
-    func note(done message: String) {
-        add(Notice(kind: .done, message: message))
+    ///
+    /// A1: the menu says it for a minute in its own row at the top, with a check. `menu` is the
+    /// short wording that row uses — `Deleted 42 screenshots` — where `message` is the sentence
+    /// Settings' Activity list has room for.
+    func note(done message: String, menu: MenuLine? = nil) {
+        add(Notice(kind: .done, message: message, menu: menu))
         Log.ui.info(message)
     }
 
@@ -1701,14 +1716,19 @@ final class AppModel: ObservableObject {
                 // A forced tick still collects nothing for its own reasons — a blocklisted app
                 // in front, a locked screen, a window with no text — and each of those wrote a
                 // row with no frame. Saying "captured" there would claim the one thing this app
-                // must never claim falsely.
-                self.note(done: skipped)
+                // must never claim falsely. A1: and it is not a check either — the menu draws it
+                // with the info glyph, as something that did not happen.
+                self.note(notice: skipped)
             } else {
                 // #136: it said nothing when it worked, so "Capture now" was a button with no
                 // answer. One passing line, the same one the menu uses for everything else that
                 // finished.
                 self.resolve(.captureNow)
-                self.note(done: "Captured this screen.")
+                self.note(
+                    done: "Captured this screen.",
+                    menu: MenuLine(title: L10n.string("Captured this screen")))
+                // A1: the menu has closed by now; the icon is what you are looking at.
+                MenuBarIconMotion.shared.shutter()
             }
             await self.refreshCounters()
         }
@@ -2087,8 +2107,14 @@ final class AppModel: ObservableObject {
                     await self.applyReloaded((config, provenance))
                 }
                 self.resolve(.configReload)
-                self.note(done: "Configuration reloaded · capturing every "
-                    + MenuModel.cadence(self.config.captureIntervalSeconds))
+                self.note(
+                    done: "Configuration reloaded · capturing every "
+                        + MenuModel.cadence(self.config.captureIntervalSeconds),
+                    menu: MenuLine(
+                        title: L10n.string("Configuration reloaded"),
+                        subtitle: L10n.format(
+                            "Capturing · %@",
+                            L10n.format("every %@", MenuModel.cadence(self.config.captureIntervalSeconds, locale: self.state.locale)))))
             }
         }
     }
@@ -2361,7 +2387,9 @@ final class AppModel: ObservableObject {
             sentence += config.retentionKeepReports
                 ? "Timelines for those days are untouched."
                 : "Their timelines went too, as RETENTION_KEEP_REPORTS asks."
-            note(done: sentence)
+            note(done: sentence, menu: MenuLine(title: L10n.plural(
+                count: days, one: "Deleted %lld day of old history",
+                other: "Deleted %lld days of old history")))
         } catch {
             note(
                 failed: L10n.string("Couldn't delete old history"), error: error, origin: .retention,
@@ -2380,7 +2408,10 @@ final class AppModel: ObservableObject {
             note(done: "Freed \(DiskBudget.humanBytes(sweep.freedBytes)) of screenshots "
                 + "(\(sweep.daysDeleted.count) day\(sweep.daysDeleted.count == 1 ? "" : "s")) "
                 + "to stay under the \(config.screenshotDiskBudgetGB) GB budget. "
-                + "Descriptions and timelines are untouched.")
+                + "Descriptions and timelines are untouched.",
+                menu: MenuLine(
+                    title: L10n.format("Freed %@", DiskBudget.humanBytes(sweep.freedBytes)),
+                    subtitle: L10n.string("Descriptions and timelines are untouched")))
         } catch {
             note(
                 failed: L10n.string("Couldn't free disk space"), error: error,
@@ -2566,8 +2597,13 @@ final class AppModel: ObservableObject {
             do {
                 let summary = try await eraser.erase(from: range.from, to: range.to)
                 self.resolve(.erase(label))
-                self.note(done: "Deleted \(summary.sentence). "
-                    + "What those calls cost stays in the ledger.")
+                self.note(
+                    done: "Deleted \(summary.sentence). "
+                        + "What those calls cost stays in the ledger.",
+                    menu: MenuLine(title: L10n.plural(
+                        count: summary.frames, one: "Deleted %lld screenshot",
+                        other: "Deleted %lld screenshots")))
+                MenuBarIconMotion.shared.shutter()
                 await self.refreshCounters()
                 await self.refreshScreenshotBytes()
             } catch {

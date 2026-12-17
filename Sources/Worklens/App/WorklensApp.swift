@@ -104,6 +104,7 @@ private struct MenuBarLabel: View {
     /// #252: today's numbers as a sentence. `countsLine` is an interpunct row written for a
     /// glance, which VoiceOver reads as a run of digits.
     let tally: String
+    @ObservedObject private var motion = MenuBarIconMotion.shared
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -116,7 +117,10 @@ private struct MenuBarLabel: View {
         // into plain properties and publishes nothing.
         let _ = model.installSceneActions(openWindow: { openWindow(id: $0) })
         Group {
-            if let glyph = MenuBarGlyph.image(for: icon, busy: busy) {
+            // A1, E9: a shutter blink or a cross-fade in progress draws its frame instead.
+            if let frame = motion.frame {
+                Image(nsImage: frame)
+            } else if let glyph = MenuBarGlyph.image(for: icon, busy: busy) {
                 Image(nsImage: glyph)
             } else {
                 Image(systemName: icon.rawValue)

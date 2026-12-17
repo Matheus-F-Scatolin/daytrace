@@ -167,5 +167,53 @@
 			<string>%lld capturas</string>
 		</dict>
 	</dict>
+	<key>Deleted %lld screenshots</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld captura apagada</string>
+			<key>other</key>
+			<string>%lld capturas apagadas</string>
+		</dict>
+	</dict>
+	<key>%lld screenshots back in the queue</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld captura de volta na fila</string>
+			<key>other</key>
+			<string>%lld capturas de volta na fila</string>
+		</dict>
+	</dict>
+	<key>Deleted %lld days of old history</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld dia de histórico antigo apagado</string>
+			<key>other</key>
+			<string>%lld dias de histórico antigo apagados</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

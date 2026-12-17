@@ -809,3 +809,9 @@
 "%@ and %@ need fixing" = "%@ and %@ need fixing";
 "One setting needs fixing" = "One setting needs fixing";
 "%@ settings need fixing" = "%@ settings need fixing";
+"just now" = "just now";
+"%@ s ago" = "%@ s ago";
+"Captured this screen" = "Captured this screen";
+"Budget raised to %@ for today" = "Budget raised to %@ for today";
+"Freed %@" = "Freed %@";
+"Descriptions and timelines are untouched" = "Descriptions and timelines are untouched";

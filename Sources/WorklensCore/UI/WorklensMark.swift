@@ -56,6 +56,9 @@ public enum WorklensMark {
         case dash
         /// Something needs the user.
         case alert
+        /// A1: something you asked for just finished — Capture now, a delete. Never a state: the
+        /// menu bar shows it for a moment after the shutter, then goes back to what it was.
+        case check
     }
 
     // MARK: - The glyph
@@ -83,7 +86,7 @@ public enum WorklensMark {
     /// `busy` is a treatment over the badge, not a badge of its own (#252): a sync or a reload
     /// in progress must not replace the answer to "is Daytrace watching?" for the minute it takes.
     /// Static, like everything else here — `MenuBarGlyph` draws once per `(badge, busy)` and
-    /// keeps it, and nothing in the menu bar animates.
+    /// keeps it; the menu bar's two motions (`MenuBarMotion`) are frames drawn beside these.
     public static func drawGlyph(
         _ badge: Badge, busy: Bool = false, in ctx: CGContext, size: CGFloat
     ) {
@@ -97,7 +100,7 @@ public enum WorklensMark {
 
         switch badge {
         case .dot:
-            ctx.fillEllipse(in: square(around: center, radius: 2.4))
+            ctx.fillEllipse(in: square(around: center, radius: dotRadius))
         case .hollow:
             // Not a thinner dot: a second ring, wide enough that the hole is the shape. At
             // 18 pt that is a 6.9 pt lens around a 4.8 pt opening, against `.dot`'s solid
@@ -115,6 +118,13 @@ public enum WorklensMark {
         case .dash:
             ctx.addPath(bar(x: center.x, y: center.y, width: 5.0, height: 1.6))
             ctx.fillPath()
+        case .check:
+            // A tick inside the lens, the stroke weight of the ring's own inner marks.
+            ctx.setLineWidth(1.6)
+            ctx.move(to: CGPoint(x: center.x - 2.5, y: center.y + 0.1))
+            ctx.addLine(to: CGPoint(x: center.x - 0.7, y: center.y - 1.8))
+            ctx.addLine(to: CGPoint(x: center.x + 2.6, y: center.y + 2.0))
+            ctx.strokePath()
         case .alert:
             ctx.addPath(bar(x: center.x, y: center.y + 1.3, width: 1.6, height: 4.2))
             ctx.addEllipse(in: square(around: CGPoint(x: center.x, y: center.y - 2.5), radius: 0.9))
@@ -147,6 +157,22 @@ public enum WorklensMark {
 
         ctx.restoreGState()
     }
+
+    /// A1: one frame of the shutter blink — the ring with the capturing dot grown to `dotScale`
+    /// times its size, never past the ring's inner edge. At 1 it is exactly `.dot`.
+    public static func drawShutter(dotScale: CGFloat, in ctx: CGContext, size: CGFloat) {
+        ctx.saveGState()
+        let scale = size / glyphDesignSize
+        ctx.scaleBy(x: scale, y: scale)
+        ctx.setLineCap(.round)
+        strokeRing(in: ctx, gapDegrees: 0, centeredAt: 270)
+        let radius = min(dotRadius * max(dotScale, 0), innerRadius - 0.6)
+        ctx.fillEllipse(in: square(around: center, radius: radius))
+        ctx.restoreGState()
+    }
+
+    /// The capturing dot's radius, which the shutter grows from.
+    static let dotRadius: CGFloat = 2.4
 
     private static func strokeRing(
         in ctx: CGContext, gapDegrees: CGFloat, centeredAt: CGFloat = 90
