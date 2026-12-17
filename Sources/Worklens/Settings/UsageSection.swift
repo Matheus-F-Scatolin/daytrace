@@ -188,6 +188,8 @@ struct UsageSection: View {
             // otherwise throw it away.
             .onChange(of: budgetFocused) { _, focused in if !focused { commitBudget() } }
         }
+        // M3: where the budget banner and its notification land, ringed when they do.
+        .settingsAnchor(.budget, model: model)
     }
 
     /// Dollars wherever the user is (docs/copy.md): `$`, or `US$` where the region says so.
