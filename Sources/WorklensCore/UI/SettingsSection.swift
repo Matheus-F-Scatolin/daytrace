@@ -81,6 +81,8 @@ public enum SettingsAnchor: String, Sendable, CaseIterable, Equatable, Hashable 
     case projects
     /// General → the status line and the notices under it.
     case status
+    /// Usage → the daily budget (A9: where the budget banner lands).
+    case budget
 
     /// The section the row is on.
     public var section: SettingsSection {
@@ -89,6 +91,7 @@ public enum SettingsAnchor: String, Sendable, CaseIterable, Equatable, Hashable 
         case .providers, .assistants, .sources: return .connections
         case .projects: return .projects
         case .status: return .general
+        case .budget: return .usage
         }
     }
 }

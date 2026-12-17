@@ -787,7 +787,11 @@ struct SettingsMeter: View {
 
 // MARK: - Lighting up a row a route named
 
-/// Scrolls to and flashes the row a route asked for (`AppModel.settingsHighlight`), once.
+/// Scrolls to and lights up the row a route asked for (`AppModel.settingsHighlight`), once.
+///
+/// A9: an accent ring that pulses twice — 0 to 60 % and back, twice over 900 ms — so a click on a
+/// banner or a menu row lands on the row that fixes it and you can see which one. Under Reduce
+/// Motion the ring shows once and cross-fades away.
 struct SettingsAnchorModifier: ViewModifier {
     @ObservedObject var model: AppModel
     let anchor: SettingsAnchor
@@ -795,16 +799,19 @@ struct SettingsAnchorModifier: ViewModifier {
     @State private var lit = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The flash fades slowly enough to be seen landing: a named exception to the tokens, and
-    /// the plain crossfade under Reduce Motion.
-    private static let fade: Animation = .easeOut(duration: 0.7)
+    /// The ring at the height of a pulse.
+    private static let peak = 0.6
+    /// One half of one pulse: up, or down. Four of them make the 900 ms.
+    private static let half: Double = 0.225
+    /// A window that is still sliding in gets this long before the first pulse.
+    private static let settle: Duration = .milliseconds(250)
 
     func body(content: Content) -> some View {
         content
             .id(anchor)
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius)
-                    .stroke(ReaderTheme.accent.opacity(lit ? 0.45 : 0), lineWidth: 3)
+                    .stroke(ReaderTheme.accent.opacity(lit ? Self.peak : 0), lineWidth: 3)
                     .padding(-3)
                     .allowsHitTesting(false)
             )
@@ -814,10 +821,20 @@ struct SettingsAnchorModifier: ViewModifier {
 
     private func flashIfAsked() {
         guard model.settingsHighlight == anchor else { return }
-        lit = true
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(700))
-            withAnimation(reduceMotion ? Theme.Motion.crossfade : Self.fade) { lit = false }
+            try? await Task.sleep(for: Self.settle)
+            if reduceMotion {
+                lit = true
+                try? await Task.sleep(for: .milliseconds(700))
+                withAnimation(Theme.Motion.crossfade) { lit = false }
+            } else {
+                for _ in 0..<2 {
+                    withAnimation(.easeInOut(duration: Self.half)) { lit = true }
+                    try? await Task.sleep(for: .seconds(Self.half))
+                    withAnimation(.easeInOut(duration: Self.half)) { lit = false }
+                    try? await Task.sleep(for: .seconds(Self.half))
+                }
+            }
             if model.settingsHighlight == anchor { model.settingsHighlight = nil }
         }
     }

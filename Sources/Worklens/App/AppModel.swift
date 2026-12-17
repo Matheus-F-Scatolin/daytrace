@@ -591,7 +591,7 @@ final class AppModel: ObservableObject {
                     identifier: "db-recovered",
                     // #149: the banner now offers to reveal the file it is talking about,
                     // rather than naming it and leaving you to go and find it.
-                    category: Notifier.databaseCategory,
+                    route: .database,
                     userInfo: [Notifier.Key.path: movedTo],
                     // `note(error:)` above already put the same sentence on the menu.
                     mirrorAsNotice: false
@@ -743,7 +743,8 @@ final class AppModel: ObservableObject {
         postBanner(
             title: NotificationCopy.pauseEndedTitle,
             body: NotificationCopy.pauseEndedBody,
-            identifier: "pause-expired"
+            identifier: "pause-expired",
+            route: .pauseEnded
         )
     }
 
@@ -760,10 +761,16 @@ final class AppModel: ObservableObject {
         ) else { return }
         budgetBannerDay = today
         if let db { try? AppStateStore(db).set(AppModel.budgetBannerDayKey, today) }
+        // A9: the button names the raise one click makes, as the menu and Settings do; its title
+        // belongs to the category, so the category is registered again with today's figure.
+        let raise = CostTracker.suggestedRaise(spend: state.counts.spendUSD)
+        Notifier.registerCategories(raiseTo: raise)
         postBanner(
             title: NotificationCopy.budgetReachedTitle,
             body: NotificationCopy.budgetReachedBody,
-            identifier: "budget-reached"
+            identifier: "budget-reached",
+            route: .budget,
+            userInfo: [BannerAction.amountKey: String(raise)]
         )
     }
 
@@ -793,7 +800,8 @@ final class AppModel: ObservableObject {
         Notifier.post(
             title: PauseReminder.title,
             body: PauseReminder.body(until: until),
-            identifier: "pause-reminder"
+            identifier: "pause-reminder",
+            route: .status
         )
     }
 
@@ -842,7 +850,8 @@ final class AppModel: ObservableObject {
             Notifier.post(
                 title: NotificationCopy.integrationAttentionTitle(status.displayName),
                 body: NotificationCopy.integrationAttentionBody(status.lastError),
-                identifier: "integration-\(status.id.rawValue)"
+                identifier: "integration-\(status.id.rawValue)",
+                route: .sources
             )
             await contextSync.markAttentionNotified(status.id)
         }
@@ -869,7 +878,8 @@ final class AppModel: ObservableObject {
         Notifier.post(
             title: NotificationCopy.googleReconnectTitle,
             body: NotificationCopy.googleReconnectBody(SetupIssue.googleReconnect.message),
-            identifier: "google-reconnect"
+            identifier: "google-reconnect",
+            route: .sources
         )
     }
 
@@ -1172,7 +1182,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Posts the "permission missing" banner once per incident. Clicking it opens the Screen
-    /// Recording pane — `AppDelegate` routes `Notifier.permissionCategory` there.
+    /// Recording pane — `AppDelegate` routes `NotificationRoute.screenRecording` there.
     ///
     /// The menu line is raised first and unconditionally: `raise` is idempotent, and a relaunch
     /// into a still-missing grant has to show the problem again even though the notification for
@@ -1194,7 +1204,7 @@ final class AppModel: ObservableObject {
             title: ScreenRecordingCopy.notificationTitle(everGranted: screenRecordingEverGranted),
             body: ScreenRecordingCopy.notificationBody(everGranted: screenRecordingEverGranted),
             identifier: "permission-screen-recording",
-            category: Notifier.permissionCategory,
+            route: .screenRecording,
             mirrorAsNotice: false,
             moment: .screenRecordingOutage
         )
@@ -1209,7 +1219,8 @@ final class AppModel: ObservableObject {
         Notifier.post(
             title: NotificationCopy.permissionRestoredTitle,
             body: NotificationCopy.permissionRestoredBody,
-            identifier: "permission-screen-recording-restored"
+            identifier: "permission-screen-recording-restored",
+            route: .today
         )
         // The scheduler holds a five-minute retry gate of its own; a frame now proves it works
         // and clears it, rather than leaving the menu wrong for up to five minutes.
@@ -1258,7 +1269,10 @@ final class AppModel: ObservableObject {
     /// #137: raises today's budget to `amount` and puts today's budget-skipped frames back in
     /// the queue. The way out of an over-budget day that does not involve editing a file: the
     /// raise is stored per local day, so tomorrow starts on `DAILY_BUDGET_USD` again.
-    func raiseBudgetToday(to amount: Double) {
+    ///
+    /// `confirmWithHUD` (A9): the budget banner's Raise button runs this with no window open, so
+    /// the answer is the HUD — the same words the menu's confirmation row says.
+    func raiseBudgetToday(to amount: Double, confirmWithHUD: Bool = false) {
         guard let cost else { return }
         Task { [weak self] in
             guard let self else { return }
@@ -1278,6 +1292,7 @@ final class AppModel: ObservableObject {
                     ? "Budget raised for today."
                     : "Budget raised for today: \(requeued) screenshot"
                         + "\(requeued == 1 ? "" : "s") back in the queue.", menu: raised)
+                if confirmWithHUD { HUD.shared.show(.line(symbol: StatusGlyph.done.symbol, text: raised.title)) }
                 await self.refreshCounters()
             } catch {
                 self.note(
@@ -1300,7 +1315,7 @@ final class AppModel: ObservableObject {
         title: String,
         body: String,
         identifier: String,
-        category: String? = nil,
+        route: NotificationRoute,
         userInfo: [String: String] = [:],
         mirrorAsNotice: Bool = true,
         moment: NotificationMoment = .other
@@ -1308,7 +1323,7 @@ final class AppModel: ObservableObject {
         let post = {
             Notifier.post(
                 title: title, body: body, identifier: identifier,
-                category: category, userInfo: userInfo
+                route: route, userInfo: userInfo
             )
         }
         // Read after the dialog rather than before it, so an answered "Allow" is a banner and
@@ -1548,7 +1563,8 @@ final class AppModel: ObservableObject {
             Notifier.post(
                 title: NotificationCopy.describeStalledTitle,
                 body: NotificationCopy.describeStalledBody(line),
-                identifier: "describe-stall"
+                identifier: "describe-stall",
+                route: .connections
             )
         }
         render()
@@ -1665,6 +1681,13 @@ final class AppModel: ObservableObject {
         case .untilResumed:
             pause(for: nil)
         }
+    }
+
+    /// A9: the pause-ended banner's "Pause 15 more minutes", pressed with no window open. The
+    /// HUD says the new state in the status row's own words: `Paused · 15 minutes left`.
+    func pauseFromBanner(_ choice: PauseChoice) {
+        pause(choice)
+        HUD.shared.show(.line(symbol: StatusGlyph.paused.symbol, text: menu.statusLine))
     }
 
     /// Pause until the next local midnight — the "and start fresh tomorrow" option.
@@ -2522,7 +2545,7 @@ final class AppModel: ObservableObject {
     /// background `LSUIElement` app is not reliably spoken while another app is frontmost.
     private func announce(_ phrase: String, body: String, title: String) {
         note(notice: "\(phrase): \(body)")
-        Notifier.post(title: title, body: body, identifier: "pause-toggle")
+        Notifier.post(title: title, body: body, identifier: "pause-toggle", route: .status)
         NSAccessibility.post(
             element: NSApp as Any,
             notification: .announcementRequested,

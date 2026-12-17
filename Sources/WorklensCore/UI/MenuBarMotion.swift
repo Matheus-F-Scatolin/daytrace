@@ -32,6 +32,14 @@ public enum MenuBarMotion {
     /// How long the check stays after the blink, in seconds.
     public static let checkHold: TimeInterval = 1.4
 
+    /// A9, A10, E9: the HUD that answers something done away from any window — the pause
+    /// hotkey, a banner's button, a delete. It springs in from this scale…
+    public static let hudEnterScale = 0.92
+    /// …holds this long, in seconds…
+    public static let hudHold: TimeInterval = 1.1
+    /// …and fades out over this long. A press while it is up restarts the hold.
+    public static let hudFadeOut: TimeInterval = 0.3
+
     /// The blend fractions of a cross-fade, from the first step after the old glyph to 1 (the new
     /// glyph), or `[1]` under Reduce Motion: the swap with nothing in between.
     public static func crossfadeSteps(reduceMotion: Bool) -> [Double] {

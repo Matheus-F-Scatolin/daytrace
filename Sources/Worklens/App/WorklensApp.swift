@@ -236,27 +236,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     /// What a click does. #149: until then clicking a banner did nothing at all — the body had
-    /// to tell people to go and find the menu themselves.
+    /// to tell people to go and find the menu themselves. A9: every banner now carries a route,
+    /// and a click lands on the page that fixes it with the row there pulsing; the raise and the
+    /// pause buttons do their thing where you are and answer with the HUD.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
         let content = response.notification.request.content
-        switch content.categoryIdentifier {
-        case Notifier.permissionCategory:
-            ScreenCaptureService.openScreenRecordingSettings()
-        case Notifier.databaseCategory:
-            if let path = content.userInfo[Notifier.Key.path] as? String {
-                // NSWorkspace is AppKit, and this delegate runs on whatever thread the
-                // notification centre calls it on, so it hops to the main actor.
-                await MainActor.run {
-                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
-                }
+        guard let route = NotificationRoute(category: content.categoryIdentifier) else { return }
+        let action = BannerAction(identifier: response.actionIdentifier)
+        let amount = (content.userInfo[BannerAction.amountKey] as? String).flatMap(Double.init)
+        let path = content.userInfo[Notifier.Key.path] as? String
+        // AppKit and `AppModel` live on the main actor; the centre calls this on its own thread.
+        await MainActor.run {
+            switch (route, action) {
+            case (_, .raiseBudget?):
+                if let amount { AppModel.shared.raiseBudgetToday(to: amount, confirmWithHUD: true) }
+            case (_, .pauseMore?):
+                AppModel.shared.pauseFromBanner(.fifteenMinutes)
+            case (.screenRecording, _):
+                ScreenCaptureService.openScreenRecordingSettings()
+            case (.database, _):
+                if let path { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
+            case (.today, _):
+                AppModel.shared.openToday()
+            default:
+                if let target = route.target { AppModel.shared.openSettings(target) }
             }
-        case Notifier.todayCategory:
-            await MainActor.run { AppModel.shared.openToday() }
-        default:
-            break
         }
     }
 }

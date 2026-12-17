@@ -9,21 +9,9 @@ import WorklensCore
 /// Every call is a no-op outside an app bundle: `UNUserNotificationCenter.current()` traps when
 /// the process has no bundle identifier, which is exactly what `swift run Worklens` is.
 enum Notifier {
-    /// Attached to a notification so the click handler knows to open the Screen Recording pane.
-    static let permissionCategory = "dev.worklens.permission"
-    /// The banner raised when the database had to be replaced, which carries the path it was
-    /// moved to so "Show in Finder" has something to reveal.
-    static let databaseCategory = "dev.worklens.database"
     /// #350: "Your day has started.", posted once ever, on your first real summary. A request
     /// identifier rather than a category: it has no buttons, and a second post would replace it.
     static let sampleWeekHandoff = "dev.worklens.sample-week-handoff"
-    /// A banner whose click opens the reader on the Today page: the handoff above, which quotes
-    /// your first summary and so is worth seeing in place.
-    static let todayCategory = "dev.worklens.today"
-
-    /// Action identifiers. A category with no registered actions is a banner with no buttons —
-    /// and, before #149, a banner whose click did nothing at all.
-    static let showInFinderAction = "dev.worklens.show-in-finder"
 
     /// `userInfo` keys, so the click handler and the post site agree on one spelling.
     enum Key {
@@ -34,28 +22,25 @@ enum Notifier {
 
     /// Registers the categories at launch, before anything can post one: macOS reads the
     /// category off the content when the notification is delivered, and a category it has never
-    /// been told about is a banner with no buttons.
-    static func registerCategories() {
+    /// been told about is a banner with no buttons — and, before #149, a banner whose click did
+    /// nothing at all.
+    ///
+    /// A9: one category per `NotificationRoute`, every one of them, so no banner is ever posted
+    /// into a category macOS does not know. `raiseTo` is the amount the budget banner's button
+    /// names; the budget banner registers again with it just before it posts, because a button's
+    /// title belongs to its category and the amount is only known then.
+    static func registerCategories(raiseTo: Double? = nil) {
         guard isAvailable else { return }
-        let database = UNNotificationCategory(
-            identifier: databaseCategory,
-            actions: [
-                UNNotificationAction(
-                    identifier: showInFinderAction, title: String(localized: "Show in Finder", comment: "Notification action"), options: [.foreground]
-                )
-            ],
-            intentIdentifiers: []
-        )
-        // The permission banner has always been click-to-open with no button, and stays that way.
-        let permission = UNNotificationCategory(
-            identifier: permissionCategory, actions: [], intentIdentifiers: []
-        )
-        // Click-to-open as well: the click is the whole action.
-        let today = UNNotificationCategory(
-            identifier: todayCategory, actions: [], intentIdentifiers: []
-        )
-        UNUserNotificationCenter.current()
-            .setNotificationCategories([database, permission, today])
+        let categories = NotificationRoute.allCases.map { route -> UNNotificationCategory in
+            let actions = route.action.map { action in
+                [UNNotificationAction(
+                    identifier: action.identifier,
+                    title: action.title(raiseTo: raiseTo, locale: .autoupdatingCurrent),
+                    options: action.opensAWindow ? [.foreground] : [])]
+            } ?? []
+            return UNNotificationCategory(identifier: route.category, actions: actions, intentIdentifiers: [])
+        }
+        UNUserNotificationCenter.current().setNotificationCategories(Set(categories))
     }
 
     static func requestAuthorization() async {
@@ -99,11 +84,13 @@ enum Notifier {
 
     /// Posts a banner. `identifier` deduplicates: posting the same id twice replaces the first,
     /// which is what keeps "permission lost" from stacking up once per retry.
+    ///
+    /// A9: `route` is required, so a banner whose click goes nowhere cannot be written.
     static func post(
         title: String,
         body: String,
         identifier: String,
-        category: String? = nil,
+        route: NotificationRoute,
         userInfo: [String: String] = [:]
     ) {
         guard isAvailable else {
@@ -113,7 +100,7 @@ enum Notifier {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        if let category { content.categoryIdentifier = category }
+        content.categoryIdentifier = route.category
         if !userInfo.isEmpty { content.userInfo = userInfo }
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request) { error in

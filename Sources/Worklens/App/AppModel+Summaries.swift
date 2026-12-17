@@ -256,19 +256,19 @@ extension AppModel {
                     body: NotificationCopy.signInEndingBody(
                         tool, expiresAt: expiresAt, now: now,
                         timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent),
-                    identifier: "summary-sign-in-ending-\(tool.rawValue)",
+                    identifier: "summary-sign-in-ending-\(tool.rawValue)", route: .connections,
                     mirrorAsNotice: false, moment: .other)
             case .signInEnded(let tool):
                 postBanner(
                     title: NotificationCopy.signInEndedTitle(tool),
                     body: NotificationCopy.signInEndedBody(tool, summarizing: summarizing),
-                    identifier: "summary-sign-in-ended-\(tool.rawValue)",
+                    identifier: "summary-sign-in-ended-\(tool.rawValue)", route: .connections,
                     mirrorAsNotice: false, moment: .other)
             case .screenshotsWaiting(let count):
                 postBanner(
                     title: NotificationCopy.screenshotsWaitingTitle,
                     body: NotificationCopy.screenshotsWaitingBody(count, locale: .autoupdatingCurrent),
-                    identifier: "summary-screenshots-waiting",
+                    identifier: "summary-screenshots-waiting", route: .connections,
                     mirrorAsNotice: false, moment: .other)
             }
         }

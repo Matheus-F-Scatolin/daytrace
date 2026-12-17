@@ -183,7 +183,7 @@ extension AppModel {
             title: SampleWeekCopy.startedTitle,
             body: SampleWeekCopy.startedBody(quoting: summary),
             identifier: Notifier.sampleWeekHandoff,
-            category: Notifier.todayCategory,
+            route: .today,
             mirrorAsNotice: false
         )
     }
