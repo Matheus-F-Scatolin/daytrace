@@ -13,28 +13,42 @@ struct ReaderView: View {
     @ObservedObject var model: AppModel
     /// D2: the title nudge, bumped by the pages' chevrons and by the arrow keys below.
     @State private var nudge = ReaderNudge()
+    /// E7: the once-only arrow hint over Today, put away by the first arrow.
+    @State private var arrowHint = false
+    /// E2: the Today chart has the keyboard, so bare ← → are its, not the window's.
+    @State private var chartHasKeys = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {
             ReaderRail(model: model)
                 .zIndex(1)
-            // #286: Settings takes the page's place while the gear is lit; the rail stays.
-            if let section = model.settingsSection {
-                SettingsPage(model: model, section: section)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                VStack(spacing: 0) {
-                    // #349: the invented week says so above both pages, with its way out.
-                    if model.isShowingSampleWeek { SampleWeekRibbon(model: model) }
-                    page
+            // E1: one page at a time, keyed by where the rail is, so a rail click fades and
+            // raises the page in while the rail's square slides to it.
+            ZStack {
+                // #286: Settings takes the page's place while the gear is lit; the rail stays.
+                if let section = model.settingsSection {
+                    SettingsPage(model: model, section: section)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .id(model.isShowingSampleWeek)
-                        .transition(.opacity)
-                        // I7: the sample (or your days) crossfades in once its index is read,
-                        // rather than snapping in after the spinner.
-                        .animation(Theme.Motion.crossfade, value: model.readerIndexLoaded)
+                        .id(pageKey)
+                        .transition(pageTransition(settings: true))
+                } else {
+                    VStack(spacing: 0) {
+                        // #349: the invented week says so above both pages, with its way out.
+                        if model.isShowingSampleWeek { SampleWeekRibbon(model: model) }
+                        page
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            // E7: a built page crossfades in over its skeleton.
+                            .animation(.easeOut(duration: ReaderLoading.contentFade), value: pagePhase)
+                    }
+                    .id(pageKey)
+                    .transition(pageTransition(settings: false))
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // While the tour runs it cuts its stops out of the page: a page fading out under it
+            // would leave two of each anchor for a moment, so the swap is a cut then.
+            .animation(model.tour.state == nil ? Theme.Motion.entrance : nil, value: pageKey)
         }
         .background(ReaderTheme.canvas)
         .foregroundStyle(ReaderTheme.text)
@@ -44,8 +58,10 @@ struct ReaderView: View {
             minHeight: Theme.ReaderWindow.minHeight,
             idealHeight: Theme.ReaderWindow.idealHeight
         )
-        .toolbarBackground(ReaderTheme.canvas, for: .windowToolbar)
-        .toolbarBackground(.visible, for: .windowToolbar)
+        // E8: the title bar is hidden (`WorklensApp`), so the page's own serif title is the only
+        // heading; the window's title still follows the page for the Window menu and Mission
+        // Control.
+        .navigationTitle(windowTitle)
         .background(windowShortcuts)
         .tourOverlay(model.tour)
         .updateOverlays(model.updateFlow)
@@ -61,10 +77,58 @@ struct ReaderView: View {
 
     // MARK: The page
 
+    /// E8: `Today`, the day's date, `Week of 14 December 2026` or `Settings`: what the page is.
+    private var windowTitle: String {
+        if model.settingsSection != nil { return String(localized: "Settings", comment: "Rail item") }
+        guard model.readerIndexLoaded, model.readerHasDays else { return ReaderCopy.windowTitle }
+        switch model.readerPlace {
+        case .today:
+            guard case let .day(day)? = model.readerDocument?.selection ?? model.readerSelection else {
+                return ReaderPlace.today.title
+            }
+            return day == DayBoundaries.dayString(Date())
+                ? ReaderShellCopy.today
+                : ReaderShellCopy.dayTitle(day, locale: .autoupdatingCurrent)
+        case .weeks:
+            guard let document = model.readerDocument, document.kind == .weekly else {
+                return ReaderPlace.weeks.title
+            }
+            return document.calendar?.title ?? document.title
+        }
+    }
+
+    /// The skeleton, or what replaced it.
+    private var pagePhase: Int {
+        if !model.readerIndexLoaded { return 0 }
+        if model.readerPlace == .weeks, model.readerDocument?.kind != .weekly, model.readerLoading { return 1 }
+        return 2
+    }
+
+    /// Which page is up: Settings (whichever section; Settings moves between its own), or a
+    /// reading place, in your days or the sample week's.
+    private var pageKey: String {
+        if model.settingsSection != nil { return "settings" }
+        return "\(model.isShowingSampleWeek ? "sample" : "yours").\(model.readerPlace.rawValue)"
+    }
+
+    /// E1: the page coming in fades and rises 6 pt (Settings, which opens beside the rail, comes
+    /// in 12 pt from the right); the page going fades out in 0.12 s. Under Reduce Motion, a fade.
+    private func pageTransition(settings: Bool) -> AnyTransition {
+        let arrive: AnyTransition = settings
+            ? .offset(x: ReaderMotion.settingsSlide) : .offset(y: ReaderMotion.pageRise)
+        return .asymmetric(
+            insertion: Theme.Motion.transition(.opacity.combined(with: arrive), reduceMotion: reduceMotion)
+                .animation(reduceMotion ? Theme.Motion.crossfade : Theme.Motion.entrance),
+            removal: .opacity.animation(.easeOut(duration: ReaderMotion.pageOut))
+        )
+    }
+
     @ViewBuilder
     private var page: some View {
         if !model.readerIndexLoaded {
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            // E7: the first open, and the sample week building: the page's own shape.
+            ReaderSkeleton(place: model.readerPlace)
+                .transition(.opacity)
         } else if !model.readerHasDays, model.waitingForFirstSummary {
             // G4, I7: after the welcome and before your first summary: a live waiting page that
             // gives way to the first bar, rather than an empty one.
@@ -79,12 +143,13 @@ struct ReaderView: View {
         } else {
             switch model.readerPlace {
             case .today:
-                TodayPage(model: model, nudge: $nudge)
+                TodayPage(model: model, nudge: $nudge, arrowHint: $arrowHint, chartHasKeys: $chartHasKeys)
             case .weeks:
                 if let document = model.readerDocument, document.kind == .weekly {
                     WeekPage(model: model, document: document, nudge: $nudge)
                 } else if model.readerLoading {
-                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ReaderSkeleton(place: .weeks)
+                        .transition(.opacity)
                 } else {
                     ReaderMessage(
                         symbol: "calendar", title: ReaderShellCopy.weekNothing,
@@ -100,8 +165,12 @@ struct ReaderView: View {
     ///
     /// ⌘← and ⌘→ step through the days, or through the weeks on Weeks — the pair every other
     /// "previous / next" in macOS is bound to — and so do ← and → on their own, which is what a
-    /// hand reaches for first. Nothing on either page takes the arrows for itself: the waterfall's
-    /// bars are reached with Tab, and Settings, which has text fields, turns all four off.
+    /// hand reaches for first. Settings, which has text fields, turns all four off.
+    ///
+    /// E2 changed one thing here, on purpose: while the waterfall has the keyboard (Tab reached
+    /// it, or a click pinned a bar), bare ← → move between its bars instead of stepping days, as
+    /// in any chart you can focus. ⌘← ⌘→ still step days, and a click outside the chart gives
+    /// the bare arrows back.
     private var windowShortcuts: some View {
         Group {
             // #286: ⌘, from inside the window too, for when `DockPresence` has not put a menu
@@ -116,16 +185,30 @@ struct ReaderView: View {
                 .disabled(model.settingsSection != nil)
             Button(ReaderShellCopy.previousDay) { step(by: 1) }
                 .keyboardShortcut(.leftArrow, modifiers: [])
-                .disabled(model.settingsSection != nil)
+                .disabled(model.settingsSection != nil || chartHasKeys)
             Button(ReaderShellCopy.nextDay) { step(by: -1) }
                 .keyboardShortcut(.rightArrow, modifiers: [])
+                .disabled(model.settingsSection != nil || chartHasKeys)
+            // E3: T, back to today (on Weeks, to this week). Off in Settings, which has text
+            // fields, and while the tour is walking you through the pages.
+            // E7: ⌘1 and ⌘2, the rail's Today and Weeks. Off in Settings, like the arrows.
+            Button(ReaderPlace.today.title) { model.showToday() }
+                .keyboardShortcut("1", modifiers: .command)
                 .disabled(model.settingsSection != nil)
+            Button(ReaderPlace.weeks.title) { model.show(.weeks) }
+                .keyboardShortcut("2", modifiers: .command)
+                .disabled(model.settingsSection != nil)
+            Button(ReaderShellCopy.backToToday) { model.showTodayFromKeyboard() }
+                .keyboardShortcut("t", modifiers: [])
+                .disabled(model.settingsSection != nil || model.tour.state != nil)
         }
         .opacity(0)
         .accessibilityHidden(true)
     }
 
     private func step(by offset: Int) {
+        // E7: the first arrow is the hint understood.
+        if arrowHint { withAnimation(.easeOut(duration: ReaderArrowHint.fadeOut)) { arrowHint = false } }
         // D2: at the newest or oldest day or week the title nudges, rather than nothing happening.
         // With nothing selected yet a step lands on the newest day, so that is not an end.
         if model.readerSelection != nil, !model.canStepReader(by: offset) { nudge.bump(step: offset) }

@@ -459,5 +459,53 @@
 			<string>%lld things need you</string>
 		</dict>
 	</dict>
+	<key>%lld screenshots waiting for a summary</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld screenshot waiting for a summary</string>
+			<key>other</key>
+			<string>%lld screenshots waiting for a summary</string>
+		</dict>
+	</dict>
+	<key>%lld screenshots on hold until the budget allows them</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld screenshot on hold until the budget allows it</string>
+			<key>other</key>
+			<string>%lld screenshots on hold until the budget allows them</string>
+		</dict>
+	</dict>
+	<key>%lld minutes left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld minute left</string>
+			<key>other</key>
+			<string>%lld minutes left</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

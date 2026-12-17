@@ -178,6 +178,7 @@
 "Available in every new chat." = "Available in every new chat.";
 "Available in every new session." = "Available in every new session.";
 "Back" = "Back";
+"Back to today" = "Back to today";
 "Balanced" = "Balanced";
 "Being on battery changes nothing." = "Being on battery changes nothing.";
 "Blanked out of a window title and an address before either leaves your Mac." = "Blanked out of a window title and an address before either leaves your Mac.";
@@ -505,9 +506,11 @@
 "Learn from recent days" = "Learn from recent days";
 "Learn more…" = "Learn more…";
 "Leave sample week" = "Leave sample week";
+"Left and right arrows move between bars; Return pins one open." = "Left and right arrows move between bars; Return pins one open.";
 "Lets Daytrace read window text instead of a picture." = "Lets Daytrace read window text instead of a picture.";
 "Light" = "Light";
 "Live" = "Live";
+"Loading" = "Loading";
 "Locked" = "Locked";
 "Log level" = "Log level";
 "Longest a batch waits" = "Longest a batch waits";
@@ -582,6 +585,7 @@
 "Nothing is being captured until Daytrace has a folder it can write to." = "Nothing is being captured until Daytrace has a folder it can write to.";
 "Nothing is being captured until you resume, from the menu or with the pause hotkey." = "Nothing is being captured until you resume, from the menu or with the pause hotkey.";
 "Nothing is being captured until you resume." = "Nothing is being captured until you resume.";
+"Nothing is set up to summarize them yet." = "Nothing is set up to summarize them yet.";
 "Nothing is set up to summarize your screenshots: they are saved but not summarized. Connect Claude, ChatGPT or a Gemini key in Settings → Connections; docs/user/setup.md#summaries explains the three." = "Nothing is set up to summarize your screenshots: they are saved but not summarized. Connect Claude, ChatGPT or a Gemini key in Settings → Connections; docs/user/setup.md#summaries explains the three.";
 "Nothing is summarizing" = "Nothing is summarizing";
 "Nothing new since the last look." = "Nothing new since the last look.";
@@ -619,6 +623,7 @@
 "Open .env…" = "Open .env…";
 "Open Calendar privacy settings" = "Open Calendar privacy settings";
 "Open Claude Desktop to use it." = "Open Claude Desktop to use it.";
+"Open Connections" = "Open Connections";
 "Open Connections…" = "Open Connections…";
 "Open Daytrace" = "Open Daytrace";
 "Open Daytrace shortcut" = "Open Daytrace shortcut";
@@ -628,6 +633,7 @@
 "Open Login Items…" = "Open Login Items…";
 "Open System Settings" = "Open System Settings";
 "Open Terminal" = "Open Terminal";
+"Open Usage" = "Open Usage";
 "Open file" = "Open file";
 "Open it again" = "Open it again";
 "Open log folder" = "Open log folder";
@@ -674,6 +680,7 @@
 "Pick how Daytrace summarizes to get started" = "Pick how Daytrace summarizes to get started";
 "Pick one. You can add others later in Settings." = "Pick one. You can add others later in Settings.";
 "Picture quality" = "Picture quality";
+"Pinned. Esc or a click elsewhere closes it." = "Pinned. Esc or a click elsewhere closes it.";
 "Points at a build that is gone" = "Points at a build that is gone";
 "Press Space to record a new combination; Escape cancels." = "Press Space to record a new combination; Escape cancels.";
 "Press keys…" = "Press keys…";
@@ -826,6 +833,7 @@
 "Summaries wait until %@" = "Summaries wait until %@";
 "Summaries wait until it resets" = "Summaries wait until it resets";
 "Summarizing" = "Summarizing";
+"Summarizing is not working right now." = "Summarizing is not working right now.";
 "Summarizing is on hold for today" = "Summarizing is on hold for today";
 "Summary language" = "Summary language";
 "Summary order" = "Summary order";
@@ -847,6 +855,7 @@
 "That folder is in %@, which can hand Daytrace a half-written database. Choose one on this Mac's own disk." = "That folder is in %@, which can hand Daytrace a half-written database. Choose one on this Mac's own disk.";
 "That is not a %1$@ key: they start with %2$@." = "That is not a %1$@ key: they start with %2$@.";
 "That project is gone. The list now shows what is left." = "That project is gone. The list now shows what is left.";
+"The API key was rejected, so nothing is summarized until it is fixed." = "The API key was rejected, so nothing is summarized until it is fixed.";
 "The API key was rejected: check it under Settings → Connections." = "The API key was rejected: check it under Settings → Connections.";
 "The Application Support .env outranks this checkout's and disagrees with it about %@. Run worklens install-env from the checkout this app should read." = "The Application Support .env outranks this checkout's and disagrees with it about %@. Run worklens install-env from the checkout this app should read.";
 "The Google Calendar sign-in" = "The Google Calendar sign-in";
@@ -904,6 +913,7 @@
 "Today draws where your active time went, one bar per app. Point at a bar and it opens up like this one: how long, and what you were doing." = "Today draws where your active time went, one bar per app. Point at a bar and it opens up like this one: how long, and what you were doing.";
 "Today on your %@ plan" = "Today on your %@ plan";
 "Today's budget" = "Today's budget";
+"Today's budget is spent: they are summarized after midnight, or once you raise it." = "Today's budget is spent: they are summarized after midnight, or once you raise it.";
 "Tokens" = "Tokens";
 "Tokens sent and returned" = "Tokens sent and returned";
 "Tonight" = "Tonight";
@@ -999,6 +1009,7 @@
 "Works from any app." = "Works from any app.";
 "Write this week's report" = "Write this week's report";
 "Write today's report" = "Write today's report";
+"Yesterday" = "Yesterday";
 "You are looking at a sample week." = "You are looking at a sample week.";
 "You filed %@ stretches of your timeline under %@ by hand. Merge %@ into another project to keep them; it goes away with the merge." = "You filed %@ stretches of your timeline under %@ by hand. Merge %@ into another project to keep them; it goes away with the merge.";
 "You filed 1 stretch of your timeline under %@ by hand. Merge %@ into another project to keep it; it goes away with the merge." = "You filed 1 stretch of your timeline under %@ by hand. Merge %@ into another project to keep it; it goes away with the merge.";
@@ -1029,6 +1040,7 @@
 "Your Mac" = "Your Mac";
 "Your Mac, then %@" = "Your Mac, then %@";
 "Your day" = "Your day";
+"Your day fills in here as each one is summarized." = "Your day fills in here as each one is summarized.";
 "Your day has started." = "Your day has started.";
 "Your first summary is in." = "Your first summary is in.";
 "Your key is saved, but Daytrace is not using it." = "Your key is saved, but Daytrace is not using it.";
@@ -1088,9 +1100,13 @@
 "the folder is gone" = "the folder is gone";
 "the menu deletes the last 10 minutes or the last hour." = "the menu deletes the last 10 minutes or the last hour.";
 "three blocklists keep an app or a site out entirely, editable in Settings → Privacy" = "three blocklists keep an app or a site out entirely, editable in Settings → Privacy";
+"until %@" = "until %@";
+"until tomorrow" = "until tomorrow";
+"until you resume" = "until you resume";
 "winning" = "winning";
 "“%@” already files time under %@. Remove it there first." = "“%@” already files time under %@. Remove it there first.";
 "“%@” already names %@. Remove it there first, or pick another name." = "“%@” already names %@. Remove it there first, or pick another name.";
 "“%@” is not something Daytrace can match on." = "“%@” is not something Daytrace can match on.";
 "“%@”, its key and its trust setting" = "“%@”, its key and its trust setting";
+"← → to change day" = "← → to change day";
 "⌥⇧P pauses everything instantly" = "⌥⇧P pauses everything instantly";

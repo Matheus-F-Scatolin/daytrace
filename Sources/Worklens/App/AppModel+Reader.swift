@@ -23,6 +23,32 @@ extension AppModel {
         )
     }
 
+    /// E4: the line under Today's title that counts the screenshots still waiting for a summary,
+    /// and names what is in the way. Nil on the sample week, whose summaries never wait, and on
+    /// a day with nothing waiting.
+    func readerWaiting(for day: String?) -> ReaderWaiting? {
+        guard let day, !isShowingSampleWeek, let entry = readerEntries[day],
+              entry.pending > 0 || entry.onHold > 0 else { return nil }
+        let overBudget: Bool = if case .budgetExceeded = state.scheduler { true } else { false }
+        // Whether a way in the order still summarizes, decided as `refreshSummaryNotices` does:
+        // a plan at its limit with nothing after it has stopped summarizing, not slowed it.
+        let now = Date()
+        let order = SummaryProviders.effective(config)
+        let skips = summaryChain?.skipped() ?? []
+        let signedOut = SummaryAlerts.signedOutTools(
+            order: order, skips: skips, statuses: subscriptionStatuses, now: now)
+        let summarizing = SummaryAlerts.summarizing(order: order, skips: skips, signedOut: signedOut, now: now)
+        return ReaderWaiting.of(
+            entry: entry,
+            isToday: day == DayBoundaries.dayString(now),
+            summariesSetUp: setupProgress.summaries,
+            health: state.describeHealth,
+            notices: state.notices,
+            overBudget: overBudget,
+            anythingSummarizes: summarizing != nil
+        )
+    }
+
     /// A step's page is still being built: the page on screen is the one being left, and is
     /// drawn faded so the click is seen to have landed.
     var readerIsTurning: Bool {
@@ -158,8 +184,37 @@ extension AppModel {
         select(.day(days.contains(today) || days.isEmpty ? today : days[0]))
     }
 
+    /// E3: T on the keyboard. On Today, the rail's Today; on Weeks, back to this week.
+    func showTodayFromKeyboard() {
+        guard readerPlace == .weeks else { return showToday() }
+        let today = DayBoundaries.dayString(Date())
+        guard let monday = ReaderTodayLink.thisWeek(today: today, mondays: readerWeeks.map(\.monday))
+        else { return }
+        select(.week(monday))
+    }
+
+    /// E7: true once, the first time a day's chart is up outside the tour: the arrow hint may
+    /// show, and is written down as shown at once, so it never shows again.
+    func readerClaimsArrowHint() -> Bool {
+        guard tour.state == nil, let db else { return false }
+        let store = AppStateStore(db)
+        guard ReaderArrowHint.isDue(in: store) else { return false }
+        try? ReaderArrowHint.record(in: store)
+        return true
+    }
+
+    /// E3: whether the Today page on `day` offers Back to today.
+    func readerOffersBackToToday(from day: String?) -> Bool {
+        ReaderTodayLink.offersBackToToday(
+            day: day, today: DayBoundaries.dayString(Date()),
+            days: readerWeeks.flatMap(\.days).map(\.day)
+        )
+    }
+
     /// A day header on the Weeks grid: that day's Today page.
-    func openDayFromWeek(_ day: String) {
+    /// E6: from a block or a meeting chip, the day opens with that block's bar pinned.
+    func openDayFromWeek(_ day: String, opening target: WaterfallFocus.Target? = nil) {
+        readerOpenBar = target.map { WaterfallFocus(day: day, target: $0) }
         readerPlace = .today
         select(.day(day))
     }

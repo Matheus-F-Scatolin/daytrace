@@ -127,6 +127,21 @@ struct ReaderTooltip: View {
     var detail: String? = nil
     var rows: [(label: String, value: String)] = []
     var sentences: [String] = []
+    /// I2: what you were doing, several times over, each with the time it started. Said in
+    /// place of `detail` when there are two or more.
+    var moments: [(time: String, text: String)] = []
+    /// E6: the row to pick out, by its label: the app you clicked on Weeks, inside Others.
+    var highlightedRow: String? = nil
+    /// E2: held open by a click. The whole summary shows, the card takes the pointer (so it can
+    /// be read without closing), and an accent ring says it stays.
+    var pinned = false
+    /// E2: the summary shows whole even unpinned (the tour's stop holds it open for you).
+    var showsWholeDetail = false
+    /// E2: a line under a rule at the foot of a pinned card: how to close it.
+    var footer: String? = nil
+    /// E2: the value rolls from the last bar's figure to this one's as the card glides.
+    var rollsValue = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -134,26 +149,58 @@ struct ReaderTooltip: View {
                 Text(title).fontWeight(.semibold)
                 Spacer(minLength: 0)
                 Text(value).foregroundStyle(ReaderTheme.muted).monospacedDigit()
+                    .contentTransition(rollsValue && !reduceMotion ? .numericText() : .opacity)
             }
             .font(ReaderTheme.Size.control)
-            if let detail {
+            if !moments.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(Array(moments.enumerated()), id: \.offset) { _, moment in
+                        HStack(alignment: .firstTextBaseline, spacing: 7) {
+                            Text(moment.time)
+                                .font(ReaderTheme.Size.chip)
+                                .monospacedDigit()
+                                .foregroundStyle(ReaderTheme.muted)
+                            Text(moment.text)
+                                .lineLimit(pinned || showsWholeDetail ? nil : 3)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .frame(width: 230, alignment: .leading)
+            } else if let detail {
                 Text(detail)
-                    .lineLimit(3)
+                    .lineLimit(pinned || showsWholeDetail ? nil : 3)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(width: 230, alignment: .leading)
             }
             if !rows.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        let picked = row.label == highlightedRow
                         HStack(spacing: 18) {
                             Text(row.label)
                             Spacer(minLength: 0)
-                            Text(row.value).foregroundStyle(ReaderTheme.muted).monospacedDigit()
+                            Text(row.value)
+                                .foregroundStyle(picked ? ReaderTheme.text : ReaderTheme.muted)
+                                .monospacedDigit()
                         }
+                        .fontWeight(picked ? .semibold : .regular)
                     }
                 }
             }
             ForEach(sentences, id: \.self) { Text($0).foregroundStyle(ReaderTheme.muted) }
+            if pinned, let footer {
+                VStack(alignment: .leading, spacing: 6) {
+                    Rectangle().fill(ReaderTheme.line).frame(height: 1)
+                    HStack(spacing: 5) {
+                        Image(systemName: "pin.fill").accessibilityHidden(true)
+                        Text(footer)
+                    }
+                    .font(ReaderTheme.Size.chip)
+                    .foregroundStyle(ReaderTheme.faint)
+                }
+                .frame(width: 230, alignment: .leading)
+            }
         }
         .font(ReaderTheme.Size.rowDetail)
         .foregroundStyle(ReaderTheme.text)
@@ -163,9 +210,15 @@ struct ReaderTooltip: View {
         .fixedSize()
         .background(
             RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel).fill(ReaderTheme.surface)
-                .shadow(color: ReaderTheme.tooltipShadow, radius: 12, y: 6)
+                .shadow(color: ReaderTheme.tooltipShadow, radius: pinned ? 16 : 12, y: pinned ? 8 : 6)
         )
-        .allowsHitTesting(false)
+        .overlay(
+            RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel)
+                .strokeBorder(ReaderTheme.accent.opacity(0.55), lineWidth: 1.5)
+                .opacity(pinned ? 1 : 0)
+        )
+        // Only a pinned card takes the pointer: one that follows the pointer would catch it.
+        .allowsHitTesting(pinned)
         .accessibilityElement(children: .combine)
     }
 }
@@ -176,6 +229,8 @@ struct ReaderTooltip: View {
 struct ReaderChevron: View {
     let systemName: String
     let label: String
+    /// E7: the key that does the same, beside the label in the hover help: `Previous day  ←`.
+    var key: String?
     let enabled: Bool
     /// Pressed while there is nothing further this way.
     var atEnd: (() -> Void)?
@@ -201,7 +256,7 @@ struct ReaderChevron: View {
             }
         }
         .onHover { hovered = $0 }
-        .help(label)
+        .help(key.map { "\(label)  \($0)" } ?? label)
         .accessibilityLabel(label)
     }
 }

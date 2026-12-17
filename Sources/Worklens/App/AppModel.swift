@@ -3261,7 +3261,17 @@ final class AppModel: ObservableObject {
     @Published var readerPlace: ReaderPlace = .today
     /// The last day the reader was on, so Weeks → Today lands back on it.
     var readerFocusDay: String?
-    @Published var readerDocument: ReaderDocument?
+    /// E6: the bar Today pins open once its day is drawn, after a click on Weeks. The chart
+    /// takes it (and clears it) when it draws that day.
+    @Published var readerOpenBar: WaterfallFocus?
+    @Published var readerDocument: ReaderDocument? {
+        // E1: which way the page on screen just turned, read by the title and the week grid as
+        // they draw the new page.
+        didSet { readerTurn = ReaderTurn.between(oldValue?.selection, readerDocument?.selection) }
+    }
+    /// E1: the turn the last `readerDocument` change made. Not published: it only ever changes
+    /// with the document, which already redraws the page.
+    var readerTurn: ReaderTurn = .none
     @Published var readerLoading = false
     /// False until the index has been read once. Without it the window flashes the "nothing
     /// yet" state on every open, a moment before the days arrive.
