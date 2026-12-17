@@ -405,8 +405,15 @@ struct SettingsStatusLine: View {
             detail: need.at.map { Format.clock($0, timeZone: .current, locale: .autoupdatingCurrent) },
             minHeight: 44
         ) {
-            Button(remedyLabel(need.remedy)) { model.performSettingsRemedy(need.remedy) }
-                .buttonStyle(.settings)
+            Button(remedyLabel(need.remedy)) {
+                // M7: a row's Try again repeats its own notice, not the newest one that can be.
+                if need.remedy == .perform(.tryAgain), let id = need.noticeID {
+                    model.retryNotice(id)
+                } else {
+                    model.performSettingsRemedy(need.remedy)
+                }
+            }
+            .buttonStyle(.settings)
             if let help = need.help {
                 Button(String(localized: "Learn more\u{2026}", comment: "Button")) { model.openTroubleshooting(help) }
                     .buttonStyle(.settingsMutedLink)
