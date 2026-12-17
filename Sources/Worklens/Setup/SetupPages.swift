@@ -27,7 +27,7 @@ struct SetupWelcomePage: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(String(localized: "Appearance", comment: "Label"))
                             .font(ReaderTheme.Size.small)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(ReaderTheme.muted)
                         // G1: light, dark or the Mac's own, applied as it is picked. A new
                         // install is already showing Light, so the control starts there.
                         SettingsSegmented(
@@ -47,7 +47,7 @@ struct SetupWelcomePage: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .card()
+                .setupCard()
 
                 DisclosureGroup(SetupCopy.Welcome.fullDetail, isExpanded: $showingDetail) {
                     VStack(alignment: .leading, spacing: Theme.Space.section) {
@@ -69,10 +69,10 @@ struct SetupWelcomePage: View {
                         )
                         Text(SetupCopy.Privacy.footer)
                             .font(Theme.Text.metadata)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(ReaderTheme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                         Button(SetupCopy.Welcome.privacyLink) { model.openPrivacyDoc() }
-                            .buttonStyle(.link)
+                            .buttonStyle(.settingsLink)
                     }
                     .padding(.top, Theme.Space.section)
                 }
@@ -229,7 +229,7 @@ struct SetupScreenRecordingPage: View {
                     .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: granted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .card()
+                .setupCard()
 
                 if !granted {
                     DisclosureGroup(ScreenRecordingFlow.trouble, isExpanded: $showingTrouble) {
@@ -238,11 +238,11 @@ struct SetupScreenRecordingPage: View {
                                 ScreenCaptureService.openScreenRecordingSettings()
                                 move { flow.openedSettings() }
                             }
-                            Text(verbatim: "\u{00B7}").foregroundStyle(.secondary)
+                            Text(verbatim: "\u{00B7}").foregroundStyle(ReaderTheme.muted)
                             Button(SetupCopy.checkAgainLabel) { model.recheckPermissions() }
                             Spacer(minLength: 0)
                         }
-                        .buttonStyle(.link)
+                        .buttonStyle(.settingsLink)
                         .font(Theme.Text.metadata)
                         .padding(.top, Theme.Space.row)
                     }
@@ -287,16 +287,16 @@ struct SetupScreenRecordingPage: View {
         HStack(alignment: .center, spacing: Theme.Space.row) {
             Image(systemName: "camera")
                 .imageScale(.large)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ReaderTheme.muted)
                 .frame(width: 32, height: 32)
-                .background(.quaternary, in: Circle())
+                .background(ReaderTheme.list, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(String(localized: "Screen Recording", comment: "Label"))
                     .font(Theme.Text.statusTitle)
                 Text(ScreenRecordingFlow.whatItSees)
                     .font(Theme.Text.metadata)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ReaderTheme.muted)
             }
             Spacer(minLength: Theme.Space.row)
             SettingsPill(
@@ -319,19 +319,19 @@ struct SetupScreenRecordingPage: View {
                             .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
                     }
                 }
-                .buttonStyle(.settingsPrimary)
+                .buttonStyle(.setupPrimary)
                 .disabled(!flow.buttonEnabled)
                 .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: title)
             }
             HStack(alignment: .firstTextBaseline) {
                 Text(flow.hint)
                     .font(Theme.Text.metadata)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ReaderTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: Theme.Space.row)
                 if flow.offersNotNow {
                     Button(String(localized: "Not now", comment: "Button")) { move { flow.notNow() } }
-                        .buttonStyle(.link)
+                        .buttonStyle(.settingsLink)
                         .font(Theme.Text.metadata)
                 }
             }
@@ -413,7 +413,7 @@ struct SetupGrantedBanner: View {
                 Text(title).font(Theme.Text.statusTitle)
                 Text(detail)
                     .font(Theme.Text.metadata)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ReaderTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
@@ -542,6 +542,7 @@ struct SetupSummaryTile: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var provider: SummaryProvider { connection.provider }
+    private var tileShape: RoundedRectangle { RoundedRectangle(cornerRadius: ReaderTheme.Radius.card) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -554,7 +555,7 @@ struct SetupSummaryTile: View {
                                 .font(Theme.Text.statusTitle)
                             Text(SetupSummaryChoice.priceLine(provider))
                                 .font(Theme.Text.metadata)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(ReaderTheme.muted)
                         }
                         Spacer(minLength: Theme.Space.row)
                         let pill = SetupSummaryChoice.pill(connection, refused: refused)
@@ -568,7 +569,7 @@ struct SetupSummaryTile: View {
                     showingInfo.toggle()
                 } label: {
                     Image(systemName: "info.circle")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(ReaderTheme.muted)
                         .frame(width: 22, height: 22)
                         .contentShape(Rectangle())
                 }
@@ -591,13 +592,10 @@ struct SetupSummaryTile: View {
             }
         }
         .padding(12)
-        .background(.background.secondary, in: Theme.Surface.shape)
-        .overlay(
-            Theme.Surface.shape.strokeBorder(
-                open ? AnyShapeStyle(ReaderTheme.accent) : AnyShapeStyle(.separator),
-                lineWidth: open ? 2 : 1)
-        )
-        .clipShape(Theme.Surface.shape)
+        // G5: the reader's surface and line, so the tiles sit on the ivory like its cards.
+        .background(ReaderTheme.surface, in: tileShape)
+        .overlay(tileShape.strokeBorder(open ? ReaderTheme.accent : ReaderTheme.line, lineWidth: open ? 2 : 1))
+        .clipShape(tileShape)
         .shadow(color: .black.opacity(hovering ? 0.08 : 0), radius: 5, y: 3)
         // Under Reduce Motion the shadow still fades in; the tile does not move.
         .offset(y: hovering && !reduceMotion ? -1 : 0)
@@ -632,10 +630,10 @@ struct SetupSummaryTile: View {
         switch connection.state {
         case .ready, .connected:
             Text(SetupCopy.subscriptionCost)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ReaderTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             if let expiry = connection.expiryLine(timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent) {
-                Text(expiry).font(Theme.Text.metadata).foregroundStyle(.secondary)
+                Text(expiry).font(Theme.Text.metadata).foregroundStyle(ReaderTheme.muted)
             }
             if connection.isConnected {
                 Button(SetupCopy.disconnectLabel) { model.disconnectSummaryProvider(provider) }
@@ -643,7 +641,7 @@ struct SetupSummaryTile: View {
             }
         case .signedOut, .notSubscription:
             Text(connection.stateLine)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ReaderTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             if let command = connection.loginCommand {
                 HStack(spacing: Theme.Space.row) {
@@ -652,7 +650,7 @@ struct SetupSummaryTile: View {
                         .textSelection(.enabled)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius).fill(.quaternary))
+                        .background(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius).fill(ReaderTheme.list))
                     Button(copied ? SetupCopy.copiedLabel : SetupCopy.copyLabel) {
                         model.copySignInCommand(command)
                         copied = true
@@ -668,13 +666,13 @@ struct SetupSummaryTile: View {
                     SetupBreathingDot(color: ReaderTheme.accent)
                     Text(SetupSummaryChoice.waitingInTerminal)
                         .font(Theme.Text.metadata)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(ReaderTheme.muted)
                 }
                 .transition(.opacity)
             }
         case .notInstalled:
             Text(connection.stateLine)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ReaderTheme.muted)
             HStack(spacing: Theme.Space.row) {
                 if let install = SetupLinks.install(provider) {
                     Link(
@@ -688,7 +686,7 @@ struct SetupSummaryTile: View {
         case .checking, .needsKey:
             HStack(spacing: Theme.Space.row) {
                 ProgressView().controlSize(.small)
-                Text(connection.stateLine).foregroundStyle(.secondary)
+                Text(connection.stateLine).foregroundStyle(ReaderTheme.muted)
             }
         }
     }
@@ -699,7 +697,7 @@ struct SetupSummaryTile: View {
             AccountRowView(model: model, row: row, layout: .setupPage, onVerdict: verdict)
         }
         if case .ready = connection.state, !refused {
-            SettingsNote(text: connection.stateLine)
+            SetupNote(text: connection.stateLine)
         }
         Link(SetupCopy.geminiLinkLabel, destination: SetupLinks.geminiKey)
             .font(Theme.Text.metadata)
@@ -764,19 +762,19 @@ struct SetupReadyPage: View {
             VStack(alignment: .leading, spacing: Theme.Space.section) {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        if index > 0 { Divider() }
+                        if index > 0 { SetupRule() }
                         SetupChecklistRowView(row: row, revealed: index < revealed) {
                             if row.item == .claudeDesktop { claudeAction }
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .card()
-                if let note = claude.note { SettingsNote(text: note) }
-                if let problem = claude.problem { SettingsNote(text: problem, level: .problem) }
+                .setupCard()
+                if let note = claude.note { SetupNote(text: note) }
+                if let problem = claude.problem { SetupNote(text: problem, level: .problem) }
                 Text(SetupCopy.readerFromRing)
                     .font(Theme.Text.metadata)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ReaderTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(Theme.Space.pane)
@@ -856,7 +854,7 @@ struct SetupChecklistRowView<Accessory: View>: View {
     private var tint: AnyShapeStyle {
         switch row.kind {
         case .on: AnyShapeStyle(ReaderTheme.accent)
-        case .off, .optional: AnyShapeStyle(.secondary)
+        case .off, .optional: AnyShapeStyle(ReaderTheme.muted)
         }
     }
 
@@ -878,7 +876,7 @@ struct SetupChecklistRowView<Accessory: View>: View {
                     .font(Theme.Text.statusTitle)
                 Text(row.detail)
                     .font(Theme.Text.metadata)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ReaderTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
@@ -905,7 +903,7 @@ struct SetupCardHeading: View {
             if let tag {
                 Text(tag)
                     .font(Theme.Text.sectionHeader)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ReaderTheme.muted)
             }
             Spacer(minLength: 0)
         }

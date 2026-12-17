@@ -29,16 +29,32 @@ struct SetupWindowView: View {
     @StateObject private var keysChoice = SetupKeysChoice()
     /// G4: the window this view is in, so finishing can fade it out over the reader.
     @State private var window: NSWindow?
+    /// G5: which way the last move went, `1` for Continue and `-1` for Back, so the pages push
+    /// the right way. Set a turn before the page changes (see `step(to:)`).
+    @State private var direction = 1
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
-            page
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Divider()
+            SetupRule()
+            // G5: the page pushes in from the side it comes from. The ZStack keeps the leaving
+            // page and the arriving one on top of each other while they cross.
+            ZStack {
+                page
+                    .id(model.setupPage)
+                    .transition(push(lag: SetupPageMotion.bodyLag))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+            SetupRule()
             footer
         }
+        // G5: the reader's ivory, not the system's grey: the window is the first thing a new
+        // user sees, and the reader is what it introduces. Links, disclosure chevrons and
+        // spinners take the accent ink rather than system blue.
+        .background(ReaderTheme.canvas)
+        .foregroundStyle(ReaderTheme.text)
+        .tint(ReaderTheme.accentInk)
         // Fixed, not resizable: four pages of one column each, sized so page 1 needs no
         // scrolling on a laptop screen. `Theme.SetupWindow` owns both numbers.
         .frame(width: Theme.SetupWindow.minWidth, height: Theme.SetupWindow.idealHeight)
@@ -92,18 +108,40 @@ struct SetupWindowView: View {
                     .font(Theme.Text.rowBody)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(model.setupPage.title)
-                .font(.title2.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-            Text(summary)
-                .font(Theme.Text.rowBody)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            // G5: the heading and its line move as one, a beat ahead of the body.
+            ZStack(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.setupPage.title)
+                        .font(ReaderTheme.serif(Theme.SetupWindow.titleSize))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(summary)
+                        .font(Theme.Text.rowBody)
+                        .foregroundStyle(ReaderTheme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .id(model.setupPage)
+                .transition(push(lag: 0))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.Space.pane)
         .padding(.vertical, Theme.Space.section)
-        .background(.background)
+        .clipped()
+    }
+
+    /// G5: the push a page and its heading make, from the right on Continue and from the left on
+    /// Back, on the `entrance` spring; `lag` holds the arrival back so the heading leads. Under
+    /// Reduce Motion it is the plain crossfade.
+    private func push(lag: Double) -> AnyTransition {
+        guard !reduceMotion else { return .opacity.animation(Theme.Motion.crossfade) }
+        let slide = SetupPageMotion.slide * Double(direction)
+        return .asymmetric(
+            insertion: .offset(x: slide).combined(with: .opacity)
+                .animation(Theme.Motion.entrance.delay(lag)),
+            removal: .offset(x: -slide).combined(with: .opacity)
+                .animation(Theme.Motion.entrance)
+        )
     }
 
     /// The line under the heading. The keys page's says which plan it found signed in (G3).
@@ -148,20 +186,19 @@ struct SetupWindowView: View {
                         .buttonStyle(.settings)
                     Button(SetupCopy.showMeAround) { finish(model.showMeAround) }
                     .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.settingsPrimary)
+                    .buttonStyle(.setupPrimary)
                 } else if model.setupPage == .keys, let next = model.setupPage.next {
                     keysPrimary(then: next)
                 } else if let next = model.setupPage.next {
                     Button(SetupCopy.continueLabel) { step(to: next) }
                         .keyboardShortcut(.defaultAction)
-                        .buttonStyle(.settingsPrimary)
+                        .buttonStyle(.setupPrimary)
                         .disabled(!model.setupCanContinue(from: model.setupPage))
                 }
             }
         }
         .padding(.horizontal, Theme.Space.pane)
         .padding(.vertical, Theme.Space.section)
-        .background(.background)
     }
 
     /// G3: **Use my Claude plan** connects the open tile and moves on, in one press; the label
@@ -187,7 +224,7 @@ struct SetupWindowView: View {
                 .contentTransition(.opacity)
         }
         .keyboardShortcut(.defaultAction)
-        .buttonStyle(.settingsPrimary)
+        .buttonStyle(.setupPrimary)
         .disabled(!primary.enabled || keysChoice.connecting)
         .animation(Theme.Motion.crossfade, value: primary.label)
     }
@@ -197,9 +234,24 @@ struct SetupWindowView: View {
         // Each page shows a live grant, and the answer may have been given in System Settings
         // while this window sat there.
         model.recheckPermissions()
+        // G5: the direction is set first and the page changes a turn later. A leaving page keeps
+        // the transition it was last drawn with, so setting both in one update would send it out
+        // the way the previous move went.
+        let way = SetupPageMotion.direction(from: model.setupPage, to: page)
+        if way != 0, way != direction {
+            direction = way
+            DispatchQueue.main.async { move(to: page) }
+        } else {
+            move(to: page)
+        }
+    }
+
+    private func move(to page: SetupPage) {
         // #246: `setupMove` writes the page name to `app_state`, so the relaunch macOS forces
         // for Screen Recording comes back here rather than to page one.
-        model.setupMove(to: page)
+        withAnimation(Theme.Motion.animation(.entrance, reduceMotion: reduceMotion)) {
+            model.setupMove(to: page)
+        }
     }
 }
 
@@ -213,18 +265,125 @@ struct SetupWindowView: View {
 struct SetupStepIndicator: View {
     let page: SetupPage
     @ScaledMetric(relativeTo: .caption) private var dot: CGFloat = 6
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: Theme.Space.row) {
+        HStack(spacing: dot - 1) {
             ForEach(SetupPage.allCases) { each in
-                Circle()
-                    .fill(each == page ? AnyShapeStyle(.primary) : AnyShapeStyle(.quaternary))
-                    .frame(width: dot, height: dot)
+                let state = SetupPageMotion.dot(each, current: page)
+                // G5: the current page's dot stretches into a capsule and the stretch glides to
+                // the next dot on the `select` spring; pages behind fill with the accent.
+                Capsule()
+                    .fill(color(state))
+                    .frame(
+                        width: state == .current ? dot * SetupPageMotion.currentDotStretch : dot,
+                        height: dot)
             }
         }
+        // Under Reduce Motion the capsule moves at once rather than sliding.
+        .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.select), value: page)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(page.stepLine)
     }
+
+    private func color(_ state: SetupPageMotion.Dot) -> Color {
+        switch state {
+        case .done: ReaderTheme.accent
+        case .current: ReaderTheme.accentInk
+        case .ahead: ReaderTheme.bar
+        }
+    }
+}
+
+/// G5: the one-point line between the window's header, page and footer, in the reader's colour.
+struct SetupRule: View {
+    var body: some View {
+        Rectangle().fill(ReaderTheme.line).frame(height: 1)
+    }
+}
+
+/// G5: a card on the welcome window, the way the reader draws one: a white (in Dark, raised)
+/// surface, a one-point line and the card radius.
+struct SetupCard: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: ReaderTheme.Radius.card)
+        content
+            .padding(Theme.Space.section)
+            .background(ReaderTheme.surface, in: shape)
+            .overlay(shape.strokeBorder(ReaderTheme.line, lineWidth: 1))
+    }
+}
+
+extension View {
+    func setupCard() -> some View { modifier(SetupCard()) }
+}
+
+/// G5: a sentence on a soft wash, in place of Settings' system-coloured note: the accent ink on
+/// its soft wash for something to act on, the reader's green for done, muted on the list colour
+/// otherwise.
+struct SetupNote: View {
+    let text: String
+    var level: StatusLevel = .neutral
+
+    var body: some View {
+        Label {
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: Theme.Symbols.status(level))
+        }
+        .font(Theme.Text.metadata)
+        .foregroundStyle(colors.ink)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(colors.wash, in: RoundedRectangle(cornerRadius: ReaderTheme.Radius.field))
+    }
+
+    private var colors: (ink: Color, wash: Color) {
+        switch level {
+        case .ok: (ReaderTheme.ok, ReaderTheme.okSoft)
+        case .attention, .problem: (ReaderTheme.accentInk, ReaderTheme.accentSoft)
+        case .neutral, .muted: (ReaderTheme.muted, ReaderTheme.list)
+        }
+    }
+}
+
+/// G5: the welcome window's primary button, a terracotta pill with white words. It brightens a
+/// little under the pointer and dips to `MotionToken.pressScale` while held, on the `press`
+/// spring; under Reduce Motion it only changes tone.
+struct SetupPrimaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        SetupPrimaryBody(label: configuration.label, isPressed: configuration.isPressed)
+    }
+}
+
+private struct SetupPrimaryBody<Label: View>: View {
+    let label: Label
+    let isPressed: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    var body: some View {
+        label
+            .font(ReaderTheme.Size.control.weight(.medium))
+            .lineLimit(1)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 15)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(isEnabled && isPressed ? ReaderTheme.accentInk : ReaderTheme.accent))
+            .brightness(isEnabled && hovered && !isPressed ? 0.04 : 0)
+            .contentShape(Capsule())
+            .scaleEffect(Theme.Motion.pressScale(isEnabled && isPressed, reduceMotion: reduceMotion))
+            .opacity(isEnabled ? 1 : 0.5)
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered)
+            .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: isPressed)
+            .onHover { hovered = $0 }
+    }
+}
+
+extension ButtonStyle where Self == SetupPrimaryButtonStyle {
+    static var setupPrimary: SetupPrimaryButtonStyle { SetupPrimaryButtonStyle() }
 }
 
 /// A heading and its bullets. Page 1's full detail is the last thing still drawn this way.
@@ -237,14 +396,14 @@ struct SetupList: View {
         VStack(alignment: .leading, spacing: Theme.Space.row) {
             Text(title)
                 .font(Theme.Text.sectionHeader)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ReaderTheme.muted)
                 .accessibilityAddTraits(.isHeader)
             ForEach(items, id: \.self) { item in
                 Label {
                     Text(item).fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Circle()
-                        .fill(.secondary)
+                        .fill(ReaderTheme.faint)
                         .frame(width: bullet, height: bullet)
                         .padding(.top, Theme.Space.row)
                 }
@@ -284,11 +443,11 @@ struct SetupCapturePill: View {
                 .contentTransition(.opacity)
         }
         .font(ReaderTheme.Size.small.weight(.medium))
-        .foregroundStyle(capturing ? AnyShapeStyle(ReaderTheme.accentInk) : AnyShapeStyle(.secondary))
+        .foregroundStyle(capturing ? ReaderTheme.accentInk : ReaderTheme.muted)
         .padding(.horizontal, 9)
         .padding(.vertical, 3)
         .background {
-            Capsule().fill(capturing ? AnyShapeStyle(ReaderTheme.accentSoft) : AnyShapeStyle(.quaternary))
+            Capsule().fill(capturing ? ReaderTheme.accentSoft : ReaderTheme.rail)
         }
         .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: badge)
         .help(badge.help)
@@ -312,4 +471,10 @@ private struct SetupWindowFinder: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {
         if nsView.window !== window { DispatchQueue.main.async { window = nsView.window } }
     }
+}
+
+extension Theme.SetupWindow {
+    /// G5: the page heading, in the reader's serif a step under its own 32 pt page titles,
+    /// which sit in a much wider column.
+    static let titleSize: CGFloat = 26
 }
