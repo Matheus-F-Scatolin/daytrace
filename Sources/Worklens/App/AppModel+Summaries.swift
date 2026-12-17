@@ -132,6 +132,36 @@ extension AppModel {
         )
     }
 
+    /// Settings → Connections' Disconnect for Claude or ChatGPT (B4): out at once, and a toast
+    /// whose Undo puts it back at the place it had. Gemini forgets a key, so it asks first and
+    /// never comes here.
+    func disconnectSummaryProviderUndoably(_ provider: SummaryProvider) {
+        guard provider.tool != nil else { return disconnectSummaryProvider(provider) }
+        guard let index = SummaryProviders.listed(config).firstIndex(of: provider) else { return }
+        let list = SummaryProviders.disconnecting(provider, config: config)
+        do {
+            try applySetting(summaryProvidersKey, SummaryProviders.value(list))
+            settingsFailures[summaryProvidersKey] = nil
+        } catch {
+            settingsFailures[summaryProvidersKey] = ConfigError.note(error)
+            return
+        }
+        settingsToast(L10n.format("%@ disconnected", SummaryConnection.name(provider))) { [weak self] in
+            self?.restoreSummaryProvider(provider, at: index)
+        }
+    }
+
+    /// Undo on a Disconnect: the provider back at `index`, not appended as Connect would.
+    func restoreSummaryProvider(_ provider: SummaryProvider, at index: Int) {
+        let list = SummaryProviders.reinserting(provider, at: index, config: config)
+        guard list != SummaryProviders.listed(config) else { return }
+        summaryChain?.forgetSkip(provider)
+        saveSetting(
+            summaryProvidersKey, SummaryProviders.value(list),
+            as: L10n.format("%@ connected", SummaryConnection.name(provider))
+        )
+    }
+
     /// One place earlier (`-1`) or later (`1`) in the order Daytrace tries.
     func moveSummaryProvider(_ provider: SummaryProvider, by offset: Int) {
         let list = SummaryProviders.moving(provider, by: offset, config: config)

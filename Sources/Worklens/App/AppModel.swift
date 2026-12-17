@@ -3082,6 +3082,12 @@ final class AppModel: ObservableObject {
         settingsToast = SettingsToast(id: (settingsToast?.id ?? 0) + 1, text: text)
     }
 
+    /// The same toast with Undo on it (B4): `X disconnected · Undo`, for a change cheap enough
+    /// to make at once and put back.
+    func settingsToast(_ text: String, undo: @escaping @MainActor () -> Void) {
+        settingsToast = SettingsToast(id: (settingsToast?.id ?? 0) + 1, text: text, undo: undo)
+    }
+
     /// Fronts the auxiliary `Window(id:)` scene with this id — see the scene convention in
     /// `docs/architecture.md`.
     func openWindow(id: String) {

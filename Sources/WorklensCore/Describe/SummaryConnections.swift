@@ -169,6 +169,78 @@ public struct SummaryConnection: Sendable, Equatable, Identifiable {
             : L10n.format("Signed in with your %@ plan.", planName)
     }
 
+    /// Settings → Connections' one fact (B4): about forty characters beside a pill that already
+    /// says the state, so it never repeats "Connected". The welcome window keeps `stateLine`, which
+    /// is written to be read on its own.
+    ///
+    /// A connected row says what it summarizes with and, once it has, when it last did:
+    /// `Claude Max plan · last summary 15:40`, `Your Gemini key · last summary 12 Dec`.
+    public func shortStateLine(
+        lastSummary: Date? = nil, now: Date = Date(), timeZone: TimeZone = .current, locale: Locale = Format.fixed
+    ) -> String {
+        guard let tool = provider.tool else {
+            switch state {
+            case .ready:
+                return L10n.string("Your key is saved, not in use")
+            case .connected:
+                return Self.withLastSummary(
+                    L10n.string("Your Gemini key"), lastSummary, now: now, timeZone: timeZone, locale: locale)
+            default:
+                return L10n.string("Pay per screenshot, about $3 a month")
+            }
+        }
+        let command = DescribeHealth.commandName(tool)
+        let planName = DescribeHealth.planName(tool)
+        switch state {
+        case .checking, .needsKey:
+            return L10n.string("Checking\u{2026}")
+        case .notInstalled:
+            return L10n.format("%@ is not on this Mac", command)
+        case .signedOut:
+            return L10n.format("Sign in to %@ in Terminal, then come back", command)
+        case .notSubscription:
+            return L10n.format("%@ uses an API key, not your plan", command)
+        case let .ready(plan):
+            if let label = Self.planLabel(plan) {
+                return L10n.format("Signed in with your %@ %@ plan", planName, label)
+            }
+            return L10n.format("Signed in with your %@ plan", planName)
+        case let .connected(plan):
+            let fact = Self.planLabel(plan).map { L10n.format("%@ %@ plan", planName, $0) }
+                ?? L10n.format("%@ plan", planName)
+            return Self.withLastSummary(fact, lastSummary, now: now, timeZone: timeZone, locale: locale)
+        }
+    }
+
+    private static func withLastSummary(
+        _ fact: String, _ at: Date?, now: Date, timeZone: TimeZone, locale: Locale
+    ) -> String {
+        guard let at else { return fact }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let when = calendar.isDate(at, inSameDayAs: now)
+            ? Format.clock(at, timeZone: timeZone, locale: locale)
+            : Format.shortDate(at, timeZone: timeZone, locale: locale)
+        return L10n.format("%@ \u{00B7} last summary %@", fact, when)
+    }
+
+    /// How close a sign-in's end has to be before the row says so (B4): a week.
+    public static let expiryWarningWindow: TimeInterval = 7 * 24 * 3600
+
+    /// `Your sign-in ends 17 Dec`, only inside the last week of a sign-in that has not ended yet
+    /// (one that has is `signedOut`, and the row says that instead). Nil the rest of the time: a
+    /// date months away is not worth a line.
+    public func expiryWarning(
+        now: Date = Date(), timeZone: TimeZone = .current, locale: Locale = Format.fixed
+    ) -> String? {
+        guard let loginExpiresAt, loginExpiresAt > now,
+              loginExpiresAt.timeIntervalSince(now) <= Self.expiryWarningWindow
+        else { return nil }
+        return L10n.format(
+            "Your sign-in ends %@", Format.shortDate(loginExpiresAt, timeZone: timeZone, locale: locale)
+        )
+    }
+
     /// The colour of the state line: green once connected, amber when a sign-in needs the
     /// person, plain otherwise.
     public var level: StatusLevel {
@@ -252,6 +324,16 @@ extension SummaryProviders {
         let there = here + offset
         guard list.indices.contains(there) else { return list }
         list.swapAt(here, there)
+        return list
+    }
+
+    /// The list after Undo on a Disconnect (B4): the provider back at the place it had, so the
+    /// order the person chose stands. `connecting` would append it to a reordered list. A list
+    /// that got shorter meanwhile takes it at its end; one that already has it is left alone.
+    public static func reinserting(_ provider: SummaryProvider, at index: Int, config: Config) -> [SummaryProvider] {
+        var list = listed(config)
+        guard !list.contains(provider) else { return list }
+        list.insert(provider, at: min(max(index, 0), list.count))
         return list
     }
 

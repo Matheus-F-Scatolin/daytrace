@@ -469,6 +469,19 @@ public struct IntegrationCard: Sendable, Equatable, Identifiable {
         }
     }
 
+    /// What the source adds, in about forty characters, for a Settings row that is not set up
+    /// (B4): the pill already says "Not connected", so the row never says "Not set up yet" too.
+    public var shortValue: String {
+        switch source {
+        case .granola: return L10n.string("Meeting notes on your timeline")
+        case .calendar: return L10n.string("What was scheduled, on your timeline")
+        }
+    }
+
+    /// The Settings row's one fact (B4): what it adds before it is set up, and the sync line or
+    /// what went wrong after.
+    public var rowDetail: String { isConfigured ? detail : shortValue }
+
     /// What the card's own button offers. The sheet is also where a token is replaced, so a
     /// source that is already set up still has one.
     public var setUpTitle: String { isConfigured ? "Change\u{2026}" : "Set up\u{2026}" }

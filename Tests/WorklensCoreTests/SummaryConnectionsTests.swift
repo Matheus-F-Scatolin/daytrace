@@ -66,6 +66,41 @@ struct SummaryConnectionsTests {
         #expect(!SummaryConnection.make(.gemini, config: config([.gemini]), status: nil).needsSignIn)
     }
 
+    @Test("a Settings row's one fact never repeats the pill (B4)")
+    func shortStateLine() {
+        let connected = SummaryConnection.make(.claude, config: config([.claude]), status: status(.claude, .subscription, plan: "max"), now: now)
+        #expect(connected.shortStateLine(now: now, timeZone: utc) == "Claude Max plan")
+        #expect(connected.shortStateLine(lastSummary: now.addingTimeInterval(-60), now: now, timeZone: utc)
+            == "Claude Max plan \u{00B7} last summary \(Format.clock(now.addingTimeInterval(-60), timeZone: utc))")
+        let older = now.addingTimeInterval(-3 * 86_400)
+        #expect(connected.shortStateLine(lastSummary: older, now: now, timeZone: utc)
+            == "Claude Max plan \u{00B7} last summary \(Format.shortDate(older, timeZone: utc))")
+        let ready = SummaryConnection.make(.claude, config: config(), status: status(.claude, .subscription, plan: "max"), now: now)
+        #expect(ready.shortStateLine(now: now) == "Signed in with your Claude Max plan")
+        let signedOut = SummaryConnection.make(.codex, config: config(), status: status(.codex, .signedOut), now: now)
+        #expect(signedOut.shortStateLine(now: now) == "Sign in to Codex in Terminal, then come back")
+        #expect(SummaryConnection.make(.gemini, config: config(), status: nil).shortStateLine() == "Pay per screenshot, about $3 a month")
+        #expect(SummaryConnection.make(.gemini, config: config(key: "k"), status: nil).shortStateLine() == "Your Gemini key")
+        let all = [connected, ready, signedOut] + SummaryConnection.all(config: config(), statuses: [:], now: now)
+        for card in all {
+            let line = card.shortStateLine(lastSummary: now, now: now, timeZone: utc)
+            #expect(!line.contains("Connected"), "the pill says that: \(line)")
+            #expect(!line.hasSuffix("."), "one clause, no full stop: \(line)")
+            #expect(line.count <= 48, "about forty characters: \(line)")
+        }
+    }
+
+    @Test("a sign-in's end is mentioned only inside its last week (B4)")
+    func expiryWarning() {
+        func card(expiring at: Date) -> SummaryConnection {
+            SummaryConnection.make(.claude, config: config([.claude]), status: status(.claude, .subscription, expires: at), now: now)
+        }
+        #expect(card(expiring: now.addingTimeInterval(30 * 86_400)).expiryWarning(now: now) == nil, "a month away")
+        let soon = now.addingTimeInterval(3 * 86_400)
+        #expect(card(expiring: soon).expiryWarning(now: now, timeZone: utc) == "Your sign-in ends \(Format.shortDate(soon, timeZone: utc))")
+        #expect(card(expiring: now.addingTimeInterval(-60)).expiryWarning(now: now) == nil, "already over: signed out says it")
+    }
+
     @Test("the three cards come in the welcome window's order")
     func all() {
         let cards = SummaryConnection.all(config: config(), statuses: [:], now: now)
@@ -94,6 +129,18 @@ struct SummaryConnectionsTests {
         #expect(SummaryProviders.moving(.claude, by: -1, config: three) == [.claude, .codex, .gemini])
         #expect(SummaryProviders.moving(.gemini, by: 1, config: config([.claude])) == [.claude])
         #expect(SummaryProviders.value([.codex, .gemini]) == "codex,gemini")
+    }
+
+    @Test("Undo puts a disconnected provider back where it was (B4)")
+    func reinserting() {
+        // The person put Gemini first, then disconnected ChatGPT from the middle.
+        let after = config([.gemini, .claude], key: "k")
+        #expect(SummaryProviders.reinserting(.codex, at: 1, config: after) == [.gemini, .codex, .claude])
+        #expect(SummaryProviders.connecting(.codex, config: after) == [.gemini, .claude, .codex],
+                "a plain reconnect would have changed the order")
+        #expect(SummaryProviders.reinserting(.codex, at: 5, config: config([.claude])) == [.claude, .codex])
+        #expect(SummaryProviders.reinserting(.claude, at: 0, config: config([.claude, .codex])) == [.claude, .codex])
+        #expect(SummaryProviders.reinserting(.claude, at: 0, config: config()) == [.claude])
     }
 
     @Test("the ready page names the order only for two or more")

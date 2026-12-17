@@ -358,8 +358,6 @@
 "I’ll pick one later" = "Escolho depois";
 "Last summary on %@ at %@" = "Último resumo em %@ às %@";
 "Last summary today at %@" = "Último resumo hoje às %@";
-"Move %@ down" = "Mover %@ para baixo";
-"Move %@ up" = "Mover %@ para cima";
 "No bill from Daytrace: summaries count against your plan's usage limits, like your own use does." = "Nenhuma cobrança do Daytrace: os resumos contam nos limites de uso do seu plano, como o seu próprio uso.";
 "Nothing is set up to summarize your screenshots: they are saved but not summarized. Connect Claude, ChatGPT or a Gemini key in Settings → Connections; docs/user/setup.md#summaries explains the three." = "Nada está configurado para resumir as suas capturas: elas ficam salvas, mas sem resumo. Conecte o Claude, o ChatGPT ou uma chave do Gemini em Ajustes → Conexões; docs/user/setup.md#summaries explica as três opções.";
 "Open Connections…" = "Abrir Conexões…";
@@ -370,7 +368,6 @@
 "Screenshots are waiting to be summarized." = "Há capturas esperando resumo.";
 "Signed in with your %@ %@ plan." = "Conectado com o seu plano %@ %@.";
 "Signed in with your %@ plan." = "Conectado com o seu plano %@.";
-"Signed out" = "Sem login";
 "Summary order" = "Ordem dos resumos";
 "The last summary through %@ did not work. Daytrace tries again in a few minutes." = "O último resumo pelo %@ não funcionou. O Daytrace tenta de novo em alguns minutos.";
 "The service you connect summarizes each screenshot: Claude through your Claude plan, ChatGPT through your ChatGPT plan, or Google's Gemini API with your key." = "O serviço que você conectar resume cada captura: o Claude pelo seu plano do Claude, o ChatGPT pelo seu plano do ChatGPT ou a API Gemini do Google com a sua chave.";
@@ -431,3 +428,29 @@
 "Connected" = "Conectado";
 "Not connected" = "Não conectado";
 "Needs reconnecting" = "Precisa reconectar";
+
+/* Connections: one pill and one fact per row (B4) */
+"%@ %@ plan" = "Plano %@ %@";
+"%@ is not on this Mac" = "%@ não está neste Mac";
+"%@ plan" = "Plano %@";
+"%@ uses an API key, not your plan" = "%@ usa uma chave de API, não o seu plano";
+"%@ · last summary %@" = "%@ · último resumo %@";
+"Change key" = "Trocar a chave";
+"Disconnect Calendar? Daytrace stops reading your Google calendars." = "Desconectar o Calendar? O Daytrace para de ler suas agendas do Google.";
+"Disconnect your Google account? Calendar stops syncing." = "Desconectar sua conta Google? O Calendar para de sincronizar.";
+"Forget your Gemini key? Daytrace stops using it." = "Esquecer sua chave do Gemini? O Daytrace para de usá-la.";
+"Forget your Granola key? Daytrace stops syncing it." = "Esquecer sua chave do Granola? O Daytrace para de sincronizá-lo.";
+"Meeting notes on your timeline" = "Notas de reunião na sua linha do tempo";
+"Pay per screenshot, about $3 a month" = "Pague por captura, cerca de US$ 3 por mês";
+"Show its settings file" = "Mostrar o arquivo de ajustes";
+"Sign in to %@ in Terminal, then come back" = "Entre no %@ pelo Terminal e depois volte";
+"Signed in with your %@ %@ plan" = "Conectado com o seu plano %@ %@";
+"Signed in with your %@ plan" = "Conectado com o seu plano %@";
+"Turn off in System Settings…" = "Desligar nos Ajustes do Sistema…";
+"Undo" = "Desfazer";
+"Undo: %@" = "Desfazer: %@";
+"What was scheduled, on your timeline" = "O que estava agendado, na sua linha do tempo";
+"Your Gemini key" = "Sua chave do Gemini";
+"Your key is saved, not in use" = "Sua chave está salva, mas não em uso";
+"Your sign-in ends %@" = "Seu login acaba em %@";
+"More for %@" = "Mais opções para %@";

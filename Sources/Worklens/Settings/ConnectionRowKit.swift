@@ -1,0 +1,119 @@
+import AppKit
+import SwiftUI
+import WorklensCore
+
+/// The pieces every Settings → Connections row is built from (B4): one pill, one fact, at most one
+/// visible button, and a ⋯ menu with Disconnect last. A row that asks before it disconnects, or
+/// that opens a field under itself, grows downward inside one `ConnectionRowStack`.
+
+/// The ⋯ menu at a row's trailing edge. What a row does besides its one visible button lives
+/// here, so the row stays one glance wide; Disconnect is always the last item, under a divider.
+struct ConnectionMoreMenu<Content: View>: View {
+    let name: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Menu {
+            content
+        } label: {
+            Image(systemName: "ellipsis").foregroundStyle(ReaderTheme.muted)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(L10n.format("More for %@", name))
+    }
+}
+
+/// A row and whatever opens under it (an inline confirm, a key field), with the hairline drawn
+/// once under both, and a soft wash while the pointer is over the row.
+struct ConnectionRowStack<Row: View, Tail: View>: View {
+    @ViewBuilder var row: Row
+    @ViewBuilder var tail: Tail
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            row.environment(\.settingsRowLine, false)
+            tail
+        }
+        .padding(.bottom, 1)
+        .background {
+            RoundedRectangle(cornerRadius: ReaderTheme.Radius.field, style: .continuous)
+                .fill(ReaderTheme.list)
+                .padding(.horizontal, -8)
+                .opacity(hovered ? 1 : 0)
+                .animation(Theme.Motion.wash(entering: hovered, reduceMotion: reduceMotion), value: hovered)
+        }
+        .overlay(alignment: .bottom) { SettingsHairline() }
+        .onHover { hovered = $0 }
+    }
+}
+
+extension ConnectionRowStack where Tail == EmptyView {
+    init(@ViewBuilder row: () -> Row) {
+        self.init(row: row, tail: { EmptyView() })
+    }
+}
+
+/// How a strip opens under a row and closes again: it grows down from the row on the layout
+/// spring, or only fades under Reduce Motion.
+extension AnyTransition {
+    static func connectionReveal(reduceMotion: Bool) -> AnyTransition {
+        Theme.Motion.transition(.move(edge: .top).combined(with: .opacity), reduceMotion: reduceMotion)
+    }
+}
+
+/// The inline confirm for a Disconnect that cannot be undone (B4): forgetting a key, revoking a
+/// sign-in, taking Daytrace out of Claude Desktop. Drawn under the row it belongs to.
+struct ConnectionConfirmStrip: View {
+    let question: String
+    let cancel: () -> Void
+    let confirm: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        SettingsConfirm(
+            question: question,
+            verb: String(localized: "Disconnect", comment: "Button"),
+            cancel: cancel,
+            confirm: confirm
+        )
+        .padding(.bottom, 12)
+        .transition(.connectionReveal(reduceMotion: reduceMotion))
+    }
+}
+
+// MARK: - A disabled control that says why
+
+/// A real AppKit tooltip over a disabled control. SwiftUI's `.help` on a disabled `Button` never
+/// shows on macOS, because the disabled view takes no hover; this transparent view sits on top
+/// of it and does, so pointing at the greyed button still answers "why not".
+private struct ToolTipArea: NSViewRepresentable {
+    let text: String
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.toolTip = text
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        view.toolTip = text
+    }
+}
+
+extension View {
+    /// `.disabled(disabled)`, and while it is, the reason as a tooltip that works on the
+    /// disabled control and as the hint VoiceOver reads (copy.md: a disabled item carries its
+    /// reason).
+    func disabled(_ disabled: Bool, because reason: String) -> some View {
+        self
+            .disabled(disabled)
+            .overlay {
+                if disabled { ToolTipArea(text: reason) }
+            }
+            .accessibilityHint(disabled ? reason : "")
+    }
+}

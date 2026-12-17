@@ -83,9 +83,19 @@ extension EnvironmentValues {
 
 /// A sentence under a row's description: why it is locked, or what a refused value said.
 struct SettingsRowNote: Equatable {
-    enum Tone { case muted, attention }
+    /// `ok` is for a moment, not a state (B8): "Synced just now" or "Verified just now" in green,
+    /// settling back to muted.
+    enum Tone { case muted, attention, ok }
     let text: String
     var tone: Tone = .muted
+
+    var color: Color {
+        switch tone {
+        case .muted: return ReaderTheme.muted
+        case .attention: return ReaderTheme.warn
+        case .ok: return ReaderTheme.ok
+        }
+    }
 }
 
 /// One row: the title and its one-line description on the left, the control on the right, and a
@@ -95,15 +105,19 @@ struct SettingsRow<Control: View, Leading: View>: View {
     let title: String
     var detail: String?
     var note: SettingsRowNote?
+    /// The detail's colour: muted, or green for a moment after something worked (B8).
+    var detailTone: SettingsRowNote.Tone = .muted
     var minHeight: CGFloat = 56
     @ViewBuilder var leading: Leading
     @ViewBuilder var control: Control
     @Environment(\.settingsRowLine) private var drawsLine
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
         _ title: String,
         detail: String? = nil,
         note: SettingsRowNote? = nil,
+        detailTone: SettingsRowNote.Tone = .muted,
         minHeight: CGFloat = 56,
         @ViewBuilder leading: () -> Leading,
         @ViewBuilder control: () -> Control
@@ -111,6 +125,7 @@ struct SettingsRow<Control: View, Leading: View>: View {
         self.title = title
         self.detail = detail
         self.note = note
+        self.detailTone = detailTone
         self.minHeight = minHeight
         self.leading = leading()
         self.control = control()
@@ -128,13 +143,17 @@ struct SettingsRow<Control: View, Leading: View>: View {
                     if let detail {
                         Text(detail)
                             .font(ReaderTheme.Size.rowDetail)
-                            .foregroundStyle(ReaderTheme.muted)
+                            .foregroundStyle(SettingsRowNote(text: detail, tone: detailTone).color)
                             .fixedSize(horizontal: false, vertical: true)
+                            // A new fact cross-fades in rather than snapping (B8).
+                            .contentTransition(.opacity)
+                            .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: detail)
+                            .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: detailTone)
                     }
                     if let note {
                         Text(note.text)
                             .font(ReaderTheme.Size.rowDetail)
-                            .foregroundStyle(note.tone == .attention ? ReaderTheme.warn : ReaderTheme.muted)
+                            .foregroundStyle(note.color)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, 2)
                     }
@@ -156,10 +175,14 @@ extension SettingsRow where Leading == EmptyView {
         _ title: String,
         detail: String? = nil,
         note: SettingsRowNote? = nil,
+        detailTone: SettingsRowNote.Tone = .muted,
         minHeight: CGFloat = 56,
         @ViewBuilder control: () -> Control
     ) {
-        self.init(title, detail: detail, note: note, minHeight: minHeight, leading: { EmptyView() }, control: control)
+        self.init(
+            title, detail: detail, note: note, detailTone: detailTone, minHeight: minHeight,
+            leading: { EmptyView() }, control: control
+        )
     }
 }
 
@@ -559,17 +582,21 @@ struct SettingsPill: View {
     /// For a sentence-long status (a key's verdict, an email) that has to wrap instead of being
     /// cut: the capsule becomes a rounded rectangle with the same ends on one line.
     var wraps = false
+    /// A needs-you dot that breathes (B4), for a sign-in that lapsed under a provider Daytrace is
+    /// still trying. Still under Reduce Motion, and on every other tone.
+    var pulses = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(text: String, kind: Kind = .ok, subject: String? = nil, wraps: Bool = false) {
+    init(text: String, kind: Kind = .ok, subject: String? = nil, wraps: Bool = false, pulses: Bool = false) {
         self.text = text
         self.kind = kind
         self.subject = subject
         self.wraps = wraps
+        self.pulses = pulses
     }
 
-    init(_ word: StatusWord, subject: String? = nil) {
-        self.init(text: word.text, kind: word.tone, subject: subject)
+    init(_ word: StatusWord, subject: String? = nil, pulses: Bool = false) {
+        self.init(text: word.text, kind: word.tone, subject: subject, pulses: pulses)
     }
 
     private var words: String { StatusTone.displayText(text) }
@@ -629,6 +656,9 @@ struct SettingsPill: View {
         case .need:
             Circle().fill(ReaderTheme.accent)
                 .frame(width: 6, height: 6)
+                .background {
+                    if pulses && !reduceMotion { PillPulse() }
+                }
         }
     }
 
@@ -646,6 +676,23 @@ struct SettingsPill: View {
         case .off: return ReaderTheme.rail
         case .need: return ReaderTheme.accentSoft
         }
+    }
+}
+
+/// The ring that grows out of a pill's needs-you dot and fades, once every second and a half.
+private struct PillPulse: View {
+    @State private var out = false
+
+    var body: some View {
+        Circle()
+            .fill(ReaderTheme.accent)
+            .frame(width: 6, height: 6)
+            .scaleEffect(out ? 2.4 : 1)
+            .opacity(out ? 0 : 0.55)
+            .onAppear {
+                withAnimation(.easeOut(duration: 1.5).repeatForever(autoreverses: false)) { out = true }
+            }
+            .accessibilityHidden(true)
     }
 }
 

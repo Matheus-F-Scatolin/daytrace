@@ -284,6 +284,8 @@ struct IntegrationCardStateTests {
         #expect(granola.level == .muted)
         #expect(granola.statusText == "Not set up")
         #expect(granola.setUpTitle == "Set up\u{2026}")
+        #expect(granola.rowDetail == granola.shortValue, "the pill says it is not connected; the row says what it adds")
+        #expect(!granola.rowDetail.contains("Not set up"))
     }
 
     @Test("a configured source that has never synced reads as connected")
@@ -293,6 +295,7 @@ struct IntegrationCardStateTests {
         #expect(granola.state == .connected)
         #expect(granola.level == .ok)
         #expect(granola.setUpTitle == "Change\u{2026}")
+        #expect(granola.rowDetail == granola.detail)
     }
 
     @Test("a refused credential is its own state, and Granola's names the plan")
