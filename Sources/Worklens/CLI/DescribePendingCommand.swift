@@ -41,7 +41,8 @@ struct DescribeStack {
         let planState = AppStateStore(db)
         let budgeted = fake ? built : SummaryProviders.describer(
             config: config, only: provider, budget: cost,
-            claudePlanReading: { try? $0.save(in: planState) }
+            claudePlanReading: { try? $0.save(in: planState) },
+            claudePlanSeed: ClaudePlanReading.load(from: planState)
         )
         taxonomy = try TaxonomyStore(dataDir: config.dataDir)
         let timeline = TimelineWriter(config: config, db: db, taxonomy: taxonomy)

@@ -164,3 +164,47 @@ public struct PlanMeter: Equatable, Sendable {
         L10n.string("The next summary through your Claude plan shows how full it is.")
     }
 }
+
+/// C5: the handle above the Claude plan's windows that sets `SUBSCRIPTION_HEADROOM_PERCENT`, the
+/// share of either window Daytrace uses before it leaves the rest to you. It snaps to the same
+/// stops Settings → Advanced offers.
+public enum PlanThreshold {
+    /// Where the handle can rest, left to right.
+    public static let stops = [50, 60, 70, 80, 90, 100]
+
+    /// The stop nearest `percent`, a position along the whole meter (0 at its left end, 100 at
+    /// its right); anything left of the first stop is the first stop.
+    public static func snap(_ percent: Double) -> Int {
+        guard percent.isFinite else { return PlanHeadroom.defaultPercent }
+        let lowest = Double(stops.first ?? 50), highest = Double(stops.last ?? 100)
+        let clamped = min(max(percent, lowest), highest)
+        return stops.min { abs(Double($0) - clamped) < abs(Double($1) - clamped) } ?? PlanHeadroom.defaultPercent
+    }
+
+    /// The stop `steps` away from `current`, for the arrow keys and VoiceOver: a value the file set
+    /// between two stops moves to the next one in that direction. Stays put at either end.
+    public static func step(from current: Int, by steps: Int) -> Int {
+        guard steps != 0 else { return current }
+        if steps > 0 {
+            let above = stops.filter { $0 > current }
+            return above.isEmpty ? (stops.last ?? current) : above[min(steps, above.count) - 1]
+        }
+        let below = Array(stops.filter { $0 < current }.reversed())
+        return below.isEmpty ? (stops.first ?? current) : below[min(-steps, below.count) - 1]
+    }
+
+    /// `Up to 80%`, on the handle.
+    public static func handleLabel(_ percent: Int, locale: Locale = Format.fixed) -> String {
+        L10n.format("Up to %@", Format.percent(percent, locale: locale))
+    }
+
+    /// The sentence under the windows: how much of each window Daytrace uses, and what is left.
+    public static func caption(_ percent: Int, locale: Locale = Format.fixed) -> String {
+        guard percent < 100 else {
+            return L10n.string("Daytrace uses either window until your plan says it is at its limit.")
+        }
+        return L10n.format(
+            "Daytrace uses either window up to %@; the other %@ of each is left for your own work.",
+            Format.percent(percent, locale: locale), Format.percent(100 - percent, locale: locale))
+    }
+}

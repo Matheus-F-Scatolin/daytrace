@@ -77,7 +77,8 @@ public enum SummaryProviders {
         only: SummaryProvider? = nil,
         budget: (any CostGate)? = nil,
         now: @escaping @Sendable () -> Date = { Date() },
-        claudePlanReading: (@Sendable (ClaudePlanReading) -> Void)? = nil
+        claudePlanReading: (@Sendable (ClaudePlanReading) -> Void)? = nil,
+        claudePlanSeed: ClaudePlanReading? = nil
     ) -> (any VisionDescriber)? {
         let providers = only.map { [$0] } ?? effective(config)
         let workspace = SubscriptionWorkspace(dataDir: config.dataDir)
@@ -88,7 +89,7 @@ public enum SummaryProviders {
                 describer = ClaudeDescriber(
                     cli: cli, model: config.claudeSummaryModel, workspace: workspace,
                     headroomPercent: config.subscriptionHeadroomPercent, now: now,
-                    onReading: claudePlanReading
+                    onReading: claudePlanReading, seed: claudePlanSeed
                 )
             case .codex:
                 describer = CodexDescriber(cli: cli, family: config.codexSummaryModel, workspace: workspace, now: now)

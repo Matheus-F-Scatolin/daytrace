@@ -46,6 +46,17 @@ public struct ClaudePlanReading: Codable, Sendable, Equatable {
         self.observedAt = observedAt
     }
 
+    /// The windows as the describer holds them, to seed one rebuilt after a save (C5).
+    public var rateLimits: ClaudeRateLimits {
+        ClaudeRateLimits(
+            status: nil,
+            windows: Dictionary(
+                windows.map { ($0.name, ClaudeRateLimits.Window(utilization: $0.utilization, resetsAt: $0.resetsAt)) },
+                uniquingKeysWith: { first, _ in first }
+            )
+        )
+    }
+
     /// The reading kept in `app_state`, or nil when there is none or it cannot be read.
     public static func load(from store: AppStateStore) -> ClaudePlanReading? {
         try? store.getCodable(stateKey)

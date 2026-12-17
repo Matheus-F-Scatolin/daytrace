@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import WorklensCore
 
@@ -7,9 +8,18 @@ import WorklensCore
 /// C6: a strip at the top says when Daytrace is leaving the plan to you or the plan is at its
 /// limit, in the words Settings → Connections uses, and goes when the window resets. "Live" beats
 /// each time a summary lands while the page is open.
+///
+/// C5: a handle above the windows sets how much of either window Daytrace uses. Dragging moves
+/// the tick and the hatched "left for you" zone on both windows at once; the value is saved on
+/// release only, since a save rebuilds the summarizers.
 struct ClaudePlanCard: View {
     @ObservedObject var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The handle's stop while it is held, before it is saved.
+    @State private var draft: Int?
+
+    private static let headroomKey = "SUBSCRIPTION_HEADROOM_PERCENT"
+    private var threshold: Int { draft ?? model.config.subscriptionHeadroomPercent }
 
     var body: some View {
         // Re-read every quarter minute, so a window that resets while the page is open turns
@@ -26,12 +36,32 @@ struct ClaudePlanCard: View {
                             .move(edge: .top).combined(with: .opacity), reduceMotion: reduceMotion))
                 }
                 if let meter = PlanMeter.claude(
-                    model.claudePlan, thresholdPercent: model.config.subscriptionHeadroomPercent,
+                    model.claudePlan, thresholdPercent: threshold,
                     sayWhy: strip == nil, now: context.date,
                     timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent
                 ) {
+                    PlanThresholdScale(
+                        value: threshold, enabled: !model.isSettingLocked(Self.headroomKey),
+                        onChange: { draft = $0 }, onCommit: commit
+                    )
+                    .padding(.top, 14)
                     ForEach(meter.windows) { window in
                         PlanWindowRow(window: window, threshold: meter.threshold)
+                    }
+                    Text(PlanThreshold.caption(threshold, locale: .autoupdatingCurrent))
+                        .font(ReaderTheme.Size.small)
+                        .foregroundStyle(ReaderTheme.muted)
+                        .monospacedDigit()
+                        .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(threshold)))
+                        .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: threshold)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 10)
+                    if let note = model.settingNote(Self.headroomKey) {
+                        Text(note.text)
+                            .font(ReaderTheme.Size.small)
+                            .foregroundStyle(note.tone == .attention ? ReaderTheme.warn : ReaderTheme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 4)
                     }
                     Text(meter.footnote)
                         .font(ReaderTheme.Size.chip)
@@ -48,6 +78,14 @@ struct ClaudePlanCard: View {
             }
             .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: strip)
         }
+    }
+
+    /// Saves the handle's stop, once, as it is let go: the save rebuilds the summarizers, which
+    /// is why nothing is written while it is still moving. Says "Saved" like every Settings change.
+    private func commit(_ value: Int) {
+        defer { draft = nil }
+        guard value != model.config.subscriptionHeadroomPercent else { return }
+        model.saveSetting(Self.headroomKey, String(value), as: nil)
     }
 
     /// Screenshots summarized today, every way: what makes "Live" beat.
@@ -290,6 +328,9 @@ private struct PlanWindowRow: View {
                 fraction: shown ? window.fraction : 0, threshold: threshold,
                 stale: window.stale, atThreshold: window.atThreshold
             )
+            // C5: the tick and the zone follow the handle with a small bounce; still under
+            // Reduce Motion, where they move at once.
+            .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.select), value: threshold)
             .padding(.top, 6)
             (Text(window.resetLine).foregroundStyle(ReaderTheme.muted)
                 + Text(window.note.map { window.resetLine.isEmpty ? $0 : " \u{00B7} \($0)" } ?? "")
@@ -348,6 +389,14 @@ struct PlanMeterBar: View {
                         .strokeBorder(ReaderTheme.faint, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 } else {
                     Capsule().fill(ReaderTheme.line)
+                    // C5: past the tick, faint stripes: the share left for your own work.
+                    if let threshold {
+                        ZoneHatch()
+                            .frame(width: width * (1 - threshold))
+                            .clipShape(UnevenRoundedRectangle(
+                                bottomTrailingRadius: Self.height / 2, topTrailingRadius: Self.height / 2))
+                            .offset(x: width * threshold)
+                    }
                     // One clipped strip, so the fill and the hatch read as one bar with round ends.
                     HStack(spacing: 0) {
                         Rectangle().fill(ReaderTheme.accent)
@@ -385,5 +434,176 @@ private struct HatchFill: View {
             }
             context.stroke(stripes, with: .color(ReaderTheme.warn), lineWidth: 3)
         }
+    }
+}
+
+/// The share of a window past the pause tick, left for your own work (C5): faint diagonal stripes
+/// on the track, under any fill.
+private struct ZoneHatch: View {
+    var body: some View {
+        Canvas { context, size in
+            var stripes = Path()
+            var x: CGFloat = -size.height
+            while x < size.width + size.height {
+                stripes.move(to: CGPoint(x: x, y: size.height))
+                stripes.addLine(to: CGPoint(x: x + size.height, y: 0))
+                x += 5
+            }
+            context.stroke(stripes, with: .color(ReaderTheme.muted.opacity(0.3)), lineWidth: 2)
+        }
+    }
+}
+
+/// C5: the handle above the plan's windows. It snaps through `PlanThreshold.stops` with a tick
+/// of the trackpad and a small bounce, follows the pointer while held, and hands its stop to
+/// `onCommit` only when let go. The arrow keys, Home and End move it a stop at a time and save
+/// at once, and VoiceOver adjusts it like a slider.
+private struct PlanThresholdScale: View {
+    /// The stop shown: the held one while dragging, else the saved one.
+    let value: Int
+    let enabled: Bool
+    let onChange: (Int) -> Void
+    let onCommit: (Int) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Where the pointer holds the knob, 0…100 along the meter, while dragging.
+    @State private var held: Double?
+    /// The stop the drag began on, to save only a change.
+    @State private var start: Int?
+    /// The stop the knob last snapped to during this drag.
+    @State private var snapped: Int?
+    @State private var bump = false
+    @FocusState private var focused: Bool
+
+    /// Room for the label above the knob, the knob on the rail, and the stop numbers under it.
+    private static let labelHeight: CGFloat = 24
+    private static let knob: CGFloat = 16
+    private static let height: CGFloat = labelHeight + knob + 16
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let at = held ?? Double(value)
+            let knobX = width * CGFloat(at / 100)
+            let railY = Self.labelHeight + Self.knob / 2 - 1
+            ZStack(alignment: .topLeading) {
+                // The rail: faint where the handle cannot go, darker across its stops.
+                Capsule().fill(ReaderTheme.line)
+                    .frame(width: width, height: 2)
+                    .offset(y: railY)
+                Capsule().fill(ReaderTheme.bar)
+                    .frame(width: width * 0.5, height: 2)
+                    .offset(x: width * 0.5, y: railY)
+                ForEach(PlanThreshold.stops, id: \.self) { stop in
+                    let x = width * CGFloat(stop) / 100
+                    Capsule().fill(ReaderTheme.bar)
+                        .frame(width: 2, height: 10)
+                        .offset(x: x - 1, y: Self.labelHeight + 3)
+                    Text(verbatim: Format.count(stop, locale: .autoupdatingCurrent))
+                        .font(ReaderTheme.Size.axis.weight(stop == value ? .semibold : .regular))
+                        .foregroundStyle(stop == value ? ReaderTheme.text : ReaderTheme.faint)
+                        .monospacedDigit()
+                        .fixedSize()
+                        .alignmentGuide(.leading) { d in d.width * (stop == 100 ? 0.85 : 0.5) - x }
+                        .offset(y: Self.labelHeight + Self.knob)
+                }
+                Text(PlanThreshold.handleLabel(value, locale: .autoupdatingCurrent))
+                    .font(ReaderTheme.Size.chip.weight(.semibold))
+                    .foregroundStyle(ReaderTheme.canvas)
+                    .monospacedDigit()
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 1)
+                    .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.tooltip).fill(enabled ? ReaderTheme.text : ReaderTheme.faint))
+                    .fixedSize()
+                    // Centred over the knob, and kept inside the card at either end.
+                    .alignmentGuide(.leading) { d in d.width * (at >= 95 ? 0.88 : at <= 55 ? 0.2 : 0.5) - knobX }
+                Circle()
+                    .fill(ReaderTheme.surface)
+                    .overlay(Circle().strokeBorder(enabled ? ReaderTheme.accent : ReaderTheme.faint, lineWidth: 2))
+                    .background(Circle().stroke(ReaderTheme.accentSoft, lineWidth: focused ? 6 : 0))
+                    .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
+                    .frame(width: Self.knob, height: Self.knob)
+                    .scaleEffect(knobScale)
+                    .offset(x: knobX - Self.knob / 2, y: Self.labelHeight)
+            }
+            // Under the pointer the knob follows it exactly; let go, or moved by a key, it springs
+            // to its stop. Nothing moves under Reduce Motion.
+            .animation(held == nil ? Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.select) : nil, value: at)
+            .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.press), value: knobScale)
+            .frame(width: width, height: Self.height, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .gesture(drag(width: width), including: enabled ? .all : .none)
+        }
+        .frame(height: Self.height)
+        .focusable(enabled)
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .home, .end]) { press in
+            let next: Int
+            switch press.key {
+            case .leftArrow, .downArrow: next = PlanThreshold.step(from: value, by: -1)
+            case .rightArrow, .upArrow: next = PlanThreshold.step(from: value, by: 1)
+            case .home: next = PlanThreshold.stops.first ?? value
+            default: next = PlanThreshold.stops.last ?? value
+            }
+            move(to: next, save: true)
+            return .handled
+        }
+        .accessibilityElement()
+        .accessibilityLabel(String(localized: "Use a Claude plan up to", comment: "Setting"))
+        .accessibilityValue(Format.percent(value, locale: .autoupdatingCurrent))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: move(to: PlanThreshold.step(from: value, by: 1), save: true)
+            case .decrement: move(to: PlanThreshold.step(from: value, by: -1), save: true)
+            @unknown default: break
+            }
+        }
+    }
+
+    /// Held, the knob grows a little; each stop it snaps to bumps it once more.
+    private var knobScale: CGFloat {
+        guard !reduceMotion, held != nil else { return 1 }
+        return bump ? 1.36 : 1.2
+    }
+
+    private func drag(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { gesture in
+                if start == nil {
+                    start = value
+                    focused = true
+                }
+                let percent = min(max(Double(gesture.location.x / max(width, 1)) * 100, 50), 100)
+                held = percent
+                let stop = PlanThreshold.snap(percent)
+                if stop != (snapped ?? value) {
+                    snapped = stop
+                    move(to: stop, save: false)
+                }
+            }
+            .onEnded { _ in
+                let stop = snapped ?? start ?? value
+                start = nil
+                snapped = nil
+                held = nil
+                // The card saves only a change, and lets go of the held stop either way.
+                onCommit(stop)
+            }
+    }
+
+    /// To a new stop: a tick of the trackpad and a bump, then the meters follow. Saved at once
+    /// from the keyboard; from the pointer, only when it lets go.
+    private func move(to stop: Int, save: Bool) {
+        guard stop != value || save else { return }
+        if stop != value {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            onChange(stop)
+            if held != nil, !reduceMotion {
+                bump = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { bump = false }
+            }
+        }
+        if save { onCommit(stop) }
     }
 }

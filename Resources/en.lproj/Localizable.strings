@@ -165,6 +165,8 @@
 "Data folder" = "Data folder";
 "Data folder problem" = "Data folder problem";
 "Daytrace is leaving the rest to you" = "Daytrace is leaving the rest to you";
+"Daytrace uses either window until your plan says it is at its limit." = "Daytrace uses either window until your plan says it is at its limit.";
+"Daytrace uses either window up to %@; the other %@ of each is left for your own work." = "Daytrace uses either window up to %@; the other %@ of each is left for your own work.";
 "Delete" = "Delete";
 "Delete %@" = "Delete %@";
 "Delete %@ screenshots from %@?" = "Delete %@ screenshots from %@?";
@@ -483,6 +485,7 @@
 "Until I resume" = "Until I resume";
 "Until this is fixed the tabs below are showing Daytrace's built-in defaults, not your values." = "Until this is fixed the tabs below are showing Daytrace's built-in defaults, not your values.";
 "Until tomorrow" = "Until tomorrow";
+"Up to %@" = "Up to %@";
 "Update" = "Update";
 "Update Daytrace and restart?" = "Update Daytrace and restart?";
 "Update and restart…" = "Update and restart…";

@@ -438,6 +438,9 @@
 "Your Claude plan" = "Seu plano Claude";
 "Live" = "Ao vivo";
 "This page updates while it is open." = "Esta página se atualiza enquanto está aberta.";
+"Up to %@" = "Até %@";
+"Daytrace uses either window up to %@; the other %@ of each is left for your own work." = "O Daytrace usa cada janela até %@; os outros %@ de cada uma ficam para o seu próprio trabalho.";
+"Daytrace uses either window until your plan says it is at its limit." = "O Daytrace usa cada janela até o seu plano dizer que chegou ao limite.";
 "Your ChatGPT plan" = "Seu plano ChatGPT";
 "How full" = "Quão cheio";
 "Not shared" = "Não informado";

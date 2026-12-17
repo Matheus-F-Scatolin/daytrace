@@ -36,6 +36,10 @@ and opening a fresh empty one above it.
   the rest of your Claude plan for your own work, or the plan is at its limit, the plan card says
   so in the same words as Settings → Connections, until the window resets. While the page is open,
   today's figures and bar update as summaries land.
+- **Set how much of your Claude plan Daytrace uses, on the plan itself.** A handle above the
+  5-hour and weekly meters snaps through 50 to 100% and moves the tick and the striped share left
+  for your own work on both windows as you drag; it saves when you let go, and the arrow keys move
+  it too. Settings → Advanced keeps the same setting as a menu.
 - **The Usage page is plain about your ChatGPT plan.** ChatGPT does not tell Daytrace how full
   your plan is, so its card shows today's screenshots and tokens with an empty dashed track and a
   sentence saying so, never a percentage or an estimate. When ChatGPT says the plan is at its

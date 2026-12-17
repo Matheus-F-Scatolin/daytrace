@@ -840,4 +840,27 @@ struct ClaudePlanReadingCallTests {
         #expect(readings.first?.windows.first?.utilization == 0.14)
         #expect(describer.lastReading == readings.first)
     }
+
+    @Test("a describer rebuilt with the kept reading still leaves a window at the threshold alone (C5)")
+    func seededReadingHoldsHeadroom() throws {
+        let dir = try scratch()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let instant = Date(timeIntervalSince1970: 1_790_000_000)
+        let reset = instant.addingTimeInterval(3_600)
+        let kept = ClaudePlanReading(
+            windows: [.init(name: "five_hour", utilization: 0.85, resetsAt: reset)],
+            observedAt: instant.addingTimeInterval(-600))
+        let make = { (seed: ClaudePlanReading?, percent: Int) in
+            ClaudeDescriber(
+                cli: FakeSubscriptionCLI { _ in output(claudeSuccess) }, model: "sonnet",
+                workspace: SubscriptionWorkspace(dataDir: dir), headroomPercent: percent,
+                now: { instant }, seed: seed)
+        }
+        #expect(make(kept, 80).headroomUntil(now: instant) == reset)
+        #expect(make(kept, 80).lastReading == kept)
+        #expect(make(kept, 90).headroomUntil(now: instant) == nil)
+        #expect(make(nil, 80).headroomUntil(now: instant) == nil)
+        // A kept reading past its reset says nothing.
+        #expect(make(kept, 80).headroomUntil(now: reset.addingTimeInterval(1)) == nil)
+    }
 }

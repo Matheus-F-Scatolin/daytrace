@@ -193,3 +193,50 @@ struct CodexPlanCardTests {
         #expect(Format.tokens(2_874, locale: Locale(identifier: "pt_BR")) == "2,9k")
     }
 }
+
+@Suite("Plan threshold handle (C5)")
+struct PlanThresholdTests {
+    @Test("a position along the meter snaps to the nearest stop, never below 50 or above 100")
+    func snaps() {
+        #expect(PlanThreshold.snap(0) == 50)
+        #expect(PlanThreshold.snap(54.9) == 50)
+        #expect(PlanThreshold.snap(55.1) == 60)
+        #expect(PlanThreshold.snap(83) == 80)
+        #expect(PlanThreshold.snap(97) == 100)
+        #expect(PlanThreshold.snap(140) == 100)
+        #expect(PlanThreshold.snap(.nan) == PlanHeadroom.defaultPercent)
+        #expect(PlanThreshold.stops == PlanHeadroom.choices(current: 80))
+    }
+
+    @Test("a key moves one stop, stays put at either end, and leaves a value between stops for the next one")
+    func steps() {
+        #expect(PlanThreshold.step(from: 80, by: 1) == 90)
+        #expect(PlanThreshold.step(from: 80, by: -1) == 70)
+        #expect(PlanThreshold.step(from: 100, by: 1) == 100)
+        #expect(PlanThreshold.step(from: 50, by: -1) == 50)
+        #expect(PlanThreshold.step(from: 75, by: 1) == 80)
+        #expect(PlanThreshold.step(from: 75, by: -1) == 70)
+        #expect(PlanThreshold.step(from: 30, by: -1) == 50)
+        #expect(PlanThreshold.step(from: 60, by: 2) == 80)
+        #expect(PlanThreshold.step(from: 60, by: 0) == 60)
+    }
+
+    @Test("the handle and the sentence under the windows")
+    func words() {
+        #expect(PlanThreshold.handleLabel(80) == "Up to 80%")
+        #expect(PlanThreshold.caption(80) == "Daytrace uses either window up to 80%; the other 20% of each is left for your own work.")
+        #expect(PlanThreshold.caption(100) == "Daytrace uses either window until your plan says it is at its limit.")
+    }
+
+    @Test("a kept reading turns back into the windows the describer holds")
+    func rateLimits() {
+        let reset = Date(timeIntervalSince1970: 1_797_520_000)
+        let reading = ClaudePlanReading(
+            windows: [.init(name: "five_hour", utilization: 0.85, resetsAt: reset), .init(name: "seven_day", utilization: 0.4, resetsAt: nil)],
+            observedAt: Date(timeIntervalSince1970: 1_797_516_000))
+        let limits = reading.rateLimits
+        #expect(limits.windows["five_hour"]?.utilization == 0.85)
+        #expect(limits.windows["five_hour"]?.resetsAt == reset)
+        #expect(limits.windows["seven_day"]?.resetsAt == nil)
+    }
+}

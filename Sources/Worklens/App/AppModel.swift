@@ -508,10 +508,14 @@ final class AppModel: ObservableObject {
             // SUMMARY_PROVIDERS, built before the scheduler so both see the same budget: with a
             // Claude or ChatGPT plan in the order, a spent budget stops only Gemini's calls
             // (`SummaryBudgetGate`), and the chain asks `cost` before each one.
+            // C5: seeded with the kept reading, so a save from the threshold handle does not
+            // forget a window already at it.
+            let keptPlan = ClaudePlanReading.load(from: AppStateStore(db))
             let summarizer = SummaryProviders.describer(
-                config: config, budget: cost, claudePlanReading: claudePlanRecorder(db: db)
+                config: config, budget: cost, claudePlanReading: claudePlanRecorder(db: db),
+                claudePlanSeed: keptPlan
             )
-            claudePlan = ClaudePlanReading.load(from: AppStateStore(db))
+            claudePlan = keptPlan
             let summaryGate = SummaryBudgetGate(cost, describer: summarizer)
 
             // Held rather than built inline: the context sync scheduler feeds it the meetings

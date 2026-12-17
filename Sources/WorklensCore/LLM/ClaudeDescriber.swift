@@ -35,6 +35,9 @@ public final class ClaudeDescriber: VisionDescriber {
 
     /// - Parameter onReading: told every plan reading a call brings, so Settings → Usage can keep
     ///   it (`ClaudePlanReading`, C1).
+    /// - Parameter seed: the reading kept in `app_state`, so a describer rebuilt by a Settings save
+    ///   (C5's threshold handle) or a relaunch still leaves the plan alone until the window it saw
+    ///   at the threshold resets, rather than spending one more call to find out again.
     /// - Parameter model: an alias (`sonnet`, `haiku`), never a full id: the CLI resolves it to
     ///   the newest model of that family it knows, so a release needs no change here.
     public init(
@@ -44,7 +47,8 @@ public final class ClaudeDescriber: VisionDescriber {
         timeout: TimeInterval = SubscriptionCLIRunner.defaultTimeout,
         headroomPercent: Int = PlanHeadroom.defaultPercent,
         now: @escaping @Sendable () -> Date = { Date() },
-        onReading: (@Sendable (ClaudePlanReading) -> Void)? = nil
+        onReading: (@Sendable (ClaudePlanReading) -> Void)? = nil,
+        seed: ClaudePlanReading? = nil
     ) {
         self.cli = cli
         self.model = model
@@ -53,6 +57,12 @@ public final class ClaudeDescriber: VisionDescriber {
         self.headroomPercent = headroomPercent
         self.now = now
         self.onReading = onReading
+        if let seed, !seed.windows.isEmpty {
+            state.withLock {
+                $0.rateLimits = seed.rateLimits
+                $0.rateLimitsAt = seed.observedAt
+            }
+        }
     }
 
     public var provider: String { ClaudeDescriber.provider }
