@@ -580,13 +580,13 @@
 "Sample week: invented, not yours." = "Sample week: invented, not yours.";
 "Leave sample week" = "Leave sample week";
 "Sample week" = "Sample week";
-"An invented week to look around in. It is never sent to Claude." = "An invented week to look around in. It is never sent to Claude.";
+"An invented week to look around in. It never leaves this Mac." = "An invented week to look around in. It never leaves this Mac.";
 "Show sample week" = "Show sample week";
 
 /* #350 */
 "Your first moments show up in about a minute." = "Your first moments show up in about a minute.";
 "Your day has started." = "Your day has started.";
-"The sample week is gone. Your own day is on the Today page: choose Open Daytrace in the menu bar." = "The sample week is gone. Your own day is on the Today page: choose Open Daytrace in the menu bar.";
+"The sample week is gone. Click to open your Today page." = "The sample week is gone. Click to open your Today page.";
 
 /* #351 */
 "%@ pauses everything, from any app. The menu-bar ring's Delete menu deletes the last 10 minutes or the last hour." = "%@ pauses everything, from any app. The menu-bar ring's Delete menu deletes the last 10 minutes or the last hour.";

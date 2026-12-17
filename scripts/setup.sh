@@ -578,7 +578,7 @@ cat <<EOF
        - your ChatGPT plan: run 'codex login' in Terminal yourself, then press Connect;
        - a Gemini key: get one at https://aistudio.google.com/apikey, on a paid,
          billing-enabled project, and paste it in.
-       Or look around the sample week first, nothing to connect.
+       Or take the tour first: it opens a sample week you can look around, nothing to connect.
 
     Closed the window? Finish setting up Daytrace, in the menu, brings it back.
 EOF

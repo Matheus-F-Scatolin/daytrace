@@ -276,13 +276,13 @@
 "Sample week: invented, not yours." = "Semana de exemplo: inventada, não é sua.";
 "Leave sample week" = "Sair da semana de exemplo";
 "Sample week" = "Semana de exemplo";
-"An invented week to look around in. It is never sent to Claude." = "Uma semana inventada para você explorar. Ela nunca é enviada ao Claude.";
+"An invented week to look around in. It never leaves this Mac." = "Uma semana inventada para você explorar. Ela nunca sai deste Mac.";
 "Show sample week" = "Mostrar semana de exemplo";
 
 /* #350 */
 "Your first moments show up in about a minute." = "Seus primeiros momentos aparecem em cerca de um minuto.";
 "Your day has started." = "Seu dia começou.";
-"The sample week is gone. Your own day is on the Today page: choose Open Daytrace in the menu bar." = "A semana de exemplo foi removida. O seu dia está na página Hoje: escolha Abrir o Daytrace na barra de menus.";
+"The sample week is gone. Click to open your Today page." = "A semana de exemplo foi removida. Clique para abrir a sua página Hoje.";
 
 /* #351 */
 "%@ pauses everything, from any app. The menu-bar ring's Delete menu deletes the last 10 minutes or the last hour." = "%@ pausa tudo, de qualquer app. O menu Apagar do anel na barra de menus apaga os últimos 10 minutos ou a última hora.";

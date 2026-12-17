@@ -102,7 +102,7 @@ lines, one at every tenth of the way.
 
 It ends by opening Daytrace on its welcome window and printing the two things only you can do:
 allow Screen Recording, then connect one way to summarize: your Claude plan, your ChatGPT plan or
-a Gemini key. Or look around the sample week first, with nothing connected.
+a Gemini key. Or take the tour first: it opens a sample week, nothing to connect.
 
 Two things worth knowing about that path:
 
