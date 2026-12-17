@@ -42,6 +42,15 @@ public struct MenuLine: Codable, Sendable, Equatable {
         return MenuLine(title: withoutFullStop(flat))
     }
 
+    /// A6: the line for a row whose click opens a window. It says so with an ellipsis, as every
+    /// other menu item does: the subtitle's own (`Reconnect in Settings…`) when it has one, or
+    /// one after the title, which also holds before macOS 14.4 where only the title is drawn.
+    public var openingAWindow: MenuLine {
+        let ellipsis = "\u{2026}"
+        if subtitle?.hasSuffix(ellipsis) == true || title.hasSuffix(ellipsis) { return self }
+        return MenuLine(title: title + ellipsis, subtitle: subtitle)
+    }
+
     /// A menu item never ends in a full stop.
     static func withoutFullStop(_ text: String) -> String {
         text.hasSuffix(".") && !text.hasSuffix("..") ? String(text.dropLast()) : text

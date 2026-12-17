@@ -39,7 +39,7 @@ struct MenuNeedsTests {
         let menu = model(state)
         #expect(menu.icon == .attention)
         #expect(menu.needs.first?.source == .summaries)
-        #expect(menu.needs.first?.line.title == "Summaries stopped")
+        #expect(menu.needs.first?.line.title == "Summaries stopped\u{2026}")
         #expect(menu.needs.count == 3)
         #expect(menu.moreCount == 2)
         #expect(menu.moreLine == "2 more need you\u{2026}")

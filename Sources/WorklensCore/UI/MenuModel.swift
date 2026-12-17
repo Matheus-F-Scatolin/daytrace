@@ -262,6 +262,9 @@ public struct MenuState: Equatable, Sendable {
     /// banner lists them; the menu shows `configError` alone, because a menu that grows a row
     /// per mistake is a menu you cannot reach "Quit" in.
     public var configErrorDetails: [String]
+    /// A6: every key the failed load complained about, in order — what the degraded menu names
+    /// in words (`ConfigFaultLine`).
+    public var configErrorKeys: [String] = []
     /// #126: the file the user has to open to fix the first error. Drives nothing in the menu —
     /// "Open .env…" already opens the file the app read — and is what the banner labels itself
     /// with, so "fix the value" says *where*.
@@ -487,6 +490,10 @@ public struct MenuModel: Equatable, Sendable {
     /// value is fixed in a file; an unwritable `DATA_DIR` is fixed by choosing another folder,
     /// and re-reading `.env` will not help.
     public let degraded: DegradedReason?
+    /// A6: the degraded menu's header, in two lines: `Configuration error` / `Capture interval
+    /// and daily budget need fixing`, or `Couldn't open Worklens/data` / `macOS refused access to
+    /// the folder`. Nil unless degraded. The remedies sit flat under it.
+    public let degradedMenu: MenuLine?
     /// `Add your Gemini API key to get started`, or nil once the Gemini key is set (#116). Not a problem
     /// and not degradation — the app runs, it just has nothing to describe frames with yet — so
     /// it is a line of its own, above the "Open .env…" item the menu grows beside it.
@@ -543,6 +550,11 @@ public struct MenuModel: Equatable, Sendable {
             countsRow = MenuRow(kind: .problem, glyph: .warning, text: MenuRow.quoted(message))
             spokenTally = MenuModel.spokenTally(state.counts, locale: state.locale)
             iconLabel = L10n.format("Daytrace, %@", headline.lowercased())
+            degradedMenu = reason == .storage
+                ? MenuLine.splitting(message)
+                : MenuLine(
+                    title: headline,
+                    subtitle: ConfigFaultLine.subtitle(keys: state.configErrorKeys, locale: state.locale))
             problem = nil
             problemLine = nil
             problemMenu = nil
@@ -562,6 +574,7 @@ public struct MenuModel: Equatable, Sendable {
             return
         }
 
+        degradedMenu = nil
         let problems = MenuModel.openProblems(state.notices, now: now, hidingMissingKeys: state.firstRun)
         problem = problems.first
         // Trimmed here, so a provider's error dump cannot stretch the menu to the width of the
@@ -695,7 +708,7 @@ public struct MenuModel: Equatable, Sendable {
         }
         if let summaries {
             list.append(MenuNeed(
-                source: .summaries, line: summaries, blocksWork: state.describeHealth.isFailing))
+                source: .summaries, line: summaries.openingAWindow, blocksWork: state.describeHealth.isFailing))
         }
         for notice in problems where !notice.isCovered {
             // The grant row above already is this one, in the menu's words.
@@ -705,7 +718,7 @@ public struct MenuModel: Equatable, Sendable {
                 blocksWork: notice.issue?.blocksWork == true))
         }
         if let integrations {
-            list.append(MenuNeed(source: .integrations, line: integrations, blocksWork: false))
+            list.append(MenuNeed(source: .integrations, line: integrations.openingAWindow, blocksWork: false))
         }
         return MenuNeed.ordered(list)
     }

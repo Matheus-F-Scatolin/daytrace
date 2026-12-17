@@ -31,96 +31,119 @@ struct MenuContent: View {
         // Today's numbers, asked for when the menu opens and not on the 30 s loop.
         let _ = model.menuWillOpen()
 
-        Group {
-            statusRow(menu)
-            tallyRow(menu)
-            attentionRow(menu)
-        }
-        // The separator hangs off the rows, not the other way round: `captureRows` draws nothing
-        // while Screen Recording is missing, and a Divider on its own is two separators in a row.
+        // A6: six blocks, a separator between each: status, what needs you, capture, the window,
+        // delete, the app. Each separator hangs off the block after it, so a block that draws
+        // nothing takes its separator with it and two never stand in a row.
+        statusRow(menu)
+        calmRows(menu)
+        attentionRows(menu)
+        // `captureRows` draws nothing while Screen Recording is missing.
         if !menu.isDegraded, menu.permissionFixLine == nil {
             Divider()
             captureRows(menu)
         }
         Divider()
-        Button(String(localized: "Open Daytrace", comment: "Menu row")) { model.openReader() }
-            .keyboardShortcut("o")
+        Button(String(localized: "Open Daytrace", comment: "Menu row"), systemImage: "macwindow") {
+            model.openReader()
+        }
+        .keyboardShortcut("o")
         Divider()
         deleteMenu()
         Divider()
         Group {
-            Button(String(localized: "Settings…", comment: "Menu row")) { model.openSettings() }
-                .keyboardShortcut(",")
+            Button(String(localized: "Settings…", comment: "Menu row"), systemImage: "gearshape") {
+                model.openSettings()
+            }
+            .keyboardShortcut(",")
             helpMenu()
-            Button(String(localized: "Quit Daytrace", comment: "Menu row")) { NSApp.terminate(nil) }
-                .keyboardShortcut("q")
+            Button(String(localized: "Quit Daytrace", comment: "Menu row"), systemImage: "power") {
+                NSApp.terminate(nil)
+            }
+            .keyboardShortcut("q")
         }
     }
 
-    // MARK: The three lines at the top
+    // MARK: The status block
 
-    /// What Daytrace is doing, in the words `MenuModel.statusRow` chose. A plain `Text` is a
-    /// disabled row, which is what a status line should be — except before setup is finished,
-    /// where the line is the offer to finish it and opens the welcome window (#131).
+    /// What Daytrace is doing, in the words `MenuModel.statusRow` chose, with its glyph.
+    ///
+    /// A6: a real item at full contrast that opens Today, with today's tally as its grey
+    /// subtitle — it used to be two plain `Text`s, which a menu draws as disabled grey rows
+    /// (#231's choice, reversed by the owner's A6 decision). Before macOS 14.4 there is no
+    /// subtitle, so the tally keeps a row of its own there. Before setup is finished the line is
+    /// the offer to finish it and opens the welcome window (#131). While degraded it is the
+    /// fault's header, which only says what is wrong: its remedies are the rows under it.
     @ViewBuilder
     private func statusRow(_ menu: MenuModel) -> some View {
-        if let setup = menu.setupRow {
-            Button(setup.text) { model.openSetup() }
+        if let header = menu.degradedMenu {
+            MenuLineButton(line: header, symbol: StatusGlyph.warning.symbol) {}
+                .disabled(true)
+        } else if let setup = menu.setupRow {
+            Button(setup.text, systemImage: setup.glyph.symbol) { model.openSetup() }
         } else if let firstRun = menu.firstRunRow {
-            Button(firstRun.text) { model.openSetup() }
+            Button(firstRun.text, systemImage: firstRun.glyph.symbol) { model.openSetup() }
+        } else if #available(macOS 14.4, *) {
+            Button {
+                model.openToday()
+            } label: {
+                Label(menu.statusLine, systemImage: menu.statusRow.glyph.symbol)
+                if let tally = model.menuTallyLine { Text(tally) }
+            }
         } else {
-            Text(menu.statusLine)
+            Button(menu.statusLine, systemImage: menu.statusRow.glyph.symbol) { model.openToday() }
+            // The tally is left out entirely before anything has been tracked.
+            if let tally = model.menuTallyLine { Text(tally) }
         }
     }
 
-    /// One tally line, or none: today's numbers, left out entirely before anything has been
-    /// tracked. A degraded menu has none — the sentence that says what went wrong is the
-    /// attention row below, so that the remedies hang off the words that named the fault.
+    /// A4: a limit another way covers is a calm line, with nothing to click.
     @ViewBuilder
-    private func tallyRow(_ menu: MenuModel) -> some View {
-        if let tally = model.menuTallyLine {
-            Text(tally)
+    private func calmRows(_ menu: MenuModel) -> some View {
+        ForEach(Array(menu.calm.enumerated()), id: \.offset) { _, line in
+            MenuLineButton(line: line, symbol: StatusGlyph.info.symbol) {}
+                .disabled(true)
         }
     }
 
-    /// What needs you (A4): the calm lines another way is covering, then the worst thing that
-    /// needs you with its fix, then `2 more need you…`, which opens Settings → General with every
-    /// one of them listed. The first row is always the reason for the "!" on the icon when there
-    /// is one, because `MenuModel.needs` puts what stops work first.
+    /// What needs you (A4): the worst thing with its fix, then `2 more need you…`, which opens
+    /// Settings → General with every one of them listed. The first row is always the reason for
+    /// the "!" on the icon when there is one, because `MenuModel.needs` puts what stops work
+    /// first.
     ///
-    /// A configuration or a storage fault is a submenu rather than a row, because neither has a
-    /// single answer: the three remedies are the three `ConfigBanner` offers in Settings, and
-    /// choosing one of them here would be choosing for the user at the moment they are least
-    /// able to say which they want. The submenu's title is the sentence that says what went
-    /// wrong — `MenuModel` puts it in the counts slot — so the fault is still one line of text
-    /// and the remedies hang off it.
+    /// A6: a configuration or a storage fault lists its remedies flat under the header, the one
+    /// that gets you capturing again first. They are still all three of `ConfigBanner`'s offers,
+    /// so nothing is chosen for you; they used to hang off a submenu titled with the loader's
+    /// sentence, which hid them behind a hover on an error.
     @ViewBuilder
-    private func attentionRow(_ menu: MenuModel) -> some View {
+    private func attentionRows(_ menu: MenuModel) -> some View {
         switch menu.degraded {
         case .configuration:
-            Menu(menu.countsLine) {
-                Button(String(localized: "Reload configuration", comment: "Menu row")) {
-                    model.reloadConfig()
-                }
-                Button(String(localized: "Use defaults and start", comment: "Menu row")) {
+            Divider()
+            Group {
+                Button(String(localized: "Use defaults and start", comment: "Menu row"), systemImage: "play") {
                     model.startOnDefaults()
                 }
-                Button(String(localized: "Open .env…", comment: "Menu row")) { model.openEnvFile() }
+                Button(String(localized: "Reload configuration", comment: "Menu row"), systemImage: "arrow.clockwise") {
+                    model.reloadConfig()
+                }
+                Button(String(localized: "Open .env…", comment: "Menu row"), systemImage: "doc.text") {
+                    model.openEnvFile()
+                }
             }
         case .storage:
-            Menu(menu.countsLine) {
-                Button(String(localized: "Choose a data folder in Settings…", comment: "Menu row")) {
+            Divider()
+            Group {
+                Button(String(localized: "Choose another folder…", comment: "Menu row"), systemImage: "folder") {
                     model.openSettings(.usage)
                 }
-                Button(String(localized: "Open .env…", comment: "Menu row")) { model.openEnvFile() }
-                Button(String(localized: "Try again", comment: "Menu row")) { model.reloadConfig() }
+                Button(String(localized: "Try again", comment: "Menu row"), systemImage: "arrow.clockwise") {
+                    model.reloadConfig()
+                }
+                Button(String(localized: "Open .env…", comment: "Menu row"), systemImage: "doc.text") {
+                    model.openEnvFile()
+                }
             }
         case .none:
-            // A4: a limit another way covers is a calm line, with nothing to click.
-            ForEach(Array(menu.calm.enumerated()), id: \.offset) { _, line in
-                MenuLineButton(line: line) {}
-                    .disabled(true)
-            }
             if let first = menu.needs.first {
                 Divider()
                 needRow(first, menu)
@@ -131,27 +154,30 @@ struct MenuContent: View {
         }
     }
 
+    /// A6: every need wears the warning triangle, so a problem never looks like an ordinary item.
+    private var warning: String { StatusGlyph.warning.symbol }
+
     /// One need, and the click that fixes it.
     @ViewBuilder
     private func needRow(_ need: MenuNeed, _ menu: MenuModel) -> some View {
         switch need.source {
         case .screenRecording:
             // #117: the one grant that stops capture, and the click that asks for it.
-            MenuLineButton(line: need.line) { model.requestScreenRecording() }
+            MenuLineButton(line: need.line, symbol: warning) { model.requestScreenRecording() }
         case let .notice(problem):
             // A5: a problem is a submenu — its fix, Learn more… where there is a page for it,
             // and Dismiss — so it can be put away from the menu itself, not only from Settings.
             Menu {
                 noticeActions(problem)
             } label: {
-                menuLineLabel(need.line)
+                menuLineLabel(need.line, symbol: warning)
             }
         case .integrations:
             // #141: a source whose token was refused or whose grant was revoked.
-            MenuLineButton(line: need.line) { model.openSettings(SettingsTarget(.sources)) }
+            MenuLineButton(line: need.line, symbol: warning) { model.openSettings(SettingsTarget(.sources)) }
         case .summaries:
             // #299: a 503 or a schema stall puts "!" on the icon; this is the reason.
-            MenuLineButton(line: need.line) {
+            MenuLineButton(line: need.line, symbol: warning) {
                 if let action = menu.describeFixAction {
                     model.perform(action)
                 } else {
@@ -194,7 +220,7 @@ struct MenuContent: View {
     private func captureRows(_ menu: MenuModel) -> some View {
         Group {
             if menu.canPause {
-                Menu(String(localized: "Pause", comment: "Menu")) {
+                Menu(String(localized: "Pause", comment: "Menu"), systemImage: "pause") {
                     ForEach(PauseChoice.allCases, id: \.self) { choice in
                         Button(choice.label) { model.pause(choice) }
                             // While capturing, ⌘P is "pause until I resume" — the mirror of the
@@ -203,15 +229,15 @@ struct MenuContent: View {
                     }
                 }
             } else if menu.canResume {
-                Button(String(localized: "Resume", comment: "Menu row")) { model.startOrResume() }
+                Button(String(localized: "Resume", comment: "Menu row"), systemImage: "play") { model.startOrResume() }
                     .keyboardShortcut("p")
             } else {
-                Button(String(localized: "Start capturing", comment: "Menu row")) {
+                Button(String(localized: "Start capturing", comment: "Menu row"), systemImage: "play") {
                     model.startOrResume()
                 }
                 .keyboardShortcut("p")
             }
-            Button(String(localized: "Capture now", comment: "Menu row")) { model.captureNow() }
+            Button(String(localized: "Capture now", comment: "Menu row"), systemImage: "camera") { model.captureNow() }
                 .keyboardShortcut("n")
                 .disabled(!menu.canCaptureNow)
         }
@@ -223,7 +249,7 @@ struct MenuContent: View {
     /// something private happened on screen, and they must not be one slip away from "Pause".
     /// "Delete" and not "erase" — one verb per action (`docs/copy.md`).
     private func deleteMenu() -> some View {
-        Menu(String(localized: "Delete", comment: "Menu")) {
+        Menu(String(localized: "Delete", comment: "Menu"), systemImage: "trash") {
             Button(String(localized: "Last 10 minutes…", comment: "Menu row")) {
                 model.eraseRecent(minutes: 10)
             }
@@ -239,7 +265,7 @@ struct MenuContent: View {
     /// load-bearing: `AppModel.openTroubleshooting(_:)` — the route that lands on one symptom —
     /// is reachable from here and nowhere else in the app.
     private func helpMenu() -> some View {
-        Menu(String(localized: "Help", comment: "Menu")) {
+        Menu(String(localized: "Help", comment: "Menu"), systemImage: "questionmark.circle") {
             Button(String(localized: "Getting started…", comment: "Menu row")) {
                 model.openHelp(.firstDay)
             }
@@ -254,29 +280,35 @@ struct MenuContent: View {
     }
 }
 
-/// One menu item in two lines (A2, A3): the title, and the subtitle in grey under it.
+/// One menu item in two lines (A2, A3): the title, and the subtitle in grey under it, with the
+/// row's SF Symbol beside them (A6).
 ///
-/// A `Button` whose label is two `Text`s becomes an `NSMenuItem` with a `subtitle` on macOS 14.4
-/// and later. Before 14.4 there is no subtitle to map to, so the item is the title alone, which
-/// is why every title is written to stand on its own.
+/// A `Button` whose label is a `Label` and a `Text` becomes an `NSMenuItem` with an image and a
+/// `subtitle` on macOS 14.4 and later. Before 14.4 there is no subtitle to map to, so the item is
+/// the title alone, which is why every title is written to stand on its own; and whether macOS
+/// 14 or 15 draws a given item's image is the system's call, so no row needs its glyph to be
+/// understood.
 struct MenuLineButton: View {
     let line: MenuLine
+    var symbol: String?
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { menuLineLabel(line) }
+        Button(action: action) { menuLineLabel(line, symbol: symbol) }
     }
 }
 
 /// The two lines of a `MenuLine` as a menu item's label, a `Button`'s or a submenu's (A5). A
-/// view-builder function rather than a `View` type, so the menu sees the two `Text`s themselves,
-/// exactly as if they were written inline.
+/// view-builder function rather than a `View` type, so the menu sees the `Label` and the `Text`
+/// themselves, exactly as if they were written inline.
 @ViewBuilder
-func menuLineLabel(_ line: MenuLine) -> some View {
-    if #available(macOS 14.4, *), let subtitle = line.subtitle {
-        Text(line.title)
-        Text(subtitle)
+func menuLineLabel(_ line: MenuLine, symbol: String? = nil) -> some View {
+    if let symbol {
+        Label(line.title, systemImage: symbol)
     } else {
         Text(line.title)
+    }
+    if #available(macOS 14.4, *), let subtitle = line.subtitle {
+        Text(subtitle)
     }
 }

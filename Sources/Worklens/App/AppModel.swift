@@ -2275,6 +2275,7 @@ final class AppModel: ObservableObject {
         let configError = error as? ConfigError
         state.configError = configError?.summary ?? "\(error)"
         state.configErrorDetails = configError?.sentences ?? ["\(error)"]
+        state.configErrorKeys = configError?.keys ?? []
         state.configErrorFile = configError?.file?.path ?? AppModel.envFileURL().path
     }
 
@@ -2282,6 +2283,7 @@ final class AppModel: ObservableObject {
     private func applyConfigDiagnostics(_ provenance: ConfigProvenance) {
         state.configError = nil
         state.configErrorDetails = []
+        state.configErrorKeys = []
         state.configErrorFile = nil
         state.configWarnings = provenance.warningLines
     }

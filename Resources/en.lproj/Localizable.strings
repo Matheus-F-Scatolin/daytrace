@@ -121,7 +121,6 @@
 "Check now" = "Check now";
 "Checking…" = "Checking…";
 "Checks for a new version every %@" = "Checks for a new version every %@";
-"Choose a data folder in Settings…" = "Choose a data folder in Settings…";
 "Choose an app…" = "Choose an app…";
 "Chose %@ · Saved" = "Chose %@ · Saved";
 "Claude Code is not set up on this Mac yet. The entry to paste elsewhere is under Another MCP client, below." = "Claude Code is not set up on this Mac yet. The entry to paste elsewhere is under Another MCP client, below.";
@@ -794,3 +793,19 @@
 "1 more needs you…" = "1 more needs you…";
 "%@ more need you…" = "%@ more need you…";
 "%@ times today" = "%@ times today";
+"Choose another folder…" = "Choose another folder…";
+"Capture interval" = "Capture interval";
+"Meeting capture interval" = "Meeting capture interval";
+"Idle time" = "Idle time";
+"Capture on battery" = "Capture on battery";
+"Capture source" = "Capture source";
+"Screenshot disk budget" = "Screenshot disk budget";
+"History length" = "History length";
+"Summary language" = "Summary language";
+"Pause reminder" = "Pause reminder";
+"Sync interval" = "Sync interval";
+"Update checks" = "Update checks";
+"%@ needs fixing" = "%@ needs fixing";
+"%@ and %@ need fixing" = "%@ and %@ need fixing";
+"One setting needs fixing" = "One setting needs fixing";
+"%@ settings need fixing" = "%@ settings need fixing";

@@ -79,6 +79,14 @@ sentence in the alert that confirms it, and the notice that says it is done.
   whole sentence; the menu never trims one in half. A failure names the action as its subject
   and the cause in plain words (`Couldn't delete the last hour` / `The database was busy`,
   `ErrorSentence`), never the raw error, an HTTP code or a path.
+- **The menu shows the worst thing that needs you and counts the rest** (A4): `2 more need you…`
+  opens Settings → General with every one listed. A condition another way covers (`Claude plan
+  at its limit` / `ChatGPT takes over until 15:40`) is a calm info line, never counted. A problem
+  that happens again is one row with a count, `Couldn't free disk space · 3 times today` (A5),
+  and it goes away by itself when the same thing next works.
+- **Menu rows carry an SF Symbol, and every problem the warning triangle** (A6); a row whose
+  click opens a window ends in `…`. A configuration fault names the settings in words
+  (`Capture interval and daily budget need fixing`), never the key or the file.
 - **A status pill has one set of words per kind of fact** (F6, `StatusWord`): a permission is
   `Allowed`, `Off` or `Needs a yes`; an account is `Connected`, `Not connected` or
   `Needs reconnecting`. Never `Granted`, `Not granted`, `Unknown` or `Signed out` for the same
