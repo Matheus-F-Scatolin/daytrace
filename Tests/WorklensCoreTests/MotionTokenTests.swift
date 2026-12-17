@@ -30,6 +30,19 @@ struct MotionTokenTests {
         #expect(springs.count == 5)
     }
 
+    @Test("a hover wash arrives in 100 ms and leaves in 180 ms (D3)")
+    func washInFasterThanOut() {
+        #expect(MotionToken.washDuration(entering: true) == 0.10)
+        #expect(MotionToken.washDuration(entering: false) == 0.18)
+        #expect(MotionToken.washIn < MotionToken.washOut)
+        // Both stay quicker than the selection's own spring, so a wash never trails the highlight.
+        guard case let .spring(response, _) = MotionToken.select.curve else {
+            Issue.record("select is a spring")
+            return
+        }
+        #expect(MotionToken.washOut < response)
+    }
+
     @Test("every press shrinks and never grows past its frame")
     func pressOnlyShrinks() {
         for scale in [MotionToken.pressScale, MotionToken.railPressScale, MotionToken.chevronPressScale] {

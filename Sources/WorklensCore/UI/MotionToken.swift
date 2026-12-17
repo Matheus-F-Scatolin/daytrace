@@ -47,6 +47,18 @@ public enum MotionToken: String, CaseIterable, Sendable {
     /// How far, in points, the title slides toward a chevron pressed at the end of the list
     /// before it springs back: the answer to "there is nothing further this way".
     public static let boundaryNudge = 7.0
+
+    /// A hover wash fades in this fast, in seconds (D3): the pointer is answered at once…
+    public static let washIn = 0.10
+    /// …and fades out a little slower, so sweeping across a list leaves a soft trail, not flicker.
+    public static let washOut = 0.18
+    /// How far the rail's hover label slides in from its icon, in points (D3).
+    public static let railLabelSlide = 5.0
+
+    /// The wash's fade for a pointer arriving (`true`) or leaving (`false`).
+    public static func washDuration(entering: Bool) -> Double {
+        entering ? washIn : washOut
+    }
 }
 
 /// One timing curve, described the way SwiftUI's `Animation` is built.

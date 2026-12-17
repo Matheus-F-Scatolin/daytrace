@@ -272,36 +272,64 @@ struct SettingsSegmented<Value: Hashable>: View {
     let selection: Value
     let pick: (Value) -> Void
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// D3: one terracotta fill that glides to the chosen segment instead of each one blinking.
+    @Namespace private var highlight
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                let selected = option.value == selection
-                Button {
-                    if !selected { pick(option.value) }
-                } label: {
-                    Text(option.title)
-                        .font(ReaderTheme.Size.control)
-                        .foregroundStyle(selected ? Color.white : ReaderTheme.muted)
-                        .lineLimit(1)
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 4)
-                        .background(
-                            RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
-                                .fill(selected ? ReaderTheme.accent : Color.clear)
-                        )
-                        .contentShape(Rectangle())
+                SettingsSegment(
+                    title: option.title,
+                    selected: option.value == selection,
+                    highlight: highlight
+                ) {
+                    if option.value != selection { pick(option.value) }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: selection)
         .padding(2)
         .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem).fill(ReaderTheme.rail))
         .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem).strokeBorder(ReaderTheme.line))
         .opacity(isEnabled ? 1 : 0.5)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
+    }
+}
+
+/// One segment: its text darkens from muted under the pointer, it dips while held, and the shared
+/// fill slides behind it when it is chosen (D3).
+private struct SettingsSegment: View {
+    let title: String
+    let selected: Bool
+    let highlight: Namespace.ID
+    let action: () -> Void
+    @State private var hovered = false
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(ReaderTheme.Size.control)
+                .foregroundStyle(selected ? Color.white : hovered && isEnabled ? ReaderTheme.text : ReaderTheme.muted)
+                .lineLimit(1)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 4)
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
+                            .fill(ReaderTheme.accent)
+                            .slidingSelection("segment", in: highlight, reduceMotion: reduceMotion)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(ReaderPressStyle())
+        .onHover { hovered = $0 }
+        .animation(Theme.Motion.wash(entering: hovered, reduceMotion: reduceMotion), value: hovered)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

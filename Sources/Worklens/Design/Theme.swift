@@ -150,6 +150,12 @@ enum Theme {
             return try withAnimation(animation(token, reduceMotion: reduce), body)
         }
 
+        /// A hover wash fading in (pointer arriving) or out (D3): 100 ms in, 180 ms out, or the
+        /// crossfade under Reduce Motion.
+        static func wash(entering: Bool, reduceMotion: Bool) -> Animation {
+            reduceMotion ? crossfade : .easeOut(duration: MotionToken.washDuration(entering: entering))
+        }
+
         /// How far a held control shrinks, or 1 under Reduce Motion.
         static func pressScale(_ pressed: Bool, reduceMotion: Bool, to scale: Double = MotionToken.pressScale) -> CGFloat {
             pressed && !reduceMotion ? CGFloat(scale) : 1
@@ -233,5 +239,21 @@ extension View {
     /// The recessed container a list sits in.
     func panel(padding: CGFloat = Theme.Space.row) -> some View {
         modifier(Theme.Surface.Panel(padding: padding))
+    }
+}
+
+/// D3: one highlight per group that glides to the chosen item instead of each item painting its
+/// own fill. Put it on the highlight shape drawn behind the selected item only, and drive the move
+/// with `.animation(Theme.Motion.animation(.select, reduceMotion:), value: selection)` on the
+/// group's container. Under Reduce Motion the highlights are not matched, so the old one fades out
+/// where it was and the new one fades in where it lands: a crossfade, no slide.
+extension View {
+    @ViewBuilder
+    func slidingSelection(_ id: some Hashable, in namespace: Namespace.ID, reduceMotion: Bool) -> some View {
+        if reduceMotion {
+            self
+        } else {
+            matchedGeometryEffect(id: id, in: namespace)
+        }
     }
 }

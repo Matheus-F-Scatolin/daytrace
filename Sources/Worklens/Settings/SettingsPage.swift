@@ -36,6 +36,9 @@ struct SettingsToast: Equatable {
 struct SettingsSectionList: View {
     @ObservedObject var model: AppModel
     let selected: SettingsSection
+    /// D3: the one selected fill, shared by every row, so it glides between them.
+    @Namespace private var highlight
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -57,6 +60,7 @@ struct SettingsSectionList: View {
                 .foregroundStyle(ReaderTheme.faint)
                 .padding(10)
         }
+        .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: selected)
         .padding(.horizontal, 14)
         .padding(.vertical, 18)
         .frame(width: ReaderTheme.listWidth, alignment: .leading)
@@ -74,7 +78,8 @@ struct SettingsSectionList: View {
             title: section.title,
             isSelected: section == selected,
             isAdvanced: section == .advanced,
-            needsYou: model.settingsNeedsYou == section
+            needsYou: model.settingsNeedsYou == section,
+            highlight: highlight
         ) {
             model.settingsSection = section
         }
@@ -86,8 +91,10 @@ private struct SettingsSectionRow: View {
     let isSelected: Bool
     let isAdvanced: Bool
     let needsYou: Bool
+    let highlight: Namespace.ID
     let action: () -> Void
     @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -103,10 +110,20 @@ private struct SettingsSectionRow: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(
+            .background {
+                // D3: the hover wash fades in over 100 ms and out over 180 ms…
                 RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
-                    .fill(isSelected ? ReaderTheme.active : (hovered ? ReaderTheme.active.opacity(0.55) : .clear))
-            )
+                    .fill(ReaderTheme.active.opacity(hovered && !isSelected ? 0.55 : 0))
+                    .animation(Theme.Motion.wash(entering: hovered, reduceMotion: reduceMotion), value: hovered)
+            }
+            .background {
+                // …and the selected fill is one shape that slides to the row you pick.
+                if isSelected {
+                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
+                        .fill(ReaderTheme.active)
+                        .slidingSelection("settings.section", in: highlight, reduceMotion: reduceMotion)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

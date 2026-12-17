@@ -1469,8 +1469,15 @@ colour and spacing, so everything drawn after it invented its own scale. `Theme`
   and opacity; `animation(reduceMotion:_:)` gives `nil`, for a scroll, a rotation or a slide no
   crossfade can stand in for; `pressScale(_:reduceMotion:)` is 1 under Reduce Motion; `run(_:_:)`
   is for a change the model makes away from any view. `quick` and `reveal` are the older names
-  for `hover` and `layout`. TourOverlay's `draw` and `pulse` and the Settings anchor flash are the
-  named exceptions.
+  for `hover` and `layout`. `wash(entering:reduceMotion:)` is a hover wash's asymmetric fade
+  (`MotionToken.washIn` 0.10 s, `washOut` 0.18 s). TourOverlay's `draw` and `pulse` and the
+  Settings anchor flash are the named exceptions.
+- **`slidingSelection(_:in:reduceMotion:)`** (D3, `Theme.swift`) — one highlight per group that
+  glides to the chosen item: a `matchedGeometryEffect` on the fill behind the selected item, moved
+  by `.animation(Theme.Motion.animation(.select, reduceMotion:), value:)` on the group's
+  container, never by `withAnimation` at the model's setters. Under Reduce Motion it is not
+  matched, so the fills crossfade in place. The rail, the Settings section list and
+  `SettingsSegmented` use it.
 
 **`make lint-design` is a baseline, not a gate (#237).** `scripts/design-lint.sh` greps
 `Sources/Worklens` for `.font(.system(size:` and numeric `RoundedRectangle(cornerRadius:`, prints
