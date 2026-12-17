@@ -23,14 +23,20 @@ if ! command -v img2webp >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "==> Building the worklens command (release)"
-swift build -c release --product Worklens 2>&1 | grep -E 'error|warning: unre|Compiling Worklens|Build complete' || true
-BIN="$ROOT/.build/release/Worklens"
-[ -x "$BIN" ] || { echo "no $BIN after the build" >&2; exit 1; }
-
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/home" "$WORK/data" "$WORK/media" "$WORK/frames"
+
+echo "==> Building the worklens command (release)"
+# A failed build stops here: rendering with the binary an older build left would write
+# pictures of code that is no longer there.
+if ! swift build -c release --product Worklens >"$WORK/build.log" 2>&1; then
+  grep -E 'error' "$WORK/build.log" | head -20 >&2 || tail -20 "$WORK/build.log" >&2
+  echo "the build failed, so nothing was rendered" >&2
+  exit 1
+fi
+BIN="$ROOT/.build/release/Worklens"
+[ -x "$BIN" ] || { echo "no $BIN after the build" >&2; exit 1; }
 
 echo "==> Rendering the sample week, the date pinned to $DATE"
 echo "    under a throwaway home and data folder"
