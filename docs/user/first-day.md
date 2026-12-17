@@ -33,7 +33,7 @@ nothing is recorded until you press **Done** on the last page, and the rest of t
 happens after you do.
 
 While the window is unfinished the menu carries **Finish setting up Daytrace (2 of 3)**, which
-re-opens it; afterwards, Settings → Advanced → **Show welcome again** does. The three are Screen
+re-opens it; afterwards, Settings → General → Getting started → **Show welcome again** does. The three are Screen
 Recording, a way to summarize and finishing the window. An install that was already running
 before this version was never shown the window and kept capturing as it was.
 
@@ -57,7 +57,7 @@ The grant reaches a copy of Daytrace that starts afterwards, so press **Relaunch
 it asks. The welcome window comes back to the page you were on, with one line at the top saying
 what happened — *Screen Recording is on — carry on.*, or *Screen Recording is still off.* if the
 answer did not take. Anything you had already typed, a key included, is still there. Settings →
-Advanced → **Show welcome again** is the other way in, and that one starts from the first page.
+General → Getting started → **Show welcome again** is the other way in, and that one starts from the first page.
 
 Daytrace never asks for Notifications here. It offers them the first time one would be worth
 reading — the first time Screen Recording goes, say — and Settings
@@ -95,7 +95,7 @@ moments show up in about a minute.", or the one thing in the way (Screen Recordi
 key, a pause, capture stopped, the day's budget). **Leave sample week** goes back to your own
 days, and the sample does not come back on its own after that. The welcome window's tour does
 the same when it ends, so after setting up you are on your own days, empty until your first
-moments arrive; Settings → Advanced → **Show sample week** brings it back.
+moments arrive; Settings → General → Getting started → **Show sample week** brings it back.
 
 The sample lives in its own file under `sample-week/` in the data directory, and nothing but
 that window reads it: Claude over MCP, the `worklens` commands, search, spend, retention, deletes
@@ -103,7 +103,7 @@ and exports only ever see your own ledger. When your first screenshot is summari
 fades over to your real Today and one notification says "Your day has started." and quotes
 that first summary, so you can see what Daytrace saw without opening anything (only if
 notifications are on; nothing else reminds you). Clicking it opens the Today page. That happens
-once ever. Settings → Advanced →
+once ever. Settings → General → Getting started →
 **Show sample week** opens it again whenever you want to look around; it is rebuilt for today
 each time and stays until you leave it.
 
@@ -155,7 +155,7 @@ instead and links
 
 → or Return goes on and ← goes back; VoiceOver reads each card as it arrives. From the welcome
 window the tour has no **Skip** and Esc does nothing, though **Back** always works. Settings →
-Advanced → **Take the tour again** runs it whenever you like, and that run has **Skip** and Esc
+General → Getting started → **Take the tour** runs it whenever you like, and that run has **Skip** and Esc
 skips it. Daytrace remembers that you finished it (or closed its window part-way), and never
 starts it on its own.
 

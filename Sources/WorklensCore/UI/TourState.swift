@@ -320,7 +320,8 @@ public enum TourCopy {
     public static let cardLabel = L10n.string("Tour")
     /// The link on the last card when the ring cannot be found.
     public static let menuBarHelp = L10n.string("If you cannot find the menu-bar icon\u{2026}")
-    /// Settings → Advanced.
+    /// Settings → General's Getting started card (F2; it lived on Advanced before).
+    public static let settingsTitle = L10n.string("The tour")
     public static let settingsRow = L10n.string("Take the tour again")
     public static let settingsDetail = L10n.string(
         "Walks you through Today, Weeks and the menu-bar ring.")

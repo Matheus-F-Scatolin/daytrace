@@ -11,7 +11,7 @@ public enum SampleWeekCopy {
     /// The ribbon's status line once the welcome is finished and nothing is in the way.
     public static var firstMoments: String { L10n.string("Your first moments show up in about a minute.") }
 
-    /// Settings → Advanced.
+    /// Settings → General's Getting started card (F2; it lived on Advanced before).
     public static var settingTitle: String { L10n.string("Sample week") }
     public static var settingDetail: String {
         L10n.string("An invented week to look around in. It is never sent to Claude.")

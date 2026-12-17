@@ -174,7 +174,6 @@
 "Disk limit" = "Disk limit";
 "Dismiss" = "Dismiss";
 "Done" = "Done";
-"Each screenshot or window text" = "Each screenshot or window text";
 "Each screenshot's summary is written in this language." = "Each screenshot's summary is written in this language.";
 "Edit…" = "Edit…";
 "Enter an amount in dollars, like 2.00." = "Enter an amount in dollars, like 2.00.";
@@ -326,8 +325,6 @@
 "Paused until you resume" = "Paused until you resume";
 "Pick an app Daytrace should never look at." = "Pick an app Daytrace should never look at.";
 "Picture quality" = "Picture quality";
-"Picture size" = "Picture size";
-"Picture size in pixels" = "Picture size in pixels";
 "Points at a build that is gone" = "Points at a build that is gone";
 "Previous day" = "Previous day";
 "Previous week" = "Previous week";
@@ -366,8 +363,6 @@
 "Restore" = "Restore";
 "Resume" = "Resume";
 "Review" = "Review";
-"Run setup again" = "Run setup again";
-"Run setup…" = "Run setup…";
 "Save" = "Save";
 "Saved" = "Saved";
 "Saved · %@" = "Saved · %@";
@@ -435,7 +430,6 @@
 "The Application Support .env outranks this checkout's and disagrees with it about %@. Run worklens install-env from the checkout this app should read." = "The Application Support .env outranks this checkout's and disagrees with it about %@. Run worklens install-env from the checkout this app should read.";
 "The JSON to paste into any other app that speaks MCP." = "The JSON to paste into any other app that speaks MCP.";
 "The focused window's text, but only if you grant Accessibility" = "The focused window's text, but only if you grant Accessibility";
-"The longest edge, in pixels. Balanced on Capture is %@." = "The longest edge, in pixels. Balanced on Capture is %@.";
 "The old one could not be opened and was kept as %@." = "The old one could not be opened and was kept as %@.";
 "The oldest are deleted first when the limit is reached." = "The oldest are deleted first when the limit is reached.";
 "The screenshots, their descriptions and the timeline for that stretch are removed for good. What the model calls cost stays in the ledger, so the budget keeps adding up." = "The screenshots, their descriptions and the timeline for that stretch are removed for good. What the model calls cost stays in the ledger, so the budget keeps adding up.";
@@ -473,7 +467,6 @@
 "Waiting for macOS…" = "Waiting for macOS…";
 "Waiting for you to approve Daytrace in the browser. There are five minutes to do it in: Google shows an “unverified app” screen first; Advanced, then continue, is the way through it." = "Waiting for you to approve Daytrace in the browser. There are five minutes to do it in: Google shows an “unverified app” screen first; Advanced, then continue, is the way through it.";
 "Walk through one day from what was actually on screen." = "Walk through one day from what was actually on screen.";
-"Walks through keys and permissions from the start." = "Walks through keys and permissions from the start.";
 "Weeks" = "Weeks";
 "Welcome to Daytrace" = "Welcome to Daytrace";
 "What Daytrace keeps" = "What Daytrace keeps";
@@ -547,7 +540,6 @@
 "capturing since %@" = "capturing since %@";
 "every %@" = "every %@";
 "every %@ minutes" = "every %@ minutes";
-"goes to Gemini once, for a one-sentence summary." = "goes to Gemini once, for a one-sentence summary.";
 "in Low Power Mode" = "in Low Power Mode";
 "is asked for the newest version while automatic updates are on." = "is asked for the newest version while automatic updates are on.";
 "is read from its own service, and nothing is sent back to it." = "is read from its own service, and nothing is sent back to it.";
@@ -790,3 +782,24 @@
 "Nothing was captured in the last hour." = "Nothing was captured in the last hour.";
 "Nothing was captured today." = "Nothing was captured today.";
 "Screenshots, summaries and timeline for that stretch." = "Screenshots, summaries and timeline for that stretch.";
+"%@ see nothing unless %@ cannot answer or your plan passes %@, and then only the next in your order." = "%@ see nothing unless %@ cannot answer or your plan passes %@, and then only the next in your order.";
+"%@ see nothing unless %@ cannot answer, and then only the next in your order." = "%@ see nothing unless %@ cannot answer, and then only the next in your order.";
+"%@ sees nothing unless %@ cannot answer or your plan passes %@." = "%@ sees nothing unless %@ cannot answer or your plan passes %@.";
+"%@ sees nothing unless %@ cannot answer." = "%@ sees nothing unless %@ cannot answer.";
+"Change the order on Connections" = "Change the order on Connections";
+"ChatGPT, through your ChatGPT plan" = "ChatGPT, through your ChatGPT plan";
+"Claude, through your Claude plan" = "Claude, through your Claude plan";
+"Connect a way to summarize and allow Screen Recording, from the start." = "Connect a way to summarize and allow Screen Recording, from the start.";
+"Diagnostics" = "Diagnostics";
+"Each screenshot or window text goes to %@, once, for a one-sentence summary." = "Each screenshot or window text goes to %@, once, for a one-sentence summary.";
+"Gemini model and the date prices were checked." = "Gemini model and the date prices were checked.";
+"Getting started" = "Getting started";
+"Google's Gemini API, with your key" = "Google's Gemini API, with your key";
+"Nothing goes out for a summary until you connect a way to summarize on Connections." = "Nothing goes out for a summary until you connect a way to summarize on Connections.";
+"The tour" = "The tour";
+"Welcome window" = "Welcome window";
+"Your Mac" = "Your Mac";
+"Your Mac, then %@" = "Your Mac, then %@";
+"hidden" = "hidden";
+"if needed" = "if needed";
+"shown" = "shown";

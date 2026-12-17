@@ -22,6 +22,10 @@ public enum SetupCopy {
     /// The menu item that re-opens the window, and the Settings → General button.
     public static let menuItem = L10n.string("Set up Daytrace\u{2026}")
     public static let settingsButton = L10n.string("Show welcome again")
+    /// Settings → General's Getting started card for this window (F2).
+    public static let settingsTitle = L10n.string("Welcome window")
+    public static let settingsDetail = L10n.string(
+        "Connect a way to summarize and allow Screen Recording, from the start.")
 
     public static let backLabel = L10n.string("Back")
     public static let continueLabel = L10n.string("Continue")

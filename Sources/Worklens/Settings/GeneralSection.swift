@@ -27,6 +27,7 @@ struct GeneralSection: View {
             appearance
             shortcuts
             updates
+            gettingStarted
         }
         .onAppear {
             startOnLaunch = model.shouldStartCapturing()
@@ -34,6 +35,30 @@ struct GeneralSection: View {
             storedOpenHotkey = model.storedOpenHotkey()
             model.refreshLaunchAtLogin()
             model.refreshSettingsHealth()
+        }
+    }
+
+    // MARK: Getting started (F2)
+
+    /// The sample week, the tour and the welcome window, as three cards at the foot of General.
+    /// They lived under Advanced → Configuration, where nobody new looks.
+    private var gettingStarted: some View {
+        SettingsGroup(String(localized: "Getting started", comment: "Settings group")) {
+            HStack(alignment: .top, spacing: 12) {
+                GettingStartedCard(
+                    symbol: "calendar", title: SampleWeekCopy.settingTitle, detail: SampleWeekCopy.settingDetail,
+                    button: SampleWeekCopy.show
+                ) { model.showSampleWeek() }
+                GettingStartedCard(
+                    symbol: "sparkles", title: TourCopy.settingsTitle, detail: TourCopy.settingsDetail,
+                    button: TourCopy.settingsButton
+                ) { model.startTour() }
+                GettingStartedCard(
+                    symbol: "play.circle", title: SetupCopy.settingsTitle, detail: SetupCopy.settingsDetail,
+                    button: SetupCopy.settingsButton
+                ) { model.openSetup() }
+            }
+            .padding(.vertical, 10)
         }
     }
 
@@ -377,5 +402,51 @@ struct SettingsStatusLine: View {
         case .review: return L10n.string("Review")
         case let .perform(action): return action.label
         }
+    }
+}
+
+/// One Getting started card: a glyph, a title, one sentence and its button. Hovering lifts the
+/// border to the accent and washes the card; under Reduce Motion the colour changes, nothing moves.
+private struct GettingStartedCard: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    let button: String
+    let action: () -> Void
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: symbol)
+                .font(ReaderTheme.Size.rowTitle)
+                .foregroundStyle(hovered ? ReaderTheme.accent : ReaderTheme.muted)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(ReaderTheme.Size.rowTitle)
+                .foregroundStyle(ReaderTheme.text)
+            Text(detail)
+                .font(ReaderTheme.Size.rowDetail)
+                .foregroundStyle(ReaderTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button(button, action: action)
+                .buttonStyle(.settings)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(
+            RoundedRectangle(cornerRadius: ReaderTheme.Radius.card)
+                .fill(hovered ? ReaderTheme.rail : ReaderTheme.list)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: ReaderTheme.Radius.card)
+                .strokeBorder(hovered ? ReaderTheme.accent.opacity(0.45) : ReaderTheme.line)
+        )
+        .offset(y: hovered && !reduceMotion ? -1 : 0)
+        .onHover { inside in
+            withAnimation(Theme.Motion.wash(entering: inside, reduceMotion: reduceMotion)) { hovered = inside }
+        }
+        .accessibilityElement(children: .contain)
     }
 }

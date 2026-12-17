@@ -1518,8 +1518,10 @@ plus a "Saved" toast; a key the process environment or `WORKLENS_ENV_FILE` suppl
 with `SettingsCopy.lockNote`, which names neither. The logic the page only lays out is in
 `WorklensCore` with tests: the status line's priority (`SettingsStatus`: a missing grant or an
 open notice, then everything is working — the same condition lights the dot on
-the gear), Privacy's mixed "Never look at" list and its type guess (`NeverLookAt`), the delete
-confirm's count, Usage's 30 days (`UsageSummary`), and what a refused Projects edit says on its
+the gear), Privacy's mixed "Never look at" list, its type guess and its installed-app suggestions
+(`NeverLookAt`), the delete chips' stretches and questions (`QuickDelete`, F4), the sentence
+"What leaves this Mac" builds from your order of ways to summarize (`LeavesThisMac`, F2), the
+delete confirm's count, Usage's 30 days (`UsageSummary`), and what a refused Projects edit says on its
 row and which fix it offers (`ProjectsCopy`, F3; the CLI keeps `ProjectCatalogError.description`). Key names appear in exactly one place,
 Advanced's "Every value and where it comes from".
 **The menu is grouped, and the maintenance is not in it (#136).** `MenuContent` was six

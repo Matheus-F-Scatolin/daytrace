@@ -188,7 +188,7 @@ it. Six pages:
 
 The menu offers **Finish setting up Daytrace** while Screen Recording, a way to summarize or the
 window itself is outstanding — three things. Settings
-→ Advanced → **Show welcome again** re-opens the window whenever you like. An install that was
+→ General → Getting started → **Show welcome again** re-opens the window whenever you like. An install that was
 already running is never shown it.
 
 After **Done**, the first screenshot Daytrace summarizes is the proof that capture, Screen

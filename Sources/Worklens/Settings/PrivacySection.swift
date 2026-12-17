@@ -3,8 +3,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WorklensCore
 
-/// Settings → Privacy (#286): one "Never look at" list, what Daytrace keeps, deleting a range, and
-/// what leaves this Mac.
+/// Settings → Privacy (#286): what leaves this Mac (open, at the top, F2), one "Never look at"
+/// list, what Daytrace keeps, and deleting.
 ///
 /// From the old window: the Privacy pane and its three `BlocklistSection`s, folded into one mixed
 /// list with a type chip per row. The shortcuts went to General; the key names that used to be
@@ -23,14 +23,13 @@ struct PrivacySection: View {
     @State private var eraseLine: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var lastErase: String?
-    @State private var leavesShown = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
+            leaves
             NeverLookAtList(model: model)
             keeps
             delete
-            leaves
         }
         .onAppear { lastErase = formattedLastErase() }
         // An erase ends in a `.done` notice, and that is the moment the last-deleted line changes.
@@ -242,28 +241,36 @@ struct PrivacySection: View {
         return "\(from) → \(Format.clock(record.to, timeZone: timeZone, locale: locale))"
     }
 
-    // MARK: What leaves this Mac (#120)
+    // MARK: What leaves this Mac (#120, F2)
 
+    /// Open at the top of the page, built from your order of ways to summarize: the flow from
+    /// your Mac to the first that answers, the others marked "if needed", and the sentence
+    /// (`LeavesThisMac`) under it. The order is read when the page is shown; Connections edits it.
     private var leaves: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SettingsDisclosureButton(
-                title: String(localized: "What leaves this Mac", comment: "Disclosure"),
-                isOpen: $leavesShown
-            )
-            if leavesShown {
-                SettingsPanel {
-                    bullet(String(localized: "Each screenshot or window text", comment: "Privacy bullet"),
-                           String(localized: "goes to Gemini once, for a one-sentence summary.", comment: "Privacy bullet"))
-                    bullet(String(localized: "A source you connect", comment: "Privacy bullet"),
-                           String(localized: "is read from its own service, and nothing is sent back to it.", comment: "Privacy bullet"))
-                    bullet(String(localized: "GitHub", comment: "Privacy bullet"),
-                           String(localized: "is asked for the newest version while automatic updates are on.", comment: "Privacy bullet"))
-                    bullet(String(localized: "Nothing else.", comment: "Privacy bullet"),
-                           String(localized: "No account, no analytics, and every file stays in your data folder.", comment: "Privacy bullet"))
+        let order = SummaryProviders.effective(model.config)
+        return SettingsGroup(String(localized: "What leaves this Mac", comment: "Settings group")) {
+            SettingsPanel {
+                LeavesFlow(order: order)
+                    .padding(.bottom, 8)
+                Text(LeavesThisMac.sentence(order: order, headroomPercent: model.config.subscriptionHeadroomPercent))
+                    .foregroundStyle(ReaderTheme.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 6)
+                bullet(String(localized: "A source you connect", comment: "Privacy bullet"),
+                       String(localized: "is read from its own service, and nothing is sent back to it.", comment: "Privacy bullet"))
+                bullet(String(localized: "GitHub", comment: "Privacy bullet"),
+                       String(localized: "is asked for the newest version while automatic updates are on.", comment: "Privacy bullet"))
+                bullet(String(localized: "Nothing else.", comment: "Privacy bullet"),
+                       String(localized: "No account, no analytics, and every file stays in your data folder.", comment: "Privacy bullet"))
+                HStack(spacing: 16) {
                     Button(String(localized: "Read the privacy note", comment: "Button")) { model.openPrivacyDoc() }
                         .buttonStyle(.settingsLink)
-                        .padding(.top, 6)
+                    Button(String(localized: "Change the order on Connections", comment: "Button")) {
+                        model.openSettings(.connections)
+                    }
+                    .buttonStyle(.settingsMutedLink)
                 }
+                .padding(.top, 6)
             }
         }
     }
@@ -273,6 +280,56 @@ struct PrivacySection: View {
             Text("•").accessibilityHidden(true)
             (Text(lead).foregroundColor(ReaderTheme.text).fontWeight(.medium) + Text(" " + rest))
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+// MARK: - What leaves this Mac's flow (F2)
+
+/// Your Mac, an arrow, then each way to summarize in the order Daytrace tries them, the first
+/// in full ink and the rest faint with "if needed" under them. Nothing connected: your Mac alone.
+private struct LeavesFlow: View {
+    let order: [SummaryProvider]
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            node(ConnectionGlyph(systemName: "laptopcomputer"), String(localized: "Your Mac", comment: "Privacy flow"), note: nil)
+            ForEach(Array(order.enumerated()), id: \.element) { index, provider in
+                Image(systemName: "arrow.right")
+                    .font(ReaderTheme.Size.small)
+                    .foregroundStyle(ReaderTheme.faint)
+                    .padding(.top, 8)
+                    .accessibilityHidden(true)
+                node(glyph(provider), LeavesThisMac.name(provider),
+                     note: index == 0 ? nil : String(localized: "if needed", comment: "Privacy flow"))
+                    .opacity(index == 0 ? 1 : 0.6)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(order.isEmpty
+            ? String(localized: "Your Mac", comment: "Privacy flow")
+            : L10n.format("Your Mac, then %@", ListFormatter.localizedString(byJoining: order.map(LeavesThisMac.name))))
+    }
+
+    private func glyph(_ provider: SummaryProvider) -> ConnectionGlyph {
+        switch provider {
+        case .claude: ConnectionGlyph(brand: .claude)
+        case .codex: ConnectionGlyph(brand: .openAI)
+        case .gemini: ConnectionGlyph(brand: .gemini)
+        }
+    }
+
+    private func node(_ glyph: ConnectionGlyph, _ name: String, note: String?) -> some View {
+        VStack(spacing: 3) {
+            glyph
+            Text(name)
+                .font(ReaderTheme.Size.rowDetail)
+                .foregroundStyle(ReaderTheme.text)
+            if let note {
+                Text(note)
+                    .font(ReaderTheme.Size.small)
+                    .foregroundStyle(ReaderTheme.faint)
+            }
         }
     }
 }

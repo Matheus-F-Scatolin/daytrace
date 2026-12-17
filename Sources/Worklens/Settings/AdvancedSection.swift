@@ -13,8 +13,9 @@ struct AdvancedSection: View {
     @StateObject private var mcp: MCPClientModel
     @State private var jsonShown = false
     @State private var provenanceShown = false
-    @State private var pictureSize = ""
-    @FocusState private var pictureFocused: Bool
+    /// Diagnostics (F2): the Gemini model and the prices date, read-only, folded away.
+    @State private var diagnosticsShown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(model: AppModel) {
         self.model = model
@@ -31,12 +32,6 @@ struct AdvancedSection: View {
         }
         .task {
             await integrations.refresh()
-        }
-        .onAppear {
-            pictureSize = String(model.config.captureMaxEdgePx)
-        }
-        .onChange(of: model.config.captureMaxEdgePx) { _, value in
-            if !pictureFocused { pictureSize = String(value) }
         }
     }
 
@@ -66,33 +61,6 @@ struct AdvancedSection: View {
                     choices: [300, 600, 1800, 3600], current: model.config.captureHeartbeatSeconds
                 )
             }
-            SettingsRow(
-                String(localized: "Picture size", comment: "Setting"),
-                detail: L10n.format(
-                    "The longest edge, in pixels. Balanced on Capture is %@.",
-                    Format.count(CaptureSection.PictureQuality.balanced.pair?.edge ?? 1024, locale: .autoupdatingCurrent)
-                ),
-                note: model.settingNote("CAPTURE_MAX_EDGE_PX")
-            ) {
-                TextField(String(localized: "Picture size in pixels", comment: "VoiceOver"), text: $pictureSize)
-                    .textFieldStyle(SettingsFieldStyle(width: 78, alignment: .trailing))
-                    .focused($pictureFocused)
-                    .onSubmit(commitPictureSize)
-                    .onChange(of: pictureFocused) { _, focused in if !focused { commitPictureSize() } }
-                    .disabled(model.isSettingLocked("CAPTURE_MAX_EDGE_PX"))
-                SettingsValueText("px")
-            }
-        }
-    }
-
-    private func commitPictureSize() {
-        let typed = pictureSize.trimmingCharacters(in: .whitespaces)
-        guard typed != String(model.config.captureMaxEdgePx), !typed.isEmpty else {
-            pictureSize = String(model.config.captureMaxEdgePx)
-            return
-        }
-        if !model.saveSetting("CAPTURE_MAX_EDGE_PX", typed, as: String(localized: "Picture size", comment: "Setting")) {
-            pictureSize = String(model.config.captureMaxEdgePx)
         }
     }
 
@@ -148,9 +116,6 @@ struct AdvancedSection: View {
                 }
                 .disabled(model.isSettingLocked("SUBSCRIPTION_HEADROOM_PERCENT"))
             }
-            SettingsRow(String(localized: "Gemini model", comment: "Setting")) {
-                SettingsValueText(model.config.describeModel)
-            }
             SettingsRow(
                 String(localized: "Screenshots per request", comment: "Setting"),
                 detail: batchHelp,
@@ -193,16 +158,38 @@ struct AdvancedSection: View {
                     .disabled(model.isSettingLocked("SUMMARY_BATCH_MAX"))
                 }
             }
-            SettingsRow(
-                String(localized: "Prices checked", comment: "Setting"),
-                detail: String(localized: "The spend on Usage uses these prices.", comment: "Setting detail")
-            ) {
-                SettingsValueText(ModelPricing.pricingVersion)
-            }
+            // Live, so it stays in view: a failure here is not something to fold away (F2).
             SettingsRow(
                 String(localized: "Summarizing", comment: "Setting"),
                 detail: model.describeHealthLine
             ) { EmptyView() }
+            SettingsRow(
+                String(localized: "Diagnostics", comment: "Setting"),
+                detail: String(localized: "Gemini model and the date prices were checked.", comment: "Setting detail")
+            ) {
+                Button(diagnosticsShown
+                    ? String(localized: "Hide", comment: "Button")
+                    : String(localized: "Show", comment: "Button")) {
+                    withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { diagnosticsShown.toggle() }
+                }
+                .buttonStyle(.settings)
+                .accessibilityValue(diagnosticsShown
+                    ? String(localized: "shown", comment: "VoiceOver")
+                    : String(localized: "hidden", comment: "VoiceOver"))
+            }
+            if diagnosticsShown {
+                SettingsRow(String(localized: "Gemini model", comment: "Setting")) {
+                    SettingsValueText(model.config.describeModel)
+                }
+                .transition(Theme.Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
+                SettingsRow(
+                    String(localized: "Prices checked", comment: "Setting"),
+                    detail: String(localized: "The spend on Usage uses these prices.", comment: "Setting detail")
+                ) {
+                    SettingsValueText(ModelPricing.pricingVersion)
+                }
+                .transition(Theme.Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
+            }
         }
     }
 
@@ -355,24 +342,6 @@ struct AdvancedSection: View {
             if provenanceShown {
                 ProvenanceTable(model: model)
                     .padding(.vertical, 10)
-            }
-            SettingsRow(
-                String(localized: "Run setup again", comment: "Setting"),
-                detail: String(localized: "Walks through keys and permissions from the start.", comment: "Setting detail")
-            ) {
-                Button(String(localized: "Run setup…", comment: "Button")) { model.openSetup() }
-                    .buttonStyle(.settings)
-            }
-            // #349: the invented week, any time; it is rebuilt for today and never reaches Claude.
-            SettingsRow(SampleWeekCopy.settingTitle, detail: SampleWeekCopy.settingDetail) {
-                Button(SampleWeekCopy.show) { model.showSampleWeek() }
-                    .buttonStyle(.settings)
-            }
-            // #351: the spotlight tour, again. Finishing or skipping it the first time is
-            // remembered (`TourMemory`), and nothing ever offers it a second time on its own.
-            SettingsRow(TourCopy.settingsRow, detail: TourCopy.settingsDetail) {
-                Button(TourCopy.settingsButton) { model.startTour() }
-                    .buttonStyle(.settings)
             }
             SettingsRow(
                 String(localized: "Log level", comment: "Label"),
