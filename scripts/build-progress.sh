@@ -113,11 +113,11 @@ format_bar() {
   left=$(( EXPECTED - e ))
   if (( left <= 0 )); then
     format_clock "$e"
-    bar="▕$cells▏ $pct% · still going · $clock"
+    bar="▕${cells}▏ $pct% · still going · $clock"
   elif (( left < 90 )); then
-    bar="▕$cells▏ $pct% · about $(( (left + 4) / 5 * 5 )) s left"
+    bar="▕${cells}▏ $pct% · about $(( (left + 4) / 5 * 5 )) s left"
   else
-    bar="▕$cells▏ $pct% · about $(( (left + 30) / 60 )) min left"
+    bar="▕${cells}▏ $pct% · about $(( (left + 30) / 60 )) min left"
   fi
 }
 
