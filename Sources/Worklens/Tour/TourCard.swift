@@ -61,13 +61,13 @@ struct TourCard: View {
             HStack {
                 if state.canGoNext(anchorFound: tour.anchorFound) {
                     Button(TourCopy.back) { tour.back() }
+                        .buttonStyle(.settings)
                         .disabled(!state.canGoBack(anchorFound: tour.anchorFound))
                 }
                 Spacer(minLength: 8)
                 if state.canGoNext(anchorFound: tour.anchorFound) {
                     Button(state.nextLabel) { tour.next() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(ReaderTheme.accent)
+                        .buttonStyle(.settingsPrimary)
                 }
             }
             .padding(.top, 4)

@@ -119,6 +119,12 @@ enum Theme {
             }
         }
 
+        /// A spring token as a `Spring`, for keyframes. An ease comes back as the default spring.
+        static func spring(_ token: MotionToken) -> Spring {
+            guard case let .spring(response, damping) = token.curve else { return Spring() }
+            return Spring(response: response, dampingRatio: damping)
+        }
+
         /// The token, or the crossfade under Reduce Motion. For colour and opacity; a scale or an
         /// offset the call site has to leave at rest itself when `reduceMotion` is true.
         static func animation(_ token: MotionToken, reduceMotion: Bool) -> Animation {

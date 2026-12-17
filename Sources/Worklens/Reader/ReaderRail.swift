@@ -83,7 +83,8 @@ private struct ReaderRailItem: View {
                 .frame(width: 38, height: 38)
                 .background(
                     RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem)
-                        .fill(isActive ? ReaderTheme.active : .clear)
+                        // D2: a hover wash, so the pointer finds the tile before the click.
+                        .fill(isActive ? ReaderTheme.active : hovered ? ReaderTheme.active.opacity(0.55) : .clear)
                 )
                 .overlay(alignment: .topTrailing) {
                     if badge {
@@ -94,7 +95,7 @@ private struct ReaderRailItem: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ReaderPressStyle(scale: MotionToken.railPressScale))
         .onHover { hovered = $0 }
         // The label beside the icon, the moment the pointer is on it: the rail carries no text of
         // its own, so waiting for the system tooltip's delay would leave every icon unnamed.
@@ -115,7 +116,7 @@ private struct ReaderRailItem: View {
                     .allowsHitTesting(false)
             }
         }
-        .animation(Theme.Motion.animation(reduceMotion: reduceMotion), value: hovered)
+        .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(isActive ? .isSelected : [])
     }

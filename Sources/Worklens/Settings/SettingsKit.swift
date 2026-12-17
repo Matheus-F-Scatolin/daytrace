@@ -191,31 +191,65 @@ struct SettingsCard<Content: View>: View {
 
 // MARK: - Controls
 
-/// The switch: a terracotta track when on, the bar colour when off, a white knob.
+/// The switch: a terracotta track when on, the bar colour when off, a white knob (D2). The knob
+/// travels on `Theme.Motion.press` and widens from 16 to 20 pt while held, toward the middle;
+/// the track's colour crossfades. Under Reduce Motion the knob jumps and keeps its width.
 struct SettingsSwitchStyle: ToggleStyle {
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         Button {
             configuration.isOn.toggle()
         } label: {
-            ZStack(alignment: configuration.isOn ? .trailing : .leading) {
-                Capsule().fill(configuration.isOn ? ReaderTheme.accent : ReaderTheme.bar)
-                Circle()
-                    .fill(Color.white)
-                    .shadow(color: .black.opacity(0.2), radius: 1, y: 1)
-                    .padding(2.5)
-            }
-            .frame(width: 36, height: 21)
-            .contentShape(Capsule())
-            .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.press), value: configuration.isOn)
+            EmptyView()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SettingsSwitchTrackStyle(isOn: configuration.isOn))
         .opacity(isEnabled ? 1 : 0.5)
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }
         }
+    }
+}
+
+/// The switch's track and knob, drawn as a button style so the knob can read the press.
+private struct SettingsSwitchTrackStyle: ButtonStyle {
+    let isOn: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        SettingsSwitchTrack(isOn: isOn, isPressed: configuration.isPressed)
+    }
+}
+
+private struct SettingsSwitchTrack: View {
+    let isOn: Bool
+    let isPressed: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let width: CGFloat = 36
+    private static let height: CGFloat = 21
+    private static let inset: CGFloat = 2.5
+    private static let knob: CGFloat = 16
+    private static let squish: CGFloat = 20
+
+    var body: some View {
+        let held = isPressed && isEnabled && !reduceMotion
+        let knobWidth = held ? Self.squish : Self.knob
+        let travel = Self.width - 2 * Self.inset - knobWidth
+        ZStack(alignment: .leading) {
+            Capsule()
+                .fill(isOn ? ReaderTheme.accent : ReaderTheme.bar)
+                .animation(Theme.Motion.crossfade, value: isOn)
+            Capsule()
+                .fill(Color.white)
+                .shadow(color: .black.opacity(0.2), radius: 1, y: 1)
+                .frame(width: knobWidth, height: Self.knob)
+                .offset(x: Self.inset + (isOn ? travel : 0))
+                .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.press), value: isOn)
+                .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.press), value: held)
+        }
+        .frame(width: Self.width, height: Self.height)
+        .contentShape(Capsule())
     }
 }
 
@@ -280,6 +314,9 @@ struct SettingsMenu<Value: Hashable>: View {
     let selection: Value
     let pick: (Value) -> Void
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// D2: the border darkens from line to bar under the pointer, so the menu reads as a control.
+    @State private var hovered = false
 
     private var current: String {
         options.first { $0.value == selection }?.title ?? ""
@@ -309,9 +346,14 @@ struct SettingsMenu<Value: Hashable>: View {
             .padding(.trailing, 9)
             .padding(.vertical, 5)
             .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.field).fill(ReaderTheme.field))
-            .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.field).strokeBorder(ReaderTheme.line))
+            .overlay(
+                RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
+                    .strokeBorder(hovered && isEnabled ? ReaderTheme.bar : ReaderTheme.line)
+            )
             .contentShape(RoundedRectangle(cornerRadius: ReaderTheme.Radius.field))
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered)
         }
+        .onHover { hovered = $0 }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
@@ -323,27 +365,56 @@ struct SettingsMenu<Value: Hashable>: View {
 }
 
 /// The buttons: a quiet bordered one, the terracotta primary, and a destructive one in the warn
-/// colour.
+/// colour (D2). Hover tints over `Theme.Motion.hover`; a press darkens one step past the hover,
+/// dips to 0.97 and springs back on `Theme.Motion.press`, so hovering and clicking look different.
+/// Under Reduce Motion the colours still crossfade and nothing scales.
 struct SettingsButtonStyle: ButtonStyle {
     enum Kind { case plain, primary, danger }
     var kind: Kind = .plain
-    @Environment(\.isEnabled) private var isEnabled
-    @State private var hovered = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        SettingsButtonBody(kind: kind, label: configuration.label, isPressed: configuration.isPressed)
+    }
+}
+
+private struct SettingsButtonBody<Label: View>: View {
+    let kind: SettingsButtonStyle.Kind
+    let label: Label
+    let isPressed: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    private enum Phase { case rest, hover, press }
+
+    private var phase: Phase {
+        guard isEnabled else { return .rest }
+        if isPressed { return .press }
+        return hovered ? .hover : .rest
+    }
+
+    var body: some View {
+        label
             .font(ReaderTheme.Size.control)
             .lineLimit(1)
             .foregroundStyle(foreground)
             .padding(.horizontal, 12)
             .padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.field).fill(background(configuration)))
-            .overlay(
+            .background(
                 RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
-                    .strokeBorder(kind == .primary ? ReaderTheme.accent : ReaderTheme.line)
+                    .fill(fill)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
+                            .fill(shade.color.opacity(shade.opacity))
+                    )
+                    .shadow(color: .black.opacity(kind == .primary && phase == .hover ? 0.14 : 0), radius: 1.5, y: 1)
             )
+            .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.field).strokeBorder(border))
             .contentShape(RoundedRectangle(cornerRadius: ReaderTheme.Radius.field))
+            .scaleEffect(Theme.Motion.pressScale(phase == .press, reduceMotion: reduceMotion))
             .opacity(isEnabled ? 1 : 0.5)
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered)
+            .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: isPressed)
             .onHover { hovered = $0 }
     }
 
@@ -355,11 +426,34 @@ struct SettingsButtonStyle: ButtonStyle {
         }
     }
 
-    private func background(_ configuration: Configuration) -> Color {
-        let pressed = configuration.isPressed || (hovered && isEnabled)
-        switch kind {
-        case .primary: return pressed ? ReaderTheme.accentInk : ReaderTheme.accent
-        case .plain, .danger: return pressed ? ReaderTheme.rail : ReaderTheme.canvas
+    private var fill: Color {
+        switch (kind, phase) {
+        case (.primary, .press): return ReaderTheme.accentInk
+        case (.primary, _): return ReaderTheme.accent
+        case (.plain, .rest), (.danger, .rest): return ReaderTheme.canvas
+        case (.plain, _): return ReaderTheme.rail
+        case (.danger, _): return ReaderTheme.accentSoft
+        }
+    }
+
+    /// The step between hover and press, laid over the fill: the palette has no colour between
+    /// accent and accentInk, or past rail, so a wash of the next one makes it.
+    private var shade: (color: Color, opacity: Double) {
+        switch (kind, phase) {
+        case (.primary, .hover): return (ReaderTheme.accentInk, 0.45)
+        case (.plain, .press): return (ReaderTheme.text, 0.07)
+        case (.danger, .press): return (ReaderTheme.warn, 0.12)
+        default: return (.clear, 0)
+        }
+    }
+
+    private var border: Color {
+        switch (kind, phase) {
+        case (.primary, .rest): return ReaderTheme.accent
+        case (.primary, _): return .clear
+        case (.plain, .rest), (.danger, .rest): return ReaderTheme.line
+        case (.plain, _): return ReaderTheme.bar
+        case (.danger, _): return ReaderTheme.warn.opacity(0.28)
         }
     }
 }
@@ -370,20 +464,47 @@ extension ButtonStyle where Self == SettingsButtonStyle {
     static var settingsDanger: SettingsButtonStyle { SettingsButtonStyle(kind: .danger) }
 }
 
-/// A text button in the accent's ink: "Show in Finder", "Change", "Review".
+/// A text button in the accent's ink: "Show in Finder", "Change", "Review". On hover the
+/// underline draws in from the leading edge (a muted link turns text-coloured instead of ink);
+/// a press fades to 0.7 and dips to 0.97. Under Reduce Motion the underline fades in and
+/// nothing scales.
 struct SettingsLinkStyle: ButtonStyle {
     var muted = false
-    @State private var hovered = false
-    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        SettingsLinkBody(muted: muted, label: configuration.label, isPressed: configuration.isPressed)
+    }
+}
+
+private struct SettingsLinkBody<Label: View>: View {
+    let muted: Bool
+    let label: Label
+    let isPressed: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    private var lit: Bool { hovered && isEnabled }
+
+    var body: some View {
+        label
             .font(ReaderTheme.Size.control)
             .lineLimit(1)
-            .foregroundStyle(muted ? ReaderTheme.muted : ReaderTheme.accentInk)
-            .underline(hovered && isEnabled)
-            .opacity(configuration.isPressed ? 0.7 : (isEnabled ? 1 : 0.5))
+            .foregroundStyle(muted ? (lit ? ReaderTheme.text : ReaderTheme.muted) : ReaderTheme.accentInk)
+            .overlay(alignment: .bottomLeading) {
+                Rectangle()
+                    .fill(muted ? ReaderTheme.text : ReaderTheme.accentInk)
+                    .frame(height: 1)
+                    .scaleEffect(x: lit || reduceMotion ? 1 : 0.001, y: 1, anchor: .leading)
+                    .opacity(lit ? 1 : 0)
+                    .offset(y: 1)
+                    .accessibilityHidden(true)
+            }
+            .opacity(isPressed && isEnabled ? 0.7 : (isEnabled ? 1 : 0.5))
+            .scaleEffect(Theme.Motion.pressScale(isPressed && isEnabled, reduceMotion: reduceMotion))
             .contentShape(Rectangle())
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: lit)
+            .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: isPressed)
             .onHover { hovered = $0 }
     }
 }

@@ -105,33 +105,36 @@ struct SetupWindowView: View {
             }
             HStack {
                 Button(SetupCopy.backLabel) { step(to: model.setupPage.previous) }
+                    .buttonStyle(.settings)
                     .disabled(model.setupPage.previous == nil)
                 Spacer()
                 if let skip = model.setupSkipLabel(for: model.setupPage),
                     let next = model.setupPage.next
                 {
                     Button(skip) { step(to: next) }
+                        .buttonStyle(.settings)
                 }
                 if model.setupPage == .tour, model.setupTourTaken, let next = model.setupPage.next {
                     // #357: a tour has already ended once, so the page can be passed without
                     // another one. Take the tour stays, as the plain button.
                     Button(SetupCopy.tourTake) { takeTour() }
+                        .buttonStyle(.settings)
                     Button(SetupCopy.continueLabel) { step(to: next) }
                         .keyboardShortcut(.defaultAction)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.settingsPrimary)
                 } else if model.setupPage == .appearance {
                     // #357 second pass: Return picks the ringed card, the same as clicking it.
                     Button(SetupCopy.continueLabel) { model.chooseSetupAppearance(appearancePick) }
                         .keyboardShortcut(.defaultAction)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.settingsPrimary)
                 } else if model.setupPage == .tour {
                     Button(SetupCopy.tourTake) { takeTour() }
                         .keyboardShortcut(.defaultAction)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.settingsPrimary)
                 } else if let next = model.setupPage.next {
                     Button(SetupCopy.continueLabel) { step(to: next) }
                         .keyboardShortcut(.defaultAction)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.settingsPrimary)
                         .disabled(!model.setupCanContinue(from: model.setupPage))
                 } else {
                     Button(SetupCopy.doneLabel) {
@@ -139,7 +142,7 @@ struct SetupWindowView: View {
                         dismiss()
                     }
                     .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.settingsPrimary)
                 }
             }
         }

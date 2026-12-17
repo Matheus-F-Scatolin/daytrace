@@ -168,11 +168,15 @@ struct ReaderTooltip: View {
     }
 }
 
-/// The ‹ › pair around a serif title.
+/// The ‹ › pair around a serif title (D2). Hover washes in the rail colour; a press fills it one
+/// step darker and dips to 0.9. At the end of the list the chevron stays dimmed and, given
+/// `atEnd`, a click there calls it so the page can nudge its title instead of doing nothing.
 struct ReaderChevron: View {
     let systemName: String
     let label: String
     let enabled: Bool
+    /// Pressed while there is nothing further this way.
+    var atEnd: (() -> Void)?
     let action: () -> Void
     @State private var hovered = false
 
@@ -180,19 +184,114 @@ struct ReaderChevron: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(ReaderTheme.Size.rowTitle.weight(.medium))
-                .frame(width: 28, height: 28)
-                .foregroundStyle(hovered && enabled ? ReaderTheme.text : ReaderTheme.muted)
-                .background(
-                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
-                        .fill(hovered && enabled ? ReaderTheme.rail : .clear)
-                )
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ReaderChevronStyle(hovered: hovered && enabled))
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.3)
+        // Over the disabled button, so VoiceOver still hears a dimmed button while a click on it
+        // still answers.
+        .overlay {
+            if !enabled, let atEnd {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: atEnd)
+                    .accessibilityHidden(true)
+            }
+        }
         .onHover { hovered = $0 }
         .help(label)
         .accessibilityLabel(label)
+    }
+}
+
+private struct ReaderChevronStyle: ButtonStyle {
+    let hovered: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        ReaderChevronFace(label: configuration.label, hovered: hovered, pressed: configuration.isPressed)
+    }
+}
+
+private struct ReaderChevronFace<Label: View>: View {
+    let label: Label
+    let hovered: Bool
+    let pressed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        label
+            .frame(width: 28, height: 28)
+            .foregroundStyle(hovered || pressed ? ReaderTheme.text : ReaderTheme.muted)
+            .background(
+                RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
+                    .fill(pressed ? ReaderTheme.active : hovered ? ReaderTheme.rail : .clear)
+            )
+            .contentShape(Rectangle())
+            .scaleEffect(Theme.Motion.pressScale(pressed, reduceMotion: reduceMotion, to: MotionToken.chevronPressScale))
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered)
+            .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: pressed)
+    }
+}
+
+/// A plain button that dips while held and springs back on `Theme.Motion.press`: the rail's icons.
+/// Nothing scales under Reduce Motion.
+struct ReaderPressStyle: ButtonStyle {
+    var scale: Double = MotionToken.pressScale
+
+    func makeBody(configuration: Configuration) -> some View {
+        ReaderPressBody(label: configuration.label, pressed: configuration.isPressed, scale: scale)
+    }
+}
+
+private struct ReaderPressBody<Label: View>: View {
+    let label: Label
+    let pressed: Bool
+    let scale: Double
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        label
+            .scaleEffect(Theme.Motion.pressScale(pressed && isEnabled, reduceMotion: reduceMotion, to: scale))
+            .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: pressed)
+    }
+}
+
+/// A count of presses at the end of a list, and which way the last one pointed.
+struct ReaderNudge: Equatable {
+    private(set) var count = 0
+    private(set) var direction: CGFloat = 0
+
+    /// `direction` is -1 for the leading chevron, 1 for the trailing one.
+    mutating func bump(_ direction: CGFloat) {
+        self.direction = direction
+        count += 1
+    }
+}
+
+extension View {
+    /// Slides the view a few points toward `nudge.direction` and springs it back each time the
+    /// nudge is bumped (D2): a title saying there is nothing further that way. Still under
+    /// Reduce Motion.
+    func readerNudge(_ nudge: ReaderNudge) -> some View {
+        modifier(ReaderNudgeModifier(nudge: nudge))
+    }
+}
+
+private struct ReaderNudgeModifier: ViewModifier {
+    let nudge: ReaderNudge
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if reduceMotion {
+            content
+        } else {
+            content.keyframeAnimator(initialValue: CGFloat(0), trigger: nudge.count) { view, x in
+                view.offset(x: x)
+            } keyframes: { _ in
+                CubicKeyframe(nudge.direction * MotionToken.boundaryNudge, duration: 0.11)
+                SpringKeyframe(0, duration: 0.27, spring: Theme.Motion.spring(.press))
+            }
+        }
     }
 }
