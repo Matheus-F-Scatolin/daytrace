@@ -169,9 +169,13 @@ public enum AccessPlan {
         }
     }
 
-    /// The rows open in `old` with nothing left to do in `new`: the ones that show Allowed for a
-    /// beat and then leave.
+    /// The rows open in `old` and allowed in `new`: the ones that show Allowed for a beat and then
+    /// leave. Browsers going quiet because the one waiting for a yes quit is not a yes, so that
+    /// row simply goes, without the Allowed beat.
     public static func justSettled(from old: AccessFacts, to new: AccessFacts) -> Set<AccessPermission> {
-        Set(AccessPermission.allCases.filter { !old.isSettled($0) && new.isSettled($0) })
+        Set(AccessPermission.allCases.filter { permission in
+            guard !old.isSettled(permission), new.isSettled(permission) else { return false }
+            return permission != .browsers || new.browsers == .allowed
+        })
     }
 }

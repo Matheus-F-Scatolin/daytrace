@@ -60,6 +60,15 @@ struct AccessPlanTests {
         #expect(after.foot.isEmpty)
     }
 
+    @Test("browsers going quiet because the one asked quit is not a yes: no Allowed beat")
+    func browsersQuietIsNotAllowed() {
+        let old = facts(sr: true, ax: true, browsers: .needsAnswer, nt: true)
+        let quiet = facts(sr: true, ax: true, browsers: .nothingToAsk, nt: true)
+        let yes = facts(sr: true, ax: true, browsers: .allowed, nt: true)
+        #expect(AccessPlan.justSettled(from: old, to: quiet).isEmpty)
+        #expect(AccessPlan.justSettled(from: old, to: yes) == [.browsers])
+    }
+
     @Test("everything allowed: no card and nothing at the foot")
     func allAllowed() {
         let layout = AccessPlan.layout(facts(sr: true, ax: true, browsers: .allowed, nt: true))

@@ -2328,21 +2328,6 @@ final class AppModel: ObservableObject {
         return (try? AppStateStore(db).getCodable(HotkeySpec.pauseKey)) ?? nil
     }
 
-    /// Stores a new hotkey and registers it. Passing nil restores `⌥⇧P`.
-    ///
-    /// A combination the open shortcut already holds is not stored at all: it could never be
-    /// registered, and persisting it would lose the working binding on the next launch too.
-    func setPauseHotkey(_ spec: HotkeySpec?) {
-        guard !clashesWithOwnHotkey(spec ?? HotkeySpec.defaultPause, slot: .pause) else {
-            pauseHotkeyClashesWithOpen = true
-            objectWillChange.send()
-            return
-        }
-        store(spec, under: HotkeySpec.pauseKey)
-        registerPauseHotkey()
-        objectWillChange.send()
-    }
-
     /// F5: a combination the recorder caught, taken only if it can be registered. A clash with
     /// the open shortcut, or a combination another app holds, is refused before anything is
     /// stored, and the binding that was working stays registered.

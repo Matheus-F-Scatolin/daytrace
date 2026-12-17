@@ -57,21 +57,6 @@ extension AppModel {
         return (try? AppStateStore(db).getCodable(HotkeySpec.openKey)) ?? nil
     }
 
-    /// Stores the shortcut that opens Daytrace and registers it. Passing nil restores `⌥⇧W`.
-    ///
-    /// A combination the pause shortcut already holds is not stored at all: it could never be
-    /// registered, and persisting it would lose the working binding on the next launch too.
-    func setOpenHotkey(_ spec: HotkeySpec?) {
-        guard !clashesWithOwnHotkey(spec ?? HotkeySpec.defaultOpen, slot: .open) else {
-            openHotkeyClashesWithPause = true
-            objectWillChange.send()
-            return
-        }
-        store(spec, under: HotkeySpec.openKey)
-        registerOpenHotkey()
-        objectWillChange.send()
-    }
-
     /// F5: the open shortcut's `recordPauseHotkey`. Refused before anything is stored when the
     /// pause shortcut or another app already has the combination; the working binding stays.
     func recordOpenHotkey(_ spec: HotkeySpec) -> HotkeyRecording.Refusal? {
@@ -92,6 +77,19 @@ extension AppModel {
         openHotkeyClashesWithPause = false
         openHotkey = spec
         return nil
+    }
+
+    /// F5: Reset, which goes through the same check as a recording. Daytrace's own default is
+    /// refused while the other shortcut holds it (or another app does), and the working binding
+    /// stays; taken, the stored key is cleared so the default follows Daytrace's.
+    func resetHotkey(_ slot: HotkeyRecording.Shortcut) -> HotkeyRecording.Refusal? {
+        let refusal = slot == .pause
+            ? recordPauseHotkey(HotkeySpec.defaultPause)
+            : recordOpenHotkey(HotkeySpec.defaultOpen)
+        if refusal == nil {
+            store(nil, under: slot == .pause ? HotkeySpec.pauseKey : HotkeySpec.openKey)
+        }
+        return refusal
     }
 
     /// True when `spec` is what Daytrace's *other* shortcut is already registered with.

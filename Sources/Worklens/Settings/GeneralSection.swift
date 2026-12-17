@@ -202,15 +202,17 @@ struct GeneralSection: View {
         return true
     }
 
+    /// Reset is checked like a recording: while the other shortcut (or another app) holds the
+    /// default, it is refused, the binding stays, and the row says why.
     private func reset(_ slot: HotkeyRecording.Shortcut) {
+        let current = slot == .pause ? model.pauseHotkey ?? storedPauseHotkey : model.openHotkey ?? storedOpenHotkey
+        if let refusal = model.resetHotkey(slot) {
+            let fallback = slot == .pause ? HotkeySpec.defaultPause : HotkeySpec.defaultOpen
+            setRefusal(HotkeyRecording.note(refusal, attempted: fallback.display, kept: current?.display), slot)
+            return
+        }
         withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) {
-            if slot == .pause {
-                model.setPauseHotkey(nil)
-                storedPauseHotkey = nil
-            } else {
-                model.setOpenHotkey(nil)
-                storedOpenHotkey = nil
-            }
+            if slot == .pause { storedPauseHotkey = nil } else { storedOpenHotkey = nil }
         }
         setRefusal(nil, slot)
         model.settingsToast(SettingsCopy.saved(String(localized: "Shortcut", comment: "Toast")))
