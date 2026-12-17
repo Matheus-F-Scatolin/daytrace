@@ -32,6 +32,7 @@ struct ConnectionRowStack<Row: View, Tail: View>: View {
     @ViewBuilder var tail: Tail
     @State private var hovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.connectionRowLifted) private var lifted
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -40,14 +41,41 @@ struct ConnectionRowStack<Row: View, Tail: View>: View {
         }
         .padding(.bottom, 1)
         .background {
-            RoundedRectangle(cornerRadius: ReaderTheme.Radius.field, style: .continuous)
-                .fill(ReaderTheme.list)
-                .padding(.horizontal, -8)
-                .opacity(hovered ? 1 : 0)
-                .animation(Theme.Motion.wash(entering: hovered, reduceMotion: reduceMotion), value: hovered)
+            ZStack {
+                RoundedRectangle(cornerRadius: ReaderTheme.Radius.field, style: .continuous)
+                    .fill(ReaderTheme.list)
+                    .opacity(hovered && lifted == nil ? 1 : 0)
+                    .animation(Theme.Motion.wash(entering: hovered, reduceMotion: reduceMotion), value: hovered)
+                // Held for a drag (B1): the row lifts off the page onto a card of its own, the
+                // shadow only while it is in the air, not while it settles.
+                if let lifted {
+                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel, style: .continuous)
+                        .fill(ReaderTheme.surface)
+                        .shadow(color: .black.opacity(lifted == .raised ? 0.11 : 0), radius: 10, y: 8)
+                        .shadow(color: .black.opacity(lifted == .raised ? 0.06 : 0), radius: 1.5, y: 1)
+                }
+            }
+            .padding(.horizontal, -8)
         }
-        .overlay(alignment: .bottom) { SettingsHairline() }
+        .overlay(alignment: .bottom) { SettingsHairline().opacity(lifted == nil ? 1 : 0) }
         .onHover { hovered = $0 }
+    }
+}
+
+/// A row held for a drag (B1): `raised` while it follows the pointer, `settling` while it springs
+/// into its new place. `nil` for every row lying on the page.
+enum ConnectionRowLift: Equatable {
+    case raised, settling
+}
+
+private struct ConnectionRowLiftedKey: EnvironmentKey {
+    static let defaultValue: ConnectionRowLift? = nil
+}
+
+extension EnvironmentValues {
+    var connectionRowLifted: ConnectionRowLift? {
+        get { self[ConnectionRowLiftedKey.self] }
+        set { self[ConnectionRowLiftedKey.self] = newValue }
     }
 }
 

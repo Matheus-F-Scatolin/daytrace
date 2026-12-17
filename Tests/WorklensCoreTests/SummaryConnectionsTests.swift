@@ -131,6 +131,18 @@ struct SummaryConnectionsTests {
         #expect(SummaryProviders.value([.codex, .gemini]) == "codex,gemini")
     }
 
+    @Test("A drag puts the provider at the place it was dropped on (B1)")
+    func reordered() {
+        let three = config([.claude, .codex, .gemini], key: "k")
+        #expect(SummaryProviders.reordered(.gemini, to: 0, config: three) == [.gemini, .claude, .codex])
+        #expect(SummaryProviders.reordered(.claude, to: 2, config: three) == [.codex, .gemini, .claude])
+        #expect(SummaryProviders.reordered(.codex, to: 1, config: three) == [.claude, .codex, .gemini])
+        #expect(SummaryProviders.reordered(.claude, to: 9, config: three) == [.codex, .gemini, .claude])
+        #expect(SummaryProviders.reordered(.claude, to: -3, config: three) == [.claude, .codex, .gemini])
+        #expect(SummaryProviders.reordered(.codex, to: 0, config: config([.claude])) == [.claude],
+                "a provider that is not listed is not added by a drag")
+    }
+
     @Test("Undo puts a disconnected provider back where it was (B4)")
     func reinserting() {
         // The person put Gemini first, then disconnected ChatGPT from the middle.

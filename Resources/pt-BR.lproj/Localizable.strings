@@ -427,6 +427,7 @@
 "Needs a yes" = "Precisa de um sim";
 "Connected" = "Conectado";
 "Not connected" = "Não conectado";
+"Not in the order" = "Fora da ordem";
 "Needs reconnecting" = "Precisa reconectar";
 
 /* Connections: one pill and one fact per row (B4) */

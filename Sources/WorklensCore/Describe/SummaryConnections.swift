@@ -327,6 +327,17 @@ extension SummaryProviders {
         return list
     }
 
+    /// The list after a drag (B1): the provider taken out and put back at `index`, counted in the
+    /// list as it reads afterwards. Unchanged for a provider that is not listed; an index past
+    /// either end lands at that end.
+    public static func reordered(_ provider: SummaryProvider, to index: Int, config: Config) -> [SummaryProvider] {
+        var list = listed(config)
+        guard let here = list.firstIndex(of: provider) else { return list }
+        list.remove(at: here)
+        list.insert(provider, at: min(max(index, 0), list.count))
+        return list
+    }
+
     /// The list after Undo on a Disconnect (B4): the provider back at the place it had, so the
     /// order the person chose stands. `connecting` would append it to a reordered list. A list
     /// that got shorter meanwhile takes it at its end; one that already has it is left alone.

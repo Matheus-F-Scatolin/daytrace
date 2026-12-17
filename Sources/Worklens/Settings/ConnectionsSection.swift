@@ -29,7 +29,7 @@ struct ConnectionsSection: View {
                 String(localized: "Summaries", comment: "Settings group"),
                 note: String(localized: "How each screenshot gets its one-line summary. Daytrace tries the connected ones in this order.", comment: "Settings note")
             ) {
-                ForEach(model.summaryRowOrder, id: \.self) { provider in
+                SummaryOrderList(model: model) { provider in
                     if provider.tool == nil {
                         if let row = model.accountRows.first(where: { $0.provider == .gemini }) {
                             ProviderRow(model: model, row: row)
@@ -170,7 +170,10 @@ private struct SubscriptionRow: View {
                 connection.title,
                 detail: summaryRowDetail(model, connection),
                 note: summaryRowNote(model, connection),
-                leading: { ConnectionGlyph(brand: provider == .claude ? .claude : .openAI) }
+                leading: {
+                    SummaryRankBadge()
+                    ConnectionGlyph(brand: provider == .claude ? .claude : .openAI)
+                }
             ) {
                 switch connection.state {
                 case .connected:
@@ -271,7 +274,10 @@ private struct ProviderRow: View {
                     : summaryRowDetail(model, connection),
                 note: note ?? summaryRowNote(model, connection),
                 detailTone: verified ? .ok : .muted,
-                leading: { ConnectionGlyph(brand: .gemini) }
+                leading: {
+                    SummaryRankBadge()
+                    ConnectionGlyph(brand: .gemini)
+                }
             ) {
                 if row.isSet {
                     if connection.isConnected {
@@ -307,6 +313,8 @@ private struct ProviderRow: View {
                 )
             }
         }
+        // A press in the key field or on the confirm is typing, not a drag (B1).
+        .preference(key: SummaryRowHoldsInput.self, value: editing || confirming ? [.gemini] : [])
     }
 
     /// The field, a line about what a key looks like, and Cancel and Save, the width of the row.
