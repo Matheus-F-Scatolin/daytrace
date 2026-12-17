@@ -323,6 +323,7 @@
 "Daytrace couldn't find its uninstaller." = "Daytrace couldn't find its uninstaller.";
 "Daytrace couldn't start its uninstaller." = "Daytrace couldn't start its uninstaller.";
 "Daytrace couldn't work out what to remove." = "Daytrace couldn't work out what to remove.";
+"Daytrace data" = "Daytrace data";
 "Daytrace does not start capturing on its own. Capture starts when you finish this window, or when you press “%@” in the menu." = "Daytrace does not start capturing on its own. Capture starts when you finish this window, or when you press “%@” in the menu.";
 "Daytrace has not finished starting up." = "Daytrace has not finished starting up.";
 "Daytrace is capturing again." = "Daytrace is capturing again.";

@@ -251,7 +251,7 @@ struct UsageSection: View {
             SettingsRow(
                 String(localized: "Data folder", comment: "Label"),
                 detail: L10n.format(
-                    "%@ · %@ in all", model.config.dataDir.lastPathComponent,
+                    "%@ · %@ in all", dataFolderName,
                     DiskBudget.humanBytes(model.screenshotBytes + (model.databaseBytes ?? 0))
                 ),
                 note: folderNote
@@ -276,6 +276,14 @@ struct UsageSection: View {
     /// D5: the disk meter turns warn past this share of its limit, where the oldest screenshots
     /// are about to go.
     private static let diskWarnAbove = 0.9
+
+    /// H6: the folder Daytrace keeps on its own is named for what it holds, not for the old
+    /// `Worklens` folder it sits in; one you chose is named as it is on disk.
+    private var dataFolderName: String {
+        let dir = model.config.dataDir.standardizedFileURL
+        guard dir == Config.appSupportDataDir().standardizedFileURL else { return dir.lastPathComponent }
+        return String(localized: "Daytrace data", comment: "Label")
+    }
 
     private var folderNote: SettingsRowNote? {
         if let lock = model.dataFolderLock { return SettingsRowNote(text: lock) }
