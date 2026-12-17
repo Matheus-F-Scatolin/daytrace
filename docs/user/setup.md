@@ -174,12 +174,19 @@ it. Four pages:
    is signed in and with which plan, and shows the sign-in command with **Copy** and **Open
    Terminal**; you sign in there, come back, and the card checks again. **Connect** on any one is
    enough, and **Continue** waits for one. **I'll pick one later** skips the page.
-4. **Ready.** One click adds Daytrace to Claude Desktop, and **Open Daytrace** opens the window
-   your days are read in. With two or more ways to summarize connected, it says which Daytrace
-   tries first. Accessibility and browser access are optional and live in
-   Settings → Capture → Access. **Show me around** closes the window and runs the tour over a
-   week of made-up days; **Skip tour** only closes it. Either one is what starts capture: until
-   you press one, nothing is recorded.
+4. **Ready.** Its first line says what is still off ("You're set", or one or two things still
+   off), and a checklist shows which: **Screen Recording**, **Summaries** (with the way Daytrace
+   tries first) and, optionally, **Claude Desktop**, which **Connect…** adds Daytrace to in one
+   click. **Show me around** closes the window and runs the tour over a week of made-up days;
+   **Skip tour** only closes it. Either one is what starts capture: until you press one, nothing
+   is recorded. Accessibility and browser access are optional and live in
+   Settings → Capture → Access.
+
+A pill at the top right of every page says whether Daytrace is capturing: **Not capturing yet**
+while it waits for you, and **Capturing** if you press **Start capturing** in the menu while the
+window is open (finishing the window then keeps it running). Point at it for the whole sentence. The third page keeps
+what each way costs, the sign-in note and the training terms in one disclosure, **Cost, sign-in
+and training terms**.
 
 The menu offers **Finish setting up Daytrace** while Screen Recording, a way to summarize or the
 window itself is outstanding — three things. Settings

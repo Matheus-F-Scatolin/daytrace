@@ -9,6 +9,8 @@
 "%@ aren't allowed to share page addresses" = "%@ aren't allowed to share page addresses";
 "%@ connected" = "%@ connected";
 "%@ disconnected" = "%@ disconnected";
+"%@ first, then %@" = "%@ first, then %@";
+"%@ first, then %@, then %@" = "%@ first, then %@, then %@";
 "%@ has no bundle identifier, so Daytrace has nothing to match on." = "%@ has no bundle identifier, so Daytrace has nothing to match on.";
 "%@ hasn't been asked" = "%@ hasn't been asked";
 "%@ hasn't been asked to share page addresses" = "%@ hasn't been asked to share page addresses";
@@ -66,7 +68,6 @@
 "15 minutes" = "15 minutes";
 "1Password and Password are blocked by default" = "1Password and Password are blocked by default";
 "A drawing of the sample week: made-up days of real tools, a few meetings and a light weekend." = "A drawing of the sample week: made-up days of real tools, a few meetings and a light weekend.";
-"A key from Google AI Studio, billed to you per screenshot. Without any way to summarize, Daytrace still captures, and summarizes what it kept once you connect one." = "A key from Google AI Studio, billed to you per screenshot. Without any way to summarize, Daytrace still captures, and summarizes what it kept once you connect one.";
 "A new build is available: Daytrace restarts in about a minute, capturing nothing meanwhile." = "A new build is available: Daytrace restarts in about a minute, capturing nothing meanwhile.";
 "A picture only" = "A picture only";
 "A screenshot each time Daytrace looks, and no text." = "A screenshot each time Daytrace looks, and no text.";
@@ -79,7 +80,6 @@
 "About $0.10 a day at the defaults. Settings → Usage shows what you have spent and stops at a daily budget you set." = "About $0.10 a day at the defaults. Settings → Usage shows what you have spent and stops at a daily budget you set.";
 "Access" = "Access";
 "Accessibility" = "Accessibility";
-"Accessibility and browser access are optional and live in Settings → Capture." = "Accessibility and browser access are optional and live in Settings → Capture.";
 "Accessibility is off, so Daytrace reads no window text" = "Accessibility is off, so Daytrace reads no window text";
 "Active time" = "Active time";
 "Active time %@" = "Active time %@";
@@ -145,6 +145,7 @@
 "Choose an app…" = "Choose an app…";
 "Chose %@ · Saved" = "Chose %@ · Saved";
 "Claude Code is not set up on this Mac yet. The entry to paste elsewhere is under Another MCP client, below." = "Claude Code is not set up on this Mac yet. The entry to paste elsewhere is under Another MCP client, below.";
+"Claude Desktop" = "Claude Desktop";
 "Claude Desktop is not on this Mac. The entry to paste elsewhere is under Another MCP client, below." = "Claude Desktop is not on this Mac. The entry to paste elsewhere is under Another MCP client, below.";
 "Claude model" = "Claude model";
 "Claude subscription" = "Claude subscription";
@@ -158,6 +159,7 @@
 "Connect" = "Connect";
 "Connect Daytrace to %@?" = "Connect Daytrace to %@?";
 "Connect Google…" = "Connect Google…";
+"Connect one. You can add others later in Settings." = "Connect one. You can add others later in Settings.";
 "Connect your Google account" = "Connect your Google account";
 "Connected" = "Connected";
 "Connected to another build" = "Connected to another build";
@@ -178,6 +180,7 @@
 "Copy as CSV" = "Copy as CSV";
 "Copy setup prompt" = "Copy setup prompt";
 "Copy sign-in command" = "Copy sign-in command";
+"Cost, sign-in and training terms" = "Cost, sign-in and training terms";
 "Could not ask %1$@ (%2$@): a network problem, not necessarily the key." = "Could not ask %1$@ (%2$@): a network problem, not necessarily the key.";
 "Custom" = "Custom";
 "DATA_DIR is in a synced folder: capture is off so the database is not risked." = "DATA_DIR is in a synced folder: capture is off so the database is not risked.";
@@ -192,7 +195,6 @@
 "Daytrace %@" = "Daytrace %@";
 "Daytrace already uses this to open Daytrace. Pick another." = "Daytrace already uses this to open Daytrace. Pick another.";
 "Daytrace already uses this to pause and resume. Pick another." = "Daytrace already uses this to pause and resume. Pick another.";
-"Daytrace can add itself to Claude Desktop in one click, and then you ask Claude what you worked on yesterday. It reads your days; it cannot capture, pause or delete anything." = "Daytrace can add itself to Claude Desktop in one click, and then you ask Claude what you worked on yesterday. It reads your days; it cannot capture, pause or delete anything.";
 "Daytrace cannot describe your screenshots until this is set." = "Daytrace cannot describe your screenshots until this is set.";
 "Daytrace cannot see its ring in your menu bar right now: the notch or a full bar can hide it. %@ brings this window back from any app." = "Daytrace cannot see its ring in your menu bar right now: the notch or a full bar can hide it. %@ brings this window back from any app.";
 "Daytrace cannot see its ring in your menu bar right now: the notch or a full bar can hide it. Open Daytrace again from Finder to bring this window back." = "Daytrace cannot see its ring in your menu bar right now: the notch or a full bar can hide it. Open Daytrace again from Finder to bring this window back.";
@@ -206,7 +208,7 @@
 "Daytrace does not start capturing on its own. Capture starts when you finish this window, or when you press “%@” in the menu." = "Daytrace does not start capturing on its own. Capture starts when you finish this window, or when you press “%@” in the menu.";
 "Daytrace has not finished starting up." = "Daytrace has not finished starting up.";
 "Daytrace is capturing again." = "Daytrace is capturing again.";
-"Daytrace is capturing." = "Daytrace is capturing.";
+"Daytrace is capturing. Finishing this window keeps it running." = "Daytrace is capturing. Finishing this window keeps it running.";
 "Daytrace is leaving the rest of your %@ plan for your own work; %@ is summarizing until %@." = "Daytrace is leaving the rest of your %@ plan for your own work; %@ is summarizing until %@.";
 "Daytrace is leaving the rest of your %@ plan for your own work; nothing is summarized until %@." = "Daytrace is leaving the rest of your %@ plan for your own work; nothing is summarized until %@.";
 "Daytrace is not summarizing your screenshots." = "Daytrace is not summarizing your screenshots.";
@@ -216,7 +218,6 @@
 "Daytrace offers notifications the first time one would be worth reading." = "Daytrace offers notifications the first time one would be worth reading.";
 "Daytrace opens in the menu bar when you log in." = "Daytrace opens in the menu bar when you log in.";
 "Daytrace paused" = "Daytrace paused";
-"Daytrace starts capturing when you close this window." = "Daytrace starts capturing when you close this window.";
 "Daytrace summarized your first screenshot: “%@” Click to open the Today page." = "Daytrace summarized your first screenshot: “%@” Click to open the Today page.";
 "Daytrace takes no screenshot and reads no text while any of these is in front." = "Daytrace takes no screenshot and reads no text while any of these is in front.";
 "Daytrace tries %@ first, then %@, then %@. Settings → Connections changes the order." = "Daytrace tries %@ first, then %@, then %@. Settings → Connections changes the order.";
@@ -255,7 +256,6 @@
 "Don't remind me about Accessibility" = "Don't remind me about Accessibility";
 "Don't remind me about browsers" = "Don't remind me about browsers";
 "Done" = "Done";
-"Each screenshot gets a one-line summary, which is what makes your day searchable. Daytrace has no server and no account: it summarizes through a plan or a key you already have. Connect one; you can add the others later in Settings → Connections." = "Each screenshot gets a one-line summary, which is what makes your day searchable. Daytrace has no server and no account: it summarizes through a plan or a key you already have. Connect one; you can add the others later in Settings → Connections.";
 "Each screenshot is summarized on its own, soon after it is captured." = "Each screenshot is summarized on its own, soon after it is captured.";
 "Each screenshot or window text" = "Each screenshot or window text";
 "Each screenshot's summary is written in this language." = "Each screenshot's summary is written in this language.";
@@ -366,6 +366,7 @@
 "No bill from Daytrace: summaries count against your plan's usage limits, like your own use does." = "No bill from Daytrace: summaries count against your plan's usage limits, like your own use does.";
 "No keyboard or mouse for this long pauses capture." = "No keyboard or mouse for this long pauses capture.";
 "No projects yet. A name seen on two separate days becomes one." = "No projects yet. A name seen on two separate days becomes one.";
+"None yet. Settings → Connections has them." = "None yet. Settings → Connections has them.";
 "Not asked" = "Not asked";
 "Not captured this time." = "Not captured this time.";
 "Not captured: Daytrace could not read this page's address to check it against your never-capture list." = "Not captured: Daytrace could not read this page's address to check it against your never-capture list.";
@@ -374,6 +375,7 @@
 "Not captured: the screen is locked." = "Not captured: the screen is locked.";
 "Not captured: the window in front changed while the screenshot was being taken." = "Not captured: the window in front changed while the screenshot was being taken.";
 "Not captured: this window exposed no text to read." = "Not captured: this window exposed no text to read.";
+"Not capturing yet" = "Not capturing yet";
 "Not connected" = "Not connected";
 "Not installed" = "Not installed";
 "Nothing else." = "Nothing else.";
@@ -395,9 +397,12 @@
 "Notifications" = "Notifications";
 "Now" = "Now";
 "Off" = "Off";
+"Off. The menu keeps offering it." = "Off. The menu keeps offering it.";
+"On" = "On";
 "On battery" = "On battery";
 "Once it is spent, screenshots wait on hold until tomorrow." = "Once it is spent, screenshots wait on hold until tomorrow.";
 "One at a time" = "One at a time";
+"One thing is still off. Daytrace keeps offering it in the menu." = "One thing is still off. Daytrace keeps offering it in the menu.";
 "One thing needs you" = "One thing needs you";
 "Only the one-sentence summary stays on your Mac." = "Only the one-sentence summary stays on your Mac.";
 "Open" = "Open";
@@ -424,6 +429,7 @@
 "Optional. Lets Daytrace read window text instead of a picture." = "Optional. Lets Daytrace read window text instead of a picture.";
 "Optional. No browser Daytrace can read an address from is installed." = "Optional. No browser Daytrace can read an address from is installed.";
 "Optional. Open a browser to see whether it shares page addresses." = "Optional. Open a browser to see whether it shares page addresses.";
+"Optional: ask Claude about your days." = "Optional: ask Claude about your days.";
 "Or connect through Google Cloud" = "Or connect through Google Cloud";
 "Or do it yourself" = "Or do it yourself";
 "Other" = "Other";
@@ -467,7 +473,6 @@
 "Re-check" = "Re-check";
 "Read the privacy note" = "Read the privacy note";
 "Read this before anything is captured." = "Read this before anything is captured.";
-"Read your days in Claude Desktop" = "Read your days in Claude Desktop";
 "Reading text needs Accessibility, which is off, so Daytrace takes pictures only. Allow it under Access." = "Reading text needs Accessibility, which is off, so Daytrace takes pictures only. Allow it under Access.";
 "Reading text needs Accessibility, which is off, so nothing is being collected. Allow it under Access." = "Reading text needs Accessibility, which is off, so nothing is being collected. Allow it under Access.";
 "Reading the last %@ days…" = "Reading the last %@ days…";
@@ -499,7 +504,6 @@
 "Saved" = "Saved";
 "Saved · %@" = "Saved · %@";
 "Screen Recording" = "Screen Recording";
-"Screen Recording is not granted, so nothing will be captured until it is. You can start anyway: the menu keeps offering the grant, and Settings → Capture has it too." = "Screen Recording is not granted, so nothing will be captured until it is. You can start anyway: the menu keeps offering the grant, and Settings → Capture has it too.";
 "Screen Recording is off, so nothing is being captured" = "Screen Recording is off, so nothing is being captured";
 "Screen Recording is on. Carry on." = "Screen Recording is on. Carry on.";
 "Screen Recording is still off." = "Screen Recording is still off.";
@@ -582,6 +586,7 @@
 "The menu and the gear stop pointing at them." = "The menu and the gear stop pointing at them.";
 "The old one could not be opened and was kept as %@." = "The old one could not be opened and was kept as %@.";
 "The oldest are deleted first when the limit is reached." = "The oldest are deleted first when the limit is reached.";
+"The reader opens from the ring in your menu bar." = "The reader opens from the ring in your menu bar.";
 "The rehearsal never updates itself. Run make rehearse again for a newer build." = "The rehearsal never updates itself. Run make rehearse again for a newer build.";
 "The ring in your menu bar" = "The ring in your menu bar";
 "The sample week is gone. Your own day is on the Today page: choose Open Daytrace in the menu bar." = "The sample week is gone. Your own day is on the Today page: choose Open Daytrace in the menu bar.";
@@ -611,6 +616,7 @@
 "Try earlier" = "Try earlier";
 "Try later" = "Try later";
 "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars." = "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars.";
+"Two things are still off. Daytrace keeps offering them in the menu." = "Two things are still off. Daytrace keeps offering them in the menu.";
 "Until I resume" = "Until I resume";
 "Until this is fixed the tabs below are showing Daytrace's built-in defaults, not your values." = "Until this is fixed the tabs below are showing Daytrace's built-in defaults, not your values.";
 "Until tomorrow" = "Until tomorrow";
@@ -671,12 +677,14 @@
 "Your %@ sign-in stopped working: run %@ in Terminal. %@ is summarizing for now." = "Your %@ sign-in stopped working: run %@ in Terminal. %@ is summarizing for now.";
 "Your %@ sign-in stopped working: run %@ in Terminal. Nothing is summarized until you do." = "Your %@ sign-in stopped working: run %@ in Terminal. Nothing is summarized until you do.";
 "Your ChatGPT data controls" = "Your ChatGPT data controls";
+"Your ChatGPT plan" = "Your ChatGPT plan";
+"Your Claude plan" = "Your Claude plan";
 "Your Claude privacy settings" = "Your Claude privacy settings";
 "Your Claude sign-in ends soon: run claude auth login before then to keep your screenshots summarized." = "Your Claude sign-in ends soon: run claude auth login before then to keep your screenshots summarized.";
+"Your Gemini key" = "Your Gemini key";
 "Your Google sign-in expired, so Calendar is paused." = "Your Google sign-in expired, so Calendar is paused.";
 "Your Google sign-in expired: Calendar is paused until you reconnect." = "Your Google sign-in expired: Calendar is paused until you reconnect.";
 "Your day" = "Your day";
-"Your day and your week, drawn from what Daytrace recorded, live in one window. The menu-bar icon opens it whenever you like." = "Your day and your week, drawn from what Daytrace recorded, live in one window. The menu-bar icon opens it whenever you like.";
 "Your day has started." = "Your day has started.";
 "Your first moments show up in about a minute." = "Your first moments show up in about a minute.";
 "Your key is saved, but Daytrace is not using it." = "Your key is saved, but Daytrace is not using it.";
@@ -685,6 +693,7 @@
 "Your sign-in lasts until %@." = "Your sign-in lasts until %@.";
 "Your timeline and stats group your time under these names. The aliases are the other names they go by." = "Your timeline and stats group your time under these names. The aliases are the other names they go by.";
 "Your week" = "Your week";
+"You’re set. Here is where your days show up." = "You’re set. Here is where your days show up.";
 "also %@" = "also %@";
 "capturing every %@" = "capturing every %@";
 "capturing since %@" = "capturing since %@";
@@ -695,6 +704,7 @@
 "is asked for the newest version while automatic updates are on." = "is asked for the newest version while automatic updates are on.";
 "is read from its own service, and nothing is sent back to it." = "is read from its own service, and nothing is sent back to it.";
 "macOS hands a new answer only to a copy of Daytrace that starts afterwards, so allow it and then relaunch. This window comes back to this page when Daytrace returns." = "macOS hands a new answer only to a copy of Daytrace that starts afterwards, so allow it and then relaunch. This window comes back to this page when Daytrace returns.";
+"macOS has to allow this before Daytrace can see your screen." = "macOS has to allow this before Daytrace can see your screen.";
 "missing" = "missing";
 "no aliases" = "no aliases";
 "none" = "none";

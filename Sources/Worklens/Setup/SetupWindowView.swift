@@ -50,7 +50,17 @@ struct SetupWindowView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Theme.Space.row) {
-            SetupStepIndicator(page: model.setupPage)
+            HStack(alignment: .center) {
+                SetupStepIndicator(page: model.setupPage)
+                Spacer(minLength: Theme.Space.row)
+                // G6: what used to be a sentence under every page, as one pill that follows
+                // the scheduler. The sentence is its hover text.
+                if let badge = SetupCaptureBadge(
+                    scheduler: model.state.scheduler, setupPending: model.setupPending)
+                {
+                    SetupCapturePill(badge: badge)
+                }
+            }
             // #246: one sentence above the heading of a page that was come back to after the
             // relaunch Screen Recording forces — the fact first, and nothing else changed.
             if let resumed = model.setupResumeNote {
@@ -61,7 +71,7 @@ struct SetupWindowView: View {
             Text(model.setupPage.title)
                 .font(.title2.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
-            Text(model.setupPage.summary)
+            Text(model.setupPage.summary(for: model.setupProgress))
                 .font(Theme.Text.rowBody)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -86,13 +96,6 @@ struct SetupWindowView: View {
     /// question unanswered — one plain button that says so in its own words.
     private var footer: some View {
         VStack(alignment: .leading, spacing: Theme.Space.row) {
-            // Said on every page, because it is the promise the whole window is here to keep.
-            if model.setupPending {
-                Text(SetupCopy.nothingCapturedYet)
-                    .font(Theme.Text.metadata)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
             HStack {
                 // The first page has nothing behind it, so it has no Back at all (G1).
                 if let previous = model.setupPage.previous {
@@ -193,5 +196,48 @@ struct SetupList: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The header's capture pill (G6): a pause glyph and "Not capturing yet" while the launch gate
+/// holds the scheduler, a terracotta dot and "Capturing" once the loop is on, whether this
+/// window started it or the menu did. The long sentence is the hover text and the spoken value.
+struct SetupCapturePill: View {
+    let badge: SetupCaptureBadge
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var capturing: Bool { badge == .capturing }
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ZStack {
+                if capturing {
+                    Circle()
+                        .fill(ReaderTheme.accent)
+                        .frame(width: 7, height: 7)
+                        .transition(Theme.Motion.transition(
+                            .scale(scale: MotionToken.statusGlyphFrom).combined(with: .opacity),
+                            reduceMotion: reduceMotion))
+                } else {
+                    Image(systemName: "pause.fill")
+                        .imageScale(.small)
+                        .transition(.opacity)
+                }
+            }
+            Text(badge.label)
+                .contentTransition(.opacity)
+        }
+        .font(ReaderTheme.Size.small.weight(.medium))
+        .foregroundStyle(capturing ? AnyShapeStyle(ReaderTheme.accentInk) : AnyShapeStyle(.secondary))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 3)
+        .background {
+            Capsule().fill(capturing ? AnyShapeStyle(ReaderTheme.accentSoft) : AnyShapeStyle(.quaternary))
+        }
+        .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: badge)
+        .help(badge.help)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(badge.label)
+        .accessibilityValue(badge.help)
     }
 }

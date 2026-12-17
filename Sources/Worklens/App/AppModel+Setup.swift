@@ -35,12 +35,6 @@ extension AppModel {
         }
     }
 
-    /// The last page's opening line: capture is already running, or it starts when this window
-    /// closes. `setupPending` is the launch gate that holds the scheduler until `finishSetup()`.
-    var setupReadyLine: String {
-        setupPending ? SetupCopy.readyStartsOnClose : SetupCopy.readyCapturing
-    }
-
     // MARK: - Surviving the relaunch (#246)
 
     /// `app_state` key holding the page the welcome window is on, by name.

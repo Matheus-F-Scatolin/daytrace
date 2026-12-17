@@ -47,11 +47,13 @@ public enum SetupPage: String, Sendable, CaseIterable, Equatable, Hashable, Iden
         case .privacy:
             return L10n.string("Read this before anything is captured.")
         case .screenRecording:
-            return "macOS has to grant this before Daytrace can see a single pixel."
+            return L10n.string("macOS has to allow this before Daytrace can see your screen.")
         case .keys:
-            return "Pick one way to summarize your screenshots. One is enough, and you can add another later."
+            return L10n.string("Connect one. You can add others later in Settings.")
         case .ready:
-            return "Everything above is set. Here is where your days show up."
+            // The line when nothing is still off; the window draws `summary(for:)`, which
+            // counts what was skipped (G6).
+            return SetupProgress(screenRecording: true, summaries: true).readyLine
         }
     }
 

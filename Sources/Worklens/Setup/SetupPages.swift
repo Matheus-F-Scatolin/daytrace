@@ -240,17 +240,20 @@ struct SetupScreenRecordingPage: View {
 /// this window comes back to the front, which is when someone returns from Terminal. The Gemini
 /// card is `AccountRowView` in its `.setupPage` layout, the same paste, Save and Verify as
 /// Settings → Connections.
+///
+/// G6: the page's heading line says what to do, so the paragraph that said it again is gone,
+/// and the cost lines, the sign-in note and the training terms that sat on and under every card
+/// are said once, in one disclosure. The training terms are `PRIVACY.md`'s words, verbatim.
 struct SetupKeysPage: View {
     @ObservedObject var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copied: SubscriptionTool?
     @State private var connecting: SummaryProvider?
+    @State private var showingDetail = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.section) {
-                Text(SetupCopy.keysWhy)
-                    .font(Theme.Text.rowBody)
-                    .fixedSize(horizontal: false, vertical: true)
                 ForEach(model.summaryConnections) { connection in
                     if connection.provider.tool == nil {
                         gemini(connection)
@@ -258,22 +261,28 @@ struct SetupKeysPage: View {
                         subscription(connection)
                     }
                 }
-                Text(SetupCopy.signInIsYours)
-                    .font(Theme.Text.metadata)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: Theme.Space.row) {
-                    Text(SetupCopy.Privacy.subscriptionTerms)
-                        .font(Theme.Text.metadata)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: Theme.Space.section) {
-                        Link(SetupCopy.Privacy.claudeTrainingLink, destination: SetupLinks.claudePrivacy)
-                        Link(SetupCopy.Privacy.chatGPTTrainingLink, destination: SetupLinks.chatGPTPrivacy)
-                        Spacer(minLength: 0)
+                DisclosureGroup(SetupCopy.keysDetail, isExpanded: $showingDetail) {
+                    VStack(alignment: .leading, spacing: Theme.Space.row) {
+                        ForEach(
+                            [SetupCopy.subscriptionCost, SetupCopy.geminiCost, SetupCopy.signInIsYours,
+                             SetupCopy.Privacy.subscriptionTerms],
+                            id: \.self
+                        ) { line in
+                            Text(line)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        HStack(spacing: Theme.Space.section) {
+                            Link(SetupCopy.Privacy.claudeTrainingLink, destination: SetupLinks.claudePrivacy)
+                            Link(SetupCopy.Privacy.chatGPTTrainingLink, destination: SetupLinks.chatGPTPrivacy)
+                            Spacer(minLength: 0)
+                        }
                     }
                     .font(Theme.Text.metadata)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, Theme.Space.row)
                 }
+                .font(Theme.Text.rowBody)
+                .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: showingDetail)
             }
             .padding(Theme.Space.pane)
         }
@@ -338,10 +347,6 @@ struct SetupKeysPage: View {
                 if connecting == connection.provider { ProgressView().controlSize(.small) }
                 Spacer(minLength: 0)
             }
-            Text(SetupCopy.subscriptionCost)
-                .font(Theme.Text.metadata)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
@@ -353,10 +358,6 @@ struct SetupKeysPage: View {
             Text(connection.subtitle)
                 .font(Theme.Text.rowBody)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(SetupCopy.geminiWhy)
-                .font(Theme.Text.metadata)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             if let row = model.accountRows.first(where: { $0.provider == .gemini }) {
                 AccountRowView(model: model, row: row, layout: .setupPage)
             }
@@ -367,10 +368,6 @@ struct SetupKeysPage: View {
                 }
             }
             SettingsNote(text: SetupCopy.Privacy.billingCaveat, level: .attention)
-            Text(SetupCopy.geminiCost)
-                .font(Theme.Text.metadata)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             Link(SetupCopy.geminiLinkLabel, destination: SetupLinks.geminiKey)
                 .font(Theme.Text.metadata)
         }
@@ -392,11 +389,13 @@ struct SetupKeysPage: View {
 
 // MARK: - Page 4: ready
 
-/// Where your days show up (#232).
+/// Where your days show up (#232), and what is still off (G6).
 ///
-/// Two cards. Claude Desktop first, deliberately: it is the way to *ask* about a day, and it is one click through the same `MCPClientConfig` path
-/// Settings → Integrations uses — no second installer. Then this app's own window. Underneath,
-/// the one line that replaced the old optional-permissions page.
+/// The heading line counts what was skipped (`SetupProgress.readyLine`), and the checklist
+/// shows which: Screen Recording, a way to summarize, and Claude Desktop as the optional third,
+/// one click through the same `MCPClientConfig` path Settings → Connections uses. A skipped step
+/// is a dash, not a warning: the menu keeps offering it. Under it, one line about where the
+/// reader lives once this window is gone.
 struct SetupReadyPage: View {
     @ObservedObject var model: AppModel
     @StateObject private var claude: ClaudeDesktopModel
@@ -407,30 +406,26 @@ struct SetupReadyPage: View {
         _claude = StateObject(wrappedValue: ClaudeDesktopModel(app: model))
     }
 
+    private var rows: [SetupChecklistRow] {
+        model.setupProgress.readyChecklist(order: SummaryProviders.effective(model.config))
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.section) {
-                Text(model.setupReadyLine)
-                    .font(Theme.Text.statusTitle)
-                    .fixedSize(horizontal: false, vertical: true)
-                if model.screenRecording != .granted {
-                    SettingsNote(text: SetupCopy.startWithoutScreenRecording, level: .attention)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        if index > 0 { Divider() }
+                        SetupChecklistRowView(row: row) {
+                            if row.item == .claudeDesktop { claudeAction }
+                        }
+                    }
                 }
-                // Two or more ways to summarize: which goes first, and where that changes.
-                if let order = SummaryProviders.orderSentence(SummaryProviders.effective(model.config)) {
-                    Text(order)
-                        .font(Theme.Text.rowBody)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                claudeCard
-                readerCard
-                Text(SetupCopy.readyPermissionsFooter)
-                    .font(Theme.Text.metadata)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                // #246: the window no longer asks for Notifications — #232's cut took the page
-                // that did — so this says when it will, and nothing is asked here.
-                Text(NotificationConsent.welcomeLine)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card()
+                if let note = claude.note { SettingsNote(text: note) }
+                if let problem = claude.problem { SettingsNote(text: problem, level: .problem) }
+                Text(SetupCopy.readerFromRing)
                     .font(Theme.Text.metadata)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -449,50 +444,83 @@ struct SetupReadyPage: View {
         }
     }
 
-    private var claudeCard: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            SetupCardHeading(title: SetupCopy.readyClaudeHeading, tag: nil)
-            Text(SetupCopy.readyClaudeBody)
-                .font(Theme.Text.rowBody)
-                .fixedSize(horizontal: false, vertical: true)
-            StatusBadge(level: claude.level, text: claude.statusText, subject: "Claude Desktop")
-            HStack {
-                if claude.claudeInstalled {
-                    Button(claude.actionTitle) {
-                        if case .pointsHere = claude.health {
-                            Task { await claude.check() }
-                        } else {
-                            confirming = true
-                        }
-                    }
-                    .disabled(claude.busy)
-                } else {
-                    Link(
-                        String(localized: "Get Claude Desktop", comment: "Link"),
-                        destination: ClaudeDesktopModel.downloadURL
-                    )
-                }
-                Button(claude.copied ? "Copied" : "Copy JSON") { claude.copyJSON() }
-                if claude.busy { ProgressView().controlSize(.small) }
-                Spacer(minLength: 0)
-            }
-            if let note = claude.note { SettingsNote(text: note) }
-            if let problem = claude.problem { SettingsNote(text: problem, level: .problem) }
+    /// Connect… on a file with no entry of ours; Reconnect where the entry points elsewhere.
+    private var connectTitle: String {
+        if case .notInstalled = claude.health {
+            return String(localized: "Connect…", comment: "Button")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
+        return claude.actionTitle
     }
 
-    private var readerCard: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            SetupCardHeading(title: SetupCopy.readyReaderHeading, tag: nil)
-            Text(SetupCopy.readyReaderBody)
-                .font(Theme.Text.rowBody)
-                .fixedSize(horizontal: false, vertical: true)
-            Button(SetupCopy.readyReaderButton) { model.openReader() }
+    /// Connect… while Claude Desktop has no Daytrace entry, its status once it has one, and a
+    /// link to get it when it is not on this Mac.
+    @ViewBuilder
+    private var claudeAction: some View {
+        HStack(spacing: Theme.Space.row) {
+            if claude.busy { ProgressView().controlSize(.small) }
+            if !claude.claudeInstalled {
+                Link(
+                    String(localized: "Get Claude Desktop", comment: "Link"),
+                    destination: ClaudeDesktopModel.downloadURL
+                )
+            } else if case .pointsHere = claude.health {
+                StatusBadge(level: claude.level, text: claude.statusText, subject: "Claude Desktop")
+            } else {
+                Button(connectTitle) { confirming = true }
+                    .buttonStyle(.settings)
+                    .disabled(claude.busy)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
+    }
+}
+
+/// One checklist row: a check, a dash or a plus, the title, its one line, and the row's own
+/// control at the end. The mark settles in on the `lift` spring when the row's state changes,
+/// which is a fade under Reduce Motion.
+struct SetupChecklistRowView<Accessory: View>: View {
+    let row: SetupChecklistRow
+    @ViewBuilder var accessory: () -> Accessory
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var symbol: String {
+        switch row.kind {
+        case .on: "checkmark.circle.fill"
+        case .off: "minus.circle"
+        case .optional: "plus.circle"
+        }
+    }
+
+    private var tint: AnyShapeStyle {
+        switch row.kind {
+        case .on: AnyShapeStyle(ReaderTheme.accent)
+        case .off, .optional: AnyShapeStyle(.secondary)
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Theme.Space.row) {
+            Image(systemName: symbol)
+                .imageScale(.large)
+                .foregroundStyle(tint)
+                .id(row.kind)
+                .transition(Theme.Motion.transition(
+                    .scale(scale: MotionToken.statusGlyphFrom).combined(with: .opacity),
+                    reduceMotion: reduceMotion))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.title)
+                    .font(Theme.Text.statusTitle)
+                Text(row.detail)
+                    .font(Theme.Text.metadata)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: Theme.Space.row)
+            accessory()
+        }
+        .padding(.vertical, Theme.Space.row)
+        .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: row.kind)
     }
 }
 
