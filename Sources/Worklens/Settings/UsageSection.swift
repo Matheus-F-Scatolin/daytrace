@@ -62,11 +62,15 @@ struct UsageSection: View {
 
     // MARK: Plans
 
-    /// C1: how full each plan in the order is, first, since on a plan the dollars below are $0.
+    /// C1, C7: how full each plan in the order is, first, since on a plan the dollars below are $0.
+    /// ChatGPT's card says plainly that its fill is not shared.
     @ViewBuilder private var plans: some View {
         let order = SummaryProviders.effective(model.config)
-        if order.contains(.claude) {
-            ClaudePlanCard(model: model)
+        if order.contains(.claude) || order.contains(.codex) {
+            VStack(alignment: .leading, spacing: 8) {
+                if order.contains(.claude) { ClaudePlanCard(model: model) }
+                if order.contains(.codex) { CodexPlanCard(model: model) }
+            }
         }
     }
 

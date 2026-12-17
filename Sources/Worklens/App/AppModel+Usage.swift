@@ -24,3 +24,8 @@ extension AppModel {
         if stored != claudePlan { claudePlan = stored }
     }
 }
+
+extension AppModel {
+    /// The ways of summarizing the chain is passing over right now, and until when (C7).
+    var summarySkips: [SummaryNotices.Skip] { summaryChain?.skipped() ?? [] }
+}

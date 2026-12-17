@@ -122,7 +122,9 @@ public struct LLMCallStore: Sendable {
         let rows = try db.writer.read { db in
             try Row.fetchAll(db, sql: """
                 SELECT provider, COUNT(*) AS calls, COALESCE(SUM(frames), 0) AS frames,
-                       COALESCE(SUM(cost_usd), 0) AS cost
+                       COALESCE(SUM(cost_usd), 0) AS cost,
+                       COALESCE(SUM(prompt_tokens), 0) AS sent,
+                       COALESCE(SUM(output_tokens), 0) + COALESCE(SUM(thought_tokens), 0) AS returned
                 FROM llm_calls
                 WHERE purpose = ? AND error IS NULL AND created_at >= ? AND created_at < ?
                 GROUP BY provider
@@ -131,7 +133,10 @@ public struct LLMCallStore: Sendable {
         var usage: [String: ProviderUsage] = [:]
         for row in rows {
             let provider: String = row["provider"]
-            usage[provider] = ProviderUsage(calls: row["calls"], screenshots: row["frames"], costUSD: row["cost"])
+            usage[provider] = ProviderUsage(
+                calls: row["calls"], screenshots: row["frames"], costUSD: row["cost"],
+                promptTokens: row["sent"], outputTokens: row["returned"]
+            )
         }
         return usage
     }

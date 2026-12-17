@@ -122,6 +122,81 @@ private struct LiveBadge: View {
     }
 }
 
+/// C7: your ChatGPT plan, plainly. `codex exec` reports no plan windows, so in place of a meter
+/// there is a dashed empty track and one sentence saying why; after the plan says it is at its
+/// limit, when Daytrace tries again. No percentage and no estimate.
+struct CodexPlanCard: View {
+    @ObservedObject var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 15)) { context in
+            let limit = PlanMeter.codexLimitLine(
+                skips: model.summarySkips, now: context.date,
+                timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent
+            )
+            PlanCardFrame(brand: .openAI, title: String(localized: "Your ChatGPT plan", comment: "Usage card")) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(String(localized: "How full", comment: "Usage card: a plan's fill"))
+                            .font(ReaderTheme.Size.control)
+                            .foregroundStyle(ReaderTheme.text)
+                        Spacer(minLength: 0)
+                        Text(String(localized: "Not shared", comment: "Usage card: ChatGPT's fill"))
+                            .font(ReaderTheme.Size.control.weight(.medium))
+                            .foregroundStyle(ReaderTheme.faint)
+                    }
+                    Capsule()
+                        .strokeBorder(
+                            limit == nil ? ReaderTheme.faint : ReaderTheme.warn,
+                            style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])
+                        )
+                        .frame(height: 10)
+                        .padding(.top, 6)
+                        .accessibilityHidden(true)
+                    message(limit)
+                        .padding(.top, 6)
+                        .id(limit == nil)
+                        .transition(.opacity)
+                }
+                .padding(.top, 12)
+                .accessibilityElement(children: .combine)
+                Text(PlanMeter.usageLine(
+                    model.summaryUsageToday[SummaryProvider.codex.rawValue], locale: .autoupdatingCurrent
+                ))
+                .font(ReaderTheme.Size.small)
+                .foregroundStyle(ReaderTheme.muted)
+                .monospacedDigit()
+                .contentTransition(reduceMotion ? .opacity : .numericText())
+                .padding(.top, 8)
+            }
+            .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: limit)
+            .animation(
+                Theme.Motion.animation(.number, reduceMotion: reduceMotion),
+                value: model.summaryUsageToday[SummaryProvider.codex.rawValue]
+            )
+        }
+    }
+
+    @ViewBuilder private func message(_ limit: String?) -> some View {
+        if let limit {
+            Label {
+                Text(limit)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+            }
+            .font(ReaderTheme.Size.small)
+            .foregroundStyle(ReaderTheme.warn)
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Text(PlanMeter.codexNotShared)
+                .font(ReaderTheme.Size.small)
+                .foregroundStyle(ReaderTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 /// The boxed card a plan sits in: its brand mark and name, then whatever it shows.
 struct PlanCardFrame<Content: View, Accessory: View>: View {
     let brand: BrandMark

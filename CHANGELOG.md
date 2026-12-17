@@ -36,6 +36,10 @@ and opening a fresh empty one above it.
   the rest of your Claude plan for your own work, or the plan is at its limit, the plan card says
   so in the same words as Settings → Connections, until the window resets. While the page is open,
   today's figures and bar update as summaries land.
+- **The Usage page is plain about your ChatGPT plan.** ChatGPT does not tell Daytrace how full
+  your plan is, so its card shows today's screenshots and tokens with an empty dashed track and a
+  sentence saying so, never a percentage or an estimate. When ChatGPT says the plan is at its
+  limit, the card says when Daytrace tries again.
 - **Google Calendar without Google Cloud.** Add your Google account in System Settings → Internet
   Accounts with only Calendars on, then press **Allow Calendar access…** at the top of the
   Calendar setup sheet. Daytrace reads this Mac's calendars through macOS: no OAuth client to

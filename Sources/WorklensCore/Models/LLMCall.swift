@@ -153,10 +153,18 @@ public struct ProviderUsage: Sendable, Equatable {
     public var calls: Int
     public var screenshots: Int
     public var costUSD: Double
+    /// Tokens sent, cache reads and writes included (C7).
+    public var promptTokens: Int
+    /// Tokens returned, thinking included.
+    public var outputTokens: Int
 
-    public init(calls: Int = 0, screenshots: Int = 0, costUSD: Double = 0) {
+    public init(
+        calls: Int = 0, screenshots: Int = 0, costUSD: Double = 0, promptTokens: Int = 0, outputTokens: Int = 0
+    ) {
         self.calls = calls
         self.screenshots = screenshots
         self.costUSD = costUSD
+        self.promptTokens = promptTokens
+        self.outputTokens = outputTokens
     }
 }

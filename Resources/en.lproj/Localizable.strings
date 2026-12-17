@@ -32,7 +32,9 @@
 "%@ px on the longest edge; small text stays readable." = "%@ px on the longest edge; small text stays readable.";
 "%@ px on the longest edge; very small text can blur." = "%@ px on the longest edge; very small text can blur.";
 "%@ recognises this key." = "%@ recognises this key.";
+"%@ returned" = "%@ returned";
 "%@ said no" = "%@ said no";
+"%@ sent" = "%@ sent";
 "%@ share page addresses" = "%@ share page addresses";
 "%@ shares page addresses" = "%@ shares page addresses";
 "%@ spent" = "%@ spent";
@@ -99,6 +101,7 @@
 "Ask macOS for Screen Recording…" = "Ask macOS for Screen Recording…";
 "Ask macOS for notifications…" = "Ask macOS for notifications…";
 "Asleep" = "Asleep";
+"At its limit; Daytrace tries again at %@." = "At its limit; Daytrace tries again at %@.";
 "Audio. Nothing in Daytrace opens a microphone." = "Audio. Nothing in Daytrace opens a microphone.";
 "Available in every new chat." = "Available in every new chat.";
 "Available in every new session." = "Available in every new session.";
@@ -119,6 +122,7 @@
 "Capturing again" = "Capturing again";
 "Capturing · %@" = "Capturing · %@";
 "Change" = "Change";
+"ChatGPT does not share how full your plan is with Daytrace. Daytrace stops only when ChatGPT says the limit is reached." = "ChatGPT does not share how full your plan is with Daytrace. Daytrace stops only when ChatGPT says the limit is reached.";
 "Check it works" = "Check it works";
 "Check now" = "Check now";
 "Checking…" = "Checking…";
@@ -215,6 +219,7 @@
 "Help" = "Help";
 "Hide" = "Hide";
 "How did today go?" = "How did today go?";
+"How full" = "How full";
 "How much Daytrace writes to its log file." = "How much Daytrace writes to its log file.";
 "How often" = "How often";
 "Idle · nothing to record" = "Idle · nothing to record";
@@ -281,6 +286,7 @@
 "Not captured: this window exposed no text to read." = "Not captured: this window exposed no text to read.";
 "Not connected" = "Not connected";
 "Not installed" = "Not installed";
+"Not shared" = "Not shared";
 "Nothing else." = "Nothing else.";
 "Nothing goes to the author of this software. No analytics, no crash reporting, no identifier." = "Nothing goes to the author of this software. No analytics, no crash reporting, no identifier.";
 "Nothing is being captured until %@." = "Nothing is being captured until %@.";
@@ -556,6 +562,7 @@
 "Write this week's report" = "Write this week's report";
 "Write today's report" = "Write today's report";
 "You get your day, searchable, here and in Claude Desktop." = "You get your day, searchable, here and in Claude Desktop.";
+"Your ChatGPT plan" = "Your ChatGPT plan";
 "Your Claude plan" = "Your Claude plan";
 "Your Google sign-in expired, so Calendar is paused." = "Your Google sign-in expired, so Calendar is paused.";
 "Your Google sign-in expired: Calendar is paused until you reconnect." = "Your Google sign-in expired: Calendar is paused until you reconnect.";

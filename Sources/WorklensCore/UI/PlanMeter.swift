@@ -121,6 +121,44 @@ public struct PlanMeter: Equatable, Sendable {
         }
     }
 
+    // MARK: ChatGPT (C7)
+
+    /// Said in place of a ChatGPT meter: `codex exec` reports tokens per turn and no plan windows,
+    /// so there is no percentage to show, and none is estimated.
+    public static var codexNotShared: String {
+        L10n.string("ChatGPT does not share how full your plan is with Daytrace. Daytrace stops only when ChatGPT says the limit is reached.")
+    }
+
+    /// `At its limit; Daytrace tries again in 15 minutes.` while the chain is skipping ChatGPT
+    /// for its limit, nil otherwise. ChatGPT names no reset time, so the wait is the chain's own
+    /// quarter hour (`DescriberChain.skipFor`), counted down.
+    public static func codexLimitLine(
+        skips: [SummaryNotices.Skip], now: Date, timeZone: TimeZone = .current, locale: Locale = Format.fixed
+    ) -> String? {
+        guard let skip = skips.first(where: { $0.provider == .codex }), skip.until > now,
+              case let .usageLimit(resetsAt) = skip.kind else { return nil }
+        if resetsAt != nil {
+            return L10n.format(
+                "At its limit; Daytrace tries again at %@.",
+                Format.clockOrDay(skip.until, now: now, timeZone: timeZone, locale: locale))
+        }
+        let minutes = max(1, Int((skip.until.timeIntervalSince(now) / 60).rounded(.up)))
+        return L10n.plural(
+            count: minutes,
+            one: "At its limit; Daytrace tries again in %lld minute.",
+            other: "At its limit; Daytrace tries again in %lld minutes.")
+    }
+
+    /// `14 screenshots today · 39k sent · 2.9k returned`, or `Nothing summarized today`.
+    public static func usageLine(_ usage: ProviderUsage?, locale: Locale = Format.fixed) -> String {
+        guard let usage, usage.calls > 0 else { return L10n.string("Nothing summarized today") }
+        return [
+            L10n.plural(count: usage.screenshots, one: "%lld screenshot today", other: "%lld screenshots today"),
+            L10n.format("%@ sent", Format.tokens(usage.promptTokens, locale: locale)),
+            L10n.format("%@ returned", Format.tokens(usage.outputTokens, locale: locale)),
+        ].joined(separator: " \u{00B7} ")
+    }
+
     /// Said when Claude is in the order but no call has reported the plan yet.
     public static var noReading: String {
         L10n.string("The next summary through your Claude plan shows how full it is.")

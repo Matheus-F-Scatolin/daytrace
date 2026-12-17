@@ -439,6 +439,13 @@
 "Your Claude plan" = "Seu plano Claude";
 "Live" = "Ao vivo";
 "This page updates while it is open." = "Esta página se atualiza enquanto está aberta.";
+"Your ChatGPT plan" = "Seu plano ChatGPT";
+"How full" = "Quão cheio";
+"Not shared" = "Não informado";
+"ChatGPT does not share how full your plan is with Daytrace. Daytrace stops only when ChatGPT says the limit is reached." = "O ChatGPT não informa ao Daytrace o quanto o seu plano está cheio. O Daytrace só para quando o ChatGPT diz que o limite foi atingido.";
+"At its limit; Daytrace tries again at %@." = "No limite; o Daytrace tenta de novo às %@.";
+"%@ sent" = "%@ enviados";
+"%@ returned" = "%@ recebidos";
 
 /* F6: the status pill's words, the same in the welcome window, Settings and the setup sheets */
 "Allowed" = "Permitido";

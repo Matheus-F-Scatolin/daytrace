@@ -202,6 +202,24 @@ struct PlanUsageLedgerTests {
         #expect(usage["gemini"]?.calls == 1)
     }
 
+    @Test("tokens sent and returned per provider, thinking counted as returned (C7)")
+    func summaryUsageTokens() throws {
+        let db = try Database.inMemory()
+        let store = LLMCallStore(db)
+        try store.insert(LLMCall(
+            provider: "codex", model: "m", purpose: .describe,
+            promptTokens: 20_000, outputTokens: 1_000, thoughtTokens: 400, frames: 7, createdAt: t0))
+        try store.insert(LLMCall(
+            provider: "codex", model: "m", purpose: .describe,
+            promptTokens: 19_000, outputTokens: 1_500, frames: 7, createdAt: t0))
+        try store.insert(LLMCall(
+            provider: "codex", model: "m", purpose: .describe,
+            promptTokens: 5_000, outputTokens: 10, error: "usage limit", frames: 7, createdAt: t0))
+        let usage = try store.summaryUsage(from: t0.addingTimeInterval(-60), to: t0.addingTimeInterval(60))
+        #expect(usage["codex"] == ProviderUsage(
+            calls: 2, screenshots: 14, costUSD: 0, promptTokens: 39_000, outputTokens: 2_900))
+    }
+
     @Test("Usage shows dollars for Gemini only, and every way in the order")
     func providerRows() {
         let rows = UsageSummary.providerRows(

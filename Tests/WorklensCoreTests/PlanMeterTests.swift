@@ -131,3 +131,65 @@ struct PlanStripTests {
         #expect(PlanMeter.strip(problem) == nil)
     }
 }
+
+@Suite("ChatGPT plan card (C7)")
+struct CodexPlanCardTests {
+    private let utc = TimeZone(identifier: "UTC")!
+    private let now = Date(timeIntervalSince1970: 1_797_516_120)
+
+    @Test("no limit, no line: the card says the fill is not shared")
+    func notShared() {
+        #expect(PlanMeter.codexLimitLine(skips: [], now: now, timeZone: utc) == nil)
+        #expect(PlanMeter.codexNotShared
+            == "ChatGPT does not share how full your plan is with Daytrace. Daytrace stops only when ChatGPT says the limit is reached.")
+        #expect(!PlanMeter.codexNotShared.contains("%"))
+    }
+
+    @Test("at its limit with no reset time, the chain's quarter hour, counted down")
+    func limitWithoutReset() {
+        let skips = [SummaryNotices.Skip(
+            provider: .codex, until: now.addingTimeInterval(DescriberChain.skipFor), kind: .usageLimit(resetsAt: nil))]
+        #expect(PlanMeter.codexLimitLine(skips: skips, now: now, timeZone: utc)
+            == "At its limit; Daytrace tries again in 15 minutes.")
+        #expect(PlanMeter.codexLimitLine(skips: skips, now: now.addingTimeInterval(14 * 60 + 30), timeZone: utc)
+            == "At its limit; Daytrace tries again in 1 minute.")
+        #expect(PlanMeter.codexLimitLine(skips: skips, now: now.addingTimeInterval(DescriberChain.skipFor), timeZone: utc) == nil)
+    }
+
+    @Test("at its limit with a reset time, the clock; other skips and other providers say nothing")
+    func limitWithReset() {
+        let until = now.addingTimeInterval(98 * 60)
+        let skips = [SummaryNotices.Skip(provider: .codex, until: until, kind: .usageLimit(resetsAt: until))]
+        #expect(PlanMeter.codexLimitLine(skips: skips, now: now, timeZone: utc)
+            == "At its limit; Daytrace tries again at 15:40.")
+        let signedOut = [SummaryNotices.Skip(provider: .codex, until: until, kind: .signedOut)]
+        #expect(PlanMeter.codexLimitLine(skips: signedOut, now: now, timeZone: utc) == nil)
+        let claude = [SummaryNotices.Skip(provider: .claude, until: until, kind: .usageLimit(resetsAt: until))]
+        #expect(PlanMeter.codexLimitLine(skips: claude, now: now, timeZone: utc) == nil)
+    }
+
+    @Test("screenshots and tokens today, or nothing summarized")
+    func usageLine() {
+        #expect(PlanMeter.usageLine(nil) == "Nothing summarized today")
+        #expect(PlanMeter.usageLine(ProviderUsage()) == "Nothing summarized today")
+        let usage = ProviderUsage(calls: 9, screenshots: 14, costUSD: 0, promptTokens: 39_210, outputTokens: 2_874)
+        #expect(PlanMeter.usageLine(usage) == "14 screenshots today · 39k sent · 2.9k returned")
+        #expect(PlanMeter.usageLine(ProviderUsage(calls: 1, screenshots: 1, promptTokens: 940, outputTokens: 12))
+            == "1 screenshot today · 940 sent · 12 returned")
+    }
+
+    @Test("token counts at a glance")
+    func tokens() {
+        #expect(Format.tokens(-3) == "0")
+        #expect(Format.tokens(940) == "940")
+        #expect(Format.tokens(1_000) == "1k")
+        #expect(Format.tokens(2_874) == "2.9k")
+        #expect(Format.tokens(9_999) == "10k")
+        #expect(Format.tokens(391_983) == "392k")
+        #expect(Format.tokens(999_499) == "999k")
+        #expect(Format.tokens(999_500) == "1M")
+        #expect(Format.tokens(1_240_000) == "1.2M")
+        #expect(Format.tokens(12_400_000) == "12M")
+        #expect(Format.tokens(2_874, locale: Locale(identifier: "pt_BR")) == "2,9k")
+    }
+}
