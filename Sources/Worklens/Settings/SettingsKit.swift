@@ -576,13 +576,22 @@ struct SettingsPill: View {
 
     var body: some View {
         HStack(alignment: wraps ? .firstTextBaseline : .center, spacing: 4) {
-            glyph
-                .id(kind)
-                .transition(Theme.Motion.transition(
-                    .scale(scale: MotionToken.statusGlyphFrom).combined(with: .opacity),
-                    reduceMotion: reduceMotion
-                ))
-                .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: kind)
+            // The glyph swaps identity with the tone, so its arrival is a transition. The lift
+            // spring sits on a container around it (an `.animation` on the inserted view itself
+            // never reaches its own insertion), and the ZStack lets the outgoing glyph fade where
+            // it was instead of standing beside the new one for the length of the spring.
+            ZStack {
+                glyph
+                    .id(kind)
+                    .transition(.asymmetric(
+                        insertion: Theme.Motion.transition(
+                            .scale(scale: MotionToken.statusGlyphFrom).combined(with: .opacity),
+                            reduceMotion: reduceMotion
+                        ),
+                        removal: .opacity
+                    ))
+            }
+            .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: kind)
             Text(words)
                 .lineLimit(wraps ? nil : 1)
                 .fixedSize(horizontal: false, vertical: wraps)
