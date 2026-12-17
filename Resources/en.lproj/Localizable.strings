@@ -764,3 +764,11 @@
 "This Mac does not allow apps to read calendars. Use Google Cloud below instead." = "This Mac does not allow apps to read calendars. Use Google Cloud below instead.";
 "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars." = "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars.";
 "Use this Mac's calendars" = "Use this Mac's calendars";
+"%@ tokens sent and %@ returned, on your %@ plan" = "%@ tokens sent and %@ returned, on your %@ plan";
+"Gemini pauses here for the day; your %@ plan keeps summarizing." = "Gemini pauses here for the day; your %@ plan keeps summarizing.";
+"Past it, your %@ plan takes over until tomorrow." = "Past it, your %@ plan takes over until tomorrow.";
+"Spent today" = "Spent today";
+"and %@ on your %@ plan" = "and %@ on your %@ plan";
+"and %@ on your plans" = "and %@ on your plans";
+"screenshot summarized today" = "screenshot summarized today";
+"screenshots summarized today" = "screenshots summarized today";

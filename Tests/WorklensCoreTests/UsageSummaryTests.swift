@@ -63,4 +63,46 @@ struct UsageSummaryTests {
         #expect(label.contains("17"))
         #expect(label.contains("Sep"))
     }
+
+    @Test("a plan first leads with screenshots and its tokens; Gemini first keeps the dollars (C2)")
+    func hero() {
+        let usage = [
+            "claude": ProviderUsage(calls: 71, screenshots: 150, promptTokens: 391_983, outputTokens: 31_390),
+            "gemini": ProviderUsage(calls: 1, screenshots: 1, costUSD: 0.0008),
+        ]
+        let plan = UsageSummary.hero(order: [.claude, .gemini], usage: usage, spent: 0.0008, budget: 2, locale: Format.fixed)
+        #expect(plan == .screenshots(
+            count: 151, line: "screenshots summarized today",
+            tokens: "392k tokens sent and 31k returned, on your Claude plan"))
+        #expect(plan.isScreenshots)
+
+        let quiet = UsageSummary.hero(order: [.codex], usage: [:], spent: 0, budget: 2, locale: Format.fixed)
+        #expect(quiet == .screenshots(count: 0, line: "screenshots summarized today", tokens: nil))
+
+        let mixed = UsageSummary.hero(order: [.gemini, .claude], usage: usage, spent: 0.09, budget: 2, locale: Format.fixed)
+        #expect(mixed == .dollars(
+            spent: 0.09, line: "spent today of a $2.00 daily budget · $1.91 left",
+            plans: "and 150 screenshots on your Claude plan", fraction: 0.045))
+
+        let alone = UsageSummary.hero(order: [.gemini], usage: usage, spent: 0.12, budget: 2, locale: Format.fixed)
+        guard case let .dollars(_, _, plans, _) = alone else { Issue.record("expected dollars"); return }
+        #expect(plans == nil)
+    }
+
+    @Test("the budget detail says what happens once it is spent, given the order (C2)")
+    func budgetDetail() {
+        #expect(UsageSummary.budgetDetail(order: [.claude, .gemini], override: nil)
+            == "Gemini pauses here for the day; your Claude plan keeps summarizing.")
+        #expect(UsageSummary.budgetDetail(order: [.gemini, .codex], override: nil)
+            == "Past it, your ChatGPT plan takes over until tomorrow.")
+        #expect(UsageSummary.budgetDetail(order: [.gemini], override: nil)
+            == "Once it is spent, screenshots wait on hold until tomorrow.")
+        #expect(UsageSummary.budgetDetail(order: [.gemini], override: 3, locale: Format.fixed)
+            == "Raised to $3.00 for today; back to this tomorrow.")
+        #expect(UsageSummary.hasPlan([.gemini, .claude]))
+        #expect(!UsageSummary.hasPlan([.gemini]))
+        #expect(!UsageSummary.showsBudget(order: [.claude], spent: 0))
+        #expect(UsageSummary.showsBudget(order: [.claude], spent: 0.01))
+        #expect(UsageSummary.showsBudget(order: [.claude, .gemini], spent: 0))
+    }
 }

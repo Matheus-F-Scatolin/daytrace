@@ -454,3 +454,11 @@
 "Connected" = "Conectado";
 "Not connected" = "Não conectado";
 "Needs reconnecting" = "Precisa reconectar";
+"%@ tokens sent and %@ returned, on your %@ plan" = "%@ tokens enviados e %@ recebidos, no seu plano %@";
+"Gemini pauses here for the day; your %@ plan keeps summarizing." = "O Gemini para aqui pelo resto do dia; seu plano %@ continua resumindo.";
+"Past it, your %@ plan takes over until tomorrow." = "Passando disso, seu plano %@ assume até amanhã.";
+"Spent today" = "Gasto hoje";
+"and %@ on your %@ plan" = "e %@ no seu plano %@";
+"and %@ on your plans" = "e %@ nos seus planos";
+"screenshot summarized today" = "captura de tela resumida hoje";
+"screenshots summarized today" = "capturas de tela resumidas hoje";

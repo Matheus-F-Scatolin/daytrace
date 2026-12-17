@@ -68,6 +68,89 @@ public enum UsageSummary {
         return min(1, max(0, spent / budget))
     }
 
+    // MARK: The big figure (C2)
+
+    /// What the page leads with. On a plan a call costs $0, so with a plan first in the order the
+    /// big figure is the screenshots summarized today; with Gemini first (or alone) it is still
+    /// the dollars against the budget.
+    public enum Hero: Equatable, Sendable {
+        /// `150`, `screenshots summarized today`, and `392k tokens sent and 31k returned, on your
+        /// Claude plan` once that plan has summarized something today.
+        case screenshots(count: Int, line: String, tokens: String?)
+        /// The dollar figure and its budget line, plus `and 38 screenshots on your Claude plan`
+        /// when a plan later in the order summarized some today.
+        case dollars(spent: Double, line: String, plans: String?, fraction: Double)
+
+        /// Which of the two, for a transition keyed on the change rather than on the figures.
+        public var isScreenshots: Bool {
+            if case .screenshots = self { return true }
+            return false
+        }
+    }
+
+    public static func hero(
+        order: [SummaryProvider], usage: [String: ProviderUsage], spent: Double, budget: Double,
+        locale: Locale = .autoupdatingCurrent
+    ) -> Hero {
+        if let first = order.first, first.tool != nil {
+            let count = usage.values.reduce(0) { $0 + $1.screenshots }
+            let line = count == 1
+                ? L10n.string("screenshot summarized today")
+                : L10n.string("screenshots summarized today")
+            var tokens: String?
+            if let plan = usage[first.rawValue], plan.calls > 0 {
+                tokens = L10n.format(
+                    "%@ tokens sent and %@ returned, on your %@ plan",
+                    Format.tokens(plan.promptTokens, locale: locale),
+                    Format.tokens(plan.outputTokens, locale: locale),
+                    SummaryConnection.name(first))
+            }
+            return .screenshots(count: count, line: line, tokens: tokens)
+        }
+        let plans = order.filter { $0.tool != nil && (usage[$0.rawValue]?.screenshots ?? 0) > 0 }
+        let shots = plans.reduce(0) { $0 + (usage[$1.rawValue]?.screenshots ?? 0) }
+        var planLine: String?
+        if shots > 0 {
+            let counted = L10n.plural(count: shots, one: "%lld screenshot", other: "%lld screenshots")
+            planLine = plans.count == 1
+                ? L10n.format("and %@ on your %@ plan", counted, SummaryConnection.name(plans[0]))
+                : L10n.format("and %@ on your plans", counted)
+        }
+        return .dollars(
+            spent: spent, line: budgetLine(spent: spent, budget: budget, locale: locale),
+            plans: planLine, fraction: fraction(spent: spent, budget: budget))
+    }
+
+    /// Whether the order has a plan in it: then the budget holds only Gemini, and summarizing
+    /// never stops for it.
+    public static func hasPlan(_ order: [SummaryProvider]) -> Bool {
+        order.contains { $0.tool != nil }
+    }
+
+    /// The Gemini group: shown while Gemini is in the order, or once it has spent anything today.
+    public static func showsBudget(order: [SummaryProvider], spent: Double) -> Bool {
+        order.isEmpty || order.contains(.gemini) || spent > 0
+    }
+
+    /// Under "Daily budget": what really happens once it is spent, given the order. A plan ahead
+    /// of Gemini keeps summarizing; a plan after it takes over; with no plan, screenshots wait.
+    public static func budgetDetail(
+        order: [SummaryProvider], override: Double?, locale: Locale = .autoupdatingCurrent
+    ) -> String {
+        if let override {
+            return L10n.format("Raised to %@ for today; back to this tomorrow.", Format.money(override, locale: locale))
+        }
+        let gemini = order.firstIndex(of: .gemini) ?? order.endIndex
+        if let ahead = order[..<gemini].first(where: { $0.tool != nil }) {
+            return L10n.format(
+                "Gemini pauses here for the day; your %@ plan keeps summarizing.", SummaryConnection.name(ahead))
+        }
+        if let after = order.first(where: { $0.tool != nil }) {
+            return L10n.format("Past it, your %@ plan takes over until tomorrow.", SummaryConnection.name(after))
+        }
+        return L10n.string("Once it is spent, screenshots wait on hold until tomorrow.")
+    }
+
     /// The chart's hover heading: `Today`, or `Wed 17 Sep`.
     public static func label(
         day: String, today: String, timeZone: TimeZone = .current, locale: Locale = .autoupdatingCurrent

@@ -24,20 +24,8 @@ struct UsageSection: View {
         VStack(alignment: .leading, spacing: 30) {
             plans
             hero
-            SettingsGroup {
-                budgetRow
-                if model.menu.spendLevel == .over, let target = model.menu.budgetRaiseTarget {
-                    SettingsRow(
-                        String(localized: "Summarizing is on hold for today", comment: "Setting"),
-                        detail: String(localized: "Screenshots are kept on hold until the budget allows them.", comment: "Setting detail")
-                    ) {
-                        Button(L10n.format("Raise to %@ and resume", Format.money(target, locale: .autoupdatingCurrent))) {
-                            model.raiseBudgetToday(to: target)
-                            model.settingsToast(SettingsCopy.saved(String(localized: "Today's budget", comment: "Toast")))
-                        }
-                        .buttonStyle(.settingsPrimary)
-                    }
-                }
+            if UsageSummary.showsBudget(order: order, spent: spent) {
+                gemini
             }
             summariesToday
             SpendChart(model: model)
@@ -60,6 +48,40 @@ struct UsageSection: View {
         }
     }
 
+    private var order: [SummaryProvider] { SummaryProviders.effective(model.config) }
+
+    /// C2: the budget is Gemini's alone, so it sits under Gemini's name, says what really happens
+    /// once it is spent, and — with a plan leading the hero — what Gemini spent today.
+    private var gemini: some View {
+        let heroIsScreenshots = UsageSummary.hero(
+            order: order, usage: model.summaryUsageToday, spent: spent, budget: budget
+        ).isScreenshots
+        return SettingsGroup(String(localized: "Gemini API key", comment: "Settings group")) {
+            budgetRow
+            if heroIsScreenshots {
+                SettingsRow(String(localized: "Spent today", comment: "Setting")) {
+                    SettingsValueText(Format.money(spent, locale: .autoupdatingCurrent))
+                        .contentTransition(reduceMotion ? .opacity : .numericText(value: spent))
+                        .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: spent)
+                }
+            }
+            // With a plan in the order only Gemini waits; summarizing carries on.
+            if !UsageSummary.hasPlan(order), model.menu.spendLevel == .over,
+               let target = model.menu.budgetRaiseTarget {
+                    SettingsRow(
+                        String(localized: "Summarizing is on hold for today", comment: "Setting"),
+                        detail: String(localized: "Screenshots are kept on hold until the budget allows them.", comment: "Setting detail")
+                    ) {
+                        Button(L10n.format("Raise to %@ and resume", Format.money(target, locale: .autoupdatingCurrent))) {
+                            model.raiseBudgetToday(to: target)
+                            model.settingsToast(SettingsCopy.saved(String(localized: "Today's budget", comment: "Toast")))
+                        }
+                        .buttonStyle(.settingsPrimary)
+                    }
+                }
+        }
+    }
+
     // MARK: Plans
 
     /// C1, C7: how full each plan in the order is, first, since on a plan the dollars below are $0.
@@ -76,29 +98,64 @@ struct UsageSection: View {
 
     // MARK: Today
 
+    /// C2: screenshots summarized today when a plan leads the order, dollars when Gemini does.
+    /// Switching the order crossfades one into the other; the figures roll.
     private var hero: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(Format.money(spent, locale: .autoupdatingCurrent))
-                .font(ReaderTheme.Size.hero)
-                .monospacedDigit()
-                .foregroundStyle(ReaderTheme.text)
-                .contentTransition(reduceMotion ? .opacity : .numericText(value: spent))
-                .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: spent)
-            Text(UsageSummary.budgetLine(spent: spent, budget: budget))
-                .font(ReaderTheme.Size.rowTitle)
-                .foregroundStyle(ReaderTheme.muted)
-            SettingsMeter(fraction: UsageSummary.fraction(spent: spent, budget: budget))
-                .padding(.top, 8)
+        let hero = UsageSummary.hero(order: order, usage: model.summaryUsageToday, spent: spent, budget: budget)
+        return ZStack(alignment: .topLeading) {
+            switch hero {
+            case let .screenshots(count, line, tokens):
+                VStack(alignment: .leading, spacing: 6) {
+                    heroFigure(Format.count(count, locale: .autoupdatingCurrent), value: Double(count))
+                    heroLine(line)
+                    if let tokens { heroSubline(tokens) }
+                }
+                .transition(Theme.Motion.transition(.opacity.combined(with: .offset(y: 6)), reduceMotion: reduceMotion))
+            case let .dollars(spent, line, plans, fraction):
+                VStack(alignment: .leading, spacing: 6) {
+                    heroFigure(Format.money(spent, locale: .autoupdatingCurrent), value: spent)
+                    heroLine(line)
+                    if let plans { heroSubline(plans) }
+                    SettingsMeter(fraction: fraction)
+                        .padding(.top, 8)
+                }
+                .transition(Theme.Motion.transition(.opacity.combined(with: .offset(y: 6)), reduceMotion: reduceMotion))
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: hero.isScreenshots)
         .accessibilityElement(children: .combine)
+    }
+
+    private func heroFigure(_ text: String, value: Double) -> some View {
+        Text(text)
+            .font(ReaderTheme.Size.hero)
+            .monospacedDigit()
+            .foregroundStyle(ReaderTheme.text)
+            .contentTransition(reduceMotion ? .opacity : .numericText(value: value))
+            .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: value)
+    }
+
+    private func heroLine(_ text: String) -> some View {
+        Text(text)
+            .font(ReaderTheme.Size.rowTitle)
+            .foregroundStyle(ReaderTheme.muted)
+    }
+
+    private func heroSubline(_ text: String) -> some View {
+        Text(text)
+            .font(ReaderTheme.Size.rowDetail)
+            .foregroundStyle(ReaderTheme.faint)
+            .monospacedDigit()
+            .contentTransition(reduceMotion ? .opacity : .numericText())
+            .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: text)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var budgetRow: some View {
         SettingsRow(
             String(localized: "Daily budget", comment: "Setting"),
-            detail: model.budgetOverrideUSD.map {
-                L10n.format("Raised to %@ for today; back to this tomorrow.", Format.money($0, locale: .autoupdatingCurrent))
-            } ?? String(localized: "Once it is spent, screenshots wait on hold until tomorrow.", comment: "Setting detail"),
+            detail: UsageSummary.budgetDetail(order: order, override: model.budgetOverrideUSD),
             note: model.settingNote("DAILY_BUDGET_USD")
         ) {
             HStack(spacing: 3) {
