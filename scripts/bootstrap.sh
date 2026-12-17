@@ -293,13 +293,6 @@ if [[ "$toolchain" != ready ]]; then asks+=("Apple: Install for its command line
 
 # ------------------------------------------------------------------ 2. one consent
 
-if (( ! CLONE_ONLY )); then
-  if [[ "$toolchain" == ready ]]; then
-    echo "$STEP_TOTAL steps · a few minutes"
-  else
-    echo "$STEP_TOTAL steps · a few minutes, plus up to 20 for Apple's tools to download"
-  fi
-fi
 heading "What this will do"
 echo "Daytrace will:"
 if (( needs_cert )); then
@@ -318,16 +311,10 @@ cat <<EOF
 EOF
 detail "Nothing here uses sudo, and your keys and database stay beside the source, never"
 detail "inside it."
-echo
-if (( ${#asks[@]} == 0 )); then
-  echo "Nothing needs you after your yes: you can walk away."
-else
-  if (( ${#asks[@]} == 1 )); then things="1 thing"; else things="${#asks[@]} things"; fi
-  echo "$things to answer in the first minute, then you can walk away:"
-  i=0
-  for a in "${asks[@]}"; do i=$((i + 1)); echo "  $i. $a"; done
-fi
 
+# The dry run's own details come before the two blocks below rather than after them, so the plan,
+# what the person will see and how long it takes are the last thing printed: an agent that shows
+# the dry run in chat can put all three in one message and ask once (H7).
 if (( DRY_RUN )); then
   echo
   detail "dry run: that is the whole plan, and nothing above or below has happened."
@@ -347,8 +334,32 @@ if (( DRY_RUN )); then
   detail "would then run scripts/setup.sh --yes there, which never runs 'make install-env'."
   detail "it shows one numbered line per step: 1 this Mac, 2 the signing certificate, 3 Apple's"
   detail "tools, 4 the source, 5 packages, 6 the build, 7 configuring, 8 installing, 9 opening."
+  detail "off a terminal each step prints its [k/$STEP_TOTAL] line when it starts and a ✓ line when it ends."
   detail "everything else goes to the data folder's logs/setup.log and logs/build.log."
   detail "'make setup SETUP_ARGS=--dry-run' in a checkout prints each of its commands."
+fi
+
+echo
+if (( ${#asks[@]} == 0 )); then
+  echo "You will see nothing that needs you after your yes: you can walk away."
+else
+  if (( ${#asks[@]} == 1 )); then things="1 thing"; else things="${#asks[@]} things"; fi
+  echo "You will see $things to answer in the first minute, then you can walk away:"
+  i=0
+  for a in "${asks[@]}"; do i=$((i + 1)); echo "  $i. $a"; done
+fi
+if (( ! CLONE_ONLY )); then
+  if [[ "$toolchain" == ready ]]; then
+    echo "How long: a few minutes, in $STEP_TOTAL steps."
+  else
+    echo "How long: a few minutes, plus up to 20 for Apple's tools to download, in $STEP_TOTAL steps."
+  fi
+fi
+
+if (( DRY_RUN )); then
+  echo
+  echo "Nothing has changed. To go ahead, run the line without --dry-run, or with --yes once"
+  echo "you have said yes somewhere else, such as an agent's chat."
   exit 0
 fi
 

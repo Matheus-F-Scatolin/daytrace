@@ -50,8 +50,9 @@ To remove it, open Settings → Advanced → **Uninstall Daytrace…**: it shows
 anything is removed and keeps your data unless you say so. The same line with `uninstall.sh` in
 place of `bootstrap.sh` does it from Terminal ([Uninstall](docs/user/setup.md#uninstall)).
 
-Or paste this into [Claude Code](https://claude.com/claude-code). It shows you the plan, waits
-for your yes, and never signs you in or asks for a key:
+Or paste this into [Claude Code](https://claude.com/claude-code). It shows you the plan, the
+dialogs you will answer and how long it takes in one message, waits for your yes, and never signs
+you in or asks for a key:
 
 ```text
 Set up Daytrace on this Mac: https://github.com/Matheus-F-Scatolin/daytrace

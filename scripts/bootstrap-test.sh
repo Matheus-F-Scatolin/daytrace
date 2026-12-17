@@ -222,8 +222,22 @@ run missing --dry-run
 [[ "$calls" != *cert* ]] || fail "dialogs, dry run: made the certificate"
 pass "no terminal, dry run: the certificate, Always Allow and Apple's dialog are listed up front"
 
+# H7: the plan, what the person will see and how long it takes are the end of the dry run, so an
+# agent can show all three in one message and ask once.
+tail_block="$(printf '%s\n' "$out" | sed -n '/^You will see /,$p')"
+[[ "$tail_block" == *"1. macOS: your password"* && "$tail_block" == *"3. Apple: Install"* ]] \
+  || fail "one message, dry run: the dialogs are not after the dry run's details"$'\n'"$out"
+[[ "$tail_block" == *"How long: a few minutes, plus up to 20 for Apple's tools to download, in 9 steps."* ]] \
+  || fail "one message, dry run: no time range after the dialogs"$'\n'"$out"
+[[ "$tail_block" != *"would "* ]] || fail "one message, dry run: details come after the dialogs"$'\n'"$out"
+[[ "$(printf '%s\n' "$out" | tail -2 | head -1)" == "Nothing has changed. To go ahead, "* ]] \
+  || fail "one message, dry run: does not end by saying nothing changed"$'\n'"$out"
+no_dashes "one message, dry run"
+pass "dry run ends with what you will see and how long, after its own details"
+
 run ready-cert --dry-run
-[[ "$out" == *"Nothing needs you after your yes"* ]] || fail "certificate present, dry run: $out"
+[[ "$out" == *"nothing that needs you after your yes"* ]] || fail "certificate present, dry run: $out"
+[[ "$out" == *"How long: a few minutes, in 9 steps."* ]] || fail "certificate present, dry run: no time"$'\n'"$out"
 [[ "$out" != *"create a certificate"* ]] || fail "certificate present, dry run: plans to make one again"
 pass "certificate and tools already here: nothing to answer"
 

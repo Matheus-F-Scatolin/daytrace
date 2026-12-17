@@ -51,12 +51,17 @@ Daytrace will:
   • open Daytrace, which starts on its welcome window, with a switch there to open it
     each time you log in
 
-3 things to answer in the first minute, then you can walk away:
+You will see 3 things to answer in the first minute, then you can walk away:
   1. your login password, typed here, so builds can use the certificate
   2. macOS: your password, to trust Daytrace's signing certificate
   3. Apple: Install for its command line tools, then its license
+How long: a few minutes, plus up to 20 for Apple's tools to download, in 9 steps.
 Continue? [y/N]
 ```
+
+`--dry-run` at the end of the line prints the same plan and stops, changing nothing. That is what
+an agent shows you before it asks: the plan, what you will see and how long it takes, in one
+message, so one yes covers all of it.
 
 Everything that needs you comes straight after your yes: the certificate is made first, so its
 password and macOS's trust dialog arrive before the long download rather than ten minutes into
