@@ -367,7 +367,7 @@ private struct ProviderCardView: View {
         case .claude: ReaderTheme.accent
         case .codex: ReaderTheme.totalBar
         // AppPalette's fifth family colour, the Gemini card's in the approved mock.
-        case .gemini: Color(hex: 0x7E9CC0)
+        case .gemini: Color(hex: AppPalette.family[4])
         case nil: ReaderTheme.muted
         }
     }

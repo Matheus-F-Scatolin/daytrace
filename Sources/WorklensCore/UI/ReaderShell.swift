@@ -45,7 +45,7 @@ public enum AppPalette {
     ]
 
     /// Muted, mid-light, and far enough from the fixed five to tell apart beside them.
-    static let family: [UInt32] = [0xC9A45C, 0x6BA7A0, 0xC08497, 0x8FA86A, 0x7E9CC0, 0xB8876A]
+    public static let family: [UInt32] = [0xC9A45C, 0x6BA7A0, 0xC08497, 0x8FA86A, 0x7E9CC0, 0xB8876A]
 
     public static func hex(forApp name: String, key appKey: String? = nil) -> UInt32 {
         if let appKey, let fixed = fixed[appKey.lowercased()] { return fixed }
