@@ -72,6 +72,28 @@ extension AppModel {
         objectWillChange.send()
     }
 
+    /// F5: the open shortcut's `recordPauseHotkey`. Refused before anything is stored when the
+    /// pause shortcut or another app already has the combination; the working binding stays.
+    func recordOpenHotkey(_ spec: HotkeySpec) -> HotkeyRecording.Refusal? {
+        if let refusal = HotkeyRecording.refusal(
+            for: .open, hasModifier: spec.isUsable, sameAsOther: clashesWithOwnHotkey(spec, slot: .open)
+        ) {
+            return refusal
+        }
+        let ok = GlobalHotkey.shared.register(spec, slot: .open) { [weak self] in
+            self?.frontHomeWindow()
+        }
+        guard ok else {
+            registerOpenHotkey()
+            objectWillChange.send()
+            return .anotherApp
+        }
+        store(spec, under: HotkeySpec.openKey)
+        openHotkeyClashesWithPause = false
+        openHotkey = spec
+        return nil
+    }
+
     /// True when `spec` is what Daytrace's *other* shortcut is already registered with.
     ///
     /// `RegisterEventHotKey` answers a combination this same process owns with

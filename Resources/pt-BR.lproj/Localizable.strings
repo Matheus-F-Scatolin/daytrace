@@ -448,3 +448,17 @@
 "Optional. Lets Daytrace read window text instead of a picture." = "Opcional. Deixa o Daytrace ler o texto da janela em vez de uma imagem.";
 "Optional. A banner when a permission has gone." = "Opcional. Um aviso quando uma permissão some.";
 "Needed to take screenshots." = "Necessária para tirar capturas de tela.";
+
+/* F5 */
+"%@ already opens Daytrace." = "%@ já abre o Daytrace.";
+"%@ already pauses and resumes Daytrace." = "%@ já pausa e retoma o Daytrace.";
+"Add ⌃, ⌥, ⇧ or ⌘ to the key, so it does not take that key from every app." = "Junte ⌃, ⌥, ⇧ ou ⌘ à tecla, para ela não ser tirada de todos os apps.";
+"Another app already uses %@." = "Outro app já usa %@.";
+"Click to set" = "Clique para definir";
+"Pick another." = "Escolha outro.";
+"Pick another; %@ stays." = "Escolha outro; %@ continua.";
+"Press Space to record a new combination; Escape cancels." = "Pressione Espaço para gravar uma nova combinação; Esc cancela.";
+"Press keys…" = "Pressione as teclas…";
+"not set" = "não definido";
+"Shortcut" = "Atalho";
+"Reset" = "Redefinir";

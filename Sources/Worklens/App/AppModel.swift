@@ -2343,6 +2343,30 @@ final class AppModel: ObservableObject {
         objectWillChange.send()
     }
 
+    /// F5: a combination the recorder caught, taken only if it can be registered. A clash with
+    /// the open shortcut, or a combination another app holds, is refused before anything is
+    /// stored, and the binding that was working stays registered.
+    func recordPauseHotkey(_ spec: HotkeySpec) -> HotkeyRecording.Refusal? {
+        if let refusal = HotkeyRecording.refusal(
+            for: .pause, hasModifier: spec.isUsable, sameAsOther: clashesWithOwnHotkey(spec, slot: .pause)
+        ) {
+            return refusal
+        }
+        let ok = GlobalHotkey.shared.register(spec, slot: .pause) { [weak self] in
+            self?.togglePauseFromHotkey()
+        }
+        guard ok else {
+            // `register` dropped the old binding to try; put back the one that is stored.
+            registerPauseHotkey()
+            objectWillChange.send()
+            return .anotherApp
+        }
+        store(spec, under: HotkeySpec.pauseKey)
+        pauseHotkeyClashesWithOpen = false
+        pauseHotkey = spec
+        return nil
+    }
+
     /// What the hotkey does: pause if anything is being recorded, resume if not. One key for
     /// both directions, because the thing you want when you reach for it is "the other one".
     private func togglePauseFromHotkey() {

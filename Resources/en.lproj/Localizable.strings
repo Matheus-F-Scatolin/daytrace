@@ -748,3 +748,15 @@
 "Optional. Not now: the menu and the gear stop pointing at it." = "Optional. Not now: the menu and the gear stop pointing at it.";
 "Remind me" = "Remind me";
 "Turn Daytrace on in System Settings, then quit Daytrace and open it again." = "Turn Daytrace on in System Settings, then quit Daytrace and open it again.";
+
+/* F5 */
+"%@ already opens Daytrace." = "%@ already opens Daytrace.";
+"%@ already pauses and resumes Daytrace." = "%@ already pauses and resumes Daytrace.";
+"Add ⌃, ⌥, ⇧ or ⌘ to the key, so it does not take that key from every app." = "Add ⌃, ⌥, ⇧ or ⌘ to the key, so it does not take that key from every app.";
+"Another app already uses %@." = "Another app already uses %@.";
+"Click to set" = "Click to set";
+"Pick another." = "Pick another.";
+"Pick another; %@ stays." = "Pick another; %@ stays.";
+"Press Space to record a new combination; Escape cancels." = "Press Space to record a new combination; Escape cancels.";
+"Press keys…" = "Press keys…";
+"not set" = "not set";

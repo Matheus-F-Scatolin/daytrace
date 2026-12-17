@@ -14,6 +14,10 @@ struct GeneralSection: View {
     @State private var storedOpenHotkey: HotkeySpec?
     @State private var recordingPause = false
     @State private var recordingOpen = false
+    /// F5: why the last combination was refused, until the next recording starts.
+    @State private var pauseRefusal: String?
+    @State private var openRefusal: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
@@ -131,20 +135,17 @@ struct GeneralSection: View {
                     isRecording: $recordingPause,
                     label: String(localized: "Pause or resume shortcut", comment: "VoiceOver")
                 ) { spec in
-                    model.setPauseHotkey(spec)
-                    storedPauseHotkey = spec
-                    recordingPause = false
-                    model.settingsToast(SettingsCopy.saved(String(localized: "Shortcut", comment: "Toast")))
+                    record(spec, slot: .pause)
                 }
                 .fixedSize()
-                // #154: always here, disabled at the default.
-                Button(String(localized: "Reset", comment: "Button")) {
-                    model.setPauseHotkey(nil)
-                    storedPauseHotkey = nil
-                    model.settingsToast(SettingsCopy.saved(String(localized: "Shortcut", comment: "Toast")))
+                // F5: Reset fades in only once the binding differs from ⌥⇧P.
+                if HotkeyRecording.showsReset(
+                    stored: storedPauseHotkey != nil, storedIsDefault: storedPauseHotkey == HotkeySpec.defaultPause
+                ) {
+                    Button(String(localized: "Reset", comment: "Button")) { reset(.pause) }
+                        .buttonStyle(.settingsMutedLink)
+                        .transition(.opacity)
                 }
-                .buttonStyle(.settingsMutedLink)
-                .disabled(storedPauseHotkey == nil)
             }
             SettingsRow(
                 String(localized: "Open Daytrace", comment: "Label"),
@@ -156,24 +157,75 @@ struct GeneralSection: View {
                     isRecording: $recordingOpen,
                     label: String(localized: "Open Daytrace shortcut", comment: "VoiceOver")
                 ) { spec in
-                    model.setOpenHotkey(spec)
-                    storedOpenHotkey = spec
-                    recordingOpen = false
-                    model.settingsToast(SettingsCopy.saved(String(localized: "Shortcut", comment: "Toast")))
+                    record(spec, slot: .open)
                 }
                 .fixedSize()
-                Button(String(localized: "Reset", comment: "Button")) {
-                    model.setOpenHotkey(nil)
-                    storedOpenHotkey = nil
-                    model.settingsToast(SettingsCopy.saved(String(localized: "Shortcut", comment: "Toast")))
+                if HotkeyRecording.showsReset(
+                    stored: storedOpenHotkey != nil, storedIsDefault: storedOpenHotkey == HotkeySpec.defaultOpen
+                ) {
+                    Button(String(localized: "Reset", comment: "Button")) { reset(.open) }
+                        .buttonStyle(.settingsMutedLink)
+                        .transition(.opacity)
                 }
-                .buttonStyle(.settingsMutedLink)
-                .disabled(storedOpenHotkey == nil)
             }
+        }
+        // Starting a new recording clears the last refusal.
+        .onChange(of: recordingPause) { _, listening in if listening { setRefusal(nil, .pause) } }
+        .onChange(of: recordingOpen) { _, listening in if listening { setRefusal(nil, .open) } }
+    }
+
+    /// F5: a combination the recorder caught. Checked before anything is saved: a bare key,
+    /// Daytrace's other shortcut and another app's are refused, the old binding stays, and the
+    /// row says why. Nil `spec` is a key pressed with no modifier.
+    private func record(_ spec: HotkeySpec?, slot: HotkeyRecording.Shortcut) -> Bool {
+        let current = slot == .pause ? model.pauseHotkey ?? storedPauseHotkey : model.openHotkey ?? storedOpenHotkey
+        guard let spec else {
+            setRefusal(HotkeyRecording.note(.noModifier, attempted: "", kept: current?.display), slot)
+            return false
+        }
+        let refusal = slot == .pause ? model.recordPauseHotkey(spec) : model.recordOpenHotkey(spec)
+        if let refusal {
+            setRefusal(HotkeyRecording.note(refusal, attempted: spec.display, kept: current?.display), slot)
+            return false
+        }
+        withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) {
+            if slot == .pause {
+                storedPauseHotkey = spec
+                recordingPause = false
+            } else {
+                storedOpenHotkey = spec
+                recordingOpen = false
+            }
+        }
+        setRefusal(nil, slot)
+        model.settingsToast(SettingsCopy.saved(String(localized: "Shortcut", comment: "Toast")))
+        return true
+    }
+
+    private func reset(_ slot: HotkeyRecording.Shortcut) {
+        withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) {
+            if slot == .pause {
+                model.setPauseHotkey(nil)
+                storedPauseHotkey = nil
+            } else {
+                model.setOpenHotkey(nil)
+                storedOpenHotkey = nil
+            }
+        }
+        setRefusal(nil, slot)
+        model.settingsToast(SettingsCopy.saved(String(localized: "Shortcut", comment: "Toast")))
+    }
+
+    private func setRefusal(_ text: String?, _ slot: HotkeyRecording.Shortcut) {
+        withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) {
+            if slot == .pause { pauseRefusal = text } else { openRefusal = text }
         }
     }
 
     private var pauseNote: SettingsRowNote? {
+        if let pauseRefusal {
+            return SettingsRowNote(text: pauseRefusal, tone: .attention)
+        }
         if model.pauseHotkeyClashesWithOpen {
             return SettingsRowNote(text: String(localized: "Daytrace already uses this to open Daytrace. Pick another.", comment: "Label"), tone: .attention)
         }
@@ -184,6 +236,9 @@ struct GeneralSection: View {
     }
 
     private var openNote: SettingsRowNote? {
+        if let openRefusal {
+            return SettingsRowNote(text: openRefusal, tone: .attention)
+        }
         if model.openHotkeyClashesWithPause {
             return SettingsRowNote(text: String(localized: "Daytrace already uses this to pause and resume. Pick another.", comment: "Label"), tone: .attention)
         }

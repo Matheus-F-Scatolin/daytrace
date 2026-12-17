@@ -1396,6 +1396,12 @@ in `WorklensCore` asks the active keyboard layout (`TISCopyCurrentKeyboardLayout
 `UCKeyTranslate`) what is printed on that physical key, falls back to a table for non-printing
 keys and for input methods with no `uchr` data, and is re-asked when the input source changes.
 The stored `HotkeySpec.keyCode` never moves, so the combination keeps firing on the same key.
+F5 draws the binding as SwiftUI keycaps under that control (it only handles keys, focus and
+VoiceOver): held modifiers light ghost caps through `flagsChanged`, a preview that never records,
+and a combination is refused *before* it is stored — `AppModel.recordPauseHotkey` /
+`recordOpenHotkey` turn away a bare key and the other Daytrace shortcut, and put the old binding
+back when another app holds the new one. The rules and the row's words are
+`UI/HotkeyRecording` in `WorklensCore`.
 The sync scheduler is handed the *same* `MeetingDetector` the capture scheduler holds, so a
 synced meeting is what slows capture down — see `docs/wiring/context.md`. Settings tabs live in
 `Sources/Worklens/Settings/`.
