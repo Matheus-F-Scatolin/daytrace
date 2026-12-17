@@ -62,9 +62,15 @@ top says *Screen Recording is still off.* and the button starts over. **Trouble?
 Anything you had already typed, a key included, is still there. Settings → General → Getting started →
 **Show welcome again** is the other way in, and that one starts from the first page.
 
-Daytrace never asks for Notifications here. It offers them the first time one would be worth
-reading — the first time Screen Recording goes, say — and Settings
-→ Capture → Access has **Ask macOS for notifications…** if you would rather answer now.
+Daytrace never asks for Notifications on its own here. The last page has one switch, **Tell me
+when my first summary arrives**, off by default: turning it on is you asking, so macOS shows its
+Notifications dialog right then, and you answer it. With **Allow** the line under the switch says
+you get one notification when it arrives; with **Don't Allow**, or a no you gave before, the switch
+goes back off and **Open System Settings** under it opens System Settings → Notifications. Where
+notifications are already allowed the switch is simply on, and turning it off keeps that one
+notification from being posted. Otherwise Daytrace offers notifications the first time one would
+be worth reading — the first time Screen Recording goes, say — and Settings → Capture → Access has
+**Ask macOS for notifications…** if you would rather answer now.
 
 Once you have reached the last page and pressed **Show me around** or **Skip tour**, the menu's top two lines start saying
 so:
@@ -122,8 +128,9 @@ on screen:
   the next time you open the window it is on your own Today.
 
 Unless your own Today was in front of you, one notification also says "Your day has started."
-and quotes that first summary (only if notifications are on; nothing else reminds you). Clicking
-it opens the Today page.
+and quotes that first summary (only if notifications are on, and not if you turned **Tell me when
+my first summary arrives** off on the last page; nothing else reminds you). Clicking it opens the
+Today page.
 
 That happens once ever. Settings → General → Getting started → **Show sample week** opens the
 sample again

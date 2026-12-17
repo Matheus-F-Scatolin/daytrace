@@ -1724,6 +1724,9 @@ calendar meetings into `<dataDir>/sample-week/worklens.sqlite` through the same 
 (`onSummary`: the first summary from a real provider, never `FakeProvider`) and what the ribbon's
 status line says (`statusLine`, in the menu's own wording). The once-ever facts
 (`sample_week_handed_off_at`, `sample_week_left_at`) are `app_state` rows on the **real** ledger.
+The welcome's Ready page switch for the "Your day has started." notification (G8) is the
+`first_summary_notice` row (`on` / `off`, no row when untouched) beside them; `FirstSummaryNotice`
+draws the row and `NotificationConsent.decide` reads it for the `.firstSummary` moment.
 `Sources/Worklens/App/AppModel+SampleWeek.swift` holds the seam (`isShowingSampleWeek`,
 `showSampleWeek()`, `leaveSampleWeek()`), and `AppModel+Reader.swift` reads `readerDB`, which is
 the sample's database while it is shown. Nothing else is ever handed that database: the MCP

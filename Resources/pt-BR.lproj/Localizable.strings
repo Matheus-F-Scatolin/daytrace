@@ -350,6 +350,12 @@
 /* First-summary notification */
 "Daytrace summarized your first screenshot: “%@” Click to open the Today page." = "O Daytrace resumiu a sua primeira captura: “%@” Clique para abrir a página Hoje.";
 
+/* The Ready page's first-summary notification switch (G8) */
+"Tell me when my first summary arrives" = "Me avise quando chegar o meu primeiro resumo";
+"One notification, quoting your first summary. macOS asks you first." = "Uma notificação, citando o seu primeiro resumo. O macOS pergunta antes.";
+"You get one notification when it arrives." = "Você recebe uma notificação quando ele chegar.";
+"Notifications are off for Daytrace. You can turn them on in System Settings." = "As notificações do Daytrace estão desligadas. Você pode ligá-las nos Ajustes do Sistema.";
+
 /* Summaries through a Claude or ChatGPT plan: what the person sees */
 "%@ connected" = "%@ conectado";
 "%@ disconnected" = "%@ desconectado";

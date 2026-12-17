@@ -609,6 +609,7 @@
 "Nothing was captured today." = "Nothing was captured today.";
 "Nothing was written. Quit Claude Desktop first: while it is open, it puts its old settings back." = "Nothing was written. Quit Claude Desktop first: while it is open, it puts its old settings back.";
 "Notifications" = "Notifications";
+"Notifications are off for Daytrace. You can turn them on in System Settings." = "Notifications are off for Daytrace. You can turn them on in System Settings.";
 "Now" = "Now";
 "Off" = "Off";
 "Off. The menu keeps offering it." = "Off. The menu keeps offering it.";
@@ -617,6 +618,7 @@
 "Once it is spent, screenshots wait on hold until tomorrow." = "Once it is spent, screenshots wait on hold until tomorrow.";
 "Once you allow it in System Settings, macOS applies it when Daytrace relaunches." = "Once you allow it in System Settings, macOS applies it when Daytrace relaunches.";
 "One at a time" = "One at a time";
+"One notification, quoting your first summary. macOS asks you first." = "One notification, quoting your first summary. macOS asks you first.";
 "One setting needs fixing" = "One setting needs fixing";
 "One switch in Login Items" = "One switch in Login Items";
 "One thing is still off. Daytrace keeps offering it in the menu." = "One thing is still off. Daytrace keeps offering it in the menu.";
@@ -851,6 +853,7 @@
 "System follows your Mac's light or dark mode." = "System follows your Mac's light or dark mode.";
 "Take the tour" = "Take the tour";
 "Take the tour again" = "Take the tour again";
+"Tell me when my first summary arrives" = "Tell me when my first summary arrives";
 "Test" = "Test";
 "Test key" = "Test key";
 "Text and a picture" = "Text and a picture";
@@ -1017,6 +1020,7 @@
 "You are looking at a sample week." = "You are looking at a sample week.";
 "You filed %@ stretches of your timeline under %@ by hand. Merge %@ into another project to keep them; it goes away with the merge." = "You filed %@ stretches of your timeline under %@ by hand. Merge %@ into another project to keep them; it goes away with the merge.";
 "You filed 1 stretch of your timeline under %@ by hand. Merge %@ into another project to keep it; it goes away with the merge." = "You filed 1 stretch of your timeline under %@ by hand. Merge %@ into another project to keep it; it goes away with the merge.";
+"You get one notification when it arrives." = "You get one notification when it arrives.";
 "You get your day, searchable, here and in Claude Desktop." = "You get your day, searchable, here and in Claude Desktop.";
 "You sign in yourself, in Terminal. Daytrace never runs the sign-in or reads it, and Disconnect never signs you out." = "You sign in yourself, in Terminal. Daytrace never runs the sign-in or reads it, and Disconnect never signs you out.";
 "Your %@ key is also set outside Daytrace. Remove it there too, or it reconnects at next launch." = "Your %@ key is also set outside Daytrace. Remove it there too, or it reconnects at next launch.";

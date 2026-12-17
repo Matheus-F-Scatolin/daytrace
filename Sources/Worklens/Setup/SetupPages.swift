@@ -801,6 +801,8 @@ struct SetupReadyPage: View {
                 if let problem = claude.problem { SetupNote(text: problem, level: .problem) }
                 // H4: on by default, applied by the footer's buttons (SetupOpenAtLogin.swift).
                 SetupOpenAtLoginCard(model: model)
+                // G8: off by default; turning it on is the one way the welcome asks for notifications.
+                SetupFirstSummaryNoticeCard(model: model)
                 Text(SetupCopy.readerFromRing)
                     .font(Theme.Text.metadata)
                     .foregroundStyle(ReaderTheme.muted)

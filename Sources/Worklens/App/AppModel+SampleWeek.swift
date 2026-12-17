@@ -211,7 +211,9 @@ extension AppModel {
             body: SampleWeekCopy.startedBody(quoting: summary),
             identifier: Notifier.sampleWeekHandoff,
             route: .today,
-            mirrorAsNotice: false
+            mirrorAsNotice: false,
+            // G8: the Ready page's switch decides it, through the same consent rule.
+            moment: .firstSummary
         )
     }
 

@@ -123,7 +123,8 @@ extension AppModel {
             moment: moment,
             system: notificationSystemState,
             alreadyAsked: notificationsAskedBefore,
-            welcomeOnScreen: setupPending || setupWindowVisible
+            welcomeOnScreen: setupPending || setupWindowVisible,
+            firstSummaryChoice: moment == .firstSummary ? firstSummaryChoice : nil
         )
     }
 

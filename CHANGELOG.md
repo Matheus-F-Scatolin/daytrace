@@ -47,6 +47,10 @@ and opening a fresh empty one above it.
   signed in to is picked for you, and the last page offers Show me around or Skip tour, which
   opens your first day as it arrives. The sample week can be looked around, carries a clear
   Sample pill, and leaving it lands on your own Today.
+- **Tell me when my first summary arrives (G8).** The welcome window's last page has one switch,
+  off by default. Turning it on asks macOS for notifications right then, so "Your day has
+  started." reaches you even with the window closed; a no sends the switch back off with a way
+  to System Settings → Notifications.
 - **Install and update.** The install names every macOS dialog of the first minute, prints one
   numbered line per step with a build bar and the time left, and says how long it takes and what
   it opens on. Daytrace can open at login, switched on from the welcome window. Updates are

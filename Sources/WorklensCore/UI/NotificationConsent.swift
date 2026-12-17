@@ -10,6 +10,9 @@ import Foundation
 public enum NotificationMoment: String, Sendable, CaseIterable, Equatable {
     /// Screen Recording has gone, so capture has stopped until it comes back (#117).
     case screenRecordingOutage
+    /// "Your day has started.", once, on your first summary (#350). The Ready page's switch
+    /// (`FirstSummaryNotice`, G8) is where it is asked for, so it never asks on its own.
+    case firstSummary
     /// Any other banner. Never asks; posts when macOS has already said yes.
     case other
 
@@ -17,7 +20,7 @@ public enum NotificationMoment: String, Sendable, CaseIterable, Equatable {
     public var earnsTheDialog: Bool {
         switch self {
         case .screenRecordingOutage: return true
-        case .other: return false
+        case .firstSummary, .other: return false
         }
     }
 }
@@ -67,12 +70,17 @@ public enum NotificationConsent {
     ///     answering has answered enough.
     ///   - welcomeOnScreen: whether the welcome window is up. A dialog stacked on top of the
     ///     window that is explaining the app is the first-launch pile-up #131 removed.
+    ///   - firstSummaryChoice: the Ready page's switch (G8), read for `.firstSummary` only. Off
+    ///     keeps that banner quiet even where macOS allows it; on, or never touched, posts it
+    ///     when macOS allows it. Neither asks: the switch itself is where the question was put.
     public static func decide(
         moment: NotificationMoment,
         system: SystemState,
         alreadyAsked: Bool,
-        welcomeOnScreen: Bool
+        welcomeOnScreen: Bool,
+        firstSummaryChoice: FirstSummaryNotice.Choice? = nil
     ) -> Answer {
+        if moment == .firstSummary, firstSummaryChoice == .off { return .quiet }
         switch system {
         case .allowed:
             return .post
