@@ -457,14 +457,14 @@ public struct IntegrationCard: Sendable, Equatable, Identifiable {
     /// terms, so "not accepted" never has to be decoded.
     public var statusText: String {
         switch state {
-        case .notSetUp: return "Not set up"
-        case .connected: return "Connected"
+        case .notSetUp: return L10n.string("Not set up")
+        case .connected: return StatusWord.connected.text
         case .refused:
             switch source {
-            case .granola: return "Key or plan not accepted"
-            case .calendar: return "Sign in again"
+            case .granola: return L10n.string("Key or plan not accepted")
+            case .calendar: return L10n.string("Sign in again")
             }
-        case .failed: return "Last sync failed"
+        case .failed: return L10n.string("Last sync failed")
         }
     }
 

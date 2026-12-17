@@ -536,24 +536,26 @@ struct AccessFrame<Content: View>: View {
         case .accessibility:
             SettingsPill(StatusWord.permission(granted: facts.accessibilityAllowed, required: false), subject: subject)
         case .browsers:
-            if isLeaving, facts.browsers == .allowed {
-                SettingsPill(.allowed, subject: subject)
-            } else if let pill = AccessCopy.browsersPill(browsers) {
-                SettingsPill(
-                    text: pill.text,
-                    kind: pill.allowed ? .ok : (skipBrowsers ? .off : .need),
-                    subject: subject
-                )
+            // F6: one pill whose words change, so the change crossfades rather than swapping.
+            if let words = browsersPill(isLeaving: isLeaving) {
+                SettingsPill(text: words.text, kind: words.kind, subject: subject)
             }
         case .notifications:
-            switch model.notifications {
-            case .authorized, .provisional:
-                SettingsPill(.allowed, subject: subject)
-            case .denied:
-                SettingsPill(.off, subject: subject)
-            default:
-                SettingsPill(text: String(localized: "Not asked", comment: "Pill"), kind: .off, subject: subject)
-            }
+            SettingsPill(text: notificationsPill.text, kind: notificationsPill.kind, subject: subject)
+        }
+    }
+
+    private func browsersPill(isLeaving: Bool) -> (text: String, kind: SettingsPill.Kind)? {
+        if isLeaving, facts.browsers == .allowed { return (StatusWord.allowed.text, StatusWord.allowed.tone) }
+        guard let pill = AccessCopy.browsersPill(browsers) else { return nil }
+        return (pill.text, pill.allowed ? .ok : (skipBrowsers ? .off : .need))
+    }
+
+    private var notificationsPill: (text: String, kind: SettingsPill.Kind) {
+        switch model.notifications {
+        case .authorized, .provisional: return (StatusWord.allowed.text, StatusWord.allowed.tone)
+        case .denied: return (StatusWord.off.text, StatusWord.off.tone)
+        default: return (String(localized: "Not asked", comment: "Pill"), .off)
         }
     }
 

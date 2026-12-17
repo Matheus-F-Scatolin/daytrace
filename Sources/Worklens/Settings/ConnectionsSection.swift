@@ -359,12 +359,11 @@ private struct ProviderRow: View {
                     ConnectionGlyph(brand: .gemini)
                 }
             ) {
+                // F6: one pill for the one fact, so Connected crossfades in rather than swapping.
+                SettingsPill(row.isSet && connection.isConnected ? .connected : .notConnected)
                 if row.isSet {
-                    if connection.isConnected {
-                        SettingsPill(.connected)
-                    } else {
+                    if !connection.isConnected {
                         // A key that is saved but not in the order: one press puts it there.
-                        SettingsPill(.notConnected)
                         Button(String(localized: "Connect", comment: "Button")) {
                             Task { await model.connectSummaryProvider(.gemini) }
                         }
@@ -372,7 +371,6 @@ private struct ProviderRow: View {
                     }
                     if row.isEditable || row.isStored || connection.listed { more(connection) }
                 } else {
-                    SettingsPill(.notConnected)
                     if row.isEditable {
                         Button(String(localized: "Connect", comment: "Button"), action: begin)
                             .buttonStyle(.settingsPrimary)
@@ -565,6 +563,28 @@ private struct AssistantRow: View {
 
     private var connected: Bool { client.canDisconnect }
 
+    private var pointsHere: Bool {
+        if case .pointsHere = client.health { return true }
+        return false
+    }
+
+    /// Not installed, Connected (a check under it keeps the pill and spins in the gap ahead of
+    /// it, so nothing shifts, D4), Needs reconnecting for an entry of ours that points at another
+    /// copy, or Not connected.
+    private func clientPill(connected: Bool) -> some View {
+        let word: (text: String, kind: SettingsPill.Kind)
+        if !client.claudeInstalled {
+            word = (String(localized: "Not installed", comment: "Pill"), .off)
+        } else if connected {
+            let status: StatusWord = pointsHere ? .connected : .needsReconnecting
+            word = (status.text, status.tone)
+        } else {
+            word = (StatusWord.notConnected.text, StatusWord.notConnected.tone)
+        }
+        return SettingsPill(text: word.text, kind: word.kind)
+            .pillSpinner(connected && pointsHere && client.busy)
+    }
+
     /// B6: Claude Desktop writes its old settings back while it is open, so nothing is written
     /// until it quits. Daytrace never quits it; the button says what it waits for.
     private var waitsForQuit: Bool { client.client == .claudeDesktop && client.claudeRunning }
@@ -584,27 +604,22 @@ private struct AssistantRow: View {
                 detailTone: justConnected ? .ok : .muted,
                 leading: { ConnectionGlyph(brand: client.client == .codex ? .openAI : .claude) }
             ) {
+                // F6: one pill whose words follow the client, so a change crossfades.
+                clientPill(connected: connected)
                 if !client.claudeInstalled {
-                    SettingsPill(text: String(localized: "Not installed", comment: "Pill"), kind: .off)
                     if let download = client.client.downloadURL {
                         Link(L10n.format("Get %@", client.client.title), destination: download)
                             .font(ReaderTheme.Size.control)
                             .foregroundStyle(ReaderTheme.accentInk)
                     }
                 } else if connected {
-                    if case .pointsHere = client.health {
-                        // A check under a pill that stays Connected: the spinner sits in the gap
-                        // ahead of it, so nothing shifts (D4).
-                        SettingsPill(.connected).pillSpinner(client.busy)
-                    } else {
+                    if !pointsHere {
                         // An entry of ours that points at another copy, an older build or a path
                         // that moved: say so, and offer the one fix.
-                        SettingsPill(.needsReconnecting)
                         connectButton(client.actionTitle)
                     }
                     more
                 } else {
-                    SettingsPill(.notConnected)
                     // While Claude Desktop is open the hover says why Connect waits (B6), and
                     // only that: two tooltips on one button would race.
                     connectButton(String(localized: "Connect", comment: "Button"))
@@ -869,11 +884,29 @@ private struct SourcesGroup: View {
             || (card.source == .calendar && googleJustConnected)
     }
 
+    private static func pillWord(_ card: IntegrationCard) -> (text: String, kind: SettingsPill.Kind) {
+        switch card.state {
+        case .notSetUp: return (StatusWord.notConnected.text, StatusWord.notConnected.tone)
+        case .connected: return (StatusWord.connected.text, StatusWord.connected.tone)
+        default: return (card.statusText, .need)
+        }
+    }
+
+    private static func pillWord(_ row: CalendarRow) -> (text: String, kind: SettingsPill.Kind) {
+        switch row.pill {
+        case .connected: return (StatusWord.connected.text, StatusWord.connected.tone)
+        case .notConnected: return (StatusWord.notConnected.text, StatusWord.notConnected.tone)
+        case let .needs(text): return (text, .need)
+        }
+    }
+
     @ViewBuilder
     private func sourceControls(_ card: IntegrationCard) -> some View {
+                // F6: one pill for the source's state, so a change crossfades.
+                let word = Self.pillWord(card)
+                SettingsPill(text: word.text, kind: word.kind)
                 switch card.state {
                 case .notSetUp:
-                    SettingsPill(.notConnected)
                     if inlineField(card) != nil {
                         // The key goes in right here, under the row; no window follows, so no
                         // ellipsis (B3). The button steps aside while the field is open.
@@ -890,12 +923,7 @@ private struct SourcesGroup: View {
                         Button(String(localized: "Connect…", comment: "Button")) { setupSource = card.source }
                             .buttonStyle(.settingsPrimary)
                     }
-                case .connected:
-                    SettingsPill(.connected)
-                    syncButton(card)
-                    more(card)
                 default:
-                    SettingsPill(text: card.statusText, kind: .need)
                     syncButton(card)
                     more(card)
                 }
@@ -922,11 +950,9 @@ private struct SourcesGroup: View {
     /// the action steps aside for the strip under the row.
     @ViewBuilder
     private func calendarControls(_ card: IntegrationCard, _ row: CalendarRow) -> some View {
-        switch row.pill {
-        case .connected: SettingsPill(.connected)
-        case .notConnected: SettingsPill(.notConnected)
-        case let .needs(text): SettingsPill(text: text, kind: .need)
-        }
+        // F6: one pill whose words follow the row, so a change crossfades.
+        let word = Self.pillWord(row)
+        SettingsPill(text: word.text, kind: word.kind)
         if !row.waiting {
             switch row.action {
             case .setUp:

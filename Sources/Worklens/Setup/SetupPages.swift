@@ -300,7 +300,7 @@ struct SetupScreenRecordingPage: View {
             }
             Spacer(minLength: Theme.Space.row)
             SettingsPill(
-                StatusWord.permission(granted: granted, required: false),
+                StatusWord.permission(granted: granted, required: true),
                 subject: String(localized: "Screen Recording", comment: "Label"))
         }
     }

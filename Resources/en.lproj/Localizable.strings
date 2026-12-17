@@ -487,6 +487,7 @@
 "Keep the Google sign-in in" = "Keep the Google sign-in in";
 "Keeps a long read or a video on the timeline." = "Keeps a long read or a video on the timeline.";
 "Key" = "Key";
+"Key or plan not accepted" = "Key or plan not accepted";
 "Key refused" = "Key refused";
 "Key saved" = "Key saved";
 "Key works · checked just now" = "Key works · checked just now";
@@ -501,6 +502,7 @@
 "Last hour…" = "Last hour…";
 "Last summary on %@ at %@" = "Last summary on %@ at %@";
 "Last summary today at %@" = "Last summary today at %@";
+"Last sync failed" = "Last sync failed";
 "Launch at login" = "Launch at login";
 "Launching" = "Launching";
 "Learn from recent days" = "Learn from recent days";
@@ -575,6 +577,7 @@
 "Not in the order" = "Not in the order";
 "Not installed" = "Not installed";
 "Not now" = "Not now";
+"Not set up" = "Not set up";
 "Not shared" = "Not shared";
 "Not signed in" = "Not signed in";
 "Not synced yet" = "Not synced yet";
@@ -798,6 +801,7 @@
 "Show the folder" = "Show the folder";
 "Show welcome again" = "Show welcome again";
 "Shows what goes before anything is removed, and keeps your data unless you say so." = "Shows what goes before anything is removed, and keeps your data unless you say so.";
+"Sign in again" = "Sign in again";
 "Sign in to %@ in Terminal, then come back" = "Sign in to %@ in Terminal, then come back";
 "Sign in to Google" = "Sign in to Google";
 "Signed in" = "Signed in";
