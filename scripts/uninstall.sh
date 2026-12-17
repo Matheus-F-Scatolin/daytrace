@@ -20,12 +20,19 @@
 # is not mentioned again. Every path below derives from $HOME, except the two system folders
 # `make install` may have used, which APPS_DIR and BIN_DIR override exactly as they do there.
 #
-# usage: bash scripts/uninstall.sh [--dry-run] [--yes] [--delete-data]
+# usage: bash scripts/uninstall.sh [--dry-run] [--yes] [--delete-data] [--list] [--gui]
 #   --dry-run      print what would be removed, ask nothing, change nothing
 #   --yes          the person has read the list and said yes (an agent asks them in chat);
 #                  it keeps the data
 #   --delete-data  also delete ~/Library/Application Support/Worklens: the database,
 #                  screenshots, settings and the .env holding your key
+#   --list         a dry run that prints only the list, one tab-separated line per thing, for
+#                  the app's Settings → Advanced → Uninstall Daytrace… sheet (H9): `app PATH`,
+#                  `cert NAME`, `mcp APP KEY open|closed`, `permissions`, `google`, `prefs`,
+#                  `command PATH`, `source PATH`, `running`, `keep-source PATH REASON`, and
+#                  `data PATH KB` when there is data (whether or not it would go)
+#   --gui          the app started this after quitting itself: the result is a macOS dialog,
+#                  since nobody is reading a terminal (H9)
 set -euo pipefail
 
 # This file may live in the checkout it is about to delete, and bash reads a script as it runs
@@ -58,17 +65,23 @@ usage: bash scripts/uninstall.sh [--dry-run] [--yes] [--delete-data]
   --yes          the person has read the list and said yes; the data is kept
   --delete-data  also delete ~/Library/Application Support/Worklens (database, screenshots,
                  settings and the .env holding your key)
+  --list         a dry run that prints only the list, one tab-separated line per thing
+  --gui          say how it went in a macOS dialog at the end (the app's Uninstall uses it)
 EOF
 }
 
 DRY_RUN=0
 ASSUME_YES=0
 DELETE_DATA=0
+LIST=0
+GUI=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -n|--dry-run) DRY_RUN=1 ;;
     -y|--yes) ASSUME_YES=1 ;;
     --delete-data) DELETE_DATA=1 ;;
+    --list) LIST=1; DRY_RUN=1 ;;
+    --gui) GUI=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "error: unknown argument $1" >&2; exit 2 ;;
   esac
@@ -80,7 +93,14 @@ BOLD=$'\033[1m'; DIM=$'\033[2m'; PLAIN=$'\033[0m'
 
 step()   { echo; echo "${BOLD}==> $*${PLAIN}"; }
 detail() { echo "${DIM}    $*${PLAIN}"; }
-die()    { echo "error: $*" >&2; exit 1; }
+# --gui: the app that started this has quit, so the last word is a dialog. Never in a dry run.
+dialog() {
+  (( GUI && ! DRY_RUN )) || return 0
+  "${OSASCRIPT:-osascript}" -e 'on run argv' \
+    -e 'display dialog (item 2 of argv) with title (item 1 of argv) buttons {"OK"} default button 1' \
+    -e 'end run' "$1" "$2" >/dev/null 2>&1 || true
+}
+die()    { echo "error: $*" >&2; dialog "Daytrace was not removed" "$*"; exit 1; }
 
 [[ "$(uname -s)" == "Darwin" ]] || die "Daytrace runs on macOS only, this is $(uname -s)"
 # Every rm below is under $HOME. A HOME that is empty, relative or / would make those paths mean
@@ -112,6 +132,9 @@ CODEX_CONFIG="$HOME/.codex/config.toml"
 # The echo goes to fd 3, this script's own stdout, so a step that silences the command's output
 # still shows what it would have run.
 exec 3>&1
+# --list: only the list reaches stdout (through fd 4); the prose and the would-runs go nowhere.
+if (( LIST )); then exec 4>&1 1>/dev/null 3>/dev/null; fi
+entry() { if (( LIST )); then local IFS=$'\t'; printf '%s\n' "$*" >&4; fi; }
 run() {
   if (( DRY_RUN )); then
     { printf '    would run:'; printf ' %q' "$@"; printf '\n'; } >&3
@@ -611,21 +634,23 @@ fi
 step "What this will remove"
 found=0
 item() { echo "  • $*"; found=1; }
-(( RUNNING )) && item "quit the running Daytrace"
+(( RUNNING )) && { item "quit the running Daytrace"; entry running; }
 for i in ${MCP_NAMES[@]+"${!MCP_NAMES[@]}"}; do
   if [[ "${MCP_NAMES[$i]}" == "Claude Desktop" ]] && (( CLAUDE_DESKTOP_OPEN )); then
     item "the \"${MCP_KEYS[$i]}\" server in Claude Desktop's settings, once you quit Claude Desktop"
+    entry mcp "${MCP_NAMES[$i]}" "${MCP_KEYS[$i]}" open
   else
     item "the \"${MCP_KEYS[$i]}\" server in ${MCP_NAMES[$i]}'s settings (your other servers stay)"
+    entry mcp "${MCP_NAMES[$i]}" "${MCP_KEYS[$i]}" closed
   fi
 done
-(( ${#APPS[@]} )) && item "the Screen Recording, Accessibility and Automation answers macOS keeps for Daytrace"
-(( GOOGLE )) && item "the Google Calendar token in your keychain"
-(( ${#CERTS[@]} )) && item "the \"$CERT_NAME\" signing certificate, its key and its trust setting"
-for app in ${APPS[@]+"${APPS[@]}"}; do item "$app"; done
-(( ${#PREFS[@]} + ${#CACHES[@]} )) && item "the app's preferences and caches in ~/Library"
-for link in ${LINKS[@]+"${LINKS[@]}"}; do item "the worklens command at $link"; done
-if source_goes; then item "the source at $SRC"; fi
+(( ${#APPS[@]} )) && { item "the Screen Recording, Accessibility and Automation answers macOS keeps for Daytrace"; entry permissions; }
+(( GOOGLE )) && { item "the Google Calendar token in your keychain"; entry google; }
+(( ${#CERTS[@]} )) && { item "the \"$CERT_NAME\" signing certificate, its key and its trust setting"; entry cert "$CERT_NAME"; }
+for app in ${APPS[@]+"${APPS[@]}"}; do item "$app"; entry app "$app"; done
+(( ${#PREFS[@]} + ${#CACHES[@]} )) && { item "the app's preferences and caches in ~/Library"; entry prefs; }
+for link in ${LINKS[@]+"${LINKS[@]}"}; do item "the worklens command at $link"; entry command "$link"; done
+if source_goes; then item "the source at $SRC"; entry source "$SRC"; fi
 if (( HAVE_DATA && DELETE_DATA )); then
   item "${BOLD}your data${PLAIN}: everything in $SUPPORT, including the database, the screenshots and the .env with your key"
 fi
@@ -641,6 +666,12 @@ for d in ${DATA_OUTSIDE[@]+"${DATA_OUTSIDE[@]}"}; do
 done
 detail "Nothing here uses sudo. A checkout of your own somewhere else is left alone."
 
+if (( LIST )); then
+  if (( SOURCE )) && ! source_goes; then entry keep-source "$SRC" "$(source_reason)"; fi
+  if (( HAVE_DATA )); then entry data "$SUPPORT" "$(du -sk "$SUPPORT" 2>/dev/null | cut -f1 || echo 0)"; fi
+  exit 0
+fi
+
 if (( ! found )) && ! (( HAVE_DATA && DELETE_DATA )); then
   echo
   if (( HAVE_DATA )); then
@@ -649,6 +680,7 @@ if (( ! found )) && ! (( HAVE_DATA && DELETE_DATA )); then
   else
     echo "Daytrace is not on this Mac: there is nothing to remove."
   fi
+  dialog "Daytrace is removed" "There was nothing left to remove."
   exit 0
 fi
 
@@ -852,5 +884,22 @@ elif (( FAILED )); then
   echo "${BOLD}Done, with $FAILED step(s) to finish by hand${PLAIN} (named above). Running this again is safe."
 else
   echo "${BOLD}Done.${PLAIN} Daytrace is removed from this Mac."
+fi
+
+if (( GUI && ! DRY_RUN )); then
+  if (( FAILED )); then
+    body="$FAILED step(s) are left to finish by hand."
+  elif (( DELETE_DATA )); then
+    body="Your data is deleted too."
+  elif (( HAVE_DATA )); then
+    body="Your data is still in Application Support. Install again any time and it picks up where you left off."
+  else
+    body="Nothing of it is left on this Mac."
+  fi
+  if (( ${#LEFT[@]} )); then
+    body+=$'\n\n'"What is left for you:"
+    for line in "${LEFT[@]}"; do body+=$'\n'"• $line"; done
+  fi
+  dialog "Daytrace is removed" "$body"
 fi
 exit 0

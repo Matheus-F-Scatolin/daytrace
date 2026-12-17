@@ -46,8 +46,9 @@ It names every step and asks once, then builds and installs Daytrace into
 `~/Library/Application Support/Worklens/src`¹ and opens it. Safe to re-run. Leave that folder
 where it is, or the app can no longer update itself.
 
-To remove it, the same line with `uninstall.sh` in place of `bootstrap.sh` lists what it found,
-asks once and keeps your data unless you say to delete it ([Uninstall](docs/user/setup.md#uninstall)).
+To remove it, open Settings → Advanced → **Uninstall Daytrace…**: it shows what goes before
+anything is removed and keeps your data unless you say so. The same line with `uninstall.sh` in
+place of `bootstrap.sh` does it from Terminal ([Uninstall](docs/user/setup.md#uninstall)).
 
 Or paste this into [Claude Code](https://claude.com/claude-code). It shows you the plan, waits
 for your yes, and never signs you in or asks for a key:

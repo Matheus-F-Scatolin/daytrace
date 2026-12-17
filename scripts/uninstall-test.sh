@@ -208,6 +208,25 @@ uninstall -c "$(cat "$SCRIPT")" -- --dry-run
 everything_still_there "one-line dry run"
 pass "the one-line bash -c form runs (dry run)"
 
+# ---------------------------------------------------------------- --list (H9)
+
+uninstall "$SCRIPT" --list
+(( status == 0 )) || fail "--list: exit $status"
+TAB=$'\t'
+for want in "running" "permissions" "google" "prefs" "cert${TAB}Worklens Dev" \
+    "app${TAB}$H/Apps/Daytrace.app" "app${TAB}$H/Applications/Daytrace.app" \
+    "mcp${TAB}Claude Desktop${TAB}worklens${TAB}closed" "mcp${TAB}Codex${TAB}worklens${TAB}closed" \
+    "command${TAB}$H/bin/worklens" "source${TAB}$SRC"; do
+  grep -qxF "$want" "$T/out" || fail "--list: no line '$want'"
+done
+grep -qE "^data${TAB}$SUPPORT${TAB}[0-9]+\$" "$T/out" || fail "--list: no data line with a size"
+bad="$(grep -vE "^[a-z-]+(${TAB}[^${TAB}]*)*\$" "$T/out" || true)"
+[[ -z "$bad" ]] || fail "--list: lines that are not a kind and tab-separated fields: $bad"
+[[ "$out" != *"would run"* && "$out" != *"==>"* && "$out" != *"Other.app"* ]] || fail "--list: prose in the list"
+everything_still_there "--list"
+check_log_is_fake "--list"
+pass "--list prints one tab-separated line per thing, the data with its size, and changes nothing"
+
 # ---------------------------------------------------------------- no terminal, no --yes
 
 uninstall "$SCRIPT"
@@ -276,6 +295,26 @@ pass "--yes --delete-data deletes the data folder"
 uninstall "$SCRIPT" --yes
 (( status == 0 )) && [[ "$out" == *"Daytrace is not on this Mac"* ]] || fail "nothing left: exit $status"
 pass "on a Mac with nothing left it says so"
+
+# ---------------------------------------------------------------- --gui (H9)
+
+make_home
+stub osascript 'echo "osascript $*" >> "$LOG"'
+uninstall "$SCRIPT" --yes --gui
+(( status == 0 )) || fail "--gui: exit $status"
+[[ ! -e "$H/Apps/Daytrace.app" && -f "$SUPPORT/data/worklens.sqlite" ]] || fail "--gui: did not remove the app, or deleted data"
+[[ "$(grep -c '^osascript' "$LOG")" == 1 ]] || fail "--gui: not exactly one dialog"
+grep '^osascript' "$LOG" | grep -q "Daytrace is removed Your data is still in Application Support" \
+  || fail "--gui: the dialog does not say the data stays: $(grep '^osascript' "$LOG")"
+uninstall "$SCRIPT" --yes --delete-data --gui
+grep '^osascript' "$LOG" | tail -1 | grep -q "Your data is deleted too" || fail "--gui --delete-data: wrong dialog"
+: > "$LOG"
+make_home
+stub osascript 'echo "osascript $*" >> "$LOG"'
+uninstall "$SCRIPT" --dry-run --gui
+! grep -q '^osascript' "$LOG" || fail "--gui: a dry run showed a dialog"
+stub osascript 'echo "UNEXPECTED osascript $*" >> "$LOG"; exit 1'
+pass "--gui ends in one dialog that says whether the data stayed, and a dry run shows none"
 
 # ---------------------------------------------------------------- the data question
 

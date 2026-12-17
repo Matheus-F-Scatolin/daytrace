@@ -167,5 +167,37 @@
 			<string>%lld capturas</string>
 		</dict>
 	</dict>
+	<key>%lld days of screenshots and summaries</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld dia de capturas e resumos</string>
+			<key>other</key>
+			<string>%lld dias de capturas e resumos</string>
+		</dict>
+	</dict>
+	<key>Delete %lld days of data too?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Apagar %lld dia de dados também?</string>
+			<key>other</key>
+			<string>Apagar %lld dias de dados também?</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
