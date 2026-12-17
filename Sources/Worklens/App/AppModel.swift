@@ -22,6 +22,9 @@ final class AppModel: ObservableObject {
     /// these strings, so this is where the user's own locale is handed to `MenuModel` (#157).
     @Published private(set) var menu = MenuModel(state: MenuState(locale: .autoupdatingCurrent))
     @Published private(set) var screenRecording: PermissionState = .unknown
+    /// F1: whether Screen Recording was asked for in this run. macOS hands a yes only to a process
+    /// started afterwards, so once asked, the Access card's one button becomes Relaunch.
+    @Published private(set) var screenRecordingAskedThisRun = false
     /// #53: whether this build may read the focused window's accessibility tree. Never asked for
     /// on launch — only checked — so the app cannot put a TCC dialog in front of somebody who
     /// only wanted a menu bar icon.
@@ -990,6 +993,7 @@ final class AppModel: ObservableObject {
     /// A grant that lands here does not reach the running process: macOS hands the new answer to
     /// processes that start afterwards, so the notice carries the Relaunch button.
     func requestScreenRecording() {
+        screenRecordingAskedThisRun = true
         guard let capture else {
             ScreenCaptureService.openScreenRecordingSettings()
             return

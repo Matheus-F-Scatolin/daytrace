@@ -431,3 +431,20 @@
 "Connected" = "Conectado";
 "Not connected" = "Não conectado";
 "Needs reconnecting" = "Precisa reconectar";
+
+/* F1 */
+"All set" = "Tudo certo";
+"Allow…" = "Permitir…";
+"Needed to take screenshots. Nothing is captured until you allow it." = "Necessária para tirar capturas de tela. Nada é capturado até você permitir.";
+"Not now" = "Agora não";
+"Once you allow it in System Settings, macOS applies it when Daytrace relaunches." = "Depois que você permitir nos Ajustes do Sistema, o macOS aplica quando o Daytrace reabre.";
+"Optional. Not now: the menu and the gear stop pointing at it." = "Opcional. Agora não: o menu e a engrenagem param de apontar para ela.";
+"Remind me" = "Me lembrar";
+"Turn Daytrace on in System Settings, then quit Daytrace and open it again." = "Ative o Daytrace nos Ajustes do Sistema, depois saia do Daytrace e abra de novo.";
+"Not asked" = "Não pedida";
+"Relaunch Daytrace" = "Reabrir o Daytrace";
+"Browsers" = "Navegadores";
+"Access" = "Acesso";
+"Optional. Lets Daytrace read window text instead of a picture." = "Opcional. Deixa o Daytrace ler o texto da janela em vez de uma imagem.";
+"Optional. A banner when a permission has gone." = "Opcional. Um aviso quando uma permissão some.";
+"Needed to take screenshots." = "Necessária para tirar capturas de tela.";

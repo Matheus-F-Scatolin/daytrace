@@ -167,5 +167,21 @@
 			<string>%lld capturas</string>
 		</dict>
 	</dict>
+	<key>%lld things need you</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld coisa precisa de você</string>
+			<key>other</key>
+			<string>%lld coisas precisam de você</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

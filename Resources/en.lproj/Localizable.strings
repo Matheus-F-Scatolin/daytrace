@@ -173,8 +173,6 @@
 "Disconnect Daytrace from %@?" = "Disconnect Daytrace from %@?";
 "Disk limit" = "Disk limit";
 "Dismiss" = "Dismiss";
-"Don't remind me about Accessibility" = "Don't remind me about Accessibility";
-"Don't remind me about browsers" = "Don't remind me about browsers";
 "Done" = "Done";
 "Each screenshot or window text" = "Each screenshot or window text";
 "Each screenshot's summary is written in this language." = "Each screenshot's summary is written in this language.";
@@ -255,7 +253,6 @@
 "More for %@" = "More for %@";
 "Mostly %1$@, %2$@ on screen" = "Mostly %1$@, %2$@ on screen";
 "Needed to take screenshots." = "Needed to take screenshots.";
-"Needed to take screenshots. macOS applies a yes after Daytrace relaunches." = "Needed to take screenshots. macOS applies a yes after Daytrace relaunches.";
 "Needs a yes" = "Needs a yes";
 "Needs reconnecting" = "Needs reconnecting";
 "Never" = "Never";
@@ -440,8 +437,6 @@
 "The JSON to paste into any other app that speaks MCP." = "The JSON to paste into any other app that speaks MCP.";
 "The focused window's text, but only if you grant Accessibility" = "The focused window's text, but only if you grant Accessibility";
 "The longest edge, in pixels. Balanced on Capture is %@." = "The longest edge, in pixels. Balanced on Capture is %@.";
-"The menu and the gear stop pointing at it." = "The menu and the gear stop pointing at it.";
-"The menu and the gear stop pointing at them." = "The menu and the gear stop pointing at them.";
 "The old one could not be opened and was kept as %@." = "The old one could not be opened and was kept as %@.";
 "The oldest are deleted first when the limit is reached." = "The oldest are deleted first when the limit is reached.";
 "The screenshots, their descriptions and the timeline for that stretch are removed for good. What the model calls cost stays in the ledger, so the budget keeps adding up." = "The screenshots, their descriptions and the timeline for that stretch are removed for good. What the model calls cost stays in the ledger, so the budget keeps adding up.";
@@ -743,3 +738,13 @@
 "This Mac does not allow apps to read calendars. Use Google Cloud below instead." = "This Mac does not allow apps to read calendars. Use Google Cloud below instead.";
 "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars." = "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars.";
 "Use this Mac's calendars" = "Use this Mac's calendars";
+
+/* F1 */
+"All set" = "All set";
+"Allow…" = "Allow…";
+"Needed to take screenshots. Nothing is captured until you allow it." = "Needed to take screenshots. Nothing is captured until you allow it.";
+"Not now" = "Not now";
+"Once you allow it in System Settings, macOS applies it when Daytrace relaunches." = "Once you allow it in System Settings, macOS applies it when Daytrace relaunches.";
+"Optional. Not now: the menu and the gear stop pointing at it." = "Optional. Not now: the menu and the gear stop pointing at it.";
+"Remind me" = "Remind me";
+"Turn Daytrace on in System Settings, then quit Daytrace and open it again." = "Turn Daytrace on in System Settings, then quit Daytrace and open it again.";

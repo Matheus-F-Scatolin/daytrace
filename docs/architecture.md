@@ -590,8 +590,8 @@ than stored, since a stored deadline the Mac slept through would be meaningless)
 `skip_accessibility_advisory` / `skip_browser_advisory` (`AppModel`, #117 — respectively: the
 first time Screen Recording was ever seen granted, which is the only thing that tells "not on
 yet" from "lost"; when the current outage began, so a relaunch re-raises the menu line without
-re-posting the notification; and the two "don't remind me" flags behind Settings →
-Permissions), `onboarded_at` (`AppModel`, #131 — when the welcome window was finished, or
+re-posting the notification; and the two "don't remind me" flags behind the Access card's
+**Not now** links, F1), `onboarded_at` (`AppModel`, #131 — when the welcome window was finished, or
 written silently under an install that predates it; it decides whether the window appears at
 all; an older build's `setup_started_at` row is no longer read), `show_dock_icon`
 (`AppModel`, #147 — Settings → General → "Keep Daytrace in the Dock"; absent means off, a Dock
@@ -1630,7 +1630,9 @@ SwiftUI's standard panel.
 `SettingsGroup`s — a small muted label, an optional one-sentence note, and hairline
 `SettingsRow`s (a title and a one-line description on the left, the control on the right) — from
 `Settings/SettingsKit.swift`, on `ReaderTheme` tokens taken from the prototype's `:root` block.
-Only Capture's Access card is boxed (`SettingsCard`). Terracotta is the only accent: the switch,
+Only Capture's Access card is boxed (`AccessFrame` in `CaptureSection.swift`, F1): it leads the
+page while something needs you, holds only the steps still open (`AccessPlan` in WorklensCore
+decides which, and each row's one next step), and is gone once nothing does. Terracotta is the only accent: the switch,
 the selected segment, small primary buttons. A read-only fact — a model id, the pricing version —
 lives on Advanced, never beside a control on the other pages. Usage's 30 days are
 a bar chart now (`UsageSummary.days` fills the calendar); "Copy as CSV" still renders `SpendCSV`.
