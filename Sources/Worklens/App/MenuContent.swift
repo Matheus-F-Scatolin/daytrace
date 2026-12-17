@@ -17,7 +17,7 @@ import WorklensCore
 /// `AppModel.start()`, long before anyone opens a menu.
 ///
 /// **No dashboard.** Twelve top-level rows at the most, one line of status, one tally, and at
-/// most one row asking to be fixed. Everything the popover drew and this does not — the card,
+/// most one row asking to be fixed, with a count of the rest (A4). Everything the popover drew and this does not — the card,
 /// the files rows, the banners — lives in the reader or in Settings; the pull request that
 /// landed this lists where each one went.
 ///
@@ -83,14 +83,17 @@ struct MenuContent: View {
         }
     }
 
-    /// At most one row that asks to be fixed, and only while something needs fixing.
+    /// What needs you (A4): the calm lines another way is covering, then the worst thing that
+    /// needs you with its fix, then `2 more need you…`, which opens Settings → General with every
+    /// one of them listed. The first row is always the reason for the "!" on the icon when there
+    /// is one, because `MenuModel.needs` puts what stops work first.
     ///
     /// A configuration or a storage fault is a submenu rather than a row, because neither has a
     /// single answer: the three remedies are the three `ConfigBanner` offers in Settings, and
     /// choosing one of them here would be choosing for the user at the moment they are least
     /// able to say which they want. The submenu's title is the sentence that says what went
     /// wrong — `MenuModel` puts it in the counts slot — so the fault is still one line of text
-    /// and the remedies hang off it. Everything else is one row whose click performs the fix.
+    /// and the remedies hang off it.
     @ViewBuilder
     private func attentionRow(_ menu: MenuModel) -> some View {
         switch menu.degraded {
@@ -113,41 +116,58 @@ struct MenuContent: View {
                 Button(String(localized: "Try again", comment: "Menu row")) { model.reloadConfig() }
             }
         case .none:
-            // #117: the one grant that stops capture, and the click that asks for it.
-            if let fix = menu.permissionFixLine {
-                Button(fix) { model.requestScreenRecording() }
-            } else if let problem = menu.problem, let line = menu.problemMenu {
-                if problem.action == .tryAgain {
-                    // A2: the failure is the row, and the retry is its own row under it, so the
-                    // words say what went wrong and the click below says what it will do. The
-                    // row itself opens Settings → General, where the whole sentence is.
-                    MenuLineButton(line: line) { model.openSettings(SettingsTarget(.status)) }
-                    if model.canRetry(problem.id) {
-                        Button(NoticeAction.tryAgain.label) { model.retryNotice(problem.id) }
-                    }
-                } else {
-                    // The notice's own remedy where it has one; Settings → General, whose status
-                    // line lists every open notice (#286), where it does not.
-                    MenuLineButton(line: line) {
-                        if let action = problem.action {
-                            model.perform(action)
-                        } else {
-                            model.openSettings(SettingsTarget(.status))
-                        }
-                    }
+            // A4: a limit another way covers is a calm line, with nothing to click.
+            ForEach(Array(menu.calm.enumerated()), id: \.offset) { _, line in
+                MenuLineButton(line: line) {}
+                    .disabled(true)
+            }
+            if let first = menu.needs.first {
+                Divider()
+                needRow(first, menu)
+                if let more = menu.moreLine {
+                    Button(more) { model.openSettings(.allNeeds) }
                 }
-            } else if let attention = menu.integrationAttentionMenu {
-                // #141: a source whose token was refused or whose grant was revoked.
-                MenuLineButton(line: attention) { model.openSettings(SettingsTarget(.sources)) }
-            } else if let health = menu.describeHealthMenu {
-                // #299: a 503 or a schema stall puts "!" on the icon; this is the reason, now
-                // that the hover text that used to carry it is gone.
-                MenuLineButton(line: health) {
-                    if let action = menu.describeFixAction {
+            }
+        }
+    }
+
+    /// One need, and the click that fixes it.
+    @ViewBuilder
+    private func needRow(_ need: MenuNeed, _ menu: MenuModel) -> some View {
+        switch need.source {
+        case .screenRecording:
+            // #117: the one grant that stops capture, and the click that asks for it.
+            MenuLineButton(line: need.line) { model.requestScreenRecording() }
+        case let .notice(problem):
+            if problem.action == .tryAgain {
+                // A2: the failure is the row, and the retry is its own row under it, so the
+                // words say what went wrong and the click below says what it will do. The
+                // row itself opens Settings → General, where the whole sentence is.
+                MenuLineButton(line: need.line) { model.openSettings(SettingsTarget(.status)) }
+                if model.canRetry(problem.id) {
+                    Button(NoticeAction.tryAgain.label) { model.retryNotice(problem.id) }
+                }
+            } else {
+                // The notice's own remedy where it has one; Settings → General, whose status
+                // line lists every open notice (#286), where it does not.
+                MenuLineButton(line: need.line) {
+                    if let action = problem.action {
                         model.perform(action)
                     } else {
                         model.openSettings(SettingsTarget(.status))
                     }
+                }
+            }
+        case .integrations:
+            // #141: a source whose token was refused or whose grant was revoked.
+            MenuLineButton(line: need.line) { model.openSettings(SettingsTarget(.sources)) }
+        case .summaries:
+            // #299: a 503 or a schema stall puts "!" on the icon; this is the reason.
+            MenuLineButton(line: need.line) {
+                if let action = menu.describeFixAction {
+                    model.perform(action)
+                } else {
+                    model.openSettings(SettingsTarget(.status))
                 }
             }
         }

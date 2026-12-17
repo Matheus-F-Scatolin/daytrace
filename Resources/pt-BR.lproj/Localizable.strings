@@ -479,3 +479,5 @@
 "Summaries wait until it resets" = "Os resumos esperam o limite renovar";
 "Your key was rejected" = "Sua chave foi recusada";
 "Your plan is at its limit" = "Seu plano está no limite";
+"1 more needs you…" = "Mais 1 coisa precisa de você…";
+"%@ more need you…" = "Mais %@ coisas precisam de você…";

@@ -83,6 +83,9 @@ final class AppModel: ObservableObject {
     /// Permissions pane, a notice's "Add a Gemini key". The page scrolls to it, flashes it once and
     /// clears this.
     @Published var settingsHighlight: SettingsAnchor?
+    /// A4: General's "See all" list should open expanded. Set by `openSettings` from the route
+    /// and taken (set back to false) by the status line that expands.
+    @Published var settingsShowsAllNeeds = false
     /// #286: the "Saved" toast at the foot of the Settings page. A counter in `id`, so saving the
     /// same row twice in a row still shows the toast twice.
     @Published var settingsToast: SettingsToast?
@@ -1457,13 +1460,17 @@ final class AppModel: ObservableObject {
     ///
     /// `menu` is what the menu says instead (A3), where the caller knows more than the condition
     /// does: who took over, until when.
-    func raise(_ issue: SetupIssue, message: String? = nil, menu: MenuLine? = nil) {
+    ///
+    /// `covered` (A4) says another way is doing the work meanwhile, which the menu draws as a
+    /// calm line instead of a thing that needs you.
+    func raise(_ issue: SetupIssue, message: String? = nil, menu: MenuLine? = nil, covered: Bool = false) {
         let text = message ?? issue.message
         if state.notices.contains(where: {
             $0.issue == issue && $0.dismissedAt == nil && $0.message == text && $0.menu == menu
+                && $0.isCovered == covered
         }) { return }
         state.notices.removeAll { $0.issue == issue }
-        add(Notice(issue, message: message, menu: menu))
+        add(Notice(issue, message: message, menu: menu, covered: covered))
         Log.ui.warn(text)
     }
 
@@ -3151,6 +3158,7 @@ final class AppModel: ObservableObject {
     func openSettings(_ target: SettingsTarget? = nil) {
         settingsSection = target?.section ?? .general
         settingsHighlight = target?.anchor
+        settingsShowsAllNeeds = target?.showsAllNeeds ?? false
         frontHomeWindow()
     }
 

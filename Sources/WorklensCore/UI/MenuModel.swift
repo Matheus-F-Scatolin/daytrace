@@ -454,6 +454,20 @@ public struct MenuModel: Equatable, Sendable {
     public let integrationAttentionLine: String?
     /// A3: `Granola needs attention` / `Reconnect in Settings…`.
     public let integrationAttentionMenu: MenuLine?
+    /// A4: everything the menu says needs you, worst first — what stops work (the grant, a
+    /// failing summary queue, a problem that `blocksWork`) ahead of the rest. The menu draws the
+    /// first with its fix and counts the others in `moreLine`, which opens Settings → General
+    /// with all of them listed. Empty while degraded: that menu is a remedy for one fault.
+    public let needs: [MenuNeed]
+    /// A4: conditions another way is covering — a plan at its limit while ChatGPT summarizes.
+    /// True and worth a line, but nothing has stopped, so they carry no "!" and are not counted.
+    public let calm: [MenuLine]
+    /// How many needs the first row does not show.
+    public var moreCount: Int { max(0, needs.count - 1) }
+    /// `2 more need you…`, or nil.
+    public var moreLine: String? { MenuNeed.moreLine(moreCount, locale: locale) }
+    /// The locale the counts are written in.
+    private let locale: Locale
     public let spendLevel: SpendLevel
     /// #137: what a one-click raise would set today's budget to, or nil unless today's spend is
     /// over the budget in force: the spend so far rounded up to the dollar, plus fifty cents.
@@ -509,6 +523,7 @@ public struct MenuModel: Equatable, Sendable {
         let reason: DegradedReason? =
             state.storageError != nil ? .storage : (state.configError != nil ? .configuration : nil)
         degraded = reason
+        locale = state.locale
         // #131: while the welcome is unfinished the menu offers to finish it, and says nothing
         // else about setup. A degraded menu is a remedy for one fault and has room for neither.
         setupLine = reason != nil ? nil : state.setup?.menuLine
@@ -539,6 +554,8 @@ public struct MenuModel: Equatable, Sendable {
             budgetRaiseTarget = nil
             integrationAttentionLine = nil
             integrationAttentionMenu = nil
+            needs = []
+            calm = []
             canPause = false
             canResume = false
             canCaptureNow = false
@@ -613,6 +630,12 @@ public struct MenuModel: Equatable, Sendable {
             state.integrationsNeedingAttention
         )
 
+        needs = MenuModel.needs(
+            state: state, problems: problems, permissionFixLine: permissionFixLine,
+            summaries: describeHealthMenu, integrations: integrationAttentionMenu
+        )
+        calm = problems.filter(\.isCovered).map(\.menuLine)
+
         switch state.scheduler {
         // #136: paused is not "nothing to pause" — picking a duration here sets a new deadline,
         // which is the only way to extend a pause without resuming first.
@@ -651,6 +674,38 @@ public struct MenuModel: Equatable, Sendable {
                 let right = MenuModel.rank(rhs.issue)
                 return left == right ? lhs.at > rhs.at : left < right
             }
+    }
+
+    /// A4: the needs, worst first. Built in the order the old chain read — the grant, the
+    /// summaries, the problems by severity, the sources — and then split by whether each stops
+    /// work, so the reason for the "!" on the icon is always the first row.
+    static func needs(
+        state: MenuState,
+        problems: [Notice],
+        permissionFixLine: String?,
+        summaries: MenuLine?,
+        integrations: MenuLine?
+    ) -> [MenuNeed] {
+        var list: [MenuNeed] = []
+        if let permissionFixLine {
+            list.append(MenuNeed(
+                source: .screenRecording, line: MenuLine(title: permissionFixLine), blocksWork: true))
+        }
+        if let summaries {
+            list.append(MenuNeed(
+                source: .summaries, line: summaries, blocksWork: state.describeHealth.isFailing))
+        }
+        for notice in problems where !notice.isCovered {
+            // The grant row above already is this one, in the menu's words.
+            if permissionFixLine != nil, notice.issue == .screenRecordingDenied { continue }
+            list.append(MenuNeed(
+                source: .notice(notice), line: notice.menuLine,
+                blocksWork: notice.issue?.blocksWork == true))
+        }
+        if let integrations {
+            list.append(MenuNeed(source: .integrations, line: integrations, blocksWork: false))
+        }
+        return MenuNeed.ordered(list)
     }
 
     private static func rank(_ issue: SetupIssue?) -> Int {

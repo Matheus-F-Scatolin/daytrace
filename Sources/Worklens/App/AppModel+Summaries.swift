@@ -187,7 +187,7 @@ extension AppModel {
         }
         for issue in SummaryNotices.derivedIssues {
             if let words = open[issue] {
-                raise(issue, message: words.message, menu: words.menu)
+                raise(issue, message: words.message, menu: words.menu, covered: words.covered)
             } else {
                 clear(issue)
             }

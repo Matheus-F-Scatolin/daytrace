@@ -325,10 +325,14 @@ public enum SummaryNotices {
     public struct Words: Sendable, Equatable {
         public let message: String
         public let menu: MenuLine
+        /// A4: another way is summarizing while this one waits, so nothing has stopped: the menu
+        /// says it as a calm line and does not count it among what needs you.
+        public let covered: Bool
 
-        public init(message: String, menu: MenuLine) {
+        public init(message: String, menu: MenuLine, covered: Bool = false) {
             self.message = message
             self.menu = menu
+            self.covered = covered
         }
     }
 
@@ -367,7 +371,8 @@ public enum SummaryNotices {
                     message: limitMessage(
                         tool, summarizing: summarizing, until: until, timeZone: timeZone, locale: locale),
                     menu: limitMenu(
-                        tool, summarizing: summarizing, until: until, timeZone: timeZone, locale: locale))
+                        tool, summarizing: summarizing, until: until, timeZone: timeZone, locale: locale),
+                    covered: summarizing != nil)
             case .headroom:
                 // Only a notice when nothing else is summarizing: the plan is being looked after,
                 // not failing, and the row in Settings says so either way.

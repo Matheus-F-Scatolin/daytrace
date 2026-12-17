@@ -286,6 +286,10 @@ public struct Notice: Codable, Sendable, Equatable, Identifiable {
     /// A2, A3: what the menu says instead of `message`, when the caller wrote it. Optional so a
     /// log stored before it existed still decodes; `menuLine` fills the gap.
     public let menu: MenuLine?
+    /// A4: true when another way is doing the work while this condition lasts — a plan at its
+    /// limit while ChatGPT summarizes. The menu says it as a calm line rather than as something
+    /// that needs you. Optional for the reason `menu` is.
+    public let covered: Bool?
 
     public init(
         id: UUID = UUID(),
@@ -295,7 +299,8 @@ public struct Notice: Codable, Sendable, Equatable, Identifiable {
         action: NoticeAction? = nil,
         issue: SetupIssue? = nil,
         dismissedAt: Date? = nil,
-        menu: MenuLine? = nil
+        menu: MenuLine? = nil,
+        covered: Bool? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -305,7 +310,11 @@ public struct Notice: Codable, Sendable, Equatable, Identifiable {
         self.issue = issue
         self.dismissedAt = dismissedAt
         self.menu = menu
+        self.covered = covered
     }
+
+    /// Whether `covered` is set.
+    public var isCovered: Bool { covered == true }
 
     /// The two lines the menu draws for this notice: the caller's own, the condition's (A3), or
     /// the sentence split at its first colon. Never the whole sentence trimmed in the middle.
@@ -318,10 +327,13 @@ public struct Notice: Codable, Sendable, Equatable, Identifiable {
     /// or a detail only the caller knows — which folder, which other Mac (#122). The issue is
     /// unchanged, so `raise`/`clear` still pair up and a persisted notice still knows what
     /// raised it.
-    public init(_ issue: SetupIssue, message: String? = nil, menu: MenuLine? = nil, at: Date = Date()) {
+    public init(
+        _ issue: SetupIssue, message: String? = nil, menu: MenuLine? = nil, covered: Bool = false,
+        at: Date = Date()
+    ) {
         self.init(
             id: UUID(), kind: .problem, message: message ?? issue.message, at: at,
-            action: issue.action, issue: issue, menu: menu
+            action: issue.action, issue: issue, menu: menu, covered: covered ? true : nil
         )
     }
 
