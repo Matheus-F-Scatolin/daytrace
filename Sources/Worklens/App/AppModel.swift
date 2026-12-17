@@ -2649,7 +2649,9 @@ final class AppModel: ObservableObject {
             // docs/copy.md: Daytrace is never "I".
             return note(error: "Daytrace could not read \(from)-\(to) as a pair of dates.")
         }
-        erase(range: range, label: from == to ? from : "\(from) to \(to)", eraser: eraser, confirmed: confirmed)
+        // M2: the days as you read them ("Dec 1–15"), in your language, not two ISO dates.
+        let label = Format.dayRange(from: range.from, to: range.to, locale: .autoupdatingCurrent)
+        erase(range: range, label: label, eraser: eraser, confirmed: confirmed)
     }
 
     /// How many screenshots `eraseDays(from:to:)` would delete — the number the inline confirm
