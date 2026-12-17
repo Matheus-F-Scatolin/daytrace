@@ -2,37 +2,48 @@ import AppKit
 import SwiftUI
 import WorklensCore
 
-// MARK: - Page 1: what Daytrace does
+// MARK: - Page 1: welcome
 
 /// The page that exists so nobody finds out what this app does by reading the database (#131),
-/// in the three lines #232 cut it to.
+/// in the three lines #232 cut it to, and since G1 the first page of all.
 ///
-/// The mark, one sentence each about what is recorded, where it stays and what you get, and the
-/// whole of it — the four lists whose every sentence also appears in `PRIVACY.md`, checked by
-/// `SetupCopyTests` — one disclosure away for whoever wants it before anything is captured.
-/// There is nothing to press: it is the page the user is owed before the one that asks for
-/// Screen Recording.
+/// The sample week drawing itself (what you get, before macOS is asked for anything), a small
+/// Light, Dark, System control that applies at once, and one sentence each about what is
+/// recorded, where it stays and what you get. The whole of it — the four lists whose every
+/// sentence also appears in `PRIVACY.md`, checked by `SetupCopyTests` — is one disclosure away
+/// for whoever wants it before anything is captured.
 struct SetupWelcomePage: View {
     @ObservedObject var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingDetail = false
-    @ScaledMetric(relativeTo: .largeTitle) private var markSize: CGFloat = 72
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.section) {
-                HStack(spacing: Theme.Space.section) {
-                    // The app's own icon, at the size the first page of a first launch deserves.
-                    Image(nsImage: NSApp.applicationIconImage)
-                        .resizable()
-                        .frame(width: markSize, height: markSize)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: Theme.Space.row) {
-                        ForEach(SetupCopy.Welcome.lines, id: \.self) { line in
-                            Text(line)
-                                .font(Theme.Text.rowBody)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                HStack(alignment: .top, spacing: Theme.Space.section) {
+                    SampleWeekMiniature(drawsItself: true)
+                        .frame(height: 112)
+                        .frame(maxWidth: .infinity)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(String(localized: "Appearance", comment: "Label"))
+                            .font(ReaderTheme.Size.small)
+                            .foregroundStyle(.secondary)
+                        // G1: light, dark or the Mac's own, applied as it is picked. A new
+                        // install is already showing Light, so the control starts there.
+                        SettingsSegmented(
+                            label: String(localized: "Appearance", comment: "Label"),
+                            options: AppearanceChoice.cards.map { ($0, $0.name) },
+                            selection: model.appearance
+                        ) { model.chooseSetupAppearance($0) }
+                    }
+                    .fixedSize()
+                }
+
+                VStack(alignment: .leading, spacing: Theme.Space.row) {
+                    ForEach(SetupCopy.Welcome.lines, id: \.self) { line in
+                        Text(line)
+                            .font(Theme.Text.rowBody)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -56,52 +67,20 @@ struct SetupWelcomePage: View {
                             title: SetupCopy.Privacy.controlsHeading,
                             items: SetupCopy.Privacy.controls
                         )
+                        Text(SetupCopy.Privacy.footer)
+                            .font(Theme.Text.metadata)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button(SetupCopy.Welcome.privacyLink) { model.openPrivacyDoc() }
+                            .buttonStyle(.link)
                     }
                     .padding(.top, Theme.Space.section)
                 }
                 .font(Theme.Text.rowBody)
                 .animation(
-                    Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.reveal),
+                    Theme.Motion.animation(.layout, reduceMotion: reduceMotion),
                     value: showingDetail
                 )
-
-                HStack(spacing: Theme.Space.section) {
-                    Button(SetupCopy.Welcome.privacyLink) { model.openPrivacyDoc() }
-                        .buttonStyle(.link)
-                    Spacer(minLength: 0)
-                }
-                Text(SetupCopy.Privacy.footer)
-                    .font(Theme.Text.metadata)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(Theme.Space.pane)
-        }
-    }
-}
-
-// MARK: - Page 2: a sample week
-
-/// What you get, before anything is asked of you (#352): a drawing of the sample week, one
-/// sentence on what the tour shows and where it hands back to. The one button is the footer's,
-/// **Take the tour** (#357): every first run takes it.
-struct SetupTourPage: View {
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.section) {
-                VStack(alignment: .leading, spacing: Theme.Space.section) {
-                    SampleWeekMiniature()
-                        .frame(height: 150)
-                    Text(SetupCopy.tourWhy)
-                        .font(Theme.Text.rowBody)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .card()
-                Text(SetupCopy.tourComesBack)
-                    .font(Theme.Text.rowBody)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(Theme.Space.pane)
         }
@@ -111,8 +90,23 @@ struct SetupTourPage: View {
 /// The sample week, small and drawn (#357): seven columns, Monday first, each stretch in the
 /// colour the Weeks page gives its app and each meeting an outlined chip on top. Plain shapes
 /// from `SampleWeek.miniature`, so nothing is shipped as an image and it is the same every time.
+///
+/// `drawsItself` (G1, the welcome page): the blocks grow down into place a column at a time the
+/// first time it appears, on the `entrance` spring. Under Reduce Motion they fade in together.
 struct SampleWeekMiniature: View {
+    var drawsItself = false
     private let week = SampleWeek.miniature
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drawn = false
+
+    /// Whether the blocks are at rest in place.
+    private var settled: Bool { drawn || !drawsItself }
+
+    /// When the block at `index` in day `day` starts to grow: a column at a time, Monday first,
+    /// each block a beat after the one above it.
+    private func delay(day: Int, index: Int) -> Double {
+        reduceMotion ? 0 : Double(day) * 0.09 + Double(index) * 0.025
+    }
 
     /// `M T W T F S S` in this Mac's language, Monday first.
     private var letters: [String] {
@@ -140,11 +134,20 @@ struct SampleWeekMiniature: View {
                         ZStack(alignment: .topLeading) {
                             RoundedRectangle(cornerRadius: ReaderTheme.Radius.block)
                                 .fill(ReaderTheme.canvas)
-                            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+                            ForEach(Array(blocks.enumerated()), id: \.offset) { blockIndex, block in
                                 shape(block)
                                     .frame(
                                         width: width - 6,
                                         height: max(2, y(block.end) - y(block.start) - 1.5)
+                                    )
+                                    .scaleEffect(
+                                        x: 1, y: settled || reduceMotion ? 1 : 0.001, anchor: .top
+                                    )
+                                    .opacity(settled ? 1 : 0)
+                                    .animation(
+                                        Theme.Motion.animation(.entrance, reduceMotion: reduceMotion)
+                                            .delay(delay(day: index, index: blockIndex)),
+                                        value: drawn
                                     )
                                     .offset(x: 3, y: y(block.start))
                                     .zIndex(block.isMeeting ? 1 : 0)
@@ -157,6 +160,8 @@ struct SampleWeekMiniature: View {
         }
         .accessibilityElement()
         .accessibilityLabel(SetupCopy.tourPreviewLabel)
+        // After the first frame, so the blocks have somewhere to grow from.
+        .task { if drawsItself { drawn = true } }
     }
 
     @ViewBuilder
@@ -170,7 +175,7 @@ struct SampleWeekMiniature: View {
     }
 }
 
-// MARK: - Page 3: Screen Recording
+// MARK: - Page 2: Screen Recording
 
 /// The one grant capture cannot work without, with the catch that costs people their first ten
 /// minutes: the answer reaches the next process, not this one (#117).
@@ -224,7 +229,7 @@ struct SetupScreenRecordingPage: View {
     }
 }
 
-// MARK: - Page 4: how Daytrace summarizes
+// MARK: - Page 3: how Daytrace summarizes
 
 /// Three ways to summarize, any one of them enough: a Claude plan through Claude Code, a ChatGPT
 /// plan through Codex, or a Gemini key.
@@ -385,7 +390,7 @@ struct SetupKeysPage: View {
     }
 }
 
-// MARK: - Page 5: ready
+// MARK: - Page 4: ready
 
 /// Where your days show up (#232).
 ///

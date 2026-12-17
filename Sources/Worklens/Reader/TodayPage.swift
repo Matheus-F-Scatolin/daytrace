@@ -124,10 +124,10 @@ struct WaterfallChart: View {
 
     private var steps: [Waterfall.Step] { chart.steps }
 
-    /// The bar whose tooltip is open: `momentIndex` while the tour is on its stop, else the one
-    /// under the pointer or the keyboard focus.
+    /// The bar whose tooltip is open: `momentIndex` while the tour is on the day's stop, else the
+    /// one under the pointer or the keyboard focus.
     private var opened: Int? {
-        tour.state?.stop == .moment ? chart.momentIndex : hot
+        tour.state?.stop == .timeline ? chart.momentIndex : hot
     }
     private var scale: CGFloat { CGFloat(chart.scaleMinutes) }
 
@@ -174,9 +174,9 @@ struct WaterfallChart: View {
                 let step = steps[hot]
                 let flip = hot >= steps.count - 2
                 tooltip(step)
-                    // #351: the opened bar's tooltip is part of the moment stop, so the cut-out
+                    // #351, G1: the opened bar's tooltip is part of the day's stop, so the cut-out
                     // takes it in too rather than leaving it under the dim.
-                    .tourAnchor(hot == chart.momentIndex ? .moment : nil)
+                    .tourAnchor(hot == chart.momentIndex ? .timeline : nil)
                     .alignmentGuide(.leading) { flip ? $0.width : 0 }
                     .offset(
                         x: CGFloat(hot) * gap + inset + (flip ? -12 : barWidth + 12),
@@ -217,7 +217,6 @@ struct WaterfallChart: View {
             .accessibilityElement()
             .accessibilityLabel("\(step.name), \(Waterfall.duration(step.minutes))")
             .accessibilityValue(chart.sentence(for: step) ?? "")
-            .tourAnchor(index == chart.momentIndex ? .moment : nil)
     }
 
     private func fill(_ step: Waterfall.Step) -> Color {

@@ -163,12 +163,14 @@ struct SetupResumeTests {
         for page in SetupPage.allCases {
             #expect(SetupPage.stored(page.rawValue) == page)
         }
-        // #352 added a page; every name stored before it still comes back to the same page.
+        // Pages came and went (#352, G1); every name still in this build comes back to its page.
         #expect(SetupPage.stored("privacy") == .privacy)
         #expect(SetupPage.stored("screenRecording") == .screenRecording)
         #expect(SetupPage.stored("keys") == .keys)
         #expect(SetupPage.stored("ready") == .ready)
-        #expect(SetupPage.stored("tour") == .tour)
+        // G1 removed the appearance and tour pages: a window left on either starts again.
+        #expect(SetupPage.stored("tour") == nil)
+        #expect(SetupPage.stored("appearance") == nil)
         #expect(
             SetupGate.decide(
                 savedPage: SetupPage.stored("optionalPermissions"),
@@ -255,30 +257,27 @@ struct SetupProgressTests {
 
 @Suite("Setup pages (#131)")
 struct SetupPageTests {
-    @Test("six pages, in the order the first five minutes happen in")
+    @Test("four pages, in the order the first five minutes happen in")
     func order() {
-        #expect(SetupPage.allCases == [.appearance, .privacy, .tour, .screenRecording, .keys, .ready])
-        #expect(SetupPage.count == 6)
-        #expect(SetupPage.appearance.index == 1)
-        #expect(SetupPage.privacy.index == 2)
-        #expect(SetupPage.tour.index == 3)
-        #expect(SetupPage.ready.index == 6)
+        #expect(SetupPage.allCases == [.privacy, .screenRecording, .keys, .ready])
+        #expect(SetupPage.count == 4)
+        #expect(SetupPage.privacy.index == 1)
+        #expect(SetupPage.screenRecording.index == 2)
+        #expect(SetupPage.ready.index == 4)
     }
 
     @Test("stepping stops at both ends")
     func stepping() {
-        #expect(SetupPage.appearance.previous == nil)
-        #expect(SetupPage.appearance.next == .privacy)
-        #expect(SetupPage.privacy.previous == .appearance)
-        #expect(SetupPage.privacy.next == .tour)
-        #expect(SetupPage.tour.next == .screenRecording)
+        #expect(SetupPage.privacy.previous == nil)
+        #expect(SetupPage.privacy.next == .screenRecording)
+        #expect(SetupPage.keys.next == .ready)
         #expect(SetupPage.ready.next == nil)
         #expect(SetupPage.ready.previous == .keys)
     }
 
     @Test("every page says where it is and what it is for")
     func lines() {
-        #expect(SetupPage.screenRecording.stepLine == "Step 4 of 6: Screen Recording")
+        #expect(SetupPage.screenRecording.stepLine == "Step 2 of 4: Screen Recording")
         for page in SetupPage.allCases {
             #expect(!page.title.isEmpty)
             #expect(!page.summary.isEmpty)
@@ -345,7 +344,7 @@ struct SetupCopyTests {
         var sentences = SetupCopy.Privacy.all
         sentences.append(contentsOf: [
             SetupCopy.windowTitle, SetupCopy.menuItem, SetupCopy.settingsButton,
-            SetupCopy.startLabel, SetupCopy.doneLabel, SetupCopy.nothingCapturedYet,
+            SetupCopy.startLabel, SetupCopy.nothingCapturedYet,
             SetupCopy.screenRecordingWhy, SetupCopy.screenRecordingRelaunch,
             SetupCopy.screenRecordingGranted, SetupCopy.screenRecordingSkip,
             SetupCopy.keysWhy, SetupCopy.keysLater,
@@ -357,7 +356,7 @@ struct SetupCopyTests {
             SetupCopy.readyPermissionsFooter,
             SetupCopy.startWithoutScreenRecording,
             SetupCopy.Privacy.footer,
-            SetupCopy.tourWhy, SetupCopy.tourComesBack, SetupCopy.tourTake,
+            SetupCopy.tourPreviewLabel, SetupCopy.showMeAround, SetupCopy.skipTour,
         ])
         sentences.append(contentsOf: SetupCopy.Welcome.lines)
         sentences.append(

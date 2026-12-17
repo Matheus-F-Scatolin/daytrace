@@ -24,20 +24,15 @@ extension AppModel {
     /// Which tour is running: the welcome window's always takes the sample down when it ends.
     private static var tourRun: TourRun = .again
 
-    /// `app_state` key: a tour from the welcome window is running. A Daytrace that quits in the
-    /// middle of it resumes on Screen Recording without saying the grant is still off, since
-    /// nothing was asked for.
-    static let welcomeTourKey = "setup_tour_running"
-
     /// The one tour. Views observe it directly.
     var tour: TourController { AppModel.tourController }
 
     /// Opens the reader and runs the tour over it: Settings → Advanced's **Take the tour again**,
-    /// and the welcome window's **Take the tour** through `takeTourFromWelcome()`.
+    /// and the welcome window's **Show me around** through `showMeAround()`.
     ///
     /// - Parameters:
-    ///   - run: `.again` from Settings, which can be skipped; `.welcome` from the welcome window,
-    ///     which cannot (#357).
+    ///   - run: `.again` from Settings; `.welcome` from the welcome window, which always takes
+    ///     the sample week down when it ends. Both can be skipped since G1.
     ///   - then: called once when the tour ends, however it ends.
     func startTour(run: TourRun = .again, then: ((TourOutcome) -> Void)? = nil) {
         AppModel.tourRun = run
@@ -52,31 +47,16 @@ extension AppModel {
         )
     }
 
-    /// The welcome window's **Take the tour** (#352): the tour, and then the welcome window
-    /// again on the Screen Recording page. Part of setting up since #357, so it has no Skip;
-    /// closing the reader window under it is the one other way it ends.
+    /// The welcome window's **Show me around** (G1): the window is finished — capture starts,
+    /// `onboarded_at` is written — and the tour runs over the reader.
     ///
-    /// The page is written before the tour starts rather than after it ends, so a Daytrace that
-    /// quits halfway through the tour still comes back to Screen Recording.
-    func takeTourFromWelcome() {
-        guard let next = SetupPage.tour.next else { return }
-        setupMove(to: next)
-        if let db { try? AppStateStore(db).setDate(AppModel.welcomeTourKey, Date()) }
-        startTour(run: .welcome) { [weak self] _ in
-            guard let self else { return }
-            if let db = self.db { try? AppStateStore(db).delete(AppModel.welcomeTourKey) }
-            self.openWindow(id: AppModel.setupWindowID)
-        }
-    }
-
-    /// True once after a launch that quit in the middle of a welcome-window tour, and clears it.
-    /// The launch gate asks before it puts the resumed page's line up.
-    func takeInterruptedWelcomeTour() -> Bool {
-        guard let db else { return false }
-        let store = AppStateStore(db)
-        guard ((try? store.getDate(AppModel.welcomeTourKey)) ?? nil) != nil else { return false }
-        try? store.delete(AppModel.welcomeTourKey)
-        return true
+    /// Before G1 the tour was its own page between the privacy page and Screen Recording, with no
+    /// Skip, and handed back to the welcome window when it ended (#352, #357). Now setup is done
+    /// before it starts, so there is nothing to hand back to and nothing to resume if Daytrace
+    /// quits halfway through it.
+    func showMeAround() {
+        finishSetup()
+        startTour(run: .welcome)
     }
 
     /// Before the first stop: the sample week, landed on Today.

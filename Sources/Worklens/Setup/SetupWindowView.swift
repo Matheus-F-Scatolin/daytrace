@@ -1,37 +1,29 @@
 import SwiftUI
 import WorklensCore
 
-/// The welcome window: the first six pages of a new install (#131, #232, #352, #357).
+/// The welcome window: the four steps of a new install (#131, #232, #352, #357, G1).
 ///
 /// Before it, a new install's first act was a notifications dialog nobody had asked for, and
 /// capture started by default before anything had said what is recorded. Now Daytrace starts
 /// nothing of its own accord: the launch gate in `AppModel.startSetupIfNeeded()` holds the
-/// scheduler, and it is released when the last page's **Done** is pressed — or by the menu's
-/// "Start capturing", which does the same thing from the other side.
+/// scheduler, and it is released when the last page's **Show me around** or **Skip tour** is
+/// pressed — or by the menu's "Start capturing", which does the same thing from the other side.
 ///
-/// **What #357's second pass changed.** A sixth page, first: light, dark or the system's, as
-/// three cards with light ringed. A click applies it and goes on; Return is Continue, which
-/// picks the ringed card.
+/// **What G1 changed.** Six pages became four: Welcome, Screen Recording, How Daytrace
+/// summarizes, Ready. #357 had put a light-or-dark page first and a tour page third that could
+/// only be left through a seven-card tour, so Screen Recording was the eleventh screen. The
+/// appearance choice is a small Light, Dark, System control on the Welcome page now, beside the
+/// sample week drawing itself, and the tour is offered on the last page, after setup is done.
 ///
-/// **What #352 changed.** A fifth page, *See a sample week*, between what Daytrace does and
-/// Screen Recording: the tour over made-up days. Since #357 it has one button, **Take the tour**,
-/// and no Skip: the tour is part of setting up.
-///
-/// **What #232 changed.** Five pages became four — what Daytrace does, Screen Recording, your
-/// keys, ready — and none of them is a `Form` any more: a grouped settings form is what you show
-/// somebody who already uses the app, not somebody meeting it. The optional grants that were
-/// page 4 are one sentence on the last page now, pointing at Settings → Permissions. Page 3
-/// asks for the Gemini key alone since the reports, and the Claude key with them, were cut
-/// (2026-10-05).
+/// **What #232 changed.** None of the pages is a `Form`: a grouped settings form is what you
+/// show somebody who already uses the app, not somebody meeting it. The optional grants are one
+/// sentence on the last page, pointing at Settings.
 ///
 /// The window is the same idiom as the reader (#134): a `Window(id:)` scene in `WorklensApp`,
 /// fronted through `AppModel.openWindow(id:)`. Nothing here is an `NSWindowController`.
 struct SetupWindowView: View {
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    /// The ringed card on the first page. The page sets it from `app_state` when it appears;
-    /// it lives here because Continue, down in the footer, picks it.
-    @State private var appearancePick: AppearanceChoice = AppearanceChoice.newInstall
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,7 +34,7 @@ struct SetupWindowView: View {
             Divider()
             footer
         }
-        // Fixed, not resizable: six pages of one column each, sized so page 1 needs no
+        // Fixed, not resizable: four pages of one column each, sized so page 1 needs no
         // scrolling on a laptop screen. `Theme.SetupWindow` owns both numbers.
         .frame(width: Theme.SetupWindow.minWidth, height: Theme.SetupWindow.idealHeight)
         .task {
@@ -83,9 +75,7 @@ struct SetupWindowView: View {
     @ViewBuilder
     private var page: some View {
         switch model.setupPage {
-        case .appearance: SetupAppearancePage(model: model, selection: $appearancePick)
         case .privacy: SetupWelcomePage(model: model)
-        case .tour: SetupTourPage()
         case .screenRecording: SetupScreenRecordingPage(model: model)
         case .keys: SetupKeysPage(model: model)
         case .ready: SetupReadyPage(model: model)
@@ -104,9 +94,11 @@ struct SetupWindowView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Button(SetupCopy.backLabel) { step(to: model.setupPage.previous) }
-                    .buttonStyle(.settings)
-                    .disabled(model.setupPage.previous == nil)
+                // The first page has nothing behind it, so it has no Back at all (G1).
+                if let previous = model.setupPage.previous {
+                    Button(SetupCopy.backLabel) { step(to: previous) }
+                        .buttonStyle(.settings)
+                }
                 Spacer()
                 if let skip = model.setupSkipLabel(for: model.setupPage),
                     let next = model.setupPage.next
@@ -114,49 +106,31 @@ struct SetupWindowView: View {
                     Button(skip) { step(to: next) }
                         .buttonStyle(.settings)
                 }
-                if model.setupPage == .tour, model.setupTourTaken, let next = model.setupPage.next {
-                    // #357: a tour has already ended once, so the page can be passed without
-                    // another one. Take the tour stays, as the plain button.
-                    Button(SetupCopy.tourTake) { takeTour() }
-                        .buttonStyle(.settings)
-                    Button(SetupCopy.continueLabel) { step(to: next) }
-                        .keyboardShortcut(.defaultAction)
-                        .buttonStyle(.settingsPrimary)
-                } else if model.setupPage == .appearance {
-                    // #357 second pass: Return picks the ringed card, the same as clicking it.
-                    Button(SetupCopy.continueLabel) { model.chooseSetupAppearance(appearancePick) }
-                        .keyboardShortcut(.defaultAction)
-                        .buttonStyle(.settingsPrimary)
-                } else if model.setupPage == .tour {
-                    Button(SetupCopy.tourTake) { takeTour() }
-                        .keyboardShortcut(.defaultAction)
-                        .buttonStyle(.settingsPrimary)
+                if model.setupPage == .ready {
+                    // G1: the tour is offered here, after setup, and leads; finishing without
+                    // it is the plain button. Either one finishes the window and starts capture.
+                    Button(SetupCopy.skipTour) {
+                        model.finishSetup()
+                        dismiss()
+                    }
+                    .buttonStyle(.settings)
+                    Button(SetupCopy.showMeAround) {
+                        model.showMeAround()
+                        dismiss()
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.settingsPrimary)
                 } else if let next = model.setupPage.next {
                     Button(SetupCopy.continueLabel) { step(to: next) }
                         .keyboardShortcut(.defaultAction)
                         .buttonStyle(.settingsPrimary)
                         .disabled(!model.setupCanContinue(from: model.setupPage))
-                } else {
-                    Button(SetupCopy.doneLabel) {
-                        model.finishSetup()
-                        dismiss()
-                    }
-                    .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.settingsPrimary)
                 }
             }
         }
         .padding(.horizontal, Theme.Space.pane)
         .padding(.vertical, Theme.Space.section)
         .background(.background)
-    }
-
-    /// #352: the tour takes this window's place and brings it back on Screen Recording, so the
-    /// window goes away for the length of it.
-    private func takeTour() {
-        model.recheckPermissions()
-        model.takeTourFromWelcome()
-        dismiss()
     }
 
     private func step(to page: SetupPage?) {
@@ -172,7 +146,7 @@ struct SetupWindowView: View {
 
 /// Where you are, as one dot per page.
 ///
-/// Drawn rather than written: "Step 4 of 6: Screen Recording" is above every page as its own
+/// Drawn rather than written: "Step 2 of 4: Screen Recording" is above every page as its own
 /// heading already, and a second copy of it in words is chrome. The sentence survives as the
 /// accessibility label, so nothing is lost to VoiceOver. The dots scale with the user's text
 /// size — #237's rule against hand-set point sizes is about type, and a dot that ignores Larger

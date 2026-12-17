@@ -4,8 +4,8 @@ import WorklensCore
 /// The card beside the cut-out (#351): where you are, a heading, one or two sentences, the keys
 /// as caps where the stop is about keys, and Back / Next / Skip.
 ///
-/// #357: Skip is only on a tour from Settings; the first run has none. On a step that asks you
-/// to click a rail button, Next and Back are gone while that button is cut out, and back when it
+/// Skip is on every tour since G1, the welcome window's included: it is offered after setup, not
+/// in the middle of it, as it was under #357. On a step that asks you to click a rail button, Next and Back are gone while that button is cut out, and back when it
 /// is not.
 ///
 /// The same card sits in the reader window and in the panel under the menu-bar ring. It takes

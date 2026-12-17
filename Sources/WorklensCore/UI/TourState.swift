@@ -2,32 +2,33 @@ import Foundation
 
 /// One stop of the spotlight tour (#351), in the order the tour visits them.
 ///
-/// The tour walks somebody through the reader over the sample week: the day, one bar of it, the
-/// rail button you click to open the week, the week, the two keys that stop Daytrace looking,
-/// Claude, and the ring in the menu bar. The
-/// order, the words and the question of where each stop points live here, in the target with
-/// tests; `Sources/Worklens/Tour` only draws them.
+/// The tour walks somebody through the reader over the sample week: the day with one bar opened
+/// up, the rail button you click to open the week, the week, Claude, and the ring in the menu
+/// bar, which is also where pause and delete start. The order, the words and the question of
+/// where each stop points live here, in the target with tests; `Sources/Worklens/Tour` only
+/// draws them.
+///
+/// G1 cut seven stops to five: the chart and its opened bar were two cards about one picture,
+/// and the pause-and-delete card was a centred card with nothing to point at, just before the
+/// ring that pauses and deletes. Its key caps moved onto the ring's panel.
 ///
 /// The raw value doubles as the anchor id a reader view tags itself with, so a view that moves
 /// takes its stop with it and nothing is ever pointed at by coordinates.
 public enum TourStop: String, Sendable, CaseIterable, Equatable, Hashable, Identifiable {
-    /// Today's chart: where the day went.
+    /// Today's chart, with one bar's tooltip pinned open: where the day went, and what one
+    /// stretch of it was.
     case timeline
-    /// One bar of that chart, opened up: the tour pins its tooltip open.
-    case moment
     /// The rail's Weeks button, which you click yourself (#357): the tour never changes the page
     /// for you going forward. It goes on by itself once Weeks is showing.
     case openWeeks
     /// The Weeks page.
     case week
-    /// The pause shortcut and the menu's Delete, drawn as key caps: there is no control for
-    /// either inside the window to point at.
-    case pauseAndDelete
-    /// Asking Claude about your day, over the MCP server. Points at the Settings gear, where
-    /// Connections adds Daytrace to Claude Desktop.
+    /// Asking Claude about your day, over the MCP server, in one line. Points at the Settings
+    /// gear, where Connections adds Daytrace to Claude Desktop.
     case askClaude
     /// The ring in the menu bar, which is outside the window: a small panel under the status
-    /// item, or a card that says how to get back in when the item cannot be found.
+    /// item, with the pause shortcut drawn as key caps, or a card that says how to get back in
+    /// when the item cannot be found.
     case menuBar
 
     public var id: String { rawValue }
@@ -36,9 +37,9 @@ public enum TourStop: String, Sendable, CaseIterable, Equatable, Hashable, Ident
     /// page and the reader can stay wherever it is.
     public var readerPlace: ReaderPlace? {
         switch self {
-        case .timeline, .moment: return .today
+        case .timeline: return .today
         case .week: return .weeks
-        case .openWeeks, .pauseAndDelete, .askClaude, .menuBar: return nil
+        case .openWeeks, .askClaude, .menuBar: return nil
         }
     }
 
@@ -55,13 +56,13 @@ public enum TourStop: String, Sendable, CaseIterable, Equatable, Hashable, Ident
     /// pass): a stroke that draws itself, then pulses until the click; still under Reduce Motion.
     public var drawsClickRing: Bool { waitsFor != nil }
 
-    /// Whether a view in the reader carries this stop's anchor. The two that do not are drawn as
-    /// a centred card on purpose, which is also what any other stop falls back to when its view
-    /// is not on screen.
+    /// Whether a view in the reader carries this stop's anchor. The menu-bar ring does not: it
+    /// is a panel under the status item, or a centred card, which is also what any other stop
+    /// falls back to when its view is not on screen.
     public var hasAnchor: Bool {
         switch self {
-        case .timeline, .moment, .openWeeks, .week, .askClaude: return true
-        case .pauseAndDelete, .menuBar: return false
+        case .timeline, .openWeeks, .week, .askClaude: return true
+        case .menuBar: return false
         }
     }
 
@@ -73,10 +74,8 @@ public enum TourStop: String, Sendable, CaseIterable, Equatable, Hashable, Ident
     public var title: String {
         switch self {
         case .timeline: return L10n.string("Your day")
-        case .moment: return L10n.string("One bar, opened up")
         case .openWeeks: return L10n.string("Open your week")
         case .week: return L10n.string("Your week")
-        case .pauseAndDelete: return L10n.string("Pause, or delete")
         case .askClaude: return L10n.string("Ask Claude about your day")
         case .menuBar: return L10n.string("The ring in your menu bar")
         }
@@ -92,31 +91,25 @@ public enum TourStop: String, Sendable, CaseIterable, Equatable, Hashable, Ident
         switch self {
         case .timeline:
             return L10n.string(
-                "Today draws where your active time went, one bar per app, biggest first, with your total at the end.")
-        case .moment:
-            return L10n.string(
-                "Point at a bar and it opens up like this one: how long you spent in that app, and what you were doing there.")
+                "Today draws where your active time went, one bar per app. Point at a bar and it opens up like this one: how long, and what you were doing.")
         case .openWeeks:
             return L10n.string(
                 "Click the calendar button on the left to open Weeks. The tour goes on once your week is showing.")
         case .week:
             return L10n.string(
                 "Weeks lays the whole week out half an hour at a time, so you can see what each stretch went to.")
-        case .pauseAndDelete:
-            guard let pause = keys.pause else {
-                return L10n.string(
-                    "The menu-bar ring pauses everything. Its Delete menu deletes the last 10 minutes or the last hour.")
-            }
-            return L10n.format(
-                "%@ pauses everything, from any app. The menu-bar ring's Delete menu deletes the last 10 minutes or the last hour.",
-                pause)
         case .askClaude:
             return L10n.string(
-                "Settings \u{2192} Connections adds Daytrace to Claude Desktop. Then ask Claude what you worked on yesterday; it reads your days and changes nothing.")
+                "Settings \u{2192} Connections adds Daytrace to Claude Desktop, so you can ask Claude about your days.")
         case .menuBar:
             guard !menuBarFound else {
-                return L10n.string(
-                    "Pause, delete and this window all start from the ring. Click it whenever you want Daytrace.")
+                guard let pause = keys.pause else {
+                    return L10n.string(
+                        "Pause, delete and this window all start from the ring. Click it whenever you want Daytrace.")
+                }
+                return L10n.format(
+                    "Pause, delete and this window all start from the ring. %@ pauses everything, from any app.",
+                    pause)
             }
             guard let open = keys.open else {
                 return L10n.string(
@@ -131,8 +124,8 @@ public enum TourStop: String, Sendable, CaseIterable, Equatable, Hashable, Ident
     /// The keys the card draws as caps, one cap per key, or none.
     public func keyCaps(keys: TourKeys, menuBarFound: Bool = true) -> [String] {
         switch self {
-        case .pauseAndDelete: return keys.pause.map(TourKeys.caps) ?? []
-        case .menuBar where !menuBarFound: return keys.open.map(TourKeys.caps) ?? []
+        case .menuBar where menuBarFound: return keys.pause.map(TourKeys.caps) ?? []
+        case .menuBar: return keys.open.map(TourKeys.caps) ?? []
         default: return []
         }
     }
@@ -179,15 +172,21 @@ public enum TourOutcome: String, Sendable, Equatable {
     case skipped
 }
 
-/// Which tour this is (#357), which decides whether it can be skipped.
+/// Which tour this is (#357), which decides what happens to the sample week when it ends.
+///
+/// #357 made the welcome window's tour impossible to skip, because it stood between the first
+/// page and Screen Recording. Since G1 it is offered on the last page, **Show me around**, beside
+/// **Skip tour**, after setup is done — so both runs can be skipped, and Esc ends either.
 public enum TourRun: String, Sendable, Equatable {
-    /// From the welcome window's **Take the tour**: part of setting up, so it has no Skip and Esc
-    /// does nothing. Back works, and Next is there wherever a click cannot be.
+    /// From the welcome window's **Show me around**: always takes the sample week down after.
     case welcome
-    /// From Settings → Advanced's **Take the tour again**: Skip and Esc end it.
+    /// From Settings → Advanced's **Take the tour again**: takes the sample down only if it put
+    /// it up.
     case again
 
-    public var allowsSkip: Bool { self == .again }
+    /// Every tour can be skipped since G1. Kept as a property so the card and the key handling
+    /// still ask one place.
+    public var allowsSkip: Bool { true }
 }
 
 /// What a key press does while the tour is up: → or Return is next, ← is back, Esc is skip.
@@ -217,7 +216,7 @@ public struct TourState: Equatable, Sendable {
     public private(set) var index: Int
     /// Nil while the tour is running; how it ended once it has.
     public private(set) var outcome: TourOutcome?
-    /// Which tour this is: a first run cannot be skipped, a run from Settings can.
+    /// Which tour this is: the welcome window's, or one from Settings.
     public let run: TourRun
 
     public init(index: Int = 0, run: TourRun = .again) {
@@ -250,14 +249,14 @@ public struct TourState: Equatable, Sendable {
         while stop.waitsFor != nil, index > 0 { index -= 1 }
     }
 
-    /// Ends the tour where it is: Skip or Esc, on a tour that can be skipped.
+    /// Ends the tour where it is: Skip or Esc.
     public mutating func skip() {
         guard isRunning, allowsSkip else { return }
         outcome = .skipped
     }
 
-    /// The window the tour is drawn over went away under it. Every tour ends then, a first run
-    /// included, because there is nothing left to point at; it is remembered as skipped.
+    /// The window the tour is drawn over went away under it. Every tour ends then, because there
+    /// is nothing left to point at; it is remembered as skipped.
     public mutating func abandon() {
         guard isRunning else { return }
         outcome = .skipped
@@ -295,7 +294,7 @@ public struct TourState: Equatable, Sendable {
         }
     }
 
-    /// `3 of 6`.
+    /// `3 of 5`.
     public var counter: String {
         L10n.format("%lld of %lld", index + 1, Self.stops.count)
     }

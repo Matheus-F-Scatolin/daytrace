@@ -1,37 +1,32 @@
 import Foundation
 
-/// The six pages of the welcome window, in order (#131, #232, #352, #357).
+/// The four steps of the welcome window, in order (#131, #232, #352, #357, G1).
 ///
 /// It lives in `WorklensCore` for the same reason `SettingsPane` does: the order, the titles and
-/// the "4 of 6" counter are one list, and this is the only target with tests. The `Worklens`
+/// the "2 of 4" counter are one list, and this is the only target with tests. The `Worklens`
 /// target draws a view per case and nothing else decides what comes next.
 ///
 /// #232 cut five pages to four. The optional grants — Notifications, Accessibility, browser tab
-/// URLs — are no longer asked for before the user has seen a single day: the last page says in
-/// one line that they live in Settings → Permissions, which is where they were always changed.
+/// URLs — are no longer asked for before the user has seen a single day.
 ///
-/// #352 put a fifth page back, before the first grant: a sample week and the tour over it, so
-/// what Daytrace gives you is on screen before macOS is asked for anything. It is not a
-/// `SetupStep`: the page has one button, **Take the tour** (#357), until a tour has ended once
-/// and Continue joins it, so there is nothing on it to leave unfinished and "Finish setting up" still counts the same three steps.
-///
-/// #357's second pass put a sixth page first: light, dark or the system's, as three cards with
-/// light already ringed. Like the tour it is not a `SetupStep` — light is already applied, so it
-/// is never unanswered. A stored page name from before it still resumes on the page it names.
+/// G1 cut six pages back to four. #357 had put a light-or-dark page first and made the tour over
+/// the sample week a page of its own with no Skip, so Screen Recording was the eleventh of
+/// thirteen screens. Now the first page says what Daytrace does, draws the sample week and holds
+/// a small Light, Dark, System control; the tour is offered on the last page, **Show me around**,
+/// and runs over the reader once the window is finished. A stored `appearance` or `tour` page
+/// name from before this is a name this build does not have, so it starts from page one.
 public enum SetupPage: String, Sendable, CaseIterable, Equatable, Hashable, Identifiable {
-    /// Light, dark or following the Mac, before anything else is said (#357 second pass).
-    case appearance
-    /// What Daytrace does to this Mac, in three lines — and what it never does, in full, for
-    /// whoever wants it before anything is captured.
+    /// Welcome: what Daytrace does to this Mac, in three lines — and what it never does, in
+    /// full, for whoever wants it before anything is captured — beside the sample week drawing
+    /// itself and the appearance control. The raw value stays `privacy`, so a window left on this
+    /// page before G1 resumes here.
     case privacy
-    /// See a sample week: the tour over made-up days (#352), which every first run takes (#357).
-    case tour
     /// Screen Recording: the one grant without which there is nothing to describe.
     case screenRecording
     /// How Daytrace summarizes: a Claude or ChatGPT plan, or a Gemini key. One is enough. The
     /// raw value stays `keys`, so a window left on this page before it was renamed resumes here.
     case keys
-    /// Where your days show up: Claude Desktop, or the window this one hands over to.
+    /// Where your days show up, and the tour offered over them.
     case ready
 
     public var id: String { rawValue }
@@ -39,24 +34,18 @@ public enum SetupPage: String, Sendable, CaseIterable, Equatable, Hashable, Iden
     /// The heading of the page.
     public var title: String {
         switch self {
-        case .appearance: return "Light or dark"
-        case .privacy: return "What Daytrace does"
-        case .tour: return "See a sample week"
-        case .screenRecording: return "Screen Recording"
-        case .keys: return "How Daytrace summarizes"
-        case .ready: return "Ready"
+        case .privacy: return L10n.string("Welcome to Daytrace")
+        case .screenRecording: return L10n.string("Screen Recording")
+        case .keys: return L10n.string("How Daytrace summarizes")
+        case .ready: return L10n.string("Ready")
         }
     }
 
     /// One line saying what this page is for, under the heading.
     public var summary: String {
         switch self {
-        case .appearance:
-            return "Pick how Daytrace looks. You can change it any time in Settings → General."
         case .privacy:
-            return "Read this before anything is captured. Nothing has been recorded yet."
-        case .tour:
-            return "See what you get before Daytrace asks macOS for anything."
+            return L10n.string("Read this before anything is captured.")
         case .screenRecording:
             return "macOS has to grant this before Daytrace can see a single pixel."
         case .keys:
@@ -66,7 +55,7 @@ public enum SetupPage: String, Sendable, CaseIterable, Equatable, Hashable, Iden
         }
     }
 
-    /// 1-based position, for "Step 4 of 6".
+    /// 1-based position, for "Step 2 of 4".
     public var index: Int { (Self.allCases.firstIndex(of: self) ?? 0) + 1 }
 
     public static var count: Int { allCases.count }
@@ -85,7 +74,7 @@ public enum SetupPage: String, Sendable, CaseIterable, Equatable, Hashable, Iden
         return all[here - 1]
     }
 
-    /// `Step 4 of 6: Screen Recording`. The step dots are drawn, so this is what
+    /// `Step 2 of 4: Screen Recording`. The step dots are drawn, so this is what
     /// VoiceOver reads in their place.
     public var stepLine: String { "Step \(index) of \(Self.count): \(title)" }
 

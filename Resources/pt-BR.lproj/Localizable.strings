@@ -285,18 +285,15 @@
 "The sample week is gone. Your own day is on the Today page: choose Open Daytrace in the menu bar." = "A semana de exemplo foi removida. O seu dia está na página Hoje: escolha Abrir o Daytrace na barra de menus.";
 
 /* #351 */
-"%@ pauses everything, from any app. The menu-bar ring's Delete menu deletes the last 10 minutes or the last hour." = "%@ pausa tudo, de qualquer app. O menu Apagar do anel na barra de menus apaga os últimos 10 minutos ou a última hora.";
+"Pause, delete and this window all start from the ring. %@ pauses everything, from any app." = "Pausar, apagar e esta janela começam todos pelo anel. %@ pausa tudo, de qualquer app.";
 "%lld of %lld" = "%lld de %lld";
 "Ask Claude about your day" = "Pergunte ao Claude sobre o seu dia";
 "If you cannot find the menu-bar icon…" = "Se você não encontra o ícone na barra de menus…";
 "Next" = "Próximo";
-"One bar, opened up" = "Uma barra, aberta";
 "Pause, delete and this window all start from the ring. Click it whenever you want Daytrace." = "Pausar, apagar e esta janela começam todos no anel. Clique nele sempre que quiser o Daytrace.";
-"Pause, or delete" = "Pausar, ou apagar";
-"Settings → Connections adds Daytrace to Claude Desktop. Then ask Claude what you worked on yesterday; it reads your days and changes nothing." = "Ajustes → Conexões adiciona o Daytrace ao Claude Desktop. Depois pergunte ao Claude no que você trabalhou ontem; ele lê os seus dias e não muda nada.";
+"Settings → Connections adds Daytrace to Claude Desktop, so you can ask Claude about your days." = "Ajustes → Conexões adiciona o Daytrace ao Claude Desktop, para você perguntar ao Claude sobre os seus dias.";
 "Take the tour" = "Fazer o tour";
 "Take the tour again" = "Fazer o tour de novo";
-"The menu-bar ring pauses everything. Its Delete menu deletes the last 10 minutes or the last hour." = "O anel na barra de menus pausa tudo. O menu Apagar dele apaga os últimos 10 minutos ou a última hora.";
 "The ring in your menu bar" = "O anel na sua barra de menus";
 "Tour" = "Tour";
 "Walks you through Today, Weeks and the menu-bar ring." = "Mostra Hoje, Semanas e o anel na barra de menus.";
@@ -307,20 +304,18 @@
 "Your week" = "A sua semana";
 
 /* #352 */
-"The tour opens Daytrace over a week of made-up days and points at each part of it, one card at a time." = "O tour abre o Daytrace sobre uma semana de dias inventados e aponta cada parte dele, um cartão de cada vez.";
 
 /* #357 live fixes */
 "Open your week" = "Abra a sua semana";
 "Click the calendar button on the left to open Weeks. The tour goes on once your week is showing." = "Clique no botão de calendário à esquerda para abrir Semanas. O tour segue assim que a sua semana aparecer.";
-"Today draws where your active time went, one bar per app, biggest first, with your total at the end." = "Hoje mostra para onde foi o seu tempo ativo, uma barra por app, do maior para o menor, com o seu total no fim.";
-"Point at a bar and it opens up like this one: how long you spent in that app, and what you were doing there." = "Aponte para uma barra e ela se abre como esta: quanto tempo você passou naquele app e o que fazia lá.";
-"It takes about a minute. When it ends, this window comes back on the Screen Recording page." = "Leva cerca de um minuto. Quando termina, esta janela volta na página de Gravação de Tela.";
+"Today draws where your active time went, one bar per app. Point at a bar and it opens up like this one: how long, and what you were doing." = "Hoje desenha para onde foi o seu tempo ativo, uma barra por app. Aponte para uma barra e ela se abre como esta: quanto tempo, e o que você estava fazendo.";
+"Ready" = "Pronto";
 
 /* #357 second pass */
-"Click one to go on. The arrow keys move the ring, and Return picks the ringed one." = "Clique em um para seguir. As setas movem o contorno, e Return escolhe o contornado.";
-"Bright all day" = "Claro o dia todo";
-"Dark all day" = "Escuro o dia todo";
-"Follows your Mac" = "Segue o seu Mac";
+"Read this before anything is captured." = "Leia isto antes de qualquer captura.";
+"Show me around" = "Me mostre o app";
+"Skip tour" = "Pular o tour";
+"How Daytrace summarizes" = "Como o Daytrace resume";
 "A drawing of the sample week: made-up days of real tools, a few meetings and a light weekend." = "Um desenho da semana de exemplo: dias inventados com ferramentas reais, algumas reuniões e um fim de semana leve.";
 
 /* Security: one window per screenshot, host blocklist fails closed */

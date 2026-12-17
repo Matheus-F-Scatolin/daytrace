@@ -29,9 +29,6 @@ public enum SetupCopy {
     /// The last button of the last page: the only thing in the whole sequence that starts
     /// capture, and the thing that writes `onboarded_at`.
     public static let startLabel = L10n.string("Start capturing")
-    /// The last page's primary button. Finishing the window is what starts capture now (#232),
-    /// so the word is about this window rather than about the capture loop.
-    public static let doneLabel = L10n.string("Done")
     /// What the window says about itself while it is open, on every page.
     ///
     /// Deliberately a statement about what Daytrace does *on its own*, not "nothing is being
@@ -136,23 +133,13 @@ public enum SetupCopy {
             "PRIVACY.md in the repository says all of this again, naming the file that implements each line. Settings \u{2192} Privacy is where you change it.")
     }
 
-    // MARK: - Page 2: a sample week (#352)
+    // MARK: - The sample week on the first page (#352, G1)
 
-    /// The one sentence on what the tour shows, before anything is asked of macOS.
-    public static let tourWhy = L10n.string(
-        "The tour opens Daytrace over a week of made-up days and points at each part of it, one card at a time.")
-    /// Where the tour hands back to, said before it starts, so leaving this window is not a
-    /// leap in the dark. The tour has no Skip here (#357), so the sentence offers none.
-    public static let tourComesBack = L10n.string(
-        "It takes about a minute. When it ends, this window comes back on the Screen Recording page.")
-    /// What VoiceOver reads for the drawing of the sample week on the tour page.
+    /// What VoiceOver reads for the drawing of the sample week on the first page.
     public static let tourPreviewLabel = L10n.string(
         "A drawing of the sample week: made-up days of real tools, a few meetings and a light weekend.")
-    /// The page's primary button. The same words as Settings → Advanced's, which runs the
-    /// same tour.
-    public static let tourTake = L10n.string("Take the tour")
 
-    // MARK: - Page 3: Screen Recording
+    // MARK: - Page 2: Screen Recording
 
     public static let screenRecordingWhy = L10n.string(
         "Daytrace captures the frontmost window of your own screen and describes it. Without this grant it records which app you were in and nothing of what was on screen.")
@@ -169,7 +156,7 @@ public enum SetupCopy {
     /// Settings → Permissions, and a page nobody can leave is a page people force-quit.
     public static let screenRecordingSkip = L10n.string("Skip for now")
 
-    // MARK: - Page 4: how Daytrace summarizes
+    // MARK: - Page 3: how Daytrace summarizes
 
     public static let keysWhy = L10n.string(
         "Each screenshot gets a one-line summary, which is what makes your day searchable. Daytrace has no server and no account: it summarizes through a plan or a key you already have. Connect one; you can add the others later in Settings \u{2192} Connections.")
@@ -202,7 +189,7 @@ public enum SetupCopy {
     /// → Connections, and the menu says so until one is.
     public static let keysLater = L10n.string("I\u{2019}ll pick one later")
 
-    // MARK: - Page 5: ready
+    // MARK: - Page 4: ready
 
     /// What the last page opens with, in the two states it can be in.
     public static let readyCapturing = L10n.string("Daytrace is capturing.")
@@ -221,6 +208,13 @@ public enum SetupCopy {
     public static let readyReaderBody = L10n.string(
         "Your day and your week, drawn from what Daytrace recorded, live in one window. The menu-bar icon opens it whenever you like.")
     public static let readyReaderButton = L10n.string("Open Daytrace")
+
+    /// The last page's primary button (G1): the tour over the sample week, run over the reader
+    /// once this window is finished. Optional since G1, so Esc and Skip end it like any other.
+    public static let showMeAround = L10n.string("Show me around")
+    /// The last page's plain button: finish the window without the tour. Settings → Advanced's
+    /// **Take the tour** runs it any time later.
+    public static let skipTour = L10n.string("Skip tour")
 
     /// What replaced the old page 4: the optional grants, named once, where they live.
     public static let readyPermissionsFooter = L10n.string(

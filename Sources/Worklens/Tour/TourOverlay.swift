@@ -27,9 +27,7 @@ struct TourOverlay: View {
                 // The ring's own stop is explained in the panel under it; the window only dims.
                 let cardHere = stop.isInsideWindow || !tour.menuBarFound
                 let card = CGSize(width: cardWidth, height: cardHeight)
-                let origin = TourLayout.cardOrigin(
-                    card: card, hole: hole, in: container, prefersVertical: stop == .moment
-                )
+                let origin = TourLayout.cardOrigin(card: card, hole: hole, in: container)
                 ZStack(alignment: .topLeading) {
                     TourScrim(hole: hole, container: container)
                     if let ring {

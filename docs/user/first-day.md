@@ -18,19 +18,16 @@ brings its window to the front — and
 [troubleshooting.md](troubleshooting.md#i-cannot-find-the-menu-bar-icon) has the other two ways
 back in.
 
-The window is six pages in the order they happen: light or dark, what Daytrace does, a sample
-week, Screen Recording, how Daytrace summarizes, and where your days show up. The first page is three cards:
-**Light**, **Dark** and **System** (which follows your Mac), with Light already ringed, because a
-new install starts in light. Click a card and Daytrace switches to it at once and goes on to the
-next page; the arrow keys move the ring and Return picks the ringed card. You can change it any
-time in Settings → General → **Appearance**. The third page is [the tour](#the-tour),
-before macOS is asked for anything: a small drawing of the sample week and one button, **Take the
-tour**, which opens Daytrace over a week of made-up days. It takes about a minute, there is no
-Skip on this page, and when the tour ends the welcome window comes back on the Screen Recording
-page. If you go **Back** to the tour page after that, it also has **Continue**. The tour is not
-one of the things setup counts, so the menu's count below stays the same three steps. Daytrace does not start capturing on its own:
-nothing is recorded until you press **Done** on the last page, and the rest of this page is what
-happens after you do.
+The window is four pages in the order they happen: welcome, Screen Recording, how Daytrace
+summarizes, and where your days show up. The first page draws a small sample week, says what
+Daytrace records and where it stays, and has a **Light**, **Dark** and **System** control (System
+follows your Mac). A new install starts in Light, and a pick applies at once; Settings → General →
+**Appearance** changes it any time. The last page offers [the tour](#the-tour): **Show me around**
+closes the window and opens Daytrace over a week of made-up days, and **Skip tour** only closes
+it. The tour is not one of the things setup counts, so the menu's count below stays the same
+three steps. Daytrace does not start capturing on its own: nothing is recorded until you press
+one of those two buttons on the last page, and the rest of this page is what happens after you
+do.
 
 While the window is unfinished the menu carries **Finish setting up Daytrace (2 of 3)**, which
 re-opens it; afterwards, Settings → Advanced → **Show welcome again** does. The three are Screen
@@ -63,7 +60,7 @@ Daytrace never asks for Notifications here. It offers them the first time one wo
 reading — the first time Screen Recording goes, say — and Settings
 → Capture → Access has **Ask macOS for notifications…** if you would rather answer now.
 
-Once you have reached the last page and pressed **Done**, the menu's top two lines start saying
+Once you have reached the last page and pressed **Show me around** or **Skip tour**, the menu's top two lines start saying
 so:
 
 ```
@@ -94,7 +91,7 @@ use. A ribbon across the top says so, and its second line says what happens next
 moments show up in about a minute.", or the one thing in the way (Screen Recording, the Gemini
 key, a pause, capture stopped, the day's budget). **Leave sample week** goes back to your own
 days, and the sample does not come back on its own after that. The welcome window's tour does
-the same when it ends, so after setting up you are on your own days, empty until your first
+the same when it ends or is skipped, so after setting up you are on your own days, empty until your first
 moments arrive; Settings → Advanced → **Show sample week** brings it back.
 
 The sample lives in its own file under `sample-week/` in the data directory, and nothing but
@@ -139,11 +136,11 @@ calls a model, and an open page keeps itself up to date about once a minute.
 
 ## The tour
 
-The tour is seven cards over the Daytrace window, each beside the one thing it explains, with the
-rest of the window dimmed: the day's chart on Today, its biggest app bar opened up with what you
-were doing in that app, the **Weeks** button on the left (a calendar), the Weeks page, the pause
-shortcut and **Delete** (drawn as key caps, with the shortcut you actually have), asking Claude about your day,
-and the ring in the menu bar. The tour never changes page for you: the third card cuts out the
+The tour is five cards over the Daytrace window, each beside the one thing it explains, with the
+rest of the window dimmed: the day's chart on Today with one app bar opened up beside it, the
+**Weeks** button on the left (a calendar), the Weeks page, asking Claude about your day, and the
+ring in the menu bar, where pause and delete live (the pause shortcut you actually have is drawn
+as key caps). The tour never changes page for you: the second card cuts out the
 **Weeks** button, draws a terracotta ring round it that pulses until you click it (it stays still
 under Reduce Motion), and goes on by itself once your week shows (if the
 button cannot be found, the card has **Next** instead). Early in the week the Weeks card shows
@@ -153,11 +150,9 @@ if macOS is not drawing the ring (the notch, or a full menu bar), it says how to
 instead and links
 [troubleshooting.md](troubleshooting.md#i-cannot-find-the-menu-bar-icon).
 
-→ or Return goes on and ← goes back; VoiceOver reads each card as it arrives. From the welcome
-window the tour has no **Skip** and Esc does nothing, though **Back** always works. Settings →
-Advanced → **Take the tour again** runs it whenever you like, and that run has **Skip** and Esc
-skips it. Daytrace remembers that you finished it (or closed its window part-way), and never
-starts it on its own.
+→ or Return goes on, ← goes back, and **Skip** or Esc ends it; VoiceOver reads each card as it
+arrives. Settings → Advanced → **Take the tour again** runs it whenever you like. Daytrace
+remembers that you finished it (or closed its window part-way), and never starts it on its own.
 
 ## Tomorrow — a whole day behind you
 

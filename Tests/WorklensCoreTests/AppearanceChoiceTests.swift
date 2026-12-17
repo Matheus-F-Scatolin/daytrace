@@ -53,7 +53,7 @@ struct AppearanceChoiceTests {
     @Test("the launch gate's show and resume are the launches the welcome opens on")
     func welcomeShows() {
         #expect(SetupGate.Decision.show.showsWelcome)
-        #expect(SetupGate.Decision.resume(page: .tour).showsWelcome)
+        #expect(SetupGate.Decision.resume(page: .keys).showsWelcome)
         #expect(!SetupGate.Decision.recordSilently.showsWelcome)
         #expect(!SetupGate.Decision.nothing.showsWelcome)
     }
