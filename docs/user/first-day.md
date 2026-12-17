@@ -30,7 +30,7 @@ one of those two buttons on the last page, and the rest of this page is what hap
 do.
 
 While the window is unfinished the menu carries **Finish setting up Daytrace (2 of 3)**, which
-re-opens it; afterwards, Settings → Advanced → **Show welcome again** does. The three are Screen
+re-opens it; afterwards, Settings → General → Getting started → **Show welcome again** does. The three are Screen
 Recording, a way to summarize and finishing the window. An install that was already running
 before this version was never shown the window and kept capturing as it was.
 
@@ -59,8 +59,8 @@ once, or **Not now** to leave it on **Relaunch to finish**. The welcome window c
 page you were on: with the grant, the button has become **Screen Recording is on.** beside a
 check that draws itself, and **Continue** lights up; if the answer did not take, one line at the
 top says *Screen Recording is still off.* and the button starts over. **Trouble?** under the button has **Open System Settings** and **Check again**.
-Anything you had already typed, a key included, is still there. Settings → Advanced → **Show
-welcome again** is the other way in, and that one starts from the first page.
+Anything you had already typed, a key included, is still there. Settings → General → Getting started →
+**Show welcome again** is the other way in, and that one starts from the first page.
 
 Daytrace never asks for Notifications here. It offers them the first time one would be worth
 reading — the first time Screen Recording goes, say — and Settings
@@ -104,7 +104,7 @@ goes back to your own days, and the sample does not come back on its own after t
 look around for as long as you like. **Skip tour** goes straight to your own Today instead,
 which waits for your first summary: "Waiting for your first summary" with a breathing dot,
 whether Screen Recording and a way to summarize are on, and **Look at the sample week again**.
-Settings → Advanced → **Show sample week** brings it back too.
+Settings → General → Getting started → **Show sample week** brings it back too.
 
 The sample lives in its own file under `sample-week/` in the data directory, and nothing but
 that window reads it: Claude over MCP, the `daytrace` commands, search, spend, retention, deletes
@@ -125,7 +125,8 @@ Unless your own Today was in front of you, one notification also says "Your day 
 and quotes that first summary (only if notifications are on; nothing else reminds you). Clicking
 it opens the Today page.
 
-That happens once ever. Settings → Advanced → **Show sample week** opens the sample again
+That happens once ever. Settings → General → Getting started → **Show sample week** opens the
+sample again
 whenever you want to look around; it is rebuilt for today each time and stays until you leave it.
 
 ## During the day — states you may see
@@ -175,7 +176,8 @@ instead and links
 [troubleshooting.md](troubleshooting.md#i-cannot-find-the-menu-bar-icon).
 
 → or Return goes on, ← goes back, and **Skip** or Esc ends it; VoiceOver reads each card as it
-arrives. Settings → Advanced → **Take the tour again** runs it whenever you like. Daytrace
+arrives. Settings → General → Getting started →
+**Take the tour** runs it whenever you like. Daytrace
 remembers that you finished it (or closed its window part-way), and never starts it on its own.
 
 ## Tomorrow — a whole day behind you

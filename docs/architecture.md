@@ -593,8 +593,8 @@ than stored, since a stored deadline the Mac slept through would be meaningless)
 `skip_accessibility_advisory` / `skip_browser_advisory` (`AppModel`, #117 — respectively: the
 first time Screen Recording was ever seen granted, which is the only thing that tells "not on
 yet" from "lost"; when the current outage began, so a relaunch re-raises the menu line without
-re-posting the notification; and the two "don't remind me" flags behind Settings →
-Permissions), `onboarded_at` (`AppModel`, #131 — when the welcome window was finished, or
+re-posting the notification; and the two "don't remind me" flags behind the Access card's
+**Not now** links, F1), `onboarded_at` (`AppModel`, #131 — when the welcome window was finished, or
 written silently under an install that predates it; it decides whether the window appears at
 all; an older build's `setup_started_at` row is no longer read), `show_dock_icon`
 (`AppModel`, #147 — Settings → General → "Keep Daytrace in the Dock"; absent means off, a Dock
@@ -1401,6 +1401,12 @@ in `WorklensCore` asks the active keyboard layout (`TISCopyCurrentKeyboardLayout
 `UCKeyTranslate`) what is printed on that physical key, falls back to a table for non-printing
 keys and for input methods with no `uchr` data, and is re-asked when the input source changes.
 The stored `HotkeySpec.keyCode` never moves, so the combination keeps firing on the same key.
+F5 draws the binding as SwiftUI keycaps under that control (it only handles keys, focus and
+VoiceOver): held modifiers light ghost caps through `flagsChanged`, a preview that never records,
+and a combination is refused *before* it is stored — `AppModel.recordPauseHotkey` /
+`recordOpenHotkey` turn away a bare key and the other Daytrace shortcut, and put the old binding
+back when another app holds the new one. The rules and the row's words are
+`UI/HotkeyRecording` in `WorklensCore`.
 The sync scheduler is handed the *same* `MeetingDetector` the capture scheduler holds, so a
 synced meeting is what slows capture down — see `docs/wiring/context.md`. Settings tabs live in
 `Sources/Worklens/Settings/`.
@@ -1513,12 +1519,17 @@ replacing `.appSettings` on the reader scene, plus a key inside the window for w
 up), the menu's "Settings…", the CLI, `SettingsReveal` and every remedy button that used to name a
 pane — and it ends in `frontHomeWindow()`, which opens the reader if it was closed. Every row
 writes through `AppModel.saveSetting` (`AppModel+Settings.swift`), the old `applySetting` path
-plus a "Saved" toast; a key the process environment or `WORKLENS_ENV_FILE` supplies stays locked
+plus a small check beside the row that was saved (D7; a removal gets a toast with Undo instead,
+`AppModel.settingsToast(_:undo:)`); a key the process environment or `WORKLENS_ENV_FILE` supplies stays locked
 with `SettingsCopy.lockNote`, which names neither. The logic the page only lays out is in
 `WorklensCore` with tests: the status line's priority (`SettingsStatus`: a missing grant or an
 open notice, then everything is working — the same condition lights the dot on
-the gear), Privacy's mixed "Never look at" list and its type guess (`NeverLookAt`), the delete
-confirm's count, and Usage's 30 days (`UsageSummary`). Key names appear in exactly one place,
+the gear), Privacy's mixed "Never look at" list, its type guess and its installed-app suggestions
+(`NeverLookAt`), the delete chips' stretches and questions (`QuickDelete`, F4), the sentence
+"What leaves this Mac" builds from your order of ways to summarize (`LeavesThisMac`, F2),
+where Usage's Data folder **Change…** writes `DATA_DIR` and which folders it refuses
+(`DataFolderChange`, A11), the delete confirm's count, Usage's 30 days (`UsageSummary`), and what a refused Projects edit says on its
+row and which fix it offers (`ProjectsCopy`, F3; the CLI keeps `ProjectCatalogError.description`). Key names appear in exactly one place,
 Advanced's "Every value and where it comes from".
 **The menu is grouped, and the maintenance is not in it (#136).** `MenuContent` was six
 `Section`s — a read-only header, then Capture, Reports, Files, Erase and an unlabelled trailing
@@ -1641,7 +1652,9 @@ SwiftUI's standard panel.
 `SettingsGroup`s — a small muted label, an optional one-sentence note, and hairline
 `SettingsRow`s (a title and a one-line description on the left, the control on the right) — from
 `Settings/SettingsKit.swift`, on `ReaderTheme` tokens taken from the prototype's `:root` block.
-Only Capture's Access card is boxed (`SettingsCard`). Terracotta is the only accent: the switch,
+Only Capture's Access card is boxed (`AccessFrame` in `CaptureSection.swift`, F1): it leads the
+page while something needs you, holds only the steps still open (`AccessPlan` in WorklensCore
+decides which, and each row's one next step), and is gone once nothing does. Terracotta is the only accent: the switch,
 the selected segment, small primary buttons. A read-only fact — a model id, the pricing version —
 lives on Advanced, never beside a control on the other pages. Usage's 30 days are
 a bar chart now (`UsageSummary.days` fills the calendar), in screenshots, tokens or dollars and

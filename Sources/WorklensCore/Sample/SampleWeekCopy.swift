@@ -50,7 +50,7 @@ public enum SampleWeekCopy {
     }
     public static var lookAgain: String { L10n.string("Look at the sample week again") }
 
-    /// Settings → Advanced.
+    /// Settings → General's Getting started card (F2; it lived on Advanced before).
     public static var settingTitle: String { L10n.string("Sample week") }
     public static var settingDetail: String {
         L10n.string("An invented week to look around in. It never leaves this Mac.")

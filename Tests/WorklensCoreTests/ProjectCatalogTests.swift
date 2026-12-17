@@ -306,6 +306,81 @@ struct ProjectCatalogTests {
         #expect(catalog.projects.isEmpty)
     }
 
+    @Test("D7: restore puts a forgotten project back where it stood and takes its domain off ignored_domains")
+    func restoreUndoesForget() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try TaxonomyStore(dataDir: dir)
+        let db = try Database(dataDir: dir)
+        let catalog = ProjectCatalog(db: db, taxonomy: store)
+        var seeded = store.current
+        seeded.projects = [
+            ProjectEntry(key: "acme", name: "Acme", aliases: ["acme-api"]),
+            ProjectEntry(key: "company:beta.example", name: "Beta", kind: .company),
+            ProjectEntry(key: "gamma", name: "Gamma"),
+        ]
+        seeded.ignoredDomains = ["old.example"]
+        try store.save(seeded)
+
+        let plain = try catalog.forget(key: "acme")
+        #expect(plain.index == 0)
+        #expect(plain.ignoredDomain == nil)
+        let company = try catalog.forget(key: "company:beta.example")
+        #expect(company.ignoredDomain == "beta.example")
+        #expect(store.current.ignoredDomains == ["old.example", "beta.example"])
+
+        try catalog.restore(company)
+        #expect(catalog.projects.map(\.key) == ["company:beta.example", "gamma"])
+        #expect(store.current.ignoredDomains == ["old.example"])
+        try catalog.restore(plain)
+        #expect(catalog.projects == seeded.projects)
+
+        // A domain that was ignored before the forget stays ignored after the undo.
+        var again = store.current
+        again.ignoredDomains = ["beta.example"]
+        try store.save(again)
+        let second = try catalog.forget(key: "company:beta.example")
+        #expect(second.ignoredDomain == nil)
+        try catalog.restore(second)
+        #expect(store.current.ignoredDomains == ["beta.example"])
+    }
+
+    @Test("D7: restore is refused, naming the owner, once another project took one of its names")
+    func restoreRefusedWhenTaken() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try TaxonomyStore(dataDir: dir)
+        let catalog = ProjectCatalog(db: try Database(dataDir: dir), taxonomy: store)
+        var seeded = store.current
+        seeded.projects = [
+            ProjectEntry(key: "acme", name: "Acme", aliases: ["acme-api"]),
+            ProjectEntry(key: "beta", name: "Beta"),
+        ]
+        try store.save(seeded)
+
+        let forgotten = try catalog.forget(key: "acme")
+        try catalog.addAlias("acme-api", to: "beta")
+        #expect(throws: ProjectCatalogError.spellingTaken("acme-api", "beta")) { try catalog.restore(forgotten) }
+        #expect(catalog.projects.map(\.key) == ["beta"])
+    }
+
+    @Test("D7: the merge question counts the stretches filed by hand under the source")
+    func stretchesFiled() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try TaxonomyStore(dataDir: dir)
+        let db = try Database(dataDir: dir)
+        let catalog = ProjectCatalog(db: db, taxonomy: store)
+        #expect(try catalog.stretchesFiled(under: "acme") == 0)
+        let assignments = ProjectAssignmentStore(db)
+        for minute in 0..<3 {
+            _ = try assignments.insert(
+                from: Date(timeIntervalSince1970: Double(minute) * 600),
+                to: Date(timeIntervalSince1970: Double(minute) * 600 + 300), projectKey: "acme")
+        }
+        #expect(try catalog.stretchesFiled(under: "acme") == 3)
+    }
+
     @Test("a rename shows up in the next resolution")
     func renameChangesResolution() throws {
         let dir = tempDir()

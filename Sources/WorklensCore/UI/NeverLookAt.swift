@@ -66,6 +66,30 @@ public enum NeverLookAt {
         return Guess(list: .titles, value: typed)
     }
 
+    /// The installed apps the field suggests as you type (F4): up to `limit` whose name contains
+    /// `text` without regard to case, those whose name starts with it first, then by name.
+    /// Apps whose identifier is in `excluding` (lower-cased) are already on the list and left out.
+    public static func suggestions(
+        for text: String, in apps: [App], excluding: Set<String> = [], limit: Int = 4
+    ) -> [App] {
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty else { return [] }
+        var seen: Set<String> = []
+        let matches = apps.filter { app in
+            app.name.range(of: typed, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+                && !excluding.contains(app.bundleID.lowercased())
+                && seen.insert(app.bundleID.lowercased()).inserted
+        }
+        return matches.sorted { a, b in
+            let aStarts = a.name.range(of: typed, options: [.caseInsensitive, .diacriticInsensitive, .anchored]) != nil
+            let bStarts = b.name.range(of: typed, options: [.caseInsensitive, .diacriticInsensitive, .anchored]) != nil
+            if aStarts != bStarts { return aStarts }
+            return a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
+        .prefix(limit)
+        .map { $0 }
+    }
+
     /// The host `text` names, when it is shaped like one: dot-separated labels of letters, digits
     /// and hyphens, optionally with a scheme in front and a path, query or port after.
     static func host(in text: String) -> String? {
@@ -117,7 +141,7 @@ public enum NeverLookAt {
 }
 
 extension NeverLookAt {
-    /// The inline confirm on Privacy's "Delete a date range":
+    /// The inline confirm on Privacy → Delete → Choose days…:
     /// `Delete 4,312 screenshots from 1–7 Sep?`. The count is the one the eraser will delete —
     /// `DataEraser.count(from:to:)` over the same range — never an estimate.
     public static func deleteQuestion(
@@ -139,5 +163,69 @@ extension NeverLookAt {
             "Nothing was captured on %@.",
             Format.dayRange(from: from, to: to, now: now, timeZone: timeZone, locale: locale)
         )
+    }
+}
+
+// MARK: - One-click delete (F4)
+
+/// Privacy → Delete's chips: the stretches someone deletes most, one click to the count-first
+/// confirm. "Choose days…" is the date-range pickers, which keep `deleteQuestion`.
+public enum QuickDelete: String, CaseIterable, Sendable {
+    case tenMinutes
+    case hour
+    case today
+
+    /// What the chip says.
+    public var title: String {
+        switch self {
+        case .tenMinutes: return L10n.string("Last 10 minutes")
+        case .hour: return L10n.string("Last hour")
+        case .today: return L10n.string("Today")
+        }
+    }
+
+    /// The stretch it deletes, ending now: the same range the menu's "Delete last 10 minutes…"
+    /// and "Delete last hour…" use (`DataEraser.recentRange`), and for Today, from local midnight.
+    public func range(now: Date = Date(), timeZone: TimeZone = .current) -> (from: Date, to: Date) {
+        switch self {
+        case .tenMinutes: return (now.addingTimeInterval(-10 * 60), now)
+        case .hour: return (now.addingTimeInterval(-60 * 60), now)
+        case .today:
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            return (calendar.startOfDay(for: now), now)
+        }
+    }
+
+    /// The inline confirm: `Delete 23 screenshots and their summaries from the last hour?`. The
+    /// count is the eraser's own over the same range, never an estimate.
+    public func question(count: Int, locale: Locale = .autoupdatingCurrent) -> String {
+        let n = Format.count(count, locale: locale)
+        switch (self, count == 1) {
+        case (.tenMinutes, true): return L10n.string("Delete 1 screenshot and its summary from the last 10 minutes?")
+        case (.tenMinutes, false): return L10n.format("Delete %@ screenshots and their summaries from the last 10 minutes?", n)
+        case (.hour, true): return L10n.string("Delete 1 screenshot and its summary from the last hour?")
+        case (.hour, false): return L10n.format("Delete %@ screenshots and their summaries from the last hour?", n)
+        case (.today, true): return L10n.string("Delete 1 screenshot and its summary from today?")
+        case (.today, false): return L10n.format("Delete %@ screenshots and their summaries from today?", n)
+        }
+    }
+
+    /// What the row says when the stretch holds nothing.
+    public var nothingToDelete: String {
+        switch self {
+        case .tenMinutes: return L10n.string("Nothing was captured in the last 10 minutes.")
+        case .hour: return L10n.string("Nothing was captured in the last hour.")
+        case .today: return L10n.string("Nothing was captured today.")
+        }
+    }
+
+    /// The English label the erase's progress row and notice use, like the menu's.
+    public var eraseLabel: String {
+        switch self {
+        case .tenMinutes: return "the last 10 minutes"
+        case .hour: return "the last hour"
+        case .today: return "today"
+        }
     }
 }

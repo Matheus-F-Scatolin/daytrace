@@ -14,6 +14,10 @@ struct GeneralSection: View {
     @State private var storedOpenHotkey: HotkeySpec?
     @State private var recordingPause = false
     @State private var recordingOpen = false
+    /// F5: why the last combination was refused, until the next recording starts.
+    @State private var pauseRefusal: String?
+    @State private var openRefusal: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
@@ -23,6 +27,7 @@ struct GeneralSection: View {
             appearance
             shortcuts
             updates
+            gettingStarted
         }
         .onAppear {
             startOnLaunch = model.shouldStartCapturing()
@@ -30,6 +35,32 @@ struct GeneralSection: View {
             storedOpenHotkey = model.storedOpenHotkey()
             model.refreshLaunchAtLogin()
             model.refreshSettingsHealth()
+        }
+    }
+
+    // MARK: Getting started (F2)
+
+    /// The sample week, the tour and the welcome window, as three cards at the foot of General.
+    /// They lived under Advanced → Configuration, where nobody new looks.
+    private var gettingStarted: some View {
+        SettingsGroup(String(localized: "Getting started", comment: "Settings group")) {
+            HStack(alignment: .top, spacing: 12) {
+                GettingStartedCard(
+                    symbol: "calendar", title: SampleWeekCopy.settingTitle, detail: SampleWeekCopy.settingDetail,
+                    button: SampleWeekCopy.show
+                ) { model.showSampleWeek() }
+                GettingStartedCard(
+                    symbol: "sparkles", title: TourCopy.settingsTitle, detail: TourCopy.settingsDetail,
+                    button: TourCopy.settingsButton
+                ) { model.startTour() }
+                GettingStartedCard(
+                    symbol: "play.circle", title: SetupCopy.settingsTitle, detail: SetupCopy.settingsDetail,
+                    button: SetupCopy.settingsButton
+                ) { model.openSetup() }
+            }
+            // The three cards share the tallest one's height.
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 10)
         }
     }
 
@@ -54,7 +85,7 @@ struct GeneralSection: View {
                         get: { model.launchAtLogin.isOn },
                         set: {
                             model.setLaunchAtLogin($0)
-                            model.settingsToast(SettingsCopy.saved(String(localized: "Launch at login", comment: "Setting")))
+                            model.settingsSaved(String(localized: "Launch at login", comment: "Setting"))
                         }
                     )
                 )
@@ -71,7 +102,7 @@ struct GeneralSection: View {
                         set: {
                             startOnLaunch = $0
                             model.setStartCapturingOnLaunch($0)
-                            model.settingsToast(SettingsCopy.saved(String(localized: "Capture when Daytrace opens", comment: "Setting")))
+                            model.settingsSaved(String(localized: "Capture when Daytrace opens", comment: "Setting"))
                         }
                     )
                 )
@@ -87,7 +118,7 @@ struct GeneralSection: View {
                         get: { model.showInDock },
                         set: {
                             model.setShowInDock($0)
-                            model.settingsToast(SettingsCopy.saved(String(localized: "Keep Daytrace in the Dock", comment: "Setting")))
+                            model.settingsSaved(String(localized: "Keep Daytrace in the Dock", comment: "Setting"))
                         }
                     )
                 )
@@ -111,7 +142,7 @@ struct GeneralSection: View {
                     selection: model.appearance
                 ) {
                     model.setAppearance($0)
-                    model.settingsToast(SettingsCopy.saved(String(localized: "Theme", comment: "Picker")))
+                    model.settingsSaved(String(localized: "Theme", comment: "Picker"))
                 }
             }
         }
@@ -131,20 +162,17 @@ struct GeneralSection: View {
                     isRecording: $recordingPause,
                     label: String(localized: "Pause or resume shortcut", comment: "VoiceOver")
                 ) { spec in
-                    model.setPauseHotkey(spec)
-                    storedPauseHotkey = spec
-                    recordingPause = false
-                    model.settingsToast(SettingsCopy.saved(String(localized: "Shortcut", comment: "Toast")))
+                    record(spec, slot: .pause)
                 }
                 .fixedSize()
-                // #154: always here, disabled at the default.
-                Button(String(localized: "Reset", comment: "Button")) {
-                    model.setPauseHotkey(nil)
-                    storedPauseHotkey = nil
-                    model.settingsToast(SettingsCopy.saved(String(localized: "Shortcut", comment: "Toast")))
+                // F5: Reset fades in only once the binding differs from ⌥⇧P.
+                if HotkeyRecording.showsReset(
+                    stored: storedPauseHotkey != nil, storedIsDefault: storedPauseHotkey == HotkeySpec.defaultPause
+                ) {
+                    Button(String(localized: "Reset", comment: "Button")) { reset(.pause) }
+                        .buttonStyle(.settingsMutedLink)
+                        .transition(.opacity)
                 }
-                .buttonStyle(.settingsMutedLink)
-                .disabled(storedPauseHotkey == nil)
             }
             SettingsRow(
                 String(localized: "Open Daytrace", comment: "Label"),
@@ -156,24 +184,84 @@ struct GeneralSection: View {
                     isRecording: $recordingOpen,
                     label: String(localized: "Open Daytrace shortcut", comment: "VoiceOver")
                 ) { spec in
-                    model.setOpenHotkey(spec)
-                    storedOpenHotkey = spec
-                    recordingOpen = false
-                    model.settingsToast(SettingsCopy.saved(String(localized: "Shortcut", comment: "Toast")))
+                    record(spec, slot: .open)
                 }
                 .fixedSize()
-                Button(String(localized: "Reset", comment: "Button")) {
-                    model.setOpenHotkey(nil)
-                    storedOpenHotkey = nil
-                    model.settingsToast(SettingsCopy.saved(String(localized: "Shortcut", comment: "Toast")))
+                if HotkeyRecording.showsReset(
+                    stored: storedOpenHotkey != nil, storedIsDefault: storedOpenHotkey == HotkeySpec.defaultOpen
+                ) {
+                    Button(String(localized: "Reset", comment: "Button")) { reset(.open) }
+                        .buttonStyle(.settingsMutedLink)
+                        .transition(.opacity)
                 }
-                .buttonStyle(.settingsMutedLink)
-                .disabled(storedOpenHotkey == nil)
             }
+        }
+        // Starting a new recording clears the last refusal.
+        .onChange(of: recordingPause) { _, listening in if listening { setRefusal(nil, .pause) } }
+        .onChange(of: recordingOpen) { _, listening in if listening { setRefusal(nil, .open) } }
+    }
+
+    /// F5: a combination the recorder caught. Checked before anything is saved: a bare key,
+    /// Daytrace's other shortcut and another app's are refused, the old binding stays, and the
+    /// row says why. Nil `spec` is a key pressed with no modifier.
+    private func record(_ spec: HotkeySpec?, slot: HotkeyRecording.Shortcut) -> Bool {
+        let current = slot == .pause ? model.pauseHotkey ?? storedPauseHotkey : model.openHotkey ?? storedOpenHotkey
+        guard let spec else {
+            setRefusal(HotkeyRecording.note(.noModifier, attempted: "", kept: current?.display), slot)
+            return false
+        }
+        let refusal = slot == .pause ? model.recordPauseHotkey(spec) : model.recordOpenHotkey(spec)
+        if let refusal {
+            setRefusal(HotkeyRecording.note(refusal, attempted: spec.display, kept: current?.display), slot)
+            return false
+        }
+        withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) {
+            if slot == .pause {
+                storedPauseHotkey = spec
+                recordingPause = false
+            } else {
+                storedOpenHotkey = spec
+                recordingOpen = false
+            }
+        }
+        setRefusal(nil, slot)
+        model.settingsSaved(Self.rowTitle(slot))
+        return true
+    }
+
+    /// Reset is checked like a recording: while the other shortcut (or another app) holds the
+    /// default, it is refused, the binding stays, and the row says why.
+    private func reset(_ slot: HotkeyRecording.Shortcut) {
+        let current = slot == .pause ? model.pauseHotkey ?? storedPauseHotkey : model.openHotkey ?? storedOpenHotkey
+        if let refusal = model.resetHotkey(slot) {
+            let fallback = slot == .pause ? HotkeySpec.defaultPause : HotkeySpec.defaultOpen
+            setRefusal(HotkeyRecording.note(refusal, attempted: fallback.display, kept: current?.display), slot)
+            return
+        }
+        withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) {
+            if slot == .pause { storedPauseHotkey = nil } else { storedOpenHotkey = nil }
+        }
+        setRefusal(nil, slot)
+        model.settingsSaved(Self.rowTitle(slot))
+    }
+
+    /// The title of a shortcut's row, which its saved check answers to (D7).
+    private static func rowTitle(_ slot: HotkeyRecording.Shortcut) -> String {
+        slot == .pause
+            ? String(localized: "Pause or resume", comment: "Setting")
+            : String(localized: "Open Daytrace", comment: "Label")
+    }
+
+    private func setRefusal(_ text: String?, _ slot: HotkeyRecording.Shortcut) {
+        withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) {
+            if slot == .pause { pauseRefusal = text } else { openRefusal = text }
         }
     }
 
     private var pauseNote: SettingsRowNote? {
+        if let pauseRefusal {
+            return SettingsRowNote(text: pauseRefusal, tone: .attention)
+        }
         if model.pauseHotkeyClashesWithOpen {
             return SettingsRowNote(text: String(localized: "Daytrace already uses this to open Daytrace. Pick another.", comment: "Label"), tone: .attention)
         }
@@ -184,6 +272,9 @@ struct GeneralSection: View {
     }
 
     private var openNote: SettingsRowNote? {
+        if let openRefusal {
+            return SettingsRowNote(text: openRefusal, tone: .attention)
+        }
         if model.openHotkeyClashesWithPause {
             return SettingsRowNote(text: String(localized: "Daytrace already uses this to pause and resume. Pick another.", comment: "Label"), tone: .attention)
         }
@@ -283,6 +374,7 @@ struct SettingsStatusLine: View {
                         ForEach(Array(needs.enumerated()), id: \.offset) { row($0.element) }
                     }
                     .onAppear { seen.formUnion(needs.compactMap(\.noticeID)) }
+                    .settingsReveal()
                 }
             }
         }
@@ -331,5 +423,51 @@ struct SettingsStatusLine: View {
         case .review: return L10n.string("Review")
         case let .perform(action): return action.label
         }
+    }
+}
+
+/// One Getting started card: a glyph, a title, one sentence and its button. Hovering lifts the
+/// border to the accent and washes the card; under Reduce Motion the colour changes, nothing moves.
+private struct GettingStartedCard: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    let button: String
+    let action: () -> Void
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: symbol)
+                .font(ReaderTheme.Size.rowTitle)
+                .foregroundStyle(hovered ? ReaderTheme.accent : ReaderTheme.muted)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(ReaderTheme.Size.rowTitle)
+                .foregroundStyle(ReaderTheme.text)
+            Text(detail)
+                .font(ReaderTheme.Size.rowDetail)
+                .foregroundStyle(ReaderTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button(button, action: action)
+                .buttonStyle(.settings)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(
+            RoundedRectangle(cornerRadius: ReaderTheme.Radius.card)
+                .fill(hovered ? ReaderTheme.rail : ReaderTheme.list)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: ReaderTheme.Radius.card)
+                .strokeBorder(hovered ? ReaderTheme.accent.opacity(0.45) : ReaderTheme.line)
+        )
+        .offset(y: hovered && !reduceMotion ? -1 : 0)
+        .onHover { inside in
+            withAnimation(Theme.Motion.wash(entering: inside, reduceMotion: reduceMotion)) { hovered = inside }
+        }
+        .accessibilityElement(children: .contain)
     }
 }

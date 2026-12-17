@@ -443,5 +443,21 @@
 			<string>At its limit; Daytrace tries again in %lld minutes.</string>
 		</dict>
 	</dict>
+	<key>%lld things need you</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld thing needs you</string>
+			<key>other</key>
+			<string>%lld things need you</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

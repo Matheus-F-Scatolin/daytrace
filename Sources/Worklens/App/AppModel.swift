@@ -22,6 +22,9 @@ final class AppModel: ObservableObject {
     /// these strings, so this is where the user's own locale is handed to `MenuModel` (#157).
     @Published private(set) var menu = MenuModel(state: MenuState(locale: .autoupdatingCurrent))
     @Published private(set) var screenRecording: PermissionState = .unknown
+    /// F1: whether Screen Recording was asked for in this run. macOS hands a yes only to a process
+    /// started afterwards, so once asked, the Access card's one button becomes Relaunch.
+    @Published private(set) var screenRecordingAskedThisRun = false
     /// #53: whether this build may read the focused window's accessibility tree. Never asked for
     /// on launch — only checked — so the app cannot put a TCC dialog in front of somebody who
     /// only wanted a menu bar icon.
@@ -102,6 +105,8 @@ final class AppModel: ObservableObject {
     /// #286: the "Saved" toast at the foot of the Settings page. A counter in `id`, so saving the
     /// same row twice in a row still shows the toast twice.
     @Published var settingsToast: SettingsToast?
+    /// D7: the setting just saved, for the small check beside its control.
+    @Published var settingsSaved: SettingsSaved?
     /// #286: what the loader said about a value a Settings row tried to save, by key, until that
     /// row saves one it accepts. Kept here rather than in each row, so a row redrawn by a reload
     /// still shows why its last value was refused.
@@ -1036,6 +1041,7 @@ final class AppModel: ObservableObject {
     /// A grant that lands here does not reach the running process: macOS hands the new answer to
     /// processes that start afterwards, so the notice carries the Relaunch button.
     func requestScreenRecording() {
+        screenRecordingAskedThisRun = true
         guard let capture else {
             ScreenCaptureService.openScreenRecordingSettings()
             return
@@ -2031,8 +2037,8 @@ final class AppModel: ObservableObject {
     ///
     /// Only the list is logged, never the entry: a blocked host is a site you use, which is
     /// exactly the kind of thing the log must not learn.
-    func block(_ raw: String, in list: Blocklist) throws {
-        try blocklists.block(raw, in: list)
+    func block(_ raw: String, in list: Blocklist, at index: Int? = nil) throws {
+        try blocklists.block(raw, in: list, at: index)
         blocklistOverlay = blocklists.load()
         Log.ui.info("blocklists: one entry added to \(list.configKey)")
         reloadConfig()
@@ -2175,6 +2181,13 @@ final class AppModel: ObservableObject {
                             L10n.format("every %@", MenuModel.cadence(self.config.captureIntervalSeconds, locale: self.state.locale)))))
             }
         }
+    }
+
+    /// `reloadConfig()`, returning once that reload (and any queued before it) has finished, for
+    /// a caller that has to read the outcome: the data-folder change (A11).
+    func reloadConfigAndWait() async {
+        reloadConfig()
+        await reloadTask?.value
     }
 
     /// "Use defaults for these keys and start" — the degraded menu's and the banner's way out.
@@ -2529,19 +2542,28 @@ final class AppModel: ObservableObject {
         return (try? AppStateStore(db).getCodable(HotkeySpec.pauseKey)) ?? nil
     }
 
-    /// Stores a new hotkey and registers it. Passing nil restores `⌥⇧P`.
-    ///
-    /// A combination the open shortcut already holds is not stored at all: it could never be
-    /// registered, and persisting it would lose the working binding on the next launch too.
-    func setPauseHotkey(_ spec: HotkeySpec?) {
-        guard !clashesWithOwnHotkey(spec ?? HotkeySpec.defaultPause, slot: .pause) else {
-            pauseHotkeyClashesWithOpen = true
+    /// F5: a combination the recorder caught, taken only if it can be registered. A clash with
+    /// the open shortcut, or a combination another app holds, is refused before anything is
+    /// stored, and the binding that was working stays registered.
+    func recordPauseHotkey(_ spec: HotkeySpec) -> HotkeyRecording.Refusal? {
+        if let refusal = HotkeyRecording.refusal(
+            for: .pause, hasModifier: spec.isUsable, sameAsOther: clashesWithOwnHotkey(spec, slot: .pause)
+        ) {
+            return refusal
+        }
+        let ok = GlobalHotkey.shared.register(spec, slot: .pause) { [weak self] in
+            self?.togglePauseFromHotkey()
+        }
+        guard ok else {
+            // `register` dropped the old binding to try; put back the one that is stored.
+            registerPauseHotkey()
             objectWillChange.send()
-            return
+            return .anotherApp
         }
         store(spec, under: HotkeySpec.pauseKey)
-        registerPauseHotkey()
-        objectWillChange.send()
+        pauseHotkeyClashesWithOpen = false
+        pauseHotkey = spec
+        return nil
     }
 
     /// What the hotkey does: pause if anything is being recorded, resume if not. One key for
@@ -2635,6 +2657,21 @@ final class AppModel: ObservableObject {
     func eraseCount(from: String, to: String) -> Int? {
         guard let eraser, let range = eraser.dayRange(from: from, to: to) else { return nil }
         return try? eraser.count(from: range.from, to: range.to)
+    }
+
+    /// F4: Privacy → Delete's one-click chips. The count the inline confirm names, over the
+    /// chip's stretch ending now; nil when no data directory is open.
+    func eraseCount(_ quick: QuickDelete, now: Date = Date()) -> Int? {
+        guard let eraser else { return nil }
+        let range = quick.range(now: now)
+        return try? eraser.count(from: range.from, to: range.to)
+    }
+
+    /// F4: deletes the chip's stretch once the inline confirm said yes. `now` is the instant the
+    /// count was taken, so what goes is what was counted.
+    func eraseQuick(_ quick: QuickDelete, now: Date) {
+        guard let eraser else { return note(error: "No data directory is open.") }
+        erase(range: quick.range(now: now), label: quick.eraseLabel, eraser: eraser, confirmed: true)
     }
 
     private func erase(
@@ -3337,15 +3374,28 @@ final class AppModel: ObservableObject {
         settingsHighlight = nil
     }
 
-    /// The "Saved" toast, or another one-line confirmation, at the foot of the Settings page.
-    func settingsToast(_ text: String) {
-        settingsToast = SettingsToast(id: (settingsToast?.id ?? 0) + 1, text: text)
+    /// A one-line confirmation at the foot of the Settings page. With `undo`, the toast is the
+    /// interactive one (D7): it holds for five seconds, longer while the pointer is on it, and
+    /// its Undo runs `undo`.
+    func settingsToast(_ text: String, undo: (@MainActor () -> Void)? = nil) {
+        settingsToast = SettingsToast(id: (settingsToast?.id ?? 0) + 1, text: text, undo: undo)
     }
 
-    /// The same toast with Undo on it (B4): `X disconnected · Undo`, for a change cheap enough
-    /// to make at once and put back.
-    func settingsToast(_ text: String, undo: @escaping @MainActor () -> Void) {
-        settingsToast = SettingsToast(id: (settingsToast?.id ?? 0) + 1, text: text, undo: undo)
+    /// D7: a change you can see happen — a switch, a segmented control, a menu, a shortcut — gets
+    /// no toast. The row titled `label` shows a small check for a moment instead, and VoiceOver
+    /// hears that it was saved.
+    func settingsSaved(_ label: String?) {
+        settingsSaved = SettingsSaved(id: (settingsSaved?.id ?? 0) + 1, label: label)
+        settingsAnnounce(SettingsCopy.saved(label))
+    }
+
+    /// Says `text` to VoiceOver, for a change that shows no toast.
+    func settingsAnnounce(_ text: String) {
+        NSAccessibility.post(
+            element: NSApp as Any,
+            notification: .announcementRequested,
+            userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue]
+        )
     }
 
     /// Fronts the auxiliary `Window(id:)` scene with this id — see the scene convention in

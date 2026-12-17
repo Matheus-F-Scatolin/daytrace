@@ -11,6 +11,8 @@ import WorklensCore
 struct UsageSection: View {
     @ObservedObject var model: AppModel
     @State private var budgetText = ""
+    /// What went wrong the last time Change… picked a folder, under the Data folder row (A11).
+    @State private var folderProblem: String?
     @FocusState private var budgetFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -251,12 +253,21 @@ struct UsageSection: View {
                 detail: L10n.format(
                     "%@ · %@ in all", model.config.dataDir.lastPathComponent,
                     DiskBudget.humanBytes(model.screenshotBytes + (model.databaseBytes ?? 0))
-                )
+                ),
+                note: folderNote
             ) {
-                Button(String(localized: "Show in Finder", comment: "Button")) {
-                    model.showInFinder(model.config.dataDir, creating: true)
+                HStack(spacing: 12) {
+                    Button(String(localized: "Show in Finder", comment: "Button")) {
+                        model.showInFinder(model.config.dataDir, creating: true)
+                    }
+                    .buttonStyle(.settingsLink)
+                    // A11: a real way to pick the folder, written where the app reads it.
+                    Button(String(localized: "Change…", comment: "Button")) {
+                        Task { folderProblem = await model.chooseDataFolder() }
+                    }
+                    .buttonStyle(.settings)
+                    .disabled(model.dataFolderLock != nil)
                 }
-                .buttonStyle(.settingsLink)
             }
             .help(model.config.dataDir.path)
         }
@@ -265,6 +276,11 @@ struct UsageSection: View {
     /// D5: the disk meter turns warn past this share of its limit, where the oldest screenshots
     /// are about to go.
     private static let diskWarnAbove = 0.9
+
+    private var folderNote: SettingsRowNote? {
+        if let lock = model.dataFolderLock { return SettingsRowNote(text: lock) }
+        return folderProblem.map { SettingsRowNote(text: $0, tone: .attention) }
+    }
 
     private var diskChoices: [Double] {
         let offered: [Double] = [5, 10, 20, 50]

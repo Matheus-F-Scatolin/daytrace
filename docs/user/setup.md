@@ -223,7 +223,7 @@ tile's ⓘ button has what that way costs, the sign-in note and the training ter
 
 The menu offers **Finish setting up Daytrace** while Screen Recording, a way to summarize or the
 window itself is outstanding — three things. Settings
-→ Advanced → **Show welcome again** re-opens the window whenever you like. An install that was
+→ General → Getting started → **Show welcome again** re-opens the window whenever you like. An install that was
 already running is never shown it.
 
 **Skip tour** fades the window out over the Daytrace window, open on your Today, which waits for
