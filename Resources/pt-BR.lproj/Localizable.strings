@@ -437,6 +437,8 @@
 "The next summary through your Claude plan shows how full it is." = "O próximo resumo pelo seu plano Claude mostra o quanto ele está cheio.";
 "This week" = "Esta semana";
 "Your Claude plan" = "Seu plano Claude";
+"Live" = "Ao vivo";
+"This page updates while it is open." = "Esta página se atualiza enquanto está aberta.";
 
 /* F6: the status pill's words, the same in the welcome window, Settings and the setup sheets */
 "Allowed" = "Permitido";

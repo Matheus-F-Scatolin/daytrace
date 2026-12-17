@@ -32,6 +32,10 @@ and opening a fresh empty one above it.
   windows with their percentage, when each resets and the tick where Daytrace leaves the rest of
   the plan to you. It counts all your Claude use, not only Daytrace's, and the last reading is
   kept across a relaunch; a window past its reset says so instead of showing 0%.
+- **The Usage page says when the plan is left to you, and stays live.** While Daytrace leaves
+  the rest of your Claude plan for your own work, or the plan is at its limit, the plan card says
+  so in the same words as Settings → Connections, until the window resets. While the page is open,
+  today's figures and bar update as summaries land.
 - **Google Calendar without Google Cloud.** Add your Google account in System Settings → Internet
   Accounts with only Calendars on, then press **Allow Calendar access…** at the top of the
   Calendar setup sheet. Daytrace reads this Mac's calendars through macOS: no OAuth client to

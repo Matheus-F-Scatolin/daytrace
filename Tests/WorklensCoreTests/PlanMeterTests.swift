@@ -87,3 +87,47 @@ struct PlanMeterTests {
         #expect(try store.get(ClaudePlanReading.stateKey) != nil)
     }
 }
+
+@Suite("Usage plan status strip (C6)")
+struct PlanStripTests {
+    private let utc = TimeZone(identifier: "UTC")!
+    private let now = Date(timeIntervalSince1970: 1_797_516_120)
+
+    @Test("headroom and the plan's limit get a strip with Connections' own words; a sign-in does not")
+    func strip() throws {
+        let until = now.addingTimeInterval(98 * 60)
+        let headroom = SummaryNotices.rowProblem(
+            .claude, order: [.claude, .codex],
+            skips: [.init(provider: .claude, until: until, kind: .headroom(resetsAt: until))],
+            now: now, timeZone: utc)
+        let room = try #require(PlanMeter.strip(headroom))
+        #expect(room.kind == .headroom)
+        #expect(room.help == .planHeadroom)
+        #expect(room.text == "Daytrace is leaving the rest of your Claude plan for your own work; ChatGPT is summarizing until 15:40.")
+
+        let limit = SummaryNotices.rowProblem(
+            .claude, order: [.claude, .codex],
+            skips: [.init(provider: .claude, until: until, kind: .usageLimit(resetsAt: until))],
+            now: now, timeZone: utc)
+        let full = try #require(PlanMeter.strip(limit))
+        #expect(full.kind == .limit)
+        #expect(full.text == "Your Claude plan hit its limit; ChatGPT is summarizing until 15:40.")
+
+        let signedOut = SummaryNotices.rowProblem(
+            .claude, order: [.claude, .codex],
+            skips: [.init(provider: .claude, until: until, kind: .signedOut)],
+            now: now, timeZone: utc)
+        #expect(signedOut != nil)
+        #expect(PlanMeter.strip(signedOut) == nil)
+    }
+
+    @Test("the strip goes once the window resets")
+    func goesAtReset() {
+        let until = now.addingTimeInterval(-1)
+        let problem = SummaryNotices.rowProblem(
+            .claude, order: [.claude, .codex],
+            skips: [.init(provider: .claude, until: until, kind: .headroom(resetsAt: until))],
+            now: now, timeZone: utc)
+        #expect(PlanMeter.strip(problem) == nil)
+    }
+}

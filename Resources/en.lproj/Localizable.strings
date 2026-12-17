@@ -242,6 +242,7 @@
 "Learn more…" = "Learn more…";
 "Lets Daytrace read window text instead of a picture." = "Lets Daytrace read window text instead of a picture.";
 "Light" = "Light";
+"Live" = "Live";
 "Locked" = "Locked";
 "Log level" = "Log level";
 "Longest focus block" = "Longest focus block";
@@ -463,6 +464,7 @@
 "Theme" = "Theme";
 "These keys no longer do anything and can be deleted: %@" = "These keys no longer do anything and can be deleted: %@";
 "This data directory was last written by a different Mac." = "This data directory was last written by a different Mac.";
+"This page updates while it is open." = "This page updates while it is open.";
 "This removes %@ from this Mac and redraws those days. It does not disconnect the source." = "This removes %@ from this Mac and redraws those days. It does not disconnect the source.";
 "This week" = "This week";
 "Timelines older than this are deleted too." = "Timelines older than this are deleted too.";

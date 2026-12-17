@@ -12,6 +12,10 @@ struct UsageSection: View {
     @ObservedObject var model: AppModel
     @State private var budgetText = ""
     @FocusState private var budgetFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// How often the open page re-reads today's summaries and the plan (C6).
+    private static let refreshInterval: Duration = .seconds(10)
 
     private var spent: Double { model.state.counts.spendUSD }
     private var budget: Double { model.state.budgetUSD }
@@ -45,8 +49,14 @@ struct UsageSection: View {
         }
         .task {
             await model.refreshCounters()
-            await model.refreshSpendHistory()
             await model.refreshScreenshotBytes()
+            // C6: live while the page is open. The ledger has no publisher, so the page asks again
+            // on its own cadence, and stops when it closes.
+            while !Task.isCancelled {
+                await model.refreshSpendHistory()
+                model.reloadClaudePlan()
+                try? await Task.sleep(for: Self.refreshInterval)
+            }
         }
     }
 
@@ -68,6 +78,8 @@ struct UsageSection: View {
                 .font(ReaderTheme.Size.hero)
                 .monospacedDigit()
                 .foregroundStyle(ReaderTheme.text)
+                .contentTransition(reduceMotion ? .opacity : .numericText(value: spent))
+                .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: spent)
             Text(UsageSummary.budgetLine(spent: spent, budget: budget))
                 .font(ReaderTheme.Size.rowTitle)
                 .foregroundStyle(ReaderTheme.muted)
@@ -150,6 +162,8 @@ struct UsageSection: View {
                 ForEach(rows) { row in
                     SettingsRow(row.name) {
                         SettingsValueText(row.detail)
+                            .contentTransition(reduceMotion ? .opacity : .numericText())
+                            .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: row.detail)
                     }
                 }
             }
@@ -212,6 +226,7 @@ struct UsageSection: View {
 private struct SpendChart: View {
     @ObservedObject var model: AppModel
     @State private var hovered: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var today: String { DayBoundaries.dayString(Date()) }
 
@@ -270,6 +285,8 @@ private struct SpendChart: View {
                         .fill(fill(isToday: isToday, hovered: hovered == day.day))
                         .frame(width: barWidth, height: height)
                         .offset(x: x, y: plotHeight - height)
+                        // C6: today's bar grows as summaries land while the page is open.
+                        .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: height)
                     // A full-height hit area, so a zero day still has a hover.
                     Rectangle()
                         .fill(Color.clear)

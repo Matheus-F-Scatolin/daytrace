@@ -3,17 +3,32 @@ import WorklensCore
 
 /// Settings → Usage's plan cards (C1): how full your Claude plan is, window by window, read from
 /// the last call (`ClaudePlanReading`), with the tick where Daytrace leaves the rest to you.
+///
+/// C6: a strip at the top says when Daytrace is leaving the plan to you or the plan is at its
+/// limit, in the words Settings → Connections uses, and goes when the window resets. "Live" beats
+/// each time a summary lands while the page is open.
 struct ClaudePlanCard: View {
     @ObservedObject var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        // Re-read every half minute, so a window that resets while the page is open turns into
-        // its stale sentence without waiting for a call.
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-            PlanCardFrame(brand: .claude, title: String(localized: "Your Claude plan", comment: "Usage card")) {
+        // Re-read every quarter minute, so a window that resets while the page is open turns
+        // into its stale sentence, and its strip goes, without waiting for a call.
+        TimelineView(.periodic(from: .now, by: 15)) { context in
+            let strip = PlanMeter.strip(model.summaryRowProblem(.claude))
+            PlanCardFrame(
+                brand: .claude, title: String(localized: "Your Claude plan", comment: "Usage card"),
+                accessory: { LiveBadge(beat: summariesToday) }
+            ) {
+                if let strip {
+                    PlanStatusStrip(strip: strip) { model.openTroubleshooting(strip.help) }
+                        .transition(Theme.Motion.transition(
+                            .move(edge: .top).combined(with: .opacity), reduceMotion: reduceMotion))
+                }
                 if let meter = PlanMeter.claude(
                     model.claudePlan, thresholdPercent: model.config.subscriptionHeadroomPercent,
-                    now: context.date, timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent
+                    sayWhy: strip == nil, now: context.date,
+                    timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent
                 ) {
                     ForEach(meter.windows) { window in
                         PlanWindowRow(window: window, threshold: meter.threshold)
@@ -31,6 +46,78 @@ struct ClaudePlanCard: View {
                         .padding(.top, 10)
                 }
             }
+            .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: strip)
+        }
+    }
+
+    /// Screenshots summarized today, every way: what makes "Live" beat.
+    private var summariesToday: Int {
+        model.summaryUsageToday.values.reduce(0) { $0 + $1.screenshots }
+    }
+}
+
+/// The plan's status, pinned under the card's title: soft terracotta while Daytrace leaves the
+/// plan to you, warn when the plan is at its limit.
+private struct PlanStatusStrip: View {
+    let strip: PlanMeter.Strip
+    let learnMore: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: strip.kind == .limit ? "exclamationmark.triangle" : "info.circle")
+                .font(ReaderTheme.Size.rowDetail)
+                .accessibilityHidden(true)
+            Text(strip.text)
+                .font(ReaderTheme.Size.rowDetail)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(String(localized: "Learn more\u{2026}", comment: "Button"), action: learnMore)
+                .buttonStyle(.settingsLink)
+                .font(ReaderTheme.Size.rowDetail)
+                .fixedSize()
+        }
+        .foregroundStyle(strip.kind == .limit ? ReaderTheme.warn : ReaderTheme.accentInk)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
+                .fill(strip.kind == .limit ? ReaderTheme.warn.opacity(0.13) : ReaderTheme.accentSoft)
+        )
+        .padding(.top, 10)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// "Live", with a dot that sends out one ring each time `beat` goes up. Still under Reduce Motion.
+private struct LiveBadge: View {
+    let beat: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 0 as a ring leaves the dot, 1 once it has faded out: at rest there is no ring.
+    @State private var phase: CGFloat = 1
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(ReaderTheme.ok)
+                .frame(width: 7, height: 7)
+                .background(
+                    Circle()
+                        .stroke(ReaderTheme.ok.opacity(0.6 * (1 - phase)), lineWidth: 1.5)
+                        .scaleEffect(1 + 2.2 * phase)
+                )
+            Text(String(localized: "Live", comment: "Usage card: the page updates while open"))
+                .font(ReaderTheme.Size.chip)
+                .foregroundStyle(ReaderTheme.faint)
+        }
+        .help(String(localized: "This page updates while it is open.", comment: "Tooltip"))
+        .onChange(of: beat) { old, new in
+            guard new > old, !reduceMotion else { return }
+            var reset = Transaction()
+            reset.disablesAnimations = true
+            withTransaction(reset) { phase = 0 }
+            // A ring spreading and fading is its own motion, like the tour's pulse: none of the
+            // tokens is a 0.9 s fade-out.
+            DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.9)) { phase = 1 } }
         }
     }
 }

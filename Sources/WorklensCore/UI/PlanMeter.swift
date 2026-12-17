@@ -94,6 +94,33 @@ public struct PlanMeter: Equatable, Sendable {
         }
     }
 
+    /// The sentence pinned to the top of the plan card (C6) while Daytrace leaves the plan to you
+    /// or the plan is at its limit: the same words Settings → Connections puts on Claude's row
+    /// (`SummaryNotices.rowProblem`), so the two never disagree.
+    public struct Strip: Equatable, Sendable {
+        public enum Kind: Equatable, Sendable {
+            /// Daytrace is leaving the rest of the plan to you: soft terracotta.
+            case headroom
+            /// The plan said it is at its limit: warn.
+            case limit
+        }
+
+        public var text: String
+        public var kind: Kind
+        public var help: HelpLink
+    }
+
+    /// The strip for a row problem, or nil for one that is not about the plan's fill (a sign-in,
+    /// a slow call): those stay on the Connections row, where the fix is.
+    public static func strip(_ problem: (text: String, help: HelpLink?)?) -> Strip? {
+        guard let problem, let help = problem.help else { return nil }
+        switch help {
+        case .planHeadroom: return Strip(text: problem.text, kind: .headroom, help: help)
+        case .planLimit: return Strip(text: problem.text, kind: .limit, help: help)
+        default: return nil
+        }
+    }
+
     /// Said when Claude is in the order but no call has reported the plan yet.
     public static var noReading: String {
         L10n.string("The next summary through your Claude plan shows how full it is.")
