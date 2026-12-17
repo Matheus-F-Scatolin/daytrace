@@ -127,6 +127,9 @@ struct ReaderTooltip: View {
     var detail: String? = nil
     var rows: [(label: String, value: String)] = []
     var sentences: [String] = []
+    /// I2: what you were doing, several times over, each with the time it started. Said in
+    /// place of `detail` when there are two or more.
+    var moments: [(time: String, text: String)] = []
     /// E6: the row to pick out, by its label: the app you clicked on Weeks, inside Others.
     var highlightedRow: String? = nil
     /// E2: held open by a click. The whole summary shows, the card takes the pointer (so it can
@@ -149,7 +152,22 @@ struct ReaderTooltip: View {
                     .contentTransition(rollsValue && !reduceMotion ? .numericText() : .opacity)
             }
             .font(ReaderTheme.Size.control)
-            if let detail {
+            if !moments.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(Array(moments.enumerated()), id: \.offset) { _, moment in
+                        HStack(alignment: .firstTextBaseline, spacing: 7) {
+                            Text(moment.time)
+                                .font(ReaderTheme.Size.chip)
+                                .monospacedDigit()
+                                .foregroundStyle(ReaderTheme.muted)
+                            Text(moment.text)
+                                .lineLimit(pinned || showsWholeDetail ? nil : 3)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .frame(width: 230, alignment: .leading)
+            } else if let detail {
                 Text(detail)
                     .lineLimit(pinned || showsWholeDetail ? nil : 3)
                     .fixedSize(horizontal: false, vertical: true)

@@ -57,6 +57,24 @@ public struct Waterfall: Sendable, Equatable {
     /// (#357). The tooltip says it under the bar's heading. Empty when the day's blocks were not
     /// read, and then the tooltip carries the share alone.
     public var summaries: [String: String] = [:]
+    /// I2: up to `momentLimit` of what you were doing in each app, by app key, in the order you
+    /// did them: the summaries of its longest stretches that day. A bar with two or more says
+    /// them all, each with the time it started, rather than the one in `summaries`.
+    public var moments: [String: [Moment]] = [:]
+
+    /// I2: one summary and when its stretch started.
+    public struct Moment: Sendable, Equatable {
+        public var start: Date
+        public var text: String
+
+        public init(start: Date, text: String) {
+            self.start = start
+            self.text = text
+        }
+    }
+
+    /// I2: how many summaries an app bar's tooltip lists at most.
+    public static let momentLimit = 3
 
     /// Below this, the gap between the apps and the active time is rounding, not a meeting.
     public static let meetingsFloor = 5
@@ -123,6 +141,7 @@ public struct Waterfall: Sendable, Equatable {
             contextSwitches: stats.contextSwitches
         )
         chart.summaries = summaries(of: blocks)
+        chart.moments = moments(of: blocks)
         return chart
     }
 
@@ -146,6 +165,41 @@ public struct Waterfall: Sendable, Equatable {
         return best.compactMapValues { block in
             block.summaryMd?.trimmingCharacters(in: .whitespacesAndNewlines)
         }
+    }
+
+    /// I2: for each app key, the summaries of its `limit` longest screen stretches, in time
+    /// order. The same sentence twice is said once (the longer stretch's), and away and idle
+    /// blocks are left out, as in `summaries(of:)`.
+    public static func moments(of blocks: [ActivityBlock], limit: Int = momentLimit) -> [String: [Moment]] {
+        var byApp: [String: [ActivityBlock]] = [:]
+        for block in blocks where block.source == .screen && !StatsAggregator.isInactive(block) {
+            guard let text = block.summaryMd?.trimmingCharacters(in: .whitespacesAndNewlines),
+                !text.isEmpty
+            else { continue }
+            byApp[block.appKey, default: []].append(block)
+        }
+        return byApp.mapValues { blocks in
+            let longestFirst = blocks.sorted { lhs, rhs in
+                let left = lhs.endAt.timeIntervalSince(lhs.startAt)
+                let right = rhs.endAt.timeIntervalSince(rhs.startAt)
+                return left == right ? lhs.startAt < rhs.startAt : left > right
+            }
+            var said = Set<String>()
+            var kept: [Moment] = []
+            for block in longestFirst where kept.count < limit {
+                let text = block.summaryMd?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                guard said.insert(text).inserted else { continue }
+                kept.append(Moment(start: block.startAt, text: text))
+            }
+            return kept.sorted { $0.start < $1.start }
+        }
+    }
+
+    /// I2: what an app bar's tooltip lists, oldest first, when there are two or more to say;
+    /// empty for any other bar, and for an app with one summary or none (its `summary(for:)`).
+    public func moments(for step: Step) -> [Moment] {
+        guard step.kind == .app, let key = step.key, let list = moments[key], list.count > 1 else { return [] }
+        return list
     }
 
     /// What you were doing in an app bar's app, or nil for any other bar or an app with no summary.

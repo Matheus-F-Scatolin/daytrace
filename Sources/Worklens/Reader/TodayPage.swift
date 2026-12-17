@@ -501,6 +501,10 @@ struct WaterfallChart: View {
             detail: chart.summary(for: step),
             rows: chart.rows(for: step),
             sentences: chart.sentence(for: step).map { [$0] } ?? [],
+            // I2: two or three of the app's summaries, in the order you did them.
+            moments: chart.moments(for: step).map {
+                (Format.clock($0.start, timeZone: .current, locale: .autoupdatingCurrent), $0.text)
+            },
             highlightedRow: step.kind == .others ? highlight : nil,
             pinned: pinned != nil && !tourOpens,
             showsWholeDetail: tourOpens,

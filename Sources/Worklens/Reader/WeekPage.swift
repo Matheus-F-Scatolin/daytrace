@@ -181,6 +181,9 @@ struct WeekGrid: View {
     @State private var tipVisible = false
     /// E6: the day whose header is under the pointer; its column takes a faint wash.
     @State private var hoveredDay: String?
+    /// I2: on the tour's "Your week" stop a block's tooltip is held open, so the stop shows a
+    /// sentence without anybody having to find a block.
+    @ObservedObject private var tour = AppModel.shared.tour
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let hoursWidth: CGFloat = 50
@@ -230,13 +233,21 @@ struct WeekGrid: View {
         }
         .frame(minWidth: hoursWidth + 7 * 84)
         .frame(height: headerHeight + gridHeight + 8)
-        .onChange(of: hot) { old, new in present(new, from: old) }
+        .onChange(of: opened) { old, new in present(new, from: old) }
         .onChange(of: week.monday) { _, _ in
             hot = nil
             shownTip = nil
             tipVisible = false
             hoveredDay = nil
         }
+    }
+
+    private var tourOpens: Bool { tour.state?.stop == .week }
+
+    /// The tooltip that is open: the tour's block while it is on its stop, else the hovered one.
+    private var opened: String? {
+        if tourOpens, let held = week.tourBlock { return "\(held.day)|b|\(held.block.id)" }
+        return hot
     }
 
     /// Like Today's: the card fades in where it lands, glides between blocks, fades out in place.
@@ -497,16 +508,20 @@ struct WeekGrid: View {
             let flip = found.index >= week.days.count - 2
             let x = hoursWidth + CGFloat(found.index) * column + (flip ? -8 : column + 8)
             Group {
+                // I2: the sentence that says what the stretch was, above its apps.
                 if let block = found.block {
                     ReaderTooltip(
                         title: block.category.name,
                         value: WeekCalendar.range(block.start, block.end),
-                        rows: block.apps.map { ($0.name, Waterfall.duration($0.minutes)) }
+                        detail: block.summary,
+                        rows: block.apps.map { ($0.name, Waterfall.duration($0.minutes)) },
+                        showsWholeDetail: tourOpens
                     )
                 } else if let meeting = found.meeting {
                     ReaderTooltip(
                         title: meeting.title,
                         value: Waterfall.duration(meeting.minutes),
+                        detail: meeting.summary,
                         sentences: [
                             "\(ReaderShellCopy.meeting) · \(WeekCalendar.range(meeting.start, meeting.end))",
                         ]
