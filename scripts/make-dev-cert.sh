@@ -109,6 +109,7 @@ security import "$WORK/cert.p12" -k "$KEYCHAIN" -P "$P12PASS" \
 # `-T` alone is not enough on modern macOS: the new key's partition list still stops codesign,
 # and the dialog it raises is the one #36 spent a day on in another guise. Scoped to this key by
 # label, so no other item's partitions move.
+PARTITION_SET=0
 if [[ -t 0 ]]; then
   say
   read -rsp "login password (for the key's partition list, not shown): " LOGIN_PASSWORD
@@ -116,6 +117,7 @@ if [[ -t 0 ]]; then
   if security set-key-partition-list -S apple-tool:,apple:,codesign: -s -l "$NAME" \
       -k "$LOGIN_PASSWORD" "$KEYCHAIN" >/dev/null 2>&1; then
     say "partition list set"
+    PARTITION_SET=1
   else
     echo "warning: could not set the key's partition list — the first 'make sign' will raise a" >&2
     echo "         keychain dialog; click \"Always Allow\" there and it will not come back." >&2
@@ -138,7 +140,13 @@ if security find-identity -v -p codesigning | grep -Fq "\"$NAME\""; then
   # still here, not at the first build minutes later. With the partition list set it passes
   # silently; without it (no terminal, or the password did not take) macOS asks once, and
   # "Always Allow" there is what the build and later updates rely on.
-  say "==> signing a test file with it (click \"Always Allow\" if the keychain asks)"
+  # Without the partition list the keychain dialog is coming now, so that line is a prompt and
+  # shows even under --quiet (on stderr, which setup.sh --quiet leaves on the terminal).
+  if (( PARTITION_SET )); then
+    say "==> signing a test file with it"
+  else
+    echo "==> signing a test file with it: click \"Always Allow\" when the keychain asks" >&2
+  fi
   cp /usr/bin/true "$WORK/probe"
   if codesign --force --sign "$NAME" "$WORK/probe" >/dev/null 2>&1; then
     say "codesign can use it"

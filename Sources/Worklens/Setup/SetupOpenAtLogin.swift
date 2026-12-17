@@ -18,39 +18,49 @@ struct SetupOpenAtLoginCard: View {
     private static let revealDelay: Duration = .milliseconds(450)
 
     var body: some View {
-        if OpenAtLoginSetup.showsSwitch(model.launchAtLogin.setupStatus) {
-            HStack(alignment: .center, spacing: Theme.Space.section) {
-                VStack(alignment: .leading, spacing: Theme.Space.row) {
-                    Text(OpenAtLoginSetup.switchTitle)
-                        .font(Theme.Text.statusTitle)
-                    Text(OpenAtLoginSetup.switchBody)
-                        .font(Theme.Text.rowBody)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                SettingsSwitch(
-                    label: OpenAtLoginSetup.switchTitle,
-                    isOn: Binding(
-                        get: { revealed && model.setupOpenAtLogin },
-                        set: {
-                            revealed = true
-                            model.setupOpenAtLogin = $0
-                        }
-                    )
-                )
+        Group {
+            if OpenAtLoginSetup.showsSwitch(model.launchAtLogin.setupStatus) {
+                card
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
-            .task { await reveal() }
         }
+        // `launchAtLogin` is otherwise read only by Settings → General, so it may still be its
+        // launch-time placeholder here: the switch's presence and its starting position need
+        // what macOS says now.
+        .onAppear { model.refreshLaunchAtLogin() }
+    }
+
+    private var card: some View {
+        HStack(alignment: .center, spacing: Theme.Space.section) {
+            VStack(alignment: .leading, spacing: Theme.Space.row) {
+                Text(OpenAtLoginSetup.switchTitle)
+                    .font(Theme.Text.statusTitle)
+                Text(OpenAtLoginSetup.switchBody)
+                    .font(Theme.Text.rowBody)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            SettingsSwitch(
+                label: OpenAtLoginSetup.switchTitle,
+                isOn: Binding(
+                    get: { revealed && model.setupWantsOpenAtLogin },
+                    set: {
+                        revealed = true
+                        model.setupOpenAtLogin = $0
+                    }
+                )
+            )
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .task { await reveal() }
     }
 
     /// The switch's own track animates the change, and drops the knob's travel under Reduce
     /// Motion; this only decides when.
     private func reveal() async {
         guard !revealed else { return }
-        if reduceMotion || !model.setupOpenAtLogin {
+        if reduceMotion || !model.setupWantsOpenAtLogin {
             revealed = true
             return
         }
@@ -72,11 +82,20 @@ extension LaunchAtLogin.State {
 }
 
 extension AppModel {
+    /// The switch's position: what the person set on this pass, or where it starts (on for a
+    /// first run, what macOS has for a welcome window opened again).
+    var setupWantsOpenAtLogin: Bool {
+        setupOpenAtLogin
+            ?? OpenAtLoginSetup.startsOn(onboardedBefore: onboardedAt != nil, current: launchAtLogin.setupStatus)
+    }
+
     /// **Done**'s half of the Ready page's switch: registers Daytrace as a login item, or removes
     /// it when the switch was turned off, and answers whether the Login Items sheet comes next.
     func applySetupOpenAtLogin() -> Bool {
         refreshLaunchAtLogin()
-        let wantsOn = setupOpenAtLogin
+        let wantsOn = setupWantsOpenAtLogin
+        // Read once: a welcome window opened again later starts from what macOS has then.
+        setupOpenAtLogin = nil
         switch OpenAtLoginSetup.change(wantsOn: wantsOn, current: launchAtLogin.setupStatus) {
         case .register: setLaunchAtLogin(true)
         case .unregister: setLaunchAtLogin(false)

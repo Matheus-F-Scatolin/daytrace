@@ -81,7 +81,7 @@ leaves a ✓ line with how long it took:
 ✓ Command line tools are ready · 0:00
 ✓ Downloaded the source · 0:09
 ✓ Packages ready · 0:31
-Building Daytrace ▕██████████░░░░░░▏ 64% · about 1 min left
+[6/9] Building Daytrace ▕██████░░░░▏ 64% · about 55 s left
 ```
 
 The build, the long part, is a bar with the time left, timed from your Mac's last build (the
@@ -91,7 +91,7 @@ Everything the compiler prints goes to the data folder's `logs/build.log`
 prints the exact path) instead of your terminal, and that file is replaced on every run. If the build stops, setup stops with it and prints the last error
 lines, the log's path and the section of [troubleshooting](troubleshooting.md) for what went
 wrong; fix that and run the line again. Every other step's output goes to `logs/setup.log` beside
-it, and `--verbose` at the end of the install line shows all of it instead. Piped into a file or
+it, and `-- --verbose` at the end of the install line shows all of it instead. Piped into a file or
 run by another program, each step prints its line and its ✓ line, and the bar becomes plain
 lines, one at every tenth of the way.
 
@@ -204,7 +204,10 @@ it. Six pages:
 6. **Ready.** One click adds Daytrace to Claude Desktop, and **Open Daytrace** opens the window
    your days are read in. With two or more ways to summarize connected, it says which Daytrace
    tries first. Accessibility and browser access are optional and live in
-   Settings → Capture → Access. **Done** closes the window, and that is what starts capture: until
+   Settings → Capture → Access. **Open Daytrace when you log in** is on unless you turn it off, so
+   a restart does not quietly stop capture. **Done** applies it; macOS usually lists a self-signed
+   app under Login Items switched off, so a short sheet offers **Open Login Items…**, where you
+   switch Daytrace on yourself. **Done** closes the window, and that is what starts capture: until
    you press it nothing is recorded.
 
 The menu offers **Finish setting up Daytrace** while Screen Recording, a way to summarize or the

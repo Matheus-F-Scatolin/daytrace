@@ -552,7 +552,7 @@ if ask "Open $WL_DISPLAY_NAME now?"; then
 else
   detail "skipped — 'make run' opens it whenever you are ready"
 fi
-qdone "Opened $WL_DISPLAY_NAME"
+if (( launched )); then qdone "Opened $WL_DISPLAY_NAME"; else qdone "Left $WL_DISPLAY_NAME closed"; fi
 
 # ------------------------------------------------------------------ 10. what is left for you
 

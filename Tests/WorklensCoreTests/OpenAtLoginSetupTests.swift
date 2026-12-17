@@ -5,6 +5,16 @@ import Testing
 
 @Suite("Open at login during setup (H4)")
 struct OpenAtLoginSetupTests {
+    @Test("a first run starts the switch on; a welcome window opened again starts from macOS")
+    func startingPosition() {
+        #expect(OpenAtLoginSetup.startsOn(onboardedBefore: false, current: .off))
+        #expect(OpenAtLoginSetup.startsOn(onboardedBefore: false, current: .requiresApproval))
+        // Switched off in Settings → General, then "Show welcome again": Done must not undo it.
+        #expect(!OpenAtLoginSetup.startsOn(onboardedBefore: true, current: .off))
+        #expect(OpenAtLoginSetup.startsOn(onboardedBefore: true, current: .enabled))
+        #expect(OpenAtLoginSetup.startsOn(onboardedBefore: true, current: .requiresApproval))
+    }
+
     @Test("Done registers a login item that is not there yet, and only then")
     func registers() {
         #expect(OpenAtLoginSetup.change(wantsOn: true, current: .off) == .register)

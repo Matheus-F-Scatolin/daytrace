@@ -30,6 +30,14 @@ public enum OpenAtLoginSetup {
         status != .unavailable
     }
 
+    /// Where the switch starts. A first run starts it on. A welcome window opened again after
+    /// setup (Settings → General's "Show welcome again") starts from what macOS has now, so
+    /// **Done** never turns back on a login item the person switched off in Settings.
+    public static func startsOn(onboardedBefore: Bool, current: Status) -> Bool {
+        guard onboardedBefore else { return true }
+        return current == .enabled || current == .requiresApproval
+    }
+
     /// What **Done** does with the login item. A login item that already waits for approval is
     /// registered, so registering again would only post macOS's "Background Items Added" again.
     public static func change(wantsOn: Bool, current: Status) -> Change {
