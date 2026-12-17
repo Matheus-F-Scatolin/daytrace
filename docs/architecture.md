@@ -1531,7 +1531,9 @@ menu: a pending update is a fact about the install, not a maintenance control), 
 carry key equivalents (⌘P pause/resume, ⌘N capture now, ⌘O reader, ⌘⌫ delete the
 last 10 minutes); these fire only while the menu is open — an
 `LSUIElement` app has no main menu — so they exist to be drawn at the right edge and read by
-VoiceOver. The one key that works with the menu shut is the global hotkey. Pressing the hotkey now answers on three channels — `note(notice:)`, the notification, and
+VoiceOver. The one key that works with the menu shut is the global hotkey. Pressing the hotkey now answers on three channels — `note(notice:)`, the `HUD` (E9: the lens and
+"Paused" or "Capturing", a non-activating panel low on the screen; a notification is posted only
+when the press resumed capture with Screen Recording missing), and
 an `NSAccessibility.announcementRequested` that is best-effort, since an announcement from a
 background app is not reliably spoken while another app is frontmost — and "Capture now" leaves a
 line where it left none: "Captured this screen." only when the forced tick collected something,

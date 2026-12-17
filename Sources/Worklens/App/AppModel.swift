@@ -1661,6 +1661,8 @@ final class AppModel: ObservableObject {
         // has been capturing for months.
         state.setup = setupDecided ? setupProgress : nil
         menu = MenuModel(state: state)
+        // E9: the menu-bar icon cross-fades between states instead of swapping its bitmap.
+        MenuBarIconMotion.shared.iconChanged(to: menu.icon, busy: menu.isBusy)
     }
 
     // MARK: - Menu actions
@@ -2483,8 +2485,7 @@ final class AppModel: ObservableObject {
         }
         pauseHotkey = ok ? spec : nil
         if !ok {
-            note(error: "The pause hotkey \(spec.display) is taken by another app: "
-                + "pick a different one in Settings → Privacy.", origin: .pauseHotkey)
+            note(error: NotificationCopy.hotkeyTaken(spec.display, opening: false), origin: .pauseHotkey)
         } else {
             resolve(.pauseHotkey)
         }
@@ -2520,40 +2521,32 @@ final class AppModel: ObservableObject {
         // the key twice replaced one banner with the other and read as two events.
         case .paused, .stopped:
             startOrResume()
-            announce(
-                NotificationCopy.capturingTitle,
-                body: NotificationCopy.capturingBody,
-                title: NotificationCopy.capturingTitle
-            )
+            announce(paused: false)
         default:
             pause(.untilResumed)
-            announce(
-                NotificationCopy.pausedTitle,
-                body: NotificationCopy.pausedBody,
-                title: NotificationCopy.pausedTitle
-            )
+            announce(paused: true)
         }
     }
 
-    /// What the hotkey says back (#136). Pressing a key with no menu open and no window in front
-    /// used to be answered by a notification alone, so with notifications denied — which is a
-    /// perfectly ordinary setting for an app like this — nothing at all happened on screen.
+    /// What the hotkey says back (#136, E9). A banner used to answer every press, so with
+    /// notifications off — an ordinary setting for an app like this — nothing happened on
+    /// screen, and with them on the banners piled up in Notification Center.
     ///
-    /// Three channels, in order of how much they can be relied on: the menu's own notice line,
-    /// which is always there the next time the menu is opened; the notification, when it is
-    /// allowed; and a VoiceOver announcement, which is best-effort — an announcement posted by a
-    /// background `LSUIElement` app is not reliably spoken while another app is frontmost.
-    private func announce(_ phrase: String, body: String, title: String) {
-        note(notice: "\(phrase): \(body)")
-        Notifier.post(title: title, body: body, identifier: "pause-toggle", route: .status)
-        NSAccessibility.post(
-            element: NSApp as Any,
-            notification: .announcementRequested,
-            userInfo: [
-                .announcement: phrase,
-                .priority: NSAccessibilityPriorityLevel.high.rawValue,
-            ]
-        )
+    /// Now a HUD like the volume overlay answers: the lens and one word, "Paused" or
+    /// "Capturing", which VoiceOver hears too. The menu's notice line keeps the record. A banner
+    /// is posted only when the press resumed capture with Screen Recording missing, because
+    /// "Capturing" would then be untrue and the reason needs explaining; its click opens the pane.
+    private func announce(paused: Bool) {
+        let word = NotificationCopy.hotkeyWord(paused: paused)
+        let body = paused ? NotificationCopy.pausedBody : NotificationCopy.capturingBody
+        note(notice: "\(word): \(body)")
+        HUD.shared.show(.state(paused ? .paused : .capturing, word))
+        if NotificationCopy.hotkeyPostsBanner(resumed: !paused, screenRecording: screenRecording) {
+            Notifier.post(
+                title: ScreenRecordingCopy.notificationTitle(everGranted: screenRecordingEverGranted),
+                body: ScreenRecordingCopy.notificationBody(everGranted: screenRecordingEverGranted),
+                identifier: "pause-toggle", route: .screenRecording)
+        }
     }
 
     // MARK: - Erasing (#16)

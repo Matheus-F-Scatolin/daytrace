@@ -511,3 +511,7 @@
 "Delete the last hour?" = "Apagar a última hora?";
 "What describing them cost stays in today's spend." = "O que custou descrevê-las continua no gasto de hoje.";
 "Delete %@?" = "Apagar %@?";
+"Paused" = "Pausado";
+"The shortcut %@ for opening Daytrace is taken by another app: pick a different one in Settings → General." = "O atalho %@ para abrir o Daytrace já é usado por outro app: escolha outro em Ajustes → Geral.";
+"The pause hotkey %@ is taken by another app: pick a different one in Settings → General." = "O atalho de pausa %@ já é usado por outro app: escolha outro em Ajustes → Geral.";
+"Capturing" = "Capturando";

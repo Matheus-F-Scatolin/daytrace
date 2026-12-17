@@ -100,6 +100,9 @@ final class MenuBarIconMotion: ObservableObject {
     private var generation = 0
     /// What the icon is showing at rest, so a blend knows where to start.
     private var resting: (icon: MenuIcon, busy: Bool)?
+    /// A shutter blink is on screen. A state change during it only moves `resting`: the blink
+    /// already ends by blending into whatever the icon is by then.
+    private var shuttering = false
 
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
@@ -107,7 +110,7 @@ final class MenuBarIconMotion: ObservableObject {
     func iconChanged(to icon: MenuIcon, busy: Bool) {
         let previous = resting
         resting = (icon, busy)
-        guard let previous, previous.icon != icon || previous.busy != busy else { return }
+        guard let previous, previous.icon != icon || previous.busy != busy, !shuttering else { return }
         let from = frame ?? MenuBarGlyph.image(for: previous.icon, busy: previous.busy)
         guard let from, let to = MenuBarGlyph.image(for: icon, busy: busy) else { return }
         run(blending: from, into: to)
@@ -119,18 +122,25 @@ final class MenuBarIconMotion: ObservableObject {
         generation += 1
         let mine = generation
         let scales = MenuBarMotion.shutterScales(reduceMotion: reduceMotion)
+        shuttering = true
         Task { @MainActor [weak self] in
             for scale in scales {
                 guard let self, self.generation == mine else { return }
                 self.frame = MenuBarGlyph.shutter(dotScale: scale)
                 try? await Task.sleep(for: .seconds(MenuBarMotion.shutterInterval))
             }
-            guard let self, self.generation == mine, let check = MenuBarGlyph.check() else { return }
+            guard let self, self.generation == mine else { return }
+            guard let check = MenuBarGlyph.check() else {
+                self.shuttering = false
+                self.frame = nil
+                return
+            }
             self.frame = check
             try? await Task.sleep(for: .seconds(MenuBarMotion.checkHold))
             guard self.generation == mine else { return }
             guard let resting = self.resting, let to = MenuBarGlyph.image(for: resting.icon, busy: resting.busy)
             else {
+                self.shuttering = false
                 self.frame = nil
                 return
             }
@@ -139,6 +149,7 @@ final class MenuBarIconMotion: ObservableObject {
     }
 
     private func run(blending from: NSImage, into to: NSImage) {
+        shuttering = false
         generation += 1
         let mine = generation
         let steps = MenuBarMotion.crossfadeSteps(reduceMotion: reduceMotion)

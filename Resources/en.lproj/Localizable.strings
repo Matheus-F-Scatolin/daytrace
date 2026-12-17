@@ -820,3 +820,6 @@
 "Delete the last hour?" = "Delete the last hour?";
 "What describing them cost stays in today's spend." = "What describing them cost stays in today's spend.";
 "Delete %@?" = "Delete %@?";
+"Paused" = "Paused";
+"The shortcut %@ for opening Daytrace is taken by another app: pick a different one in Settings → General." = "The shortcut %@ for opening Daytrace is taken by another app: pick a different one in Settings → General.";
+"The pause hotkey %@ is taken by another app: pick a different one in Settings → General." = "The pause hotkey %@ is taken by another app: pick a different one in Settings → General.";

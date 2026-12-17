@@ -53,8 +53,7 @@ extension AppModel {
         }
         openHotkey = ok ? spec : nil
         if !ok {
-            note(error: "The shortcut \(spec.display) for opening Daytrace is taken by another "
-                + "app: pick a different one in Settings → Privacy.", origin: .openHotkey)
+            note(error: NotificationCopy.hotkeyTaken(spec.display, opening: true), origin: .openHotkey)
         } else {
             resolve(.openHotkey)
         }

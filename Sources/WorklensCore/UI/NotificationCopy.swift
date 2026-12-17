@@ -39,6 +39,25 @@ public enum NotificationCopy {
     public static var capturingTitle: String { L10n.string("Daytrace capturing") }
     public static var capturingBody: String { L10n.string("Daytrace is capturing again.") }
 
+    /// E9: the hotkey answers with a HUD — the lens and one word — instead of a banner.
+    public static func hotkeyWord(paused: Bool) -> String {
+        paused ? L10n.string("Paused") : L10n.string("Capturing")
+    }
+
+    /// E9: whether the hotkey still posts a banner. Only when Screen Recording is not allowed and
+    /// the press turned capture on: then "Capturing" would be untrue, and the banner, whose click
+    /// opens the Screen Recording pane, says why nothing will be recorded.
+    public static func hotkeyPostsBanner(resumed: Bool, screenRecording: PermissionState) -> Bool {
+        resumed && screenRecording == .denied
+    }
+
+    /// E9: a shortcut another app already holds. The hotkeys live in Settings → General.
+    public static func hotkeyTaken(_ display: String, opening: Bool) -> String {
+        opening
+            ? L10n.format("The shortcut %@ for opening Daytrace is taken by another app: pick a different one in Settings → General.", display)
+            : L10n.format("The pause hotkey %@ is taken by another app: pick a different one in Settings → General.", display)
+    }
+
     // MARK: - Describing
 
     /// The vision model has stopped answering. The old title — "Daytrace is not summarizing your
