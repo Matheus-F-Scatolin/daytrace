@@ -177,6 +177,7 @@
 "Connect…" = "Connect…";
 "Context switches" = "Context switches";
 "Continue" = "Continue";
+"Continue setting up" = "Continue setting up";
 "Copied" = "Copied";
 "Copied 30 days as CSV" = "Copied 30 days as CSV";
 "Copied JSON" = "Copied JSON";
@@ -223,6 +224,7 @@
 "Daytrace offers notifications the first time one would be worth reading." = "Daytrace offers notifications the first time one would be worth reading.";
 "Daytrace opens in the menu bar when you log in." = "Daytrace opens in the menu bar when you log in.";
 "Daytrace paused" = "Daytrace paused";
+"Daytrace records on its own from now on. Your first summary shows up here in about a minute." = "Daytrace records on its own from now on. Your first summary shows up here in about a minute.";
 "Daytrace summarized your first screenshot: “%@” Click to open the Today page." = "Daytrace summarized your first screenshot: “%@” Click to open the Today page.";
 "Daytrace takes no screenshot and reads no text while any of these is in front." = "Daytrace takes no screenshot and reads no text while any of these is in front.";
 "Daytrace tries %@ first, then %@, then %@. Settings → Connections changes the order." = "Daytrace tries %@ first, then %@, then %@. Settings → Connections changes the order.";
@@ -268,6 +270,7 @@
 "Enter an amount in dollars, like 2.00." = "Enter an amount in dollars, like 2.00.";
 "Esc to go back" = "Esc to go back";
 "Every %@, %@ in one request. Your timeline catches up when each batch is summarized." = "Every %@, %@ in one request. Your timeline catches up when each batch is summarized.";
+"Every day in it is invented, so nothing here is yours." = "Every day in it is invented, so nothing here is yours.";
 "Every few minutes" = "Every few minutes";
 "Every value and where it comes from" = "Every value and where it comes from";
 "Everything else that leaves is optional: GitHub, asked once every 15 minutes what main points at and nothing else, and the context sources you connect yourself." = "Everything else that leaves is optional: GitHub, asked once every 15 minutes what main points at and nothing else, and the context sources you connect yourself.";
@@ -341,6 +344,7 @@
 "Longest a batch waits" = "Longest a batch waits";
 "Longest focus block" = "Longest focus block";
 "Look at it again" = "Look at it again";
+"Look at the sample week again" = "Look at the sample week again";
 "Look at your screen every" = "Look at your screen every";
 "Low Power Mode" = "Low Power Mode";
 "Meeting" = "Meeting";
@@ -431,6 +435,7 @@
 "Open the consent page again" = "Open the consent page again";
 "Open the log…" = "Open the log…";
 "Open your week" = "Open your week";
+"Opening the sample week…" = "Opening the sample week…";
 "Opens your browser. Scope: calendar.readonly." = "Opens your browser. Scope: calendar.readonly.";
 "Optional. %@." = "Optional. %@.";
 "Optional. A banner when a permission has gone." = "Optional. A banner when a permission has gone.";
@@ -510,8 +515,8 @@
 "Review" = "Review";
 "Run setup again" = "Run setup again";
 "Run setup…" = "Run setup…";
+"Sample" = "Sample";
 "Sample week" = "Sample week";
-"Sample week: invented, not yours." = "Sample week: invented, not yours.";
 "Save" = "Save";
 "Saved" = "Saved";
 "Saved · %@" = "Saved · %@";
@@ -549,6 +554,7 @@
 "Show" = "Show";
 "Show in Finder" = "Show in Finder";
 "Show me around" = "Show me around";
+"Show my day" = "Show my day";
 "Show sample week" = "Show sample week";
 "Show welcome again" = "Show welcome again";
 "Sign in to Google" = "Sign in to Google";
@@ -570,6 +576,7 @@
 "Split the week's tracked time across projects." = "Split the week's tracked time across projects.";
 "Start a new session to use it." = "Start a new session to use it.";
 "Start capturing" = "Start capturing";
+"Stay here" = "Stay here";
 "Stop after you have been away for" = "Stop after you have been away for";
 "Stopped" = "Stopped";
 "Storage" = "Storage";
@@ -662,6 +669,8 @@
 "Waiting for you in System Settings…" = "Waiting for you in System Settings…";
 "Waiting for you in Terminal…" = "Waiting for you in Terminal…";
 "Waiting for you to approve Daytrace in the browser. There are five minutes to do it in: Google shows an “unverified app” screen first; Advanced, then continue, is the way through it." = "Waiting for you to approve Daytrace in the browser. There are five minutes to do it in: Google shows an “unverified app” screen first; Advanced, then continue, is the way through it.";
+"Waiting for your first summary" = "Waiting for your first summary";
+"Waiting for your first summary. It shows up in about a minute." = "Waiting for your first summary. It shows up in about a minute.";
 "Walk through one day from what was actually on screen." = "Walk through one day from what was actually on screen.";
 "Walks through keys and permissions from the start." = "Walks through keys and permissions from the start.";
 "Walks you through Today, Weeks and the menu-bar ring." = "Walks you through Today, Weeks and the menu-bar ring.";
@@ -688,6 +697,7 @@
 "Works from any app." = "Works from any app.";
 "Write this week's report" = "Write this week's report";
 "Write today's report" = "Write today's report";
+"You are looking at a sample week." = "You are looking at a sample week.";
 "You get your day, searchable, here and in Claude Desktop." = "You get your day, searchable, here and in Claude Desktop.";
 "You sign in yourself, in Terminal. Daytrace never runs the sign-in or reads it, and Disconnect never signs you out." = "You sign in yourself, in Terminal. Daytrace never runs the sign-in or reads it, and Disconnect never signs you out.";
 "Your %@ plan hit its limit; %@ is summarizing for now." = "Your %@ plan hit its limit; %@ is summarizing for now.";
@@ -713,8 +723,9 @@
 "Your Google sign-in expired: Calendar is paused until you reconnect." = "Your Google sign-in expired: Calendar is paused until you reconnect.";
 "Your day" = "Your day";
 "Your day has started." = "Your day has started.";
-"Your first moments show up in about a minute." = "Your first moments show up in about a minute.";
+"Your first summary is in." = "Your first summary is in.";
 "Your key is saved, but Daytrace is not using it." = "Your key is saved, but Daytrace is not using it.";
+"Your own day is on the Today page." = "Your own day is on the Today page.";
 "Your pause has ended" = "Your pause has ended";
 "Your plan hit its limit: summaries wait until it resets." = "Your plan hit its limit: summaries wait until it resets.";
 "Your sign-in lasts until %@." = "Your sign-in lasts until %@.";

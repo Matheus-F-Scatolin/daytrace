@@ -55,6 +55,8 @@ struct WeekPage: View {
                         .opacity(model.readerIsTurning ? ReaderTheme.turningOpacity : 1)
                         .readerNudge(nudge.wrappedValue)
                         .accessibilityAddTraits(.isHeader)
+                    // I7: the sample says so beside its title too.
+                    if model.isShowingSampleWeek { SamplePill() }
                     ReaderChevron(
                         systemName: "chevron.right", label: ReaderShellCopy.nextWeek,
                         enabled: model.canStepReader(by: -1), atEnd: { nudge.wrappedValue.bump(step: -1) }

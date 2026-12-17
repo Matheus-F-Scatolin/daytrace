@@ -300,14 +300,12 @@
 "Put what you shipped beside the time each project took." = "Ponha o que você entregou ao lado do tempo de cada projeto.";
 
 /* #349 */
-"Sample week: invented, not yours." = "Semana de exemplo: inventada, não é sua.";
 "Leave sample week" = "Sair da semana de exemplo";
 "Sample week" = "Semana de exemplo";
 "An invented week to look around in. It is never sent to Claude." = "Uma semana inventada para você explorar. Ela nunca é enviada ao Claude.";
 "Show sample week" = "Mostrar semana de exemplo";
 
 /* #350 */
-"Your first moments show up in about a minute." = "Seus primeiros momentos aparecem em cerca de um minuto.";
 "Your day has started." = "Seu dia começou.";
 "The sample week is gone. Your own day is on the Today page: choose Open Daytrace in the menu bar." = "A semana de exemplo foi removida. O seu dia está na página Hoje: escolha Abrir o Daytrace na barra de menus.";
 
@@ -475,3 +473,18 @@
 "Pick one. You can add others later in Settings." = "Escolha um. Você pode adicionar outros depois nos Ajustes.";
 "Waiting for you in Terminal…" = "Esperando por você no Terminal…";
 "Paste your Gemini key" = "Cole sua chave do Gemini";
+
+/* G4, I1, I7: the sample week ribbon, its offer, and your Today while it waits. */
+"You are looking at a sample week." = "Você está vendo uma semana de exemplo.";
+"Every day in it is invented, so nothing here is yours." = "Todos os dias nela são inventados, então nada aqui é seu.";
+"Waiting for your first summary. It shows up in about a minute." = "Esperando seu primeiro resumo. Ele aparece em cerca de um minuto.";
+"Opening the sample week…" = "Abrindo a semana de exemplo…";
+"Sample" = "Exemplo";
+"Continue setting up" = "Continuar a configuração";
+"Your first summary is in." = "Seu primeiro resumo chegou.";
+"Your own day is on the Today page." = "O seu dia está na página Hoje.";
+"Show my day" = "Mostrar meu dia";
+"Stay here" = "Ficar aqui";
+"Waiting for your first summary" = "Esperando seu primeiro resumo";
+"Daytrace records on its own from now on. Your first summary shows up here in about a minute." = "O Daytrace grava sozinho a partir de agora. Seu primeiro resumo aparece aqui em cerca de um minuto.";
+"Look at the sample week again" = "Ver a semana de exemplo de novo";

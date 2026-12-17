@@ -88,27 +88,42 @@ any app, and either can be re-recorded. A combination another app already owns i
 own row rather than failing quietly. Nothing is captured while paused, and Daytrace comes back
 from a restart or an update *still paused*.
 
-### The sample week, until your first moment arrives
+### The sample week, until your first summary arrives
 
 Until Daytrace has summarized a screenshot of yours, the Daytrace window opens on a **sample
 week**: all of last week (five full workdays and a light weekend) and this week up to today,
-all invented, drawn by the same Today and Weeks pages your own days
-use. A ribbon across the top says so, and its second line says what happens next: "Your first
-moments show up in about a minute.", or the one thing in the way (Screen Recording, the Gemini
-key, a pause, capture stopped, the day's budget). **Leave sample week** goes back to your own
-days, and the sample does not come back on its own after that. The welcome window's tour does
-the same when it ends or is skipped, so after setting up you are on your own days, empty until your first
-moments arrive; Settings → Advanced → **Show sample week** brings it back.
+all invented, drawn by the same Today and Weeks pages your own days use. A **Sample** pill sits
+beside the date, and a ribbon across the top says "You are looking at a sample week." Its second
+line says what happens next: "Waiting for your first summary. It shows up in about a minute."
+beside a breathing dot, or the one thing in the way (Screen Recording, a way to summarize, a
+pause, capture stopped, the day's budget). While a welcome step is still off, the ribbon also
+has **Continue setting up**, which opens the welcome window on that step. **Leave sample week**
+goes back to your own days, and the sample does not come back on its own after that.
+
+**Show me around** runs the tour over the sample and leaves it up when the tour ends, so you can
+look around for as long as you like. **Skip tour** goes straight to your own Today instead,
+which waits for your first summary: "Waiting for your first summary" with a breathing dot,
+whether Screen Recording and a way to summarize are on, and **Look at the sample week again**.
+Settings → Advanced → **Show sample week** brings it back too.
 
 The sample lives in its own file under `sample-week/` in the data directory, and nothing but
 that window reads it: Claude over MCP, the `worklens` commands, search, spend, retention, deletes
-and exports only ever see your own ledger. When your first screenshot is summarized, the window
-fades over to your real Today and one notification says "Your day has started." and quotes
-that first summary, so you can see what Daytrace saw without opening anything (only if
-notifications are on; nothing else reminds you). Clicking it opens the Today page. That happens
-once ever. Settings → Advanced →
-**Show sample week** opens it again whenever you want to look around; it is rebuilt for today
-each time and stays until you leave it.
+and exports only ever see your own ledger. The first screenshot of a new install is sent to be
+summarized as soon as it is taken, rather than waiting for the usual batch, so the first summary
+lands about a minute after you finish the welcome window. What happens then depends on what is
+on screen:
+
+- **You are reading the sample.** It stays where it is. The ribbon turns green, says "Your first
+  summary is in." with that summary quoted, and offers **Show my day** (or **Stay here**, which
+  keeps the offer as one button).
+- **Your own Today is open, waiting.** The waiting line gives way to your first bar rising, and
+  "Your day has started." shows above it.
+- **The window is closed or behind another app.** The sample is put away, and one notification
+  says "Your day has started." and quotes that first summary (only if notifications are on;
+  nothing else reminds you). Clicking it opens the Today page.
+
+That happens once ever. Settings → Advanced → **Show sample week** opens the sample again
+whenever you want to look around; it is rebuilt for today each time and stays until you leave it.
 
 ## During the day — states you may see
 
