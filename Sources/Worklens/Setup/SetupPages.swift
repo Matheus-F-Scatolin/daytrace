@@ -719,8 +719,10 @@ struct SetupSummaryTile: View {
                 Text(SetupCopy.Privacy.subscriptionTerms)
                 if provider == .claude {
                     Link(SetupCopy.Privacy.claudeTrainingLink, destination: SetupLinks.claudePrivacy)
+                        .buttonStyle(.settingsLink)
                 } else {
                     Link(SetupCopy.Privacy.chatGPTTrainingLink, destination: SetupLinks.chatGPTPrivacy)
+                        .buttonStyle(.settingsLink)
                 }
             case .gemini:
                 Text(SetupCopy.geminiCost)
@@ -728,9 +730,12 @@ struct SetupSummaryTile: View {
             }
         }
         .font(Theme.Text.metadata)
+        .foregroundStyle(ReaderTheme.text)
         .fixedSize(horizontal: false, vertical: true)
         .frame(width: 300, alignment: .leading)
         .padding(Theme.Space.section)
+        // G5: the reader's surface rather than the system popover's grey, like the tile under it.
+        .presentationBackground(ReaderTheme.surface)
     }
 }
 
