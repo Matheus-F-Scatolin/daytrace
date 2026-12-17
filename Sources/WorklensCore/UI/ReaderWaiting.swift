@@ -72,7 +72,8 @@ public struct ReaderWaiting: Equatable, Sendable {
         summariesSetUp: Bool,
         health: DescribeHealth,
         notices: [Notice],
-        overBudget: Bool
+        overBudget: Bool,
+        anythingSummarizes: Bool = true
     ) -> ReaderWaiting? {
         guard let entry else { return nil }
         let pending = max(0, entry.pending)
@@ -80,7 +81,8 @@ public struct ReaderWaiting: Equatable, Sendable {
         guard pending > 0 || onHold > 0 else { return nil }
         let cause = pending > 0
             ? Self.cause(
-                summariesSetUp: summariesSetUp, health: health, notices: notices, overBudget: overBudget)
+                summariesSetUp: summariesSetUp, health: health, notices: notices, overBudget: overBudget,
+                anythingSummarizes: anythingSummarizes)
             : nil
         return ReaderWaiting(pending: pending, onHold: onHold, cause: cause)
     }
@@ -88,8 +90,13 @@ public struct ReaderWaiting: Equatable, Sendable {
     /// What is in the way, worst first: nothing to summarize with, a key refused, a sign-in or
     /// a plan, the queue failing for another reason, then the budget. A hold (offline for a
     /// minute) clears itself and is not named.
+    ///
+    /// `anythingSummarizes` is whether a way in the order can still summarize
+    /// (`SummaryAlerts.summarizing`): a plan at its limit with another way taking over is a
+    /// slowdown, the same limit with nothing after it is summarizing stopped.
     static func cause(
-        summariesSetUp: Bool, health: DescribeHealth, notices: [Notice], overBudget: Bool
+        summariesSetUp: Bool, health: DescribeHealth, notices: [Notice], overBudget: Bool,
+        anythingSummarizes: Bool = true
     ) -> Cause? {
         // An issue's notice is removed when its condition clears, so a dismissed one is still
         // true: the menu stops repeating it, the reason has not gone.
@@ -107,7 +114,10 @@ public struct ReaderWaiting: Equatable, Sendable {
             .filter { notice in notice.issue.map { summaryIssues.contains($0) } ?? false }
             .max { $0.at < $1.at }
         if let summary {
-            return Cause(text: summary.message, link: .connections, isProblem: health.isFailing)
+            return Cause(
+                text: summary.message, link: .connections,
+                isProblem: health.isFailing || !anythingSummarizes
+            )
         }
         if health.isFailing {
             return Cause(text: Copy.notWorking, link: .connections, isProblem: true)

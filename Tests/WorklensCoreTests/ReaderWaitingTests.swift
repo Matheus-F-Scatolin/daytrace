@@ -43,11 +43,13 @@ struct ReaderWaitingTests {
 
     private func waiting(
         pending: Int = 14, onHold: Int = 0, isToday: Bool = true, setUp: Bool = true,
-        health: DescribeHealth = .ok, notices: [Notice] = [], overBudget: Bool = false
+        health: DescribeHealth = .ok, notices: [Notice] = [], overBudget: Bool = false,
+        anythingSummarizes: Bool = true
     ) -> ReaderWaiting? {
         ReaderWaiting.of(
             entry: entry(pending: pending, onHold: onHold), isToday: isToday,
-            summariesSetUp: setUp, health: health, notices: notices, overBudget: overBudget
+            summariesSetUp: setUp, health: health, notices: notices, overBudget: overBudget,
+            anythingSummarizes: anythingSummarizes
         )
     }
 
@@ -102,6 +104,16 @@ struct ReaderWaitingTests {
         #expect(cause.text == sentence)
         #expect(cause.link == .connections)
         #expect(!cause.isProblem)
+    }
+
+    @Test("a plan at its limit with nothing after it is summarizing stopped")
+    func planLimitWithNothingAfter() throws {
+        let sentence = SummaryNotices.limitMessage(.claude, summarizing: nil, until: nil)
+        let cause = try #require(waiting(
+            notices: [Notice(.subscriptionLimit, message: sentence)], anythingSummarizes: false
+        )?.cause)
+        #expect(cause.text == sentence)
+        #expect(cause.isProblem)
     }
 
     @Test("a failing queue with no notice still says summarizing stopped")

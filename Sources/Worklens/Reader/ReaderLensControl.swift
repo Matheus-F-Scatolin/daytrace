@@ -44,8 +44,11 @@ struct ReaderLensControl: View {
                     .font(.caption2)
                     .foregroundStyle(ReaderTheme.muted)
                     .multilineTextAlignment(.center)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    // pt-BR's "faltam 12 minutos" is wider than the rail at caption size: it
+                    // wraps to a second line rather than being cut.
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .minimumScaleFactor(0.9)
                     .frame(maxWidth: ReaderRail.width - 8)
                     .accessibilityHidden(true)
                     // The caption eases open beneath the ring, a beat after the ring turns.
@@ -162,6 +165,9 @@ private struct ReaderLensPanel: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.settings)
+            // The ⌘N the row shows works here too, as it does in the menu-bar menu; without it
+            // the hint would name a key the reader window does not answer.
+            .keyboardShortcut("n")
             .disabled(!menu.canCaptureNow)
         }
         .font(ReaderTheme.Size.small)

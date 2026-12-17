@@ -27,15 +27,25 @@ extension AppModel {
     /// and names what is in the way. Nil on the sample week, whose summaries never wait, and on
     /// a day with nothing waiting.
     func readerWaiting(for day: String?) -> ReaderWaiting? {
-        guard let day, !isShowingSampleWeek else { return nil }
+        guard let day, !isShowingSampleWeek, let entry = readerEntries[day],
+              entry.pending > 0 || entry.onHold > 0 else { return nil }
         let overBudget: Bool = if case .budgetExceeded = state.scheduler { true } else { false }
+        // Whether a way in the order still summarizes, decided as `refreshSummaryNotices` does:
+        // a plan at its limit with nothing after it has stopped summarizing, not slowed it.
+        let now = Date()
+        let order = SummaryProviders.effective(config)
+        let skips = summaryChain?.skipped() ?? []
+        let signedOut = SummaryAlerts.signedOutTools(
+            order: order, skips: skips, statuses: subscriptionStatuses, now: now)
+        let summarizing = SummaryAlerts.summarizing(order: order, skips: skips, signedOut: signedOut, now: now)
         return ReaderWaiting.of(
-            entry: readerEntries[day],
-            isToday: day == DayBoundaries.dayString(Date()),
+            entry: entry,
+            isToday: day == DayBoundaries.dayString(now),
             summariesSetUp: setupProgress.summaries,
             health: state.describeHealth,
             notices: state.notices,
-            overBudget: overBudget
+            overBudget: overBudget,
+            anythingSummarizes: summarizing != nil
         )
     }
 
