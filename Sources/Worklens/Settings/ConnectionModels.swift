@@ -522,10 +522,15 @@ final class IntegrationsModel: ObservableObject {
             if let writer = app.timeline {
                 for day in done.days { _ = try? await writer.rebuild(day: day) }
             }
-            app.note(done: "Deleted \(done.summary).")
+            // M6/M11: a short menu line rather than the whole sentence, and a delete that works
+            // clears the row an earlier failed one left.
+            app.resolve(.syncedDelete)
+            app.note(
+                done: "Deleted \(done.summary).",
+                menu: MenuLine(title: L10n.string("Deleted synced data")))
         } catch {
             app.note(
-                failed: L10n.string("Couldn't delete synced data"), error: error,
+                failed: L10n.string("Couldn't delete synced data"), error: error, origin: .syncedDelete,
                 // Held strongly: this model belongs to a Settings page, and "Try again" in the
                 // menu can come after the window closed. A weak capture would dismiss the row and
                 // run nothing. `AppModel` drops the closure on retry or dismiss.

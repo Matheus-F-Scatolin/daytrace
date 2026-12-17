@@ -291,6 +291,8 @@ public struct NoticeOrigin: RawRepresentable, Codable, Hashable, Sendable {
     public static let sync = NoticeOrigin(rawValue: "sync")
     /// Reloading the configuration.
     public static let configReload = NoticeOrigin(rawValue: "config-reload")
+    /// Deleting what a context source synced (Settings → Connections → Delete synced data…).
+    public static let syncedDelete = NoticeOrigin(rawValue: "synced-delete")
 }
 
 /// One thing worth telling the user, with when it happened and what to do about it.
