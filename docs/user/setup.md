@@ -44,7 +44,7 @@ Daytrace will:
   • create a certificate in your login keychain, so macOS remembers your permissions
   • install Apple's command line tools (about a gigabyte), through Apple's own dialog
   • download its source to ~/Library/Application Support/Worklens/src
-  • build it (a few minutes the first time, shown as one progress line)
+  • build it (a few minutes the first time, shown as a bar with the time left)
   • install Daytrace to /Applications
   • put a `worklens` command on your PATH
   • open Daytrace, which starts on its welcome window
@@ -70,24 +70,32 @@ stops and has changed nothing else; run the line again when you are ready. When 
 tools are already installed but they still do not work, see
 [the command line tools are broken](troubleshooting.md#the-command-line-tools-are-broken).
 
-After that it hands over to `make setup`. The build, the long part, is one line that keeps
-moving, counted from Swift's own build steps:
+From there the whole install is nine numbered steps, one line each, and every step that finishes
+leaves a ✓ line with how long it took:
 
 ```
-Building Daytrace · 212 of 480 · 1:42
+✓ Checked this Mac: macOS 15.3, Apple Swift version 6.1 · 0:01
+✓ Trusted the signing certificate · 0:24
+✓ Command line tools are ready · 0:00
+✓ Downloaded the source · 0:09
+✓ Packages ready · 0:31
+Building Daytrace ▕██████████░░░░░░▏ 64% · about 1 min left
 ```
 
-The second number can grow while Swift works out what to build; the first never goes back.
+The build, the long part, is a bar with the time left, timed from your Mac's last build (the
+first one guesses two and a half minutes, and says "still going" with a clock if it runs over).
 Everything the compiler prints goes to the data folder's `logs/build.log`
 (`~/Library/Application Support/Worklens/data/logs/build.log` unless you set `DATA_DIR`; setup
 prints the exact path) instead of your terminal, and that file is replaced on every run. If the build stops, setup stops with it and prints the last error
 lines, the log's path and the section of [troubleshooting](troubleshooting.md) for what went
-wrong; fix that and run the line again. Piped into a file or run by another program, the line
-becomes plain lines, one at every tenth of the way.
+wrong; fix that and run the line again. Every other step's output goes to `logs/setup.log` beside
+it, and `--verbose` at the end of the install line shows all of it instead. Piped into a file or
+run by another program, each step prints its line and its ✓ line, and the bar becomes plain
+lines, one at every tenth of the way.
 
 It ends by opening Daytrace on its welcome window and printing the two things only you can do:
-allow Screen Recording, and paste your Gemini key. Or look around the sample week first, no key
-needed.
+allow Screen Recording, then connect one way to summarize: your Claude plan, your ChatGPT plan or
+a Gemini key. Or look around the sample week first, with nothing connected.
 
 Two things worth knowing about that path:
 

@@ -13,7 +13,16 @@
 # Unrelated to the Keychain *partition list* decision in docs/decisions.md:95-118 — that dropped
 # signing the CLI binary as a fix for the Google token prompt (solved with GOOGLE_TOKEN_STORE=file).
 # This is about TCC grants and the app bundle.
+#
+# usage: scripts/make-dev-cert.sh [--quiet]
+#   --quiet   only the prompts, the warnings and the errors: an install that shows one line per
+#             step (bootstrap.sh, setup.sh --quiet) has already said what this asks for
 set -euo pipefail
+
+QUIET=0
+[[ "${1:-}" == --quiet ]] && QUIET=1
+# Says something unless --quiet; prompts, warnings and errors are never quiet.
+say() { (( QUIET )) || echo "$@"; }
 
 cd "$(dirname "$0")/.."
 
@@ -31,12 +40,12 @@ fi
 # Idempotent: `find-identity -v` lists only identities codesign will actually accept, so this is
 # the same question `sign.sh` asks, and re-running after a success is a no-op.
 if security find-identity -v -p codesigning | grep -Fq "\"$NAME\""; then
-  echo "\"$NAME\" is already installed and trusted — nothing to do."
-  security find-identity -v -p codesigning | grep -F "\"$NAME\""
+  say "\"$NAME\" is already installed and trusted — nothing to do."
+  (( QUIET )) || security find-identity -v -p codesigning | grep -F "\"$NAME\""
   exit 0
 fi
 
-cat <<EOF
+(( QUIET )) || cat <<EOF
 This creates a self-signed code-signing certificate called "$NAME" in your login keychain,
 so Daytrace keeps its Screen Recording and Accessibility grants across rebuilds.
 
@@ -44,7 +53,9 @@ You will be asked for:
 EOF
 # The list matches the path this run is on: a terminal types the partition-list password, and a
 # run with no terminal (an agent's) gets a keychain Always Allow at the test signature below.
-if [[ -t 0 ]]; then
+if (( QUIET )); then
+  :
+elif [[ -t 0 ]]; then
   cat <<'EOF'
   • your login password, typed here, for the key's partition list (without it codesign
     raises a keychain dialog on every build, which would also wedge unattended auto-updates)
@@ -82,7 +93,7 @@ extendedKeyUsage = critical,codeSigning
 subjectKeyIdentifier = hash
 EOF
 
-echo "==> generating the key and certificate"
+say "==> generating the key and certificate"
 "$OPENSSL" req -x509 -newkey rsa:2048 -nodes -days 3650 \
   -config "$WORK/cert.cnf" -keyout "$WORK/key.pem" -out "$WORK/cert.pem" 2>/dev/null
 
@@ -91,7 +102,7 @@ P12PASS=$("$OPENSSL" rand -hex 16)
 "$OPENSSL" pkcs12 -export -inkey "$WORK/key.pem" -in "$WORK/cert.pem" \
   -name "$NAME" -out "$WORK/cert.p12" -passout "pass:$P12PASS"
 
-echo "==> importing into the login keychain"
+say "==> importing into the login keychain"
 security import "$WORK/cert.p12" -k "$KEYCHAIN" -P "$P12PASS" \
   -T /usr/bin/codesign -T /usr/bin/security >/dev/null
 
@@ -99,43 +110,43 @@ security import "$WORK/cert.p12" -k "$KEYCHAIN" -P "$P12PASS" \
 # and the dialog it raises is the one #36 spent a day on in another guise. Scoped to this key by
 # label, so no other item's partitions move.
 if [[ -t 0 ]]; then
-  echo
+  say
   read -rsp "login password (for the key's partition list, not shown): " LOGIN_PASSWORD
-  echo
+  echo >&2
   if security set-key-partition-list -S apple-tool:,apple:,codesign: -s -l "$NAME" \
       -k "$LOGIN_PASSWORD" "$KEYCHAIN" >/dev/null 2>&1; then
-    echo "partition list set"
+    say "partition list set"
   else
     echo "warning: could not set the key's partition list — the first 'make sign' will raise a" >&2
     echo "         keychain dialog; click \"Always Allow\" there and it will not come back." >&2
   fi
   unset LOGIN_PASSWORD
 else
-  echo "not a terminal, so the partition list was left alone: the keychain asks once instead, below"
+  say "not a terminal, so the partition list was left alone: the keychain asks once instead, below"
 fi
 
-echo "==> trusting it for code signing (macOS will ask you to authenticate)"
+say "==> trusting it for code signing (macOS will ask you to authenticate)"
 # User trust domain: no -d, so this needs no admin rights and touches nothing system-wide.
 # codeSign only — the certificate has no business being trusted for anything else.
 security add-trusted-cert -p codeSign -k "$KEYCHAIN" "$WORK/cert.pem"
 
-echo
+say
 if security find-identity -v -p codesigning | grep -Fq "\"$NAME\""; then
-  security find-identity -v -p codesigning | grep -F "\"$NAME\""
+  (( QUIET )) || security find-identity -v -p codesigning | grep -F "\"$NAME\""
 
   # One throwaway signature now, so any keychain dialog for the key comes while the person is
   # still here, not at the first build minutes later. With the partition list set it passes
   # silently; without it (no terminal, or the password did not take) macOS asks once, and
   # "Always Allow" there is what the build and later updates rely on.
-  echo "==> signing a test file with it (click \"Always Allow\" if the keychain asks)"
+  say "==> signing a test file with it (click \"Always Allow\" if the keychain asks)"
   cp /usr/bin/true "$WORK/probe"
   if codesign --force --sign "$NAME" "$WORK/probe" >/dev/null 2>&1; then
-    echo "codesign can use it"
+    say "codesign can use it"
   else
     echo "warning: codesign could not use the key yet, so the first 'make sign' will ask again;" >&2
     echo "         click \"Always Allow\" there." >&2
   fi
-  cat <<EOF
+  (( QUIET )) || cat <<EOF
 
 Done. Now: make bundle sign run
 

@@ -69,11 +69,12 @@ cat > "$BIN/git" <<'EOF'
 echo "git $1" >> "$STUB_STATE/calls"
 [[ -e "$STUB_STATE/installed" ]] || exit 72
 if [[ "$1" == clone ]]; then
-  echo "clone $3" >> "$STUB_STATE/calls"
+  dest="${!#}"
+  echo "clone $dest" >> "$STUB_STATE/calls"
   if [[ -n "${STUB_SETUP:-}" ]]; then
-    mkdir -p "$3/scripts"
-    printf '#!/bin/bash\necho "setup $*" >> "$STUB_STATE/calls"\n' > "$3/scripts/setup.sh"
-    chmod +x "$3/scripts/setup.sh"
+    mkdir -p "$dest/scripts"
+    printf '#!/bin/bash\necho "setup $*" >> "$STUB_STATE/calls"\n' > "$dest/scripts/setup.sh"
+    chmod +x "$dest/scripts/setup.sh"
   fi
 fi
 exit 0
@@ -174,7 +175,7 @@ STUB_INSTALL=finish run missing --yes --clone-only
 [[ "$out" == *"Installing Apple's command line tools"* ]] || fail "missing, install: no step"$'\n'"$out"
 [[ "$out" == *"A macOS dialog is waiting for you"* ]] || fail "missing, install: off a terminal, does not say a dialog is waiting"$'\n'"$out"
 [[ "$out" == *"Waiting for the command line tools · 0:0"* ]] || fail "missing, install: no progress line"$'\n'"$out"
-[[ "$out" == *"The command line tools are installed."* ]] || fail "missing, install: never said the tools arrived"$'\n'"$out"
+[[ "$out" == *"✓ Installed Apple's command line tools: Apple Swift version 6.4 · 0:0"* ]] || fail "missing, install: never said the tools arrived"$'\n'"$out"
 [[ "$calls" == *"clone $TMP/home/Library/Application Support/Worklens/src"* ]] || fail "missing, install: did not go on to the clone"$'\n'"$calls"
 [[ "$(head -1 "$STATE/calls")" == install ]] || fail "missing, install: ran something before the install: $calls"
 no_dashes "missing, install"
@@ -233,10 +234,17 @@ order="$(grep -E '^(cert|install|clone .*|setup .*)$' "$STATE/calls" | sed 's/ .
 [[ "$out" == *"macOS will ask for your password to trust Daytrace's signing certificate."* ]] \
   || fail "full run: no sentence before the trust dialog"$'\n'"$out"
 [[ "$out" == *"you can walk away"* ]] || fail "full run: never said the person can walk away"$'\n'"$out"
+grep -qx 'setup --yes --quiet --first-step 5 --steps 9' "$STATE/calls" || fail "full run: setup.sh was not told to carry on from step 5 of 9: $(cat "$STATE/calls")"
+for row in "[1/9] Checking this Mac" "[2/9] Trusting the signing certificate" "✓ Trusted the signing certificate · " \
+    "[3/9] Installing Apple's command line tools" "[4/9] Downloading the source" "✓ Downloaded the source · "; do
+  [[ "$out" == *"$row"* ]] || fail "full run: no '$row' line"$'\n'"$out"
+done
+[[ "$out" != *"==>"* ]] || fail "full run: still prints '==>' headers"$'\n'"$out"
 no_dashes "full run"
-pass "a full run makes the certificate before the tools install, then says you can walk away"
+pass "a full run makes the certificate before the tools install, numbers its steps, and hands setup.sh step 5 of 9"
 
-STUB_SETUP=1 run ready --yes
+STUB_SETUP=1 run ready --yes --verbose
+grep -qx 'setup --yes' "$STATE/calls" || fail "--verbose: setup.sh was still told to be quiet: $(cat "$STATE/calls")"
 [[ "$(grep -E '^(cert|clone .*|setup .*)$' "$STATE/calls" | sed 's/ .*//' | tr '\n' ' ')" == "cert clone setup " ]] \
   || fail "tools present: $(cat "$STATE/calls")"
 [[ "$out" == *"You can walk away now."* ]] || fail "tools present: no walk-away line"$'\n'"$out"

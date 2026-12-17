@@ -20,7 +20,7 @@
 # and waits for an answer. Declining one is a supported outcome, not an error; the script says
 # what you lose and carries on.
 #
-# usage: scripts/setup.sh [--dry-run] [--yes] [--no-link-checkout] [--rehearsal]
+# usage: scripts/setup.sh [--dry-run] [--yes] [--no-link-checkout] [--rehearsal] [--quiet [--first-step N --steps T]]
 #   --dry-run            print every command this would run and change nothing at all
 #   --yes                answer yes to every prompt except "Point the installed app at this
 #                        checkout?", which stays at its N default (see step 5)
@@ -30,6 +30,10 @@
 #                        folder, keychain item and command, built from this checkout. The
 #                        download and the command line tools install are simulated; it refuses
 #                        to go on if any step would touch the real Daytrace
+#   --quiet              one numbered line per step and a short last block; everything else goes
+#                        to the data folder's logs/setup.log. scripts/bootstrap.sh passes it with
+#                        --first-step and --steps, so the two scripts count one install together.
+#                        Ignored by --dry-run and --rehearsal, whose point is to show every step
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -46,6 +50,9 @@ ASSUME_YES=0
 # thing to arrange behind someone's back. So --yes leaves it at N.
 LINK_CHECKOUT=1
 REHEARSAL=0
+QUIET=0
+FIRST_STEP=1
+STEPS=5
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -n|--dry-run) DRY_RUN=1 ;;
@@ -54,7 +61,10 @@ while [[ $# -gt 0 ]]; do
     # The rehearsal never points anything at this checkout: that is step 5, and it would write
     # the real app's .env.
     --rehearsal) REHEARSAL=1; LINK_CHECKOUT=0 ;;
-    -h|--help) sed -n '23,32p' "$0"; exit 0 ;;
+    --quiet) QUIET=1 ;;
+    --first-step) [[ "${2:-}" =~ ^[0-9]+$ ]] || { echo "error: --first-step needs a number" >&2; exit 2; }; FIRST_STEP="$2"; shift ;;
+    --steps) [[ "${2:-}" =~ ^[0-9]+$ ]] || { echo "error: --steps needs a number" >&2; exit 2; }; STEPS="$2"; shift ;;
+    -h|--help) sed -n '/^# usage:/,/^#                        Ignored by/p' "$0"; exit 0 ;;
     *) echo "error: unknown argument $1" >&2; exit 2 ;;
   esac
   shift
@@ -70,11 +80,46 @@ else
   wl_identity main
 fi
 
-BOLD=$'\033[1m'; DIM=$'\033[2m'; PLAIN=$'\033[0m'
-[[ -t 1 ]] || { BOLD=""; DIM=""; PLAIN=""; }
+(( DRY_RUN || REHEARSAL )) && QUIET=0
 
-step()  { echo; echo "${BOLD}==> $*${PLAIN}"; }
-detail() { echo "${DIM}    $*${PLAIN}"; }
+BOLD=$'\033[1m'; DIM=$'\033[2m'; PLAIN=$'\033[0m'; GREEN=$'\033[32m'
+[[ -t 1 ]] || { BOLD=""; DIM=""; PLAIN=""; GREEN=""; }
+
+# The headers of the full output, numbered: eight steps, with assembling, signing and checking
+# the result folded into the step they belong to. Under --quiet they go to the log, which keeps
+# the whole story readable there.
+STEP_V=0
+VERBOSE_STEPS=8
+step()    { STEP_V=$((STEP_V + 1)); echo; echo "${BOLD}==> [$STEP_V/$VERBOSE_STEPS] $*${PLAIN}"; }
+substep() { echo; echo "${BOLD}==> $*${PLAIN}"; }
+detail()  { echo "${DIM}    $*${PLAIN}"; }
+
+# --quiet's lines go to fd 3, the terminal this was started on, while stdout goes to the log.
+# One row per step, "[6/9] Building Daytrace", closed by a "✓ Built Daytrace · 1:58" line: on a
+# terminal the row is replaced in place, anywhere else (an agent, a pipe) both lines stay, with no
+# carriage returns. Nothing here prints when --quiet is off.
+Q_N=$((FIRST_STEP - 1))
+Q_T0=0
+Q_OPEN=0
+Q_TTY=0
+clock() { printf '%d:%02d' $(($1 / 60)) $(($1 % 60)); }
+qstep() {
+  (( QUIET )) || return 0
+  Q_N=$((Q_N + 1)); Q_T0=$SECONDS
+  if (( Q_TTY )); then printf '%s %s…' "${QDIM}[$Q_N/$STEPS]${QPLAIN}" "$1" >&3; Q_OPEN=1
+  else echo "[$Q_N/$STEPS] $1" >&3; fi
+}
+qdone() {
+  (( QUIET )) || return 0
+  if (( Q_OPEN )); then printf '\r\033[K' >&3; Q_OPEN=0; fi
+  echo "${QGREEN}✓${QPLAIN} $1 ${QDIM}· $(clock $((SECONDS - Q_T0)))${QPLAIN}" >&3
+}
+# A line of its own for --quiet, after closing an open row.
+qsay() {
+  (( QUIET )) || return 0
+  if (( Q_OPEN )); then echo >&3; Q_OPEN=0; fi
+  echo "$*" >&3
+}
 
 SUPPORT="$WL_SUPPORT"
 wl_guard "$SUPPORT" "$REPO/$WL_BUILD_APP" "$WL_BUNDLE_ID"
@@ -145,6 +190,37 @@ ask() {
   [[ "$reply" == [Yy]* ]]
 }
 
+# A command whose output belongs in the log under --quiet; if it fails, its last lines and the
+# log's path come back to the terminal. Without --quiet it is run() as before.
+SETUP_LOG=""
+logged() {
+  if (( ! QUIET )); then run "$@"; return; fi
+  local status=0
+  "$@" >>"$SETUP_LOG" 2>&1 || status=$?
+  (( status == 0 )) && return 0
+  qsay ""
+  {
+    echo "Setup stopped at '$*'. The last lines it wrote:"
+    tail -n 15 "$SETUP_LOG" | sed 's/^/    /'
+    echo
+    echo "The whole log: $SETUP_LOG"
+    echo "Once that is fixed, run the same line again: every step checks whether it already happened."
+  } >&2
+  exit "$status"
+}
+
+if (( QUIET )); then
+  SETUP_LOG="$(data_dir)/logs/setup.log"
+  mkdir -p "$(dirname "$SETUP_LOG")"
+  : > "$SETUP_LOG"
+  [[ -t 1 ]] && Q_TTY=1
+  if (( Q_TTY )); then QDIM=$'\033[2m'; QPLAIN=$'\033[0m'; QGREEN=$'\033[32m'; else QDIM=""; QPLAIN=""; QGREEN=""; fi
+  # The terminal is fd 3 from here on; stdout, and so every detail, header and command's output,
+  # is the log. stderr stays on the terminal, so an error is never hidden.
+  exec 3>&1 1>>"$SETUP_LOG"
+  BOLD=""; DIM=""; PLAIN=""; GREEN=""
+fi
+
 echo "${BOLD}$WL_DISPLAY_NAME setup${PLAIN} — $REPO"
 if (( DRY_RUN )); then echo "${DIM}dry run: nothing will be created, copied, signed or launched${PLAIN}"; fi
 if (( REHEARSAL )); then
@@ -156,7 +232,7 @@ if (( REHEARSAL )); then
 
   # scripts/bootstrap.sh clones into Application Support/Worklens/src before it runs this script.
   # The rehearsal builds this checkout instead, so the real app's src is never pulled into.
-  step "Downloading Daytrace (simulated: download)"
+  substep "Downloading Daytrace (simulated: download)"
   detail "a new person's one-line install clones the repository first; the rehearsal uses this"
   detail "checkout as it is: $REPO"
   if [[ -n "$(git -C "$REPO" status --porcelain 2>/dev/null)" ]]; then
@@ -311,7 +387,12 @@ else
     Apple Developer account.
 EOF
   if ask "Create the certificate now?"; then
-    run scripts/make-dev-cert.sh
+    if (( QUIET )); then
+      qsay "macOS will ask for your password to trust Daytrace's signing certificate."
+      run scripts/make-dev-cert.sh --quiet
+    else
+      run scripts/make-dev-cert.sh
+    fi
   else
     detail "skipped — the app will be signed ad-hoc, so its permissions will not survive a rebuild"
   fi
@@ -320,15 +401,23 @@ fi
 # ------------------------------------------------------------------ 4. build, bundle, sign
 
 step "Building Daytrace (release)"
-# One live line instead of the compiler's wall of output (#353). The whole log goes beside the
-# app's own logs, where it outlives a closed terminal, and is replaced on every run.
+# Two short stages instead of the compiler's wall of output (#353): packages, then a bar timed by
+# the last compile, remembered beside the log. The whole log goes beside the app's own logs,
+# where it outlives a closed terminal, and is replaced on every run.
 BUILD_LOG="$(data_dir)/logs/build.log"
+progress=(scripts/build-progress.sh --log "$BUILD_LOG" --repo "$REPO" --estimate "$(dirname "$BUILD_LOG")/build-seconds")
 detail "a few minutes the first time; the whole log goes to $BUILD_LOG"
 if (( DRY_RUN )); then
-  run scripts/build-progress.sh --log "$BUILD_LOG" --repo "$REPO" -- make build
+  run "${progress[@]}" -- make build
 else
   build_status=0
-  scripts/build-progress.sh --log "$BUILD_LOG" --repo "$REPO" -- make build || build_status=$?
+  if (( QUIET )); then
+    # The packages row and the compile row are the build helper's own, numbered here.
+    "${progress[@]}" --step "$((Q_N + 1))/$STEPS" -- make build >&3 || build_status=$?
+    Q_N=$((Q_N + 2))
+  else
+    "${progress[@]}" -- make build || build_status=$?
+  fi
   # Stopped by Ctrl-C or a TERM: the helper already said where the log is, and there is no
   # failure to explain.
   if (( build_status > 128 )); then exit "$build_status"; fi
@@ -340,17 +429,18 @@ else
   fi
 fi
 
-step "Assembling and signing $WL_BUILD_APP"
+substep "Assembling and signing $WL_BUILD_APP"
 if (( REHEARSAL )); then
   run scripts/bundle.sh ${VARIANT[@]+"${VARIANT[@]}"}
   run scripts/sign.sh ${VARIANT[@]+"${VARIANT[@]}"}
 else
-  run make bundle
-  run make sign
+  logged make bundle
+  logged make sign
 fi
 
 # ------------------------------------------------------------------ 5. the shared .env
 
+qstep "Configuring Daytrace"
 step "Installing the configuration where a bundled app can find it"
 support_shown="~${SUPPORT#"$HOME"}"
 cat <<EOF
@@ -378,8 +468,10 @@ else
   detail "skipped — the app keeps its own configuration and data in Application Support"
 fi
 
-# ------------------------------------------------------------------ 6. the install
+# ------------------------------------------------------------------ 6. the install, and does it work
 
+qdone "Configured Daytrace"
+qstep "Installing Daytrace"
 step "Installing the app and the $WL_CLI command"
 cat <<EOF
     'make install' copies $WL_BUILD_APP to /Applications (or ~/Applications when that is not
@@ -394,12 +486,30 @@ if ask "Install the app now?"; then
   if (( DRY_RUN )); then
     run scripts/install.sh ${VARIANT[@]+"${VARIANT[@]}"}
   else
-    scripts/install.sh ${VARIANT[@]+"${VARIANT[@]}"}
+    logged scripts/install.sh ${VARIANT[@]+"${VARIANT[@]}"}
     installed="$(scripts/installed-app.sh ${VARIANT[@]+"${VARIANT[@]}"} || true)"
   fi
 else
   detail "skipped — the app stays at $REPO/$WL_BUILD_APP"
 fi
+
+substep "Checking the result"
+worklens_bin="${installed:-$REPO/$WL_BUILD_APP}/Contents/MacOS/Worklens"
+if (( REHEARSAL )); then
+  # From /, with no DATA_DIR or WORKLENS_ENV_FILE inherited, the way the app itself starts: this
+  # checkout's .env is the real app's developer configuration, not the rehearsal's.
+  if (( DRY_RUN )); then
+    run env -u DATA_DIR -u WORKLENS_ENV_FILE "$worklens_bin" config-dump
+  elif [[ -x "$worklens_bin" ]]; then
+    (cd / && env -u DATA_DIR -u WORKLENS_ENV_FILE "$worklens_bin" config-dump)
+  fi
+elif (( DRY_RUN )); then
+  run "$worklens_bin" config-dump
+elif [[ -x "$worklens_bin" ]]; then
+  # config-dump answers the first question: which configuration file won, and what it resolved to.
+  logged "$worklens_bin" config-dump
+fi
+if [[ -n "$installed" ]]; then qdone "Installed to $(dirname "$installed")"; else qdone "Installed Daytrace"; fi
 
 # ------------------------------------------------------------------ 7. MCP clients
 
@@ -422,27 +532,9 @@ cat <<EOF
     they read. Quitting and reopening Claude Desktop is still yours to do.
 EOF
 
-# ------------------------------------------------------------------ 8. does it work
-
-step "Checking the result"
-worklens_bin="${installed:-$REPO/$WL_BUILD_APP}/Contents/MacOS/Worklens"
-if (( REHEARSAL )); then
-  # From /, with no DATA_DIR or WORKLENS_ENV_FILE inherited, the way the app itself starts: this
-  # checkout's .env is the real app's developer configuration, not the rehearsal's.
-  if (( DRY_RUN )); then
-    run env -u DATA_DIR -u WORKLENS_ENV_FILE "$worklens_bin" config-dump
-  elif [[ -x "$worklens_bin" ]]; then
-    (cd / && env -u DATA_DIR -u WORKLENS_ENV_FILE "$worklens_bin" config-dump)
-  fi
-elif (( DRY_RUN )); then
-  run "$worklens_bin" config-dump
-elif [[ -x "$worklens_bin" ]]; then
-  # config-dump answers the first question: which configuration file won, and what it resolved to.
-  "$worklens_bin" config-dump
-fi
-
 # ------------------------------------------------------------------ 9. run it
 
+qstep "Opening $WL_DISPLAY_NAME"
 step "Opening $WL_DISPLAY_NAME"
 cat <<EOF
     The first time Daytrace opens, it opens to its welcome window and captures nothing until you
@@ -454,18 +546,19 @@ if ask "Open $WL_DISPLAY_NAME now?"; then
     # launch.sh knows only the real app. The rehearsal starts like a first launch from Finder.
     run open "${installed:-$REPO/$WL_BUILD_APP}"
   else
-    run scripts/launch.sh
+    logged scripts/launch.sh
   fi
   launched=1
 else
   detail "skipped — 'make run' opens it whenever you are ready"
 fi
+qdone "Opened $WL_DISPLAY_NAME"
 
 # ------------------------------------------------------------------ 10. what is left for you
 
 # The one-line install ends here too, since it runs this script: these are the steps no script
 # can take for you, so they are the last thing on screen.
-step "What is left for you"
+substep "What is left for you"
 if (( launched )); then
   echo "    $WL_DISPLAY_NAME is open. Two steps in its welcome window are yours:"
 else
@@ -499,4 +592,25 @@ fi
 echo
 echo "${BOLD}Done.${PLAIN} '$WL_CLI --help' lists the commands; the lens ring in the menu bar is the app."
 if (( DRY_RUN )); then echo "${DIM}(dry run — nothing above actually happened)${PLAIN}"; fi
+
+# --quiet's last block: the two steps that are yours, and the one line about the command, short
+# enough to be the thing on screen. The long form above went to the log with everything else.
+if (( QUIET )); then
+  {
+    echo
+    if (( Q_TTY )); then echo $'\033[1mWhat is left for you\033[0m'; else echo "What is left for you"; fi
+    if (( launched )); then
+      echo "  $WL_DISPLAY_NAME is open on its welcome window. Two steps there are yours: allow Screen"
+    else
+      echo "  When you open $WL_DISPLAY_NAME, two steps in its welcome window are yours: allow Screen"
+    fi
+    echo "  Recording, then connect your Claude plan, your ChatGPT plan or a Gemini key."
+    if [[ -n "$installed" ]] && ! command -v "$WL_CLI" >/dev/null 2>&1 && [[ -L "$HOME/.local/bin/$WL_CLI" ]]; then
+      echo "  For the $WL_CLI command in a new shell, add ~/.local/bin to your PATH."
+    fi
+    shown_log="$SETUP_LOG"
+    [[ "$shown_log" == "$HOME/"* ]] && shown_log="~/${shown_log#"$HOME/"}"
+    echo "Full log: $shown_log"
+  } >&3
+fi
 exit 0

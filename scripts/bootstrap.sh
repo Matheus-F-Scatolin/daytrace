@@ -22,9 +22,14 @@
 # command line tools through Apple's own installer when they are missing. Safe to re-run: an
 # existing checkout is updated, never replaced.
 #
-# usage: bash scripts/bootstrap.sh [--dry-run] [--yes] [--clone-only]
+# It shows one numbered line per step ("[6/9] Building Daytrace"), each closed by a ✓ line with
+# its time, and ends on a short "What is left for you". Everything else goes to the data folder's
+# logs, whose paths it prints; --verbose shows it all instead.
+#
+# usage: bash scripts/bootstrap.sh [--dry-run] [--yes] [--verbose] [--clone-only]
 #   --dry-run     print the plan, ask nothing, change nothing
 #   --yes         the person has already read the plan and said yes (an agent asks them in chat)
+#   --verbose     every line setup prints, instead of one per step
 #   --clone-only  clone or update the source and stop, without building or installing
 set -euo pipefail
 
@@ -37,35 +42,60 @@ CERT_NAME="Worklens Dev"
 DRY_RUN=0
 ASSUME_YES=0
 CLONE_ONLY=0
+VERBOSE=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -n|--dry-run) DRY_RUN=1 ;;
     -y|--yes) ASSUME_YES=1 ;;
     -c|--clone-only) CLONE_ONLY=1 ;;
+    -v|--verbose) VERBOSE=1 ;;
     -h|--help) sed -n '/^# usage:/,/^#   --clone-only/p' "$0"; exit 0 ;;
     *) echo "error: unknown argument $1" >&2; exit 2 ;;
   esac
   shift
 done
 
-BOLD=$'\033[1m'; DIM=$'\033[2m'; PLAIN=$'\033[0m'
-[[ -t 1 ]] || { BOLD=""; DIM=""; PLAIN=""; }
+BOLD=$'\033[1m'; DIM=$'\033[2m'; PLAIN=$'\033[0m'; GREEN=$'\033[32m'
+TTY=1
+[[ -t 1 ]] || { BOLD=""; DIM=""; PLAIN=""; GREEN=""; TTY=0; }
 
-step()   { echo; echo "${BOLD}==> $*${PLAIN}"; }
-detail() { echo "${DIM}    $*${PLAIN}"; }
-die()    { echo "error: $*" >&2; exit 1; }
+# The install's steps, counted once across this script and setup.sh, which carries on from step 5
+# (--first-step 5 --steps 9): 1 this Mac, 2 the certificate, 3 Apple's tools, 4 the source, then
+# setup.sh's 5 packages, 6 the build, 7 configuring, 8 installing, 9 opening. A row per step,
+# "[4/9] Downloading the source", closed by "✓ Downloaded the source · 0:04". On a terminal the
+# row is replaced in place; anywhere else (an agent, a pipe) both lines stay, with no carriage
+# returns. setup.sh has the same three helpers; keep the two in step.
+STEP_N=0
+STEP_TOTAL=9
+(( CLONE_ONLY )) && STEP_TOTAL=3
+STEP_T0=0
+STEP_OPEN=0
+qstep() {
+  STEP_N=$((STEP_N + 1)); STEP_T0=$SECONDS
+  if (( TTY )); then printf '%s %s…' "${DIM}[$STEP_N/$STEP_TOTAL]${PLAIN}" "$1"; STEP_OPEN=1
+  else echo "[$STEP_N/$STEP_TOTAL] $1"; fi
+}
+qbreak() { if (( STEP_OPEN )); then echo; STEP_OPEN=0; fi; }
+qdone() {
+  if (( STEP_OPEN )); then printf '\r\033[K'; STEP_OPEN=0; fi
+  echo "${GREEN}✓${PLAIN} $1 ${DIM}· $(clock $((SECONDS - STEP_T0)))${PLAIN}"
+}
 
-echo "${BOLD}Daytrace bootstrap${PLAIN}"
+heading() { qbreak; echo; echo "${BOLD}$*${PLAIN}"; }
+detail()  { qbreak; echo "${DIM}    $*${PLAIN}"; }
+die()     { qbreak; echo "error: $*" >&2; exit 1; }
+clock()   { printf '%d:%02d' $(($1 / 60)) $(($1 % 60)); }
+
+echo "${BOLD}Daytrace setup${PLAIN}"
 
 # ------------------------------------------------------------------ 1. can this Mac build it
 
-step "Checking this Mac"
+qstep "Checking this Mac"
 
 [[ "$(uname -s)" == "Darwin" ]] || die "Daytrace runs on macOS only, this is $(uname -s)"
 
 macos_major="$(sw_vers -productVersion | cut -d. -f1)"
 (( macos_major >= 14 )) || die "Daytrace needs macOS 14 or later, this is $(sw_vers -productVersion)"
-detail "macOS $(sw_vers -productVersion)"
 
 # ready, missing (no developer directory at all) or broken (one is set, but Swift or git does not
 # run from it). Never runs swift or git while there is no developer directory: on a Mac without
@@ -92,13 +122,13 @@ CLT_UNSEEN="${WORKLENS_CLT_UNSEEN:-60}"
 CLT_TIMEOUT="${WORKLENS_CLT_TIMEOUT:-3600}"
 TROUBLE_URL="https://github.com/Matheus-F-Scatolin/daytrace/blob/main/docs/user/troubleshooting.md#the-command-line-tools-are-broken"
 
-clock() { printf '%d:%02d' $(($1 / 60)) $(($1 % 60)); }
 span() { if (( $1 >= 120 && $1 % 60 == 0 )); then echo "$(($1 / 60)) minutes"; else echo "$1 seconds"; fi; }
 
 toolchain="$(toolchain_state)"
+checked="Checked this Mac: macOS $(sw_vers -productVersion)"
 case "$toolchain" in
   ready)
-    detail "$(swift --version 2>&1 | head -1)" ;;
+    checked+=", $(swift --version 2>&1 | sed -n 's/.*\(Apple Swift version [0-9][0-9.]*\).*/\1/p' | head -1)" ;;
   missing)
     detail "Apple's command line tools are not installed. Daytrace needs them to build, so this"
     detail "installs them first, once you say yes." ;;
@@ -106,6 +136,7 @@ case "$toolchain" in
     detail "Apple's command line tools are set up, but Swift or git does not run from them, so"
     detail "they look broken. This asks macOS to install them again, once you say yes." ;;
 esac
+qdone "$checked"
 
 # Asks macOS to install the tools, then waits for them. Apple's own dialog asks the person first
 # and its download is about a gigabyte, so the wait is long and its end is theirs: Install, or
@@ -114,7 +145,7 @@ esac
 install_toolchain() {
   local out started elapsed last_note=0 seen=0 gone=0 unseen_said=0 waiting_note=""
 
-  step "Installing Apple's command line tools"
+  qstep "Installing Apple's command line tools"
   if ! out="$(xcode-select --install 2>&1)"; then
     if [[ "$out" == *"already installed"* ]]; then
       cat >&2 <<EOF
@@ -199,8 +230,7 @@ EOF
     fi
   done
 
-  detail "The command line tools are installed."
-  detail "$(swift --version 2>&1 | head -1)"
+  qdone "Installed Apple's command line tools: $(swift --version 2>&1 | sed -n 's/.*\(Apple Swift version [0-9][0-9.]*\).*/\1/p' | head -1)"
 }
 
 # ------------------------------------------------------------------ the certificate, up front
@@ -219,8 +249,9 @@ if (( ! CLONE_ONLY )) && ! cert_ready; then needs_cert=1; fi
 # sits in (`bash scripts/bootstrap.sh`), the fixed checkout from an earlier run, or else the same
 # address the one pasteable line came from.
 make_certificate() {
-  local here="${BASH_SOURCE[0]:-}" script="" tmp="" status=0
-  step "Signing certificate"
+  local here="${BASH_SOURCE[0]:-}" script="" tmp="" status=0 quiet=(--quiet)
+  (( VERBOSE )) && quiet=()
+  qstep "Trusting the signing certificate"
   detail "macOS will ask for your password to trust Daytrace's signing certificate."
   if [[ -n "${WORKLENS_DEV_CERT_SCRIPT:-}" ]]; then
     script="$WORKLENS_DEV_CERT_SCRIPT"
@@ -236,7 +267,7 @@ make_certificate() {
     fi
     script="$tmp/make-dev-cert.sh"
   fi
-  bash "$script" || status=$?
+  bash "$script" ${quiet[@]+"${quiet[@]}"} || status=$?
   [[ -z "$tmp" ]] || rm -rf "$tmp"
   if (( status != 0 )); then
     cat >&2 <<EOF
@@ -246,6 +277,7 @@ are ready; that is safe.
 EOF
     exit 1
   fi
+  qdone "Trusted the signing certificate"
 }
 
 # What needs the person after their yes, in the order it comes, all of it in the first minute. A
@@ -261,7 +293,14 @@ if [[ "$toolchain" != ready ]]; then asks+=("Apple: Install for its command line
 
 # ------------------------------------------------------------------ 2. one consent
 
-step "What this will do"
+if (( ! CLONE_ONLY )); then
+  if [[ "$toolchain" == ready ]]; then
+    echo "$STEP_TOTAL steps · a few minutes"
+  else
+    echo "$STEP_TOTAL steps · a few minutes, plus up to 20 for Apple's tools to download"
+  fi
+fi
+heading "What this will do"
 echo "Daytrace will:"
 if (( needs_cert )); then
   echo "  • create a certificate in your login keychain, so macOS remembers your permissions"
@@ -271,7 +310,7 @@ if [[ "$toolchain" != ready ]]; then
 fi
 cat <<EOF
   • download its source to ~/Library/Application Support/Worklens/src
-  • build it (a few minutes the first time, shown as one progress line)
+  • build it (a few minutes the first time, shown as a bar with the time left)
   • install Daytrace to /Applications
   • put a \`worklens\` command on your PATH
   • open Daytrace, which starts on its welcome window
@@ -305,8 +344,9 @@ if (( DRY_RUN )); then
     detail "would clone $REPO_URL into $SRC"
   fi
   detail "would then run scripts/setup.sh --yes there, which never runs 'make install-env'."
-  detail "it shows the build as one progress line and keeps the whole log in the data"
-  detail "folder's logs/build.log, and prints that path when it starts."
+  detail "it shows one numbered line per step: 1 this Mac, 2 the signing certificate, 3 Apple's"
+  detail "tools, 4 the source, 5 packages, 6 the build, 7 configuring, 8 installing, 9 opening."
+  detail "everything else goes to the data folder's logs/setup.log and logs/build.log."
   detail "'make setup SETUP_ARGS=--dry-run' in a checkout prints each of its commands."
   exit 0
 fi
@@ -325,32 +365,43 @@ fi
 # Declining is a supported outcome, not an error — the same rule scripts/setup.sh states.
 [[ "$reply" == [Yy]* ]] || { echo "Nothing was changed."; exit 0; }
 
-(( ! needs_cert )) || make_certificate
+echo
+if (( CLONE_ONLY )); then
+  :
+elif (( needs_cert )); then
+  make_certificate
+else
+  qstep "Checking the signing certificate"
+  qdone "Signing certificate is ready"
+fi
 if [[ "$toolchain" != ready ]]; then
   install_toolchain
-elif (( needs_cert )); then
-  detail "You can walk away now. Nothing else needs you until Daytrace opens on its welcome window."
+else
+  qstep "Checking Apple's command line tools"
+  qdone "Command line tools are ready"
+  if (( needs_cert )); then
+    echo "You can walk away now. Nothing else needs you until Daytrace opens on its welcome window."
+  fi
 fi
 
 # ------------------------------------------------------------------ 3. the fixed checkout
 
-step "Getting the source"
+qstep "Downloading the source"
 if [[ -e "$SRC" ]]; then
   if [[ -d "$SRC/.git" && -f "$SRC/Package.swift" && -f "$SRC/scripts/setup.sh" ]]; then
-    detail "already here — updating $SRC"
-    if ! git -C "$SRC" pull --ff-only; then
+    if ! git -C "$SRC" pull --ff-only --quiet; then
       die "$SRC could not be updated. Move or remove it and run this again; nothing was changed."
     fi
+    qdone "Updated the source"
   else
     die "$SRC exists but is not a Daytrace checkout. Move or remove it and run this again; nothing was changed."
   fi
 else
-  detail "cloning into $SRC"
   mkdir -p "$(dirname "$SRC")"
-  git clone "$REPO_URL" "$SRC"
+  git clone --quiet "$REPO_URL" "$SRC"
+  qdone "Downloaded the source"
 fi
-detail "Daytrace updates itself from this folder, so leave it where it is. A checkout of your"
-detail "own somewhere else is untouched and stays yours to build by hand."
+detail "Daytrace updates itself from ~/Library/Application Support/Worklens/src, so leave it there."
 
 if (( CLONE_ONLY )); then
   echo
@@ -360,8 +411,6 @@ fi
 
 # ------------------------------------------------------------------ 4. the rest is setup.sh
 
-step "Building and installing"
-detail "scripts/setup.sh does the rest; you have already said yes to all of it."
 # --yes answers every question in setup.sh except one: it leaves "Point the installed app at this
 # checkout?" at its N default. That question runs `make install-env`, which pins DATA_DIR to the
 # checkout's absolute path — and the merged file outranks every other layer, so it would put the
@@ -371,6 +420,11 @@ detail "scripts/setup.sh does the rest; you have already said yes to all of it."
 # setup.sh ends with "What is left for you" — Screen Recording and a way to summarize, the two steps
 # no script can take — so that is the last thing on screen for both paths, and this script adds
 # nothing after it. A failed build stops setup.sh with the log's path and what to try, and
-# running this line again picks up from there.
-"$SRC/scripts/setup.sh" --yes
+# running this line again picks up from there. --quiet carries the count on from step 5; the
+# whole of setup.sh's own output goes to the data folder's logs/setup.log.
+if (( VERBOSE )); then
+  "$SRC/scripts/setup.sh" --yes
+else
+  "$SRC/scripts/setup.sh" --yes --quiet --first-step $((STEP_N + 1)) --steps "$STEP_TOTAL"
+fi
 exit 0

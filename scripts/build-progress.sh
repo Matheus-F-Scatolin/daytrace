@@ -1,26 +1,36 @@
 #!/usr/bin/env bash
-# Run a build and show one line for it instead of a wall of compiler output (#353):
+# Run a build and show two short stages for it instead of a wall of compiler output (#353):
 #
-#   Building Daytrace · 212 of 480 · 1:42
+#   ✓ Packages ready · 0:21
+#   Building Daytrace ▕███████░░░▏ 68% · about 40 s left
 #
-# The counts are SwiftPM's own: every `[n/m]` (classic build system) or `[n / m]` (swift-build)
-# progress line it prints. The total grows while SwiftPM plans, so the second number can rise
-# during a build; the first one never goes backwards. Every line the command prints goes to the
-# log, with colour codes removed, and nowhere else.
+# Packages come first: everything SwiftPM prints before "Building for …" or its first `[n/m]`
+# count is fetching and resolving. Then the compile, whose bar is measured in time, not in steps:
+# SwiftPM's own count races to 15 of 17 early and then sits there while the big modules compile,
+# so it says little about what is left. The time is the last successful compile's, remembered in
+# the --estimate file, or a first-build guess. Every line the command prints goes to the log, with
+# colour codes removed, and nowhere else.
 #
 # On a terminal the line is redrawn in place once a second, so the clock keeps moving through a
 # long link step that prints nothing. Anywhere else — a pipe, a file, CI — the output is plain
-# lines with no carriage returns: one when the build starts and one at every tenth of the way.
+# lines with no carriage returns: one when the build starts, one when the packages are ready, and
+# one at every tenth of SwiftPM's count (`Building Daytrace · 212 of 480 · 1:42`; the total grows
+# while SwiftPM plans, so the second number can rise, and the first one never goes backwards).
+#
+# --step N/T numbers the two stages for an install that counts its steps: packages are N, the
+# compile N+1, so setup.sh's "[5/9] Fetching packages" is followed by "[6/9] Building Daytrace".
 #
 # When the command fails, this prints any warnings from scripts/doctor.sh, the last error lines
 # from the log (paths made relative to --repo), the log's path, and the section of docs/user/troubleshooting.md that matches what
 # went wrong, then exits with the command's status. The command's own exit status is always
 # what this exits with.
 #
-# usage: scripts/build-progress.sh --log FILE [--repo DIR] [--plain] -- COMMAND [ARG...]
-#   --log FILE   where the whole output goes; replaced on every run, its folder created
-#   --repo DIR   shorten paths under DIR in the error lines (the checkout being built)
-#   --plain      plain lines even on a terminal
+# usage: scripts/build-progress.sh --log FILE [--repo DIR] [--plain] [--step N/T] [--estimate FILE] -- COMMAND [ARG...]
+#   --log FILE       where the whole output goes; replaced on every run, its folder created
+#   --repo DIR       shorten paths under DIR in the error lines (the checkout being built)
+#   --plain          plain lines even on a terminal
+#   --step N/T       number the stages: packages are step N of T, the compile N+1
+#   --estimate FILE  the compile's seconds last time, read for the bar and rewritten on success
 #
 # scripts/build-progress-test.sh checks it against captured output of real builds.
 set -uo pipefail
@@ -28,17 +38,26 @@ shopt -s extglob
 
 LABEL="Building Daytrace"
 DONE_LABEL="Built Daytrace"
+PACKAGES_LABEL="Fetching packages"
+PACKAGES_DONE="Packages ready"
+# A first compile's guess, in seconds, before there is a remembered one: the captured release
+# builds took 76-81 s with packages cached, and a cold Mac is slower.
+DEFAULT_ESTIMATE=150
 TROUBLESHOOTING="https://github.com/Matheus-F-Scatolin/daytrace/blob/main/docs/user/troubleshooting.md"
 
 LOG=""
 REPO=""
 PLAIN=0
+STEP=""
+ESTIMATE_FILE=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --log) [[ $# -ge 2 ]] || { echo "error: --log needs a file" >&2; exit 2; }; LOG="$2"; shift 2 ;;
     --repo) [[ $# -ge 2 ]] || { echo "error: --repo needs a folder" >&2; exit 2; }; REPO="${2%/}"; shift 2 ;;
     --plain) PLAIN=1; shift ;;
-    -h|--help) sed -n '20,23p' "$0"; exit 0 ;;
+    --step) [[ $# -ge 2 && "$2" =~ ^[0-9]+/[0-9]+$ ]] || { echo "error: --step needs N/T" >&2; exit 2; }; STEP="$2"; shift 2 ;;
+    --estimate) [[ $# -ge 2 ]] || { echo "error: --estimate needs a file" >&2; exit 2; }; ESTIMATE_FILE="$2"; shift 2 ;;
+    -h|--help) sed -n '/^# usage:/,/^#   --estimate/p' "$0"; exit 0 ;;
     --) shift; break ;;
     *) echo "error: unknown argument $1" >&2; exit 2 ;;
   esac
@@ -49,6 +68,20 @@ done
 
 mkdir -p "$(dirname "$LOG")" || exit 1
 : > "$LOG" || exit 1
+
+# "[5/9] " and "[6/9] ", or nothing without --step.
+PKG_PREFIX=""
+BUILD_PREFIX=""
+if [[ -n "$STEP" ]]; then
+  PKG_PREFIX="[$STEP] "
+  BUILD_PREFIX="[$(( ${STEP%/*} + 1 ))/${STEP#*/}] "
+fi
+
+EXPECTED=$DEFAULT_ESTIMATE
+if [[ -n "$ESTIMATE_FILE" && -f "$ESTIMATE_FILE" ]]; then
+  remembered="$(head -1 "$ESTIMATE_FILE" 2>/dev/null)"
+  if [[ "$remembered" =~ ^[0-9]+$ ]] && (( remembered > 0 )); then EXPECTED=$remembered; fi
+fi
 
 ESC=$'\033'
 CR=$'\r'
@@ -67,23 +100,56 @@ format_clock() {
   printf -v clock '%d:%02d' $(( $1 / 60 )) $(( $1 % 60 ))
 }
 
-STATE_DIR=""
-STATE=""
+# Sets `bar` to the compile's line after $1 seconds of it: a ten-cell bar, a percentage that stops
+# at 99 until the build says it is done, and what is left in words. Past the estimate the words
+# give way to the clock rather than promise a time that has already gone.
+format_bar() {
+  local e=$1 pct cells="" i left
+  pct=$(( e * 100 / EXPECTED ))
+  (( pct > 99 )) && pct=99
+  for (( i = 0; i < 10; i++ )); do
+    if (( i < pct / 10 )); then cells+="█"; else cells+="░"; fi
+  done
+  left=$(( EXPECTED - e ))
+  if (( left <= 0 )); then
+    format_clock "$e"
+    bar="▕$cells▏ $pct% · still going · $clock"
+  elif (( left < 90 )); then
+    bar="▕$cells▏ $pct% · about $(( (left + 4) / 5 * 5 )) s left"
+  else
+    bar="▕$cells▏ $pct% · about $(( (left + 30) / 60 )) min left"
+  fi
+}
+
+# The reader and the ticker share two files: $PHASE holds the second the compile started, once it
+# has, and $ANNOUNCED says the "Packages ready" line has been printed.
+STATE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/worklens-build.XXXXXX")" || exit 1
+PHASE="$STATE_DIR/compile-started"
+ANNOUNCED="$STATE_DIR/announced"
 TICKER=""
 
-# The terminal's line, drawn once a second from whatever the reader last wrote to $STATE. The
-# reader never draws itself, so two writers never interleave on the terminal.
+# The terminal's line, drawn once a second from what the reader last wrote. The reader never
+# draws itself, so two writers never interleave on the terminal.
 ticker() {
-  local shown="starting" text owner=$$
+  local owner=$$ started
   while :; do
     # The helper is gone (killed outright, so no trap ran): stop drawing and clean up after it.
     if ! kill -0 "$owner" 2>/dev/null; then
       rm -rf "$STATE_DIR"
       exit 0
     fi
-    if IFS= read -r text < "$STATE" 2>/dev/null && [[ -n "$text" ]]; then shown="$text"; fi
-    format_clock "$SECONDS"
-    printf '\r%s\033[K' "$LABEL · $shown · $clock"
+    if IFS= read -r started < "$PHASE" 2>/dev/null && [[ -n "$started" ]]; then
+      if [[ ! -e "$ANNOUNCED" ]]; then
+        format_clock "$started"
+        printf '\r\033[K✓ %s · %s\n' "$PACKAGES_DONE" "$clock"
+        : > "$ANNOUNCED"
+      fi
+      format_bar $(( SECONDS - started ))
+      printf '\r%s\033[K' "$BUILD_PREFIX$LABEL $bar"
+    else
+      format_clock "$SECONDS"
+      printf '\r%s\033[K' "$PKG_PREFIX$PACKAGES_LABEL · $clock"
+    fi
     sleep 1
   done
 }
@@ -95,14 +161,13 @@ stop_ticker() {
     TICKER=""
     printf '\r\033[K'
   fi
-  [[ -z "$STATE_DIR" ]] || rm -rf "$STATE_DIR"
-  STATE_DIR=""
 }
 # Re-raised rather than `exit 130`, so setup.sh sees a signal death and stops quietly instead of
 # reporting a failed build. Bash runs this once the build in front of it returns, so a TERM sent
 # to this helper alone waits for the build; Ctrl-C reaches the whole process group at once.
 on_signal() {
   stop_ticker
+  rm -rf "$STATE_DIR"
   echo
   echo "Stopped. The build so far is logged in $LOG" >&2
   trap - INT TERM
@@ -111,13 +176,22 @@ on_signal() {
 trap 'on_signal INT' INT
 trap 'on_signal TERM' TERM
 
-# Reads the build's output: every line to the log, the counts to the screen.
+# Reads the build's output: every line to the log, the stage and the counts to the screen.
 read_build() {
-  local line n=0 m=0 bucket shown=-1
+  local line n=0 m=0 bucket shown=-1 compiling=0
   exec 3>>"$LOG"
   while IFS= read -r line || [[ -n "$line" ]]; do
     strip_line "$line"
     printf '%s\n' "$clean" >&3
+    if (( ! compiling )) && [[ "$clean" =~ ^Building\ for\  || "$clean" =~ $COUNT_RE ]]; then
+      compiling=1
+      echo "$SECONDS" > "$PHASE"
+      if (( PLAIN )); then
+        format_clock "$SECONDS"
+        echo "✓ $PACKAGES_DONE · $clock"
+        : > "$ANNOUNCED"
+      fi
+    fi
     [[ "$clean" =~ $COUNT_RE ]] || continue
     local seen="${BASH_REMATCH[1]}" total="${BASH_REMATCH[2]}"
     (( total > 0 )) || continue
@@ -131,10 +205,8 @@ read_build() {
       if (( bucket != shown )); then
         shown=$bucket
         format_clock "$SECONDS"
-        echo "$LABEL · $n of $m · $clock"
+        echo "$BUILD_PREFIX$LABEL · $n of $m · $clock"
       fi
-    else
-      printf '%s\n' "$n of $m" > "$STATE"
     fi
   done
   exec 3>&-
@@ -175,11 +247,8 @@ troubleshooting_anchor() {
 
 SECONDS=0
 if (( PLAIN )); then
-  echo "$LABEL · starting"
+  echo "$PKG_PREFIX$PACKAGES_LABEL"
 else
-  STATE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/worklens-build.XXXXXX")" || exit 1
-  STATE="$STATE_DIR/state"
-  echo "starting" > "$STATE"
   ticker &
   TICKER=$!
 fi
@@ -189,6 +258,19 @@ status=${PIPESTATUS[0]}
 elapsed=$SECONDS
 stop_ticker
 trap - INT TERM
+# The compile's own time, from its first line; a build that never printed one is all compile.
+started=0
+if IFS= read -r started < "$PHASE" 2>/dev/null && [[ "$started" =~ ^[0-9]+$ ]]; then
+  # A build quicker than the ticker's second never had its packages line drawn.
+  if (( status == 0 )) && [[ ! -e "$ANNOUNCED" ]]; then
+    format_clock "$started"
+    echo "✓ $PACKAGES_DONE · $clock"
+  fi
+else
+  started=0
+fi
+rm -rf "$STATE_DIR"
+compiled=$(( elapsed - started ))
 format_clock "$elapsed"
 
 # scripts/doctor.sh runs first in `make build` and never fails it. Its warnings are for
@@ -196,7 +278,11 @@ format_clock "$elapsed"
 # Mac, the usual one for the one-line install, always has one. So they stay in the log when the
 # build works, and come back on screen only when it fails, where one of them may be the reason.
 if (( status == 0 )); then
-  echo "$DONE_LABEL · $clock"
+  format_clock "$compiled"
+  echo "✓ $DONE_LABEL · $clock"
+  if [[ -n "$ESTIMATE_FILE" ]]; then
+    mkdir -p "$(dirname "$ESTIMATE_FILE")" 2>/dev/null && echo "$(( compiled > 0 ? compiled : 1 ))" > "$ESTIMATE_FILE" 2>/dev/null
+  fi
   exit 0
 fi
 
