@@ -102,6 +102,33 @@ struct MenuLinesTests {
         #expect(DescribeHealth.ok.menuLine(now: now) == nil)
     }
 
+    @Test("every subscription failure fits the subtitle whole, retry clock included")
+    func everyReasonFitsWithItsClock() {
+        let later = now.addingTimeInterval(600)
+        var errors: [SubscriptionError] = []
+        for tool in [SubscriptionTool.claude, .codex] {
+            errors += [
+                .notInstalled(tool), .signedOut(tool), .notSubscription(tool),
+                .usageLimit(tool, resetsAt: later), .headroom(tool, resetsAt: later),
+                .timedOut(tool), .unreachable(tool), .failed(tool, status: 1),
+            ]
+        }
+        var reasons = errors.map { DescribeHealth.classify($0).reason }
+        reasons += ["gemini", "claude", "openai"].map { DescribeHealth.schemaFailure(provider: $0).reason }
+        for reason in reasons {
+            for health in [
+                DescribeHealth.holding(until: later, reason: reason),
+                DescribeHealth.failing(message: reason, httpStatus: nil),
+            ] {
+                let line = health.menuLine(now: now, timeZone: utc)
+                let subtitle = line?.subtitle ?? ""
+                #expect(!subtitle.contains("…"), "cut in half: \(reason) → \(subtitle)")
+                #expect(isClean(line!), "\(reason)")
+            }
+        }
+        #expect(DescribeHealth.menuReason("your Claude plan's usage limit is reached") == "Claude plan is at its limit")
+    }
+
     @Test("the menu model hands the two lines to every attention row")
     func menuModel() {
         let health = MenuModel(

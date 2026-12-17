@@ -756,6 +756,9 @@
 "Couldn't delete old history" = "Couldn't delete old history";
 "Couldn't free disk space" = "Couldn't free disk space";
 "Couldn't delete %@" = "Couldn't delete %@";
+"Couldn't delete the last hour" = "Couldn't delete the last hour";
+"Couldn't delete the last %@ minutes" = "Couldn't delete the last %@ minutes";
+"Couldn't delete the last %@ hours" = "Couldn't delete the last %@ hours";
 "Couldn't delete synced data" = "Couldn't delete synced data";
 "Couldn't open %@" = "Couldn't open %@";
 "%@ is summarizing for now" = "%@ is summarizing for now";

@@ -559,6 +559,9 @@ final class AppModel: ObservableObject {
             // The reports were cut (2026-10-05), so a report notice an older build left in the
             // log is dropped rather than kept on the menu with a button that does nothing. A
             // sentence an older build wrote with a dash in it is read back without one.
+            // A2: a "Try again" from the last run has nothing left to repeat (the closure lived
+            // in that run), so it comes back without the button rather than with one that loops
+            // to Settings. Its menu lines (A3) come back with it.
             state.notices = NoticeStore(db).load()
                 .filter {
                     $0.action != .retryDailyReport && $0.action != .retryWeeklyReport
@@ -567,8 +570,8 @@ final class AppModel: ObservableObject {
                 .map { notice in
                     Notice(
                         id: notice.id, kind: notice.kind, message: NoEmDash.replaced(notice.message),
-                        at: notice.at, action: notice.action, issue: notice.issue,
-                        dismissedAt: notice.dismissedAt
+                        at: notice.at, action: notice.action == .tryAgain ? nil : notice.action,
+                        issue: notice.issue, dismissedAt: notice.dismissedAt, menu: notice.menu
                     )
                 }
 
@@ -2460,7 +2463,14 @@ final class AppModel: ObservableObject {
         let label = minutes < 60
             ? "the last \(minutes) minutes"
             : minutes == 60 ? "the last hour" : "the last \(minutes / 60) hours"
-        erase(range: range, label: label, eraser: eraser)
+        // A2: the menu's failure row is translated whole, so pt-BR never reads half a sentence
+        // in English. The rest of the delete flow is not in that partial locale yet (A10).
+        let failed = minutes < 60
+            ? L10n.format("Couldn't delete the last %@ minutes", "\(minutes)")
+            : minutes == 60
+                ? L10n.string("Couldn't delete the last hour")
+                : L10n.format("Couldn't delete the last %@ hours", "\(minutes / 60)")
+        erase(range: range, label: label, failed: failed, eraser: eraser)
     }
 
     /// Settings → Privacy → "Delete data for a date range…", inclusive of both days.
@@ -2482,19 +2492,22 @@ final class AppModel: ObservableObject {
         return try? eraser.count(from: range.from, to: range.to)
     }
 
-    private func erase(range: (from: Date, to: Date), label: String, eraser: DataEraser, confirmed: Bool = false) {
+    private func erase(
+        range: (from: Date, to: Date), label: String, failed: String? = nil, eraser: DataEraser,
+        confirmed: Bool = false
+    ) {
         let frames = (try? eraser.count(from: range.from, to: range.to)) ?? 0
         guard frames > 0 else {
             return note(notice: "Nothing recorded in \(label): nothing to delete.")
         }
         guard confirmed || confirmErase(frames: frames, label: label) else { return }
 
-        runErase(range: range, label: label, eraser: eraser)
+        runErase(range: range, label: label, failed: failed ?? L10n.format("Couldn't delete %@", label), eraser: eraser)
     }
 
     /// The erase itself, after the count and the confirm. Its own method so "Try again" (A2)
     /// repeats the erase without asking a second time: you already said yes to this range.
-    private func runErase(range: (from: Date, to: Date), label: String, eraser: DataEraser) {
+    private func runErase(range: (from: Date, to: Date), label: String, failed: String, eraser: DataEraser) {
         // #150: an erase over a wide range walks every screenshot on disk. It already said what
         // it deleted; what it never said was that it was still going.
         let id = "erase:\(label)"
@@ -2510,8 +2523,10 @@ final class AppModel: ObservableObject {
                 await self.refreshScreenshotBytes()
             } catch {
                 self.note(
-                    failed: L10n.format("Couldn't delete %@", label), error: error,
-                    retry: { [weak self] in self?.runErase(range: range, label: label, eraser: eraser) })
+                    failed: failed, error: error,
+                    retry: { [weak self] in
+                        self?.runErase(range: range, label: label, failed: failed, eraser: eraser)
+                    })
             }
         }
     }

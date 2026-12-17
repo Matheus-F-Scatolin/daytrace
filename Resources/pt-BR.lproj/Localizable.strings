@@ -444,6 +444,9 @@
 "Couldn't delete old history" = "Não foi possível apagar o histórico antigo";
 "Couldn't free disk space" = "Não foi possível liberar espaço em disco";
 "Couldn't delete %@" = "Não foi possível apagar %@";
+"Couldn't delete the last hour" = "Não foi possível apagar a última hora";
+"Couldn't delete the last %@ minutes" = "Não foi possível apagar os últimos %@ minutos";
+"Couldn't delete the last %@ hours" = "Não foi possível apagar as últimas %@ horas";
 "Couldn't delete synced data" = "Não foi possível apagar os dados sincronizados";
 "Couldn't open %@" = "Não foi possível abrir %@";
 "%@ is summarizing for now" = "O %@ está resumindo por enquanto";

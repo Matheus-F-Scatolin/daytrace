@@ -739,7 +739,10 @@ final class IntegrationsModel: ObservableObject {
         } catch {
             app.note(
                 failed: L10n.string("Couldn't delete synced data"), error: error,
-                retry: { [weak self] in Task { await self?.deleteSyncedData(plan) } })
+                // Held strongly: this model belongs to a Settings page, and "Try again" in the
+                // menu can come after the window closed. A weak capture would dismiss the row and
+                // run nothing. `AppModel` drops the closure on retry or dismiss.
+                retry: { Task { await self.deleteSyncedData(plan) } })
         }
         await refresh()
     }

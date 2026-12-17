@@ -108,15 +108,27 @@ public enum DescribeHealth: Sendable, Equatable {
 
     /// A `Failure.reason` in the menu's words: `Claude Code stopped with an error` becomes
     /// `Claude Code failed`, and a configuration key is never the explanation.
+    ///
+    /// Short enough that `, retrying at 15:40` still fits the subtitle whole: a reason past
+    /// `MenuLine.fallbackLimit` would be cut in the middle, which is what A3 is there to end.
     static func menuReason(_ reason: String) -> String {
         var short = reason
         let rewrites = [
             (" stopped with an error", " failed"),
             ("'s answers did not fit the schema", "'s answers could not be used"),
+            (" could not reach its service", " can't reach its service"),
+            (" did not answer in time", " timed out"),
+            (" plan's usage limit is reached", " plan is at its limit"),
+            (" plan is left for your own work", " plan is left for you"),
         ]
         for (long, plain) in rewrites where short.hasSuffix(long) {
             short = String(short.dropLast(long.count)) + plain
         }
+        // `Claude Code is signed in with an API key, not a Claude plan`: the plan is implied.
+        if let apiKey = short.range(of: " is signed in with an API key") {
+            short = String(short[..<apiKey.lowerBound]) + " is using an API key"
+        }
+        if short.hasPrefix("your "), short.contains(" plan ") { short = String(short.dropFirst("your ".count)) }
         if short == "the describe call failed" { short = "a summary request failed" }
         if short.hasSuffix(" is not set") { short = "no key is set" }
         return MenuLine.capitalizedFirst(short)
