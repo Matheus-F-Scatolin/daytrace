@@ -120,7 +120,7 @@ struct IntegrationSetupSheet: View {
                 NSPasteboard.general.setString(prompt, forType: .string)
                 copiedPrompt = true
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.settingsPrimary)
         }
     }
 
@@ -355,7 +355,7 @@ struct MacCalendarControls: View {
                     Button(String(localized: "Allow Calendar access\u{2026}", comment: "Button")) {
                         Task { await integrations.allowMacCalendar() }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.settingsPrimary)
                 }
             case .denied, .writeOnly:
                 explanation

@@ -73,6 +73,10 @@ sentence in the alert that confirms it, and the notice that says it is done.
 - **A disabled item carries its reason**, `Syncing integrations: this comes back when that
   finishes.`, never a greyed-out row with nothing to read.
 - **Status rows are one clause, about 40 characters.** They are read at a glance, beside an icon.
+- **A status pill has one set of words per kind of fact** (F6, `StatusWord`): a permission is
+  `Allowed`, `Off` or `Needs a yes`; an account is `Connected`, `Not connected` or
+  `Needs reconnecting`. Never `Granted`, `Not granted`, `Unknown` or `Signed out` for the same
+  states. The pill draws its own glyph (✓ ok, ○ off, ● needs you), so the words never carry one.
 - **A pause says what it is waiting for, never the arithmetic behind it.** Four clauses and no
   others: `Paused until you resume` with no end, `Paused until tomorrow` at midnight,
   `Paused · 12 minutes left` when it ends inside the hour, and `Paused until 14:30` beyond that,

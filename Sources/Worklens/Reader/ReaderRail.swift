@@ -5,6 +5,14 @@ import WorklensCore
 /// Settings gear at its foot.
 struct ReaderRail: View {
     @ObservedObject var model: AppModel
+    /// D3: the one active square, shared by every item, so it glides between them.
+    @Namespace private var highlight
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Which item is lit: a reading place, or the gear while Settings is open.
+    private var lit: ReaderPlace? {
+        model.settingsSection == nil ? model.readerPlace : nil
+    }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -16,7 +24,8 @@ struct ReaderRail: View {
                     title: place.title,
                     isActive: model.settingsSection == nil && model.readerPlace == place,
                     badge: false,
-                    accessibilityLabel: place.title
+                    accessibilityLabel: place.title,
+                    highlight: highlight
                 ) {
                     // #286: a rail place always leaves Settings, whichever page it lands on.
                     model.closeSettings()
@@ -37,12 +46,14 @@ struct ReaderRail: View {
                 badge: model.settingsNeedsYou != nil,
                 accessibilityLabel: model.settingsNeedsYou != nil
                     ? String(localized: "Settings, something needs you", comment: "VoiceOver")
-                    : String(localized: "Settings", comment: "Rail item")
+                    : String(localized: "Settings", comment: "Rail item"),
+                highlight: highlight
             ) {
                 if model.settingsSection == nil { model.openSettings() }
             }
             .tourAnchor(.askClaude)
         }
+        .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: lit)
         .padding(.top, 10)
         .padding(.bottom, 14)
         .frame(width: ReaderTheme.railWidth)
@@ -71,6 +82,7 @@ private struct ReaderRailItem: View {
     let isActive: Bool
     let badge: Bool
     let accessibilityLabel: String
+    let highlight: Namespace.ID
     let action: () -> Void
     @State private var hovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -81,10 +93,20 @@ private struct ReaderRailItem: View {
                 .font(ReaderTheme.Size.railIcon)
                 .foregroundStyle(isActive || hovered ? ReaderTheme.text : ReaderTheme.muted)
                 .frame(width: 38, height: 38)
-                .background(
+                .background {
+                    // D2/D3: a hover wash, so the pointer finds the tile before the click; it
+                    // fades in over 100 ms and out over 180 ms, under the sliding active square.
                     RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem)
-                        .fill(isActive ? ReaderTheme.active : .clear)
-                )
+                        .fill(ReaderTheme.active.opacity(hovered && !isActive ? 0.55 : 0))
+                        .animation(Theme.Motion.wash(entering: hovered, reduceMotion: reduceMotion), value: hovered)
+                }
+                .background {
+                    if isActive {
+                        RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem)
+                            .fill(ReaderTheme.active)
+                            .slidingSelection("rail.active", in: highlight, reduceMotion: reduceMotion)
+                    }
+                }
                 .overlay(alignment: .topTrailing) {
                     if badge {
                         Circle().fill(ReaderTheme.accent)
@@ -94,7 +116,7 @@ private struct ReaderRailItem: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ReaderPressStyle(scale: MotionToken.railPressScale))
         .onHover { hovered = $0 }
         // The label beside the icon, the moment the pointer is on it: the rail carries no text of
         // its own, so waiting for the system tooltip's delay would leave every icon unnamed.
@@ -111,11 +133,15 @@ private struct ReaderRailItem: View {
                     )
                     .fixedSize()
                     .offset(x: 48)
-                    .transition(.opacity)
+                    // D3: it slides out from beside the icon as it fades in.
+                    .transition(Theme.Motion.transition(
+                        .opacity.combined(with: .offset(x: -MotionToken.railLabelSlide)),
+                        reduceMotion: reduceMotion
+                    ))
                     .allowsHitTesting(false)
             }
         }
-        .animation(Theme.Motion.animation(reduceMotion: reduceMotion), value: hovered)
+        .animation(Theme.Motion.wash(entering: hovered, reduceMotion: reduceMotion), value: hovered)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(isActive ? .isSelected : [])
     }

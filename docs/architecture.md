@@ -1443,7 +1443,10 @@ maps to `neutral`. `StatusBadge` takes either a `StatusLevel` or its own three-c
 (#135): a view whose state already carries a level decided and tested in WorklensCore passes it
 straight through, and only a row that has to decide the level in the view uses the three cases —
 re-deriving one that already existed is how an Integrations card came to draw a grey icon and an
-orange badge for the same fact. `Layout` and `Typography` are plain `CGFloat` so the `NSView`-backed hotkey
+orange badge for the same fact. Since F6 `StatusBadge` draws `SettingsPill`, the one status
+token (`StatusTone(level)`: `ok` is ✓, `attention` and `problem` are ● needs you, `neutral` and
+`muted` are ○ off), and `StatusWord` (`WorklensCore/UI/StatusVocabulary.swift`) holds the words:
+`SettingsPill(.allowed, subject: "Screen Recording")`. `Layout` and `Typography` are plain `CGFloat` so the `NSView`-backed hotkey
 recorder can use the same numbers as the SwiftUI views. New UI reads a token instead of writing
 `.orange` or `frame(width: 220)`; a token belongs here only once something calls it.
 
@@ -1461,9 +1464,23 @@ colour and spacing, so everything drawn after it invented its own scale. `Theme`
   so light and dark still follow macOS with no asset catalogue. They exist to retire the
   `.background(.quaternary.opacity(0.4), in: RoundedRectangle(...))` still written out by hand in
   three reader views, which #233 owns.
-- **`Theme.Motion`** — `quick` (a hover or a press settling), `reveal` (a disclosure), one curve,
-  and `animation(reduceMotion:_:)`, which returns `nil` under Reduce Motion so the change lands
-  with no animation at all.
+- **`Theme.Motion`** — the seven named motions (D1): `hover`, `press`, `select`, `layout`, `lift`,
+  `number` and `entrance`, mostly springs. Their values live in `MotionToken`
+  (`WorklensCore/UI/MotionToken.swift`), whose tests hold them to the rule: under 1 % overshoot, a
+  press that only shrinks (`pressScale` 0.97, rail 0.92, chevron 0.9), and a 0.15 s `crossfade`
+  under Reduce Motion. `animation(_:reduceMotion:)` gives the token or that crossfade, for colour
+  and opacity; `animation(reduceMotion:_:)` gives `nil`, for a scroll, a rotation or a slide no
+  crossfade can stand in for; `pressScale(_:reduceMotion:)` is 1 under Reduce Motion; `run(_:_:)`
+  is for a change the model makes away from any view. `quick` and `reveal` are the older names
+  for `hover` and `layout`. `wash(entering:reduceMotion:)` is a hover wash's asymmetric fade
+  (`MotionToken.washIn` 0.10 s, `washOut` 0.18 s). TourOverlay's `draw` and `pulse` and the
+  Settings anchor flash are the named exceptions.
+- **`slidingSelection(_:in:reduceMotion:)`** (D3, `Theme.swift`) — one highlight per group that
+  glides to the chosen item: a `matchedGeometryEffect` on the fill behind the selected item, moved
+  by `.animation(Theme.Motion.animation(.select, reduceMotion:), value:)` on the group's
+  container, never by `withAnimation` at the model's setters. Under Reduce Motion it is not
+  matched, so the fills crossfade in place. The rail, the Settings section list and
+  `SettingsSegmented` use it.
 
 **`make lint-design` is a baseline, not a gate (#237).** `scripts/design-lint.sh` greps
 `Sources/Worklens` for `.font(.system(size:` and numeric `RoundedRectangle(cornerRadius:`, prints
