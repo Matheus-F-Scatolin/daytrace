@@ -106,16 +106,43 @@ public enum AppIdentity: String, Sendable, CaseIterable {
     /// One keychain service, `<prefix>.<name>`.
     public func keychainService(_ name: String) -> String { "\(keychainServicePrefix).\(name)" }
 
-    /// The command `scripts/install.sh` links onto your `PATH`.
+    /// The command `scripts/install.sh` links onto your `PATH`, and the name the CLI's help
+    /// gives itself.
     public var commandName: String {
         switch self {
-        case .main: return "worklens"
+        case .main: return "daytrace"
         case .rehearsal: return "worklens-rehearsal"
         }
     }
 
+    /// The names the command had before the rename to Daytrace. `scripts/install.sh` links each
+    /// beside `commandName`, so scripts and habits that call `worklens` keep working.
+    public var legacyCommandNames: [String] {
+        switch self {
+        case .main: return ["worklens"]
+        case .rehearsal: return []
+        }
+    }
+
     /// The key under `mcpServers` (and the MCP server's own name) an AI client knows it by.
-    public var mcpServerName: String { commandName }
+    public var mcpServerName: String {
+        switch self {
+        case .main: return "daytrace"
+        case .rehearsal: return "worklens-rehearsal"
+        }
+    }
+
+    /// Keys an older build filed its MCP entry under. Reading finds an entry by these too, and a
+    /// Connect moves it to `mcpServerName` (`MCPClientConfig.install`).
+    public var legacyMCPServerNames: [String] {
+        switch self {
+        case .main: return ["worklens"]
+        case .rehearsal: return []
+        }
+    }
+
+    /// Every key that is this identity's by its name alone, the current one first.
+    public var knownMCPServerNames: [String] { [mcpServerName] + legacyMCPServerNames }
 
     /// Whether "Update and restart…" and the auto-update poll exist. The rehearsal is built from
     /// a checkout whose `scripts/update.sh` installs the *real* app, so it never updates itself:
@@ -128,7 +155,7 @@ public enum AppIdentity: String, Sendable, CaseIterable {
     /// ever claims the other's key, so connecting the rehearsal never repoints the real entry.
     public func claimsMCPEntry(key: String, command: String?) -> Bool {
         guard let command else { return false }
-        if AppIdentity.allCases.contains(where: { $0 != self && $0.mcpServerName == key }) {
+        if AppIdentity.allCases.contains(where: { $0 != self && $0.knownMCPServerNames.contains(key) }) {
             return false
         }
         switch self {

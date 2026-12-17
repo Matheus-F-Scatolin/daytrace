@@ -1,7 +1,7 @@
 # Claude, Codex and other MCP clients (asking about your own day)
 
 The one integration that goes the other way: instead of pulling context in, it lets an assistant
-you already use read what Daytrace recorded. `worklens mcp` is a
+you already use read what Daytrace recorded. `daytrace mcp` is a
 [Model Context Protocol](https://modelcontextprotocol.io) server over stdin/stdout, inside the same
 binary — no separate install, no port, no network.
 
@@ -14,17 +14,18 @@ Settings → Advanced → **Another MCP client**.
 **Settings → Connections → Claude Desktop → Connect** does the whole setup. It says what it found first
 (not connected, connected to this app, connected to another build, pointing at a build that is
 gone, or a file it cannot read), asks before touching the file, copies that file aside with a
-timestamp, and merges only its own `mcpServers.worklens` entry — every other server you have keeps
-working. Then it runs the server in process and says only what to do next — or, if the server did
+timestamp, and merges only its own `mcpServers.daytrace` entry — every other server you have keeps
+working. An entry an older build added as `worklens` is moved to `daytrace` on that Connect, so the
+connector list says Daytrace; one you renamed yourself keeps your name. Then it runs the server in process and says only what to do next — or, if the server did
 not come up, why. **Disconnect** is the mirror: the same backup, and only that one entry taken
-out. `worklens mcp install` is the same thing from a terminal, and `worklens mcp install --print`
+out. `daytrace mcp install` is the same thing from a terminal, and `daytrace mcp install --print`
 prints the entry and changes nothing.
 
 Two things are still yours: saying yes to the dialog, and **quitting Claude Desktop before you
 connect, then opening it again**. It reads that file only at launch, and while it is open it
 writes its own settings back over the file, which would undo the entry within minutes — so
 **Connect** writes nothing while Claude Desktop is running and says so, and so does
-`worklens mcp install`. Daytrace will not quit it for you.
+`daytrace mcp install`. Daytrace will not quit it for you.
 
 Then ask it *"what did I work on yesterday?"*. It should call `timeline` and answer from the
 day's blocks rather than guessing.
@@ -33,27 +34,27 @@ day's blocks rather than guessing.
 
 **Settings → Connections → Claude Code → Connect** writes the same entry into `~/.claude.json`, which
 is where Claude Code keeps its own user-level servers. Everything about the write is the same:
-your file is copied aside with a timestamp first, only `mcpServers.worklens` is merged, and a file
+your file is copied aside with a timestamp first, only `mcpServers.daytrace` is merged, and a file
 that does not parse is refused rather than replaced — which matters more here, because that file
 holds the rest of your Claude Code state too. From a terminal it is
-`worklens mcp install --client claudeCode`.
+`daytrace mcp install --client claudeCode`.
 
 Claude Code writes that file too. Quit your Claude Code sessions before connecting, then start a
 new one — a session that is open keeps its own copy of that file and can write it back out, which
-would take the `worklens` entry away again.
+would take the `daytrace` entry away again.
 
 Claude Code reads that file when a session starts, so start a new session afterwards. Then ask it
 the same question.
 
 ## Codex
 
-**Settings → Connections → Codex → Connect** adds a `[mcp_servers.worklens]` table to
+**Settings → Connections → Codex → Connect** adds a `[mcp_servers.daytrace]` table to
 `~/.codex/config.toml`, the file the Codex CLI, its IDE extension and the ChatGPT app share. The
 file is TOML, so Daytrace edits it as lines: it copies the file aside first, replaces or appends
 only its own table, and leaves every other line exactly as it was. Servers written some other way —
 an inline `mcp_servers = { … }` or dotted keys — are refused rather than rewritten; use
-`worklens mcp install --client codex --print` and add the table yourself. From a terminal the whole
-connect is `worklens mcp install --client codex`. Start a new Codex session afterwards.
+`daytrace mcp install --client codex --print` and add the table yourself. From a terminal the whole
+connect is `daytrace mcp install --client codex`. Start a new Codex session afterwards.
 
 ## When the link breaks
 
@@ -71,7 +72,8 @@ launches *another* copy of Daytrace — this checkout's `build/Daytrace.app` bes
 raises nothing.
 
 Every request the server answers is one line in the client's log of it — for Claude Desktop,
-`~/Library/Logs/Claude/mcp-server-worklens.log` — naming the method, the tool, how it ended and
+`~/Library/Logs/Claude/mcp-server-daytrace.log` (`mcp-server-worklens.log` for an entry an older
+build added) — naming the method, the tool, how it ended and
 how long it took, never what was asked or answered. A call the client says failed that has no
 line there never reached Daytrace.
 
@@ -83,7 +85,7 @@ this Mac's own path already in it:
 ```json
 {
   "mcpServers": {
-    "worklens": {
+    "daytrace": {
       "args": [ "mcp" ],
       "command": "/Applications/Daytrace.app/Contents/MacOS/Worklens"
     }
@@ -97,8 +99,8 @@ there and add this one beside them.
 
 **`command` must be the absolute path to the binary you actually run.** The path above is the one
 `make install` creates; without it the bundle stays in the checkout and the path is
-`/Users/you/path/to/worklens/build/Daytrace.app/Contents/MacOS/Worklens` instead. `which worklens`
-will not help, and neither will `~` or the `worklens` symlink: the client launches the command
+`/Users/you/path/to/daytrace/build/Daytrace.app/Contents/MacOS/Worklens` instead. `which daytrace`
+will not help, and neither will `~` or the `daytrace` symlink: the client launches the command
 with a minimal environment and no shell, so nothing expands and nothing is looked up on `PATH`. A
 wrong path fails silently — the server simply never appears — which is why the button resolves
 the path itself and why Settings → Connections reads the file back and checks that the command

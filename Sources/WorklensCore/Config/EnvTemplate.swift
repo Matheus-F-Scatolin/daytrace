@@ -19,12 +19,14 @@ public enum EnvTemplate {
     public static let preamble = """
         # Daytrace configuration: written by Daytrace itself on its first run.
         #
-        # Fill in GEMINI_API_KEY below, the one Daytrace needs to describe your screenshots,
-        # then choose "Reload configuration" in the menu. Nothing else here has to change: every key that is not a credential is commented out at its built-in
-        # default, so a line you delete gives you the default back rather than an empty value.
+        # Nothing here has to change. Daytrace summarizes your screenshots with your Claude plan,
+        # your ChatGPT plan or a Gemini key, and you connect one in the welcome window or in
+        # Settings → Connections. GEMINI_API_KEY below is the other place a Gemini key can go.
+        # Every key that is not a credential is commented out at its built-in default, so a line
+        # you delete gives you the default back rather than an empty value.
         #
         # This file is a secret: it is created at mode 600 and never leaves your Mac.
-        # `worklens config-dump` prints which layer supplied each value, so a surprising value
+        # `daytrace config-dump` prints which layer supplied each value, so a surprising value
         # has somewhere to be traced to.
         #
         # Your data lives in ~/Library/Application Support/Worklens/data unless DATA_DIR below

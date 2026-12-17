@@ -19,7 +19,7 @@ There is nothing to set up. It is on by default, reads three folders, and costs 
 | Codex | `~/.codex/sessions/` and `~/.codex/archived_sessions/` |
 
 The ledger fills on the next context sync (every `CONTEXT_SYNC_MINUTES`), or now with
-`worklens agents sync --days 30`. The first read looks back 30 days and reads at most 256 MB a
+`daytrace agents sync --days 30`. The first read looks back 30 days and reads at most 256 MB a
 round; every later one reads only what the logs gained since.
 
 Daytrace's own summary calls, when you summarize with a Claude or ChatGPT plan, run with
@@ -47,7 +47,7 @@ a Claude Code worktree counts toward the Claude session it overlapped.
 - Ask Claude: the MCP tool `agent_sessions(from, to, repo?)` answers for up to 31 days. The
   `shipped` tool lists, under each PR, the sessions that linked it with both numbers. See
   [claude-desktop.md](../claude-desktop.md).
-- `worklens agents` prints the last 7 days per repo; `--from`, `--to`, `--repo` and `--json` narrow
+- `daytrace agents` prints the last 7 days per repo; `--from`, `--to`, `--repo` and `--json` narrow
   it. See [cli.md](../cli.md).
 
 If a tool changes its log format, the sync says "format not recognized" for that store and stores
@@ -61,4 +61,4 @@ nothing from it until a Daytrace that understands it.
 | Sent to a model | nothing. No summary call reads it; an MCP client you connect reads the repo names, branches and minutes when it calls `agent_sessions` or `shipped` |
 | Sent anywhere | nothing. It reads files on this Mac, runs no git command and makes no network call |
 | Kept | like your captures: a retention pass and a date-range delete remove the prompts and turns they cover, and a later read does not bring them back |
-| To turn it off | `AGENT_SESSIONS=false` stops reading and deletes the ledger. `worklens agents forget` deletes it once; with the key still on, the next sync reads it again |
+| To turn it off | `AGENT_SESSIONS=false` stops reading and deletes the ledger. `daytrace agents forget` deletes it once; with the key still on, the next sync reads it again |

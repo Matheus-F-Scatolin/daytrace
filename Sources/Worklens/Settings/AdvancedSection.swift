@@ -28,6 +28,8 @@ struct AdvancedSection: View {
             models
             privacyAndSync
             configuration
+            // H9: leaving from the app, with a preview.
+            RemoveDaytraceGroup(model: model)
         }
         .task {
             await integrations.refresh()

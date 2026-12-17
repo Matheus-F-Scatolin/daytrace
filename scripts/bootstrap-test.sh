@@ -68,7 +68,15 @@ cat > "$BIN/git" <<'EOF'
 #!/bin/bash
 echo "git $1" >> "$STUB_STATE/calls"
 [[ -e "$STUB_STATE/installed" ]] || exit 72
-[[ "$1" == clone ]] && echo "clone $3" >> "$STUB_STATE/calls"
+if [[ "$1" == clone ]]; then
+  dest="${!#}"
+  echo "clone $dest" >> "$STUB_STATE/calls"
+  if [[ -n "${STUB_SETUP:-}" ]]; then
+    mkdir -p "$dest/scripts"
+    printf '#!/bin/bash\necho "setup $*" >> "$STUB_STATE/calls"\n' > "$dest/scripts/setup.sh"
+    chmod +x "$dest/scripts/setup.sh"
+  fi
+fi
 exit 0
 EOF
 cat > "$BIN/pgrep" <<'EOF'
@@ -81,8 +89,22 @@ case "$STUB_INSTALL" in
   *) exit 0 ;;
 esac
 EOF
-chmod +x "$BIN"/* || fail "could not make the stand-in tools executable"
-for tool in xcode-select swift git pgrep; do
+# The signing certificate: `security find-identity` lists it once $STATE/cert exists, and the
+# stand-in make-dev-cert.sh (WORKLENS_DEV_CERT_SCRIPT) makes it, or fails with STUB_CERT=fail.
+# Neither writes to calls unless it is asked to make something, so the runs above stay silent.
+cat > "$BIN/security" <<'EOF'
+#!/bin/bash
+[[ "$1" == find-identity && -e "$STUB_STATE/cert" ]] && echo '  1) 3F9A0C1E "Worklens Dev"'
+exit 0
+EOF
+cat > "$TMP/make-dev-cert.sh" <<'EOF'
+#!/bin/bash
+echo cert >> "$STUB_STATE/calls"
+[[ "${STUB_CERT:-ok}" == fail ]] && { echo "error: the trust step was cancelled (stand-in)" >&2; exit 1; }
+touch "$STUB_STATE/cert"
+EOF
+chmod +x "$BIN"/* "$TMP/make-dev-cert.sh" || fail "could not make the stand-in tools executable"
+for tool in xcode-select swift git pgrep security; do
   [[ "$(PATH="$BIN:/usr/bin:/bin" command -v "$tool")" == "$BIN/$tool" ]] || fail "the stand-in $tool is not first on PATH"
 done
 
@@ -95,11 +117,13 @@ run() {
   rm -rf "$STATE" "$TMP/home"; mkdir -p "$STATE" "$TMP/home"; : > "$STATE/calls"
   case "$start" in
     ready) mkdir -p "$STATE/dev"; touch "$STATE/installed" ;;
+    ready-cert) mkdir -p "$STATE/dev"; touch "$STATE/installed" "$STATE/cert" ;;
     broken) mkdir -p "$STATE/dev"; touch "$STATE/broken" ;;
     broken-git) mkdir -p "$STATE/dev"; touch "$STATE/broken" "$STATE/swift-ok" ;;
     gone) touch "$STATE/installed" ;;  # xcode-select names a folder that is not there
   esac
   env HOME="$TMP/home" PATH="$BIN:/usr/bin:/bin" STUB_STATE="$STATE" \
+    WORKLENS_DEV_CERT_SCRIPT="$TMP/make-dev-cert.sh" \
     STUB_INSTALL="${STUB_INSTALL:-finish}" WORKLENS_CLT_POLL=0.1 WORKLENS_CLT_NOTE=0 \
     WORKLENS_CLT_UNSEEN="${UNSEEN:-600}" WORKLENS_CLT_TIMEOUT="${TIMEOUT:-60}" \
     bash "$SCRIPT" "$@" > "$TMP/out" 2> "$TMP/err" < /dev/null
@@ -151,7 +175,7 @@ STUB_INSTALL=finish run missing --yes --clone-only
 [[ "$out" == *"Installing Apple's command line tools"* ]] || fail "missing, install: no step"$'\n'"$out"
 [[ "$out" == *"A macOS dialog is waiting for you"* ]] || fail "missing, install: off a terminal, does not say a dialog is waiting"$'\n'"$out"
 [[ "$out" == *"Waiting for the command line tools · 0:0"* ]] || fail "missing, install: no progress line"$'\n'"$out"
-[[ "$out" == *"The command line tools are installed."* ]] || fail "missing, install: never said the tools arrived"$'\n'"$out"
+[[ "$out" == *"✓ Installed Apple's command line tools: Apple Swift version 6.4 · 0:0"* ]] || fail "missing, install: never said the tools arrived"$'\n'"$out"
 [[ "$calls" == *"clone $TMP/home/Library/Application Support/Worklens/src"* ]] || fail "missing, install: did not go on to the clone"$'\n'"$calls"
 [[ "$(head -1 "$STATE/calls")" == install ]] || fail "missing, install: ran something before the install: $calls"
 no_dashes "missing, install"
@@ -184,6 +208,71 @@ STUB_INSTALL=fail run missing --yes --clone-only
 [[ "$calls" != *clone* ]] || fail "missing, install refused: cloned anyway"
 no_dashes "missing, install refused"
 pass "missing tools, xcode-select refuses: stops with what macOS said"
+
+# ---------------------------------------------------------------- every dialog in the first minute
+
+run missing --dry-run
+[[ "$out" == *"3 things to answer in the first minute, then you can walk away:"* ]] \
+  || fail "dialogs, dry run: no list of what needs you"$'\n'"$out"
+[[ "$out" == *"1. macOS: your password, to trust Daytrace's signing certificate"* \
+  && "$out" == *"2. your keychain: Always Allow"* && "$out" == *"3. Apple: Install for its command line tools"* ]] \
+  || fail "dialogs, dry run: the list is not certificate, keychain, then Apple's tools"$'\n'"$out"
+[[ "$out" != *"typed here"* ]] || fail "dialogs, dry run: promised a typed password with no terminal"$'\n'"$out"
+[[ "$out" == *"would make the signing certificate first"* ]] || fail "dialogs, dry run: no word on the certificate"$'\n'"$out"
+[[ "$calls" != *cert* ]] || fail "dialogs, dry run: made the certificate"
+pass "no terminal, dry run: the certificate, Always Allow and Apple's dialog are listed up front"
+
+# H7: the plan, what the person will see and how long it takes are the end of the dry run, so an
+# agent can show all three in one message and ask once.
+tail_block="$(printf '%s\n' "$out" | sed -n '/^You will see /,$p')"
+[[ "$tail_block" == *"1. macOS: your password"* && "$tail_block" == *"3. Apple: Install"* ]] \
+  || fail "one message, dry run: the dialogs are not after the dry run's details"$'\n'"$out"
+[[ "$tail_block" == *"How long: a few minutes, plus up to 20 for Apple's tools to download, in 9 steps."* ]] \
+  || fail "one message, dry run: no time range after the dialogs"$'\n'"$out"
+[[ "$tail_block" != *"would "* ]] || fail "one message, dry run: details come after the dialogs"$'\n'"$out"
+[[ "$(printf '%s\n' "$out" | tail -2 | head -1)" == "Nothing has changed. To go ahead, "* ]] \
+  || fail "one message, dry run: does not end by saying nothing changed"$'\n'"$out"
+no_dashes "one message, dry run"
+pass "dry run ends with what you will see and how long, after its own details"
+
+run ready-cert --dry-run
+[[ "$out" == *"Nothing will need you after your yes"* ]] || fail "certificate present, dry run: $out"
+[[ "$out" == *"How long: a few minutes, in 9 steps."* ]] || fail "certificate present, dry run: no time"$'\n'"$out"
+[[ "$out" != *"create a certificate"* ]] || fail "certificate present, dry run: plans to make one again"
+pass "certificate and tools already here: nothing to answer"
+
+STUB_SETUP=1 STUB_INSTALL=finish run missing --yes
+(( status == 0 )) || fail "full run: exit $status"$'\n'"$out"$'\n'"$err"
+order="$(grep -E '^(cert|install|clone .*|setup .*)$' "$STATE/calls" | sed 's/ .*//' | tr '\n' ' ')"
+[[ "$order" == "cert install clone setup " ]] || fail "full run: ran '$order', wanted the certificate before the tools"
+[[ "$out" == *"macOS will ask for your password to trust Daytrace's signing certificate."* ]] \
+  || fail "full run: no sentence before the trust dialog"$'\n'"$out"
+[[ "$out" == *"you can walk away"* ]] || fail "full run: never said the person can walk away"$'\n'"$out"
+grep -qx 'setup --yes --quiet --first-step 5 --steps 9' "$STATE/calls" || fail "full run: setup.sh was not told to carry on from step 5 of 9: $(cat "$STATE/calls")"
+for row in "[1/9] Checking this Mac" "[2/9] Trusting the signing certificate" "✓ Trusted the signing certificate · " \
+    "[3/9] Installing Apple's command line tools" "[4/9] Downloading the source" "✓ Downloaded the source · "; do
+  [[ "$out" == *"$row"* ]] || fail "full run: no '$row' line"$'\n'"$out"
+done
+[[ "$out" != *"==>"* ]] || fail "full run: still prints '==>' headers"$'\n'"$out"
+no_dashes "full run"
+pass "a full run makes the certificate before the tools install, numbers its steps, and hands setup.sh step 5 of 9"
+
+STUB_SETUP=1 run ready --yes --verbose
+grep -qx 'setup --yes' "$STATE/calls" || fail "--verbose: setup.sh was still told to be quiet: $(cat "$STATE/calls")"
+[[ "$(grep -E '^(cert|clone .*|setup .*)$' "$STATE/calls" | sed 's/ .*//' | tr '\n' ' ')" == "cert clone setup " ]] \
+  || fail "tools present: $(cat "$STATE/calls")"
+[[ "$out" == *"You can walk away now."* ]] || fail "tools present: no walk-away line"$'\n'"$out"
+pass "tools already here: the certificate, then walk away"
+
+STUB_CERT=fail STUB_SETUP=1 run missing --yes
+(( status == 1 )) || fail "certificate refused: exit $status"
+[[ "$err" == *"signing certificate was not made"* && "$err" == *"safe"* ]] || fail "certificate refused: $err"
+[[ "$calls" != *install* && "$calls" != *clone* ]] || fail "certificate refused: carried on: $calls"
+pass "a cancelled trust dialog stops before the tools and the clone"
+
+STUB_INSTALL=finish run missing --yes --clone-only
+[[ "$calls" != *cert* ]] || fail "--clone-only made the certificate"
+pass "--clone-only makes no certificate"
 
 # ---------------------------------------------------------------- the half-broken case
 

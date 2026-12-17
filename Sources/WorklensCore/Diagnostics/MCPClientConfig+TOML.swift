@@ -2,7 +2,7 @@ import Foundation
 
 /// Codex's `~/.codex/config.toml`, the one client file that is not JSON.
 ///
-/// Its servers are tables: `[mcp_servers.worklens]` with `command`, `args` and `env` under it.
+/// Its servers are tables: `[mcp_servers.daytrace]` with `command`, `args` and `env` under it.
 /// There is no TOML parser in Foundation, and a full one is far more than this needs, so this
 /// reads and edits the file as lines: it finds the tables whose header is `mcp_servers.<name>`
 /// (and their subtables, such as `.env`), reads the three keys out of them, and on a write
@@ -18,7 +18,8 @@ enum MCPTOML {
     static func parse(_ text: String, identity: AppIdentity = .current) -> MCPClientConfig.Entry {
         let file = File(text)
         let servers = file.servers
-        let named = servers[identity.mcpServerName]
+        let named = MCPClientConfig.namedKey(in: Set(servers.keys), identity: identity)
+            .flatMap { servers[$0] }
         let byCommand = servers.keys.sorted().lazy.compactMap { key -> Server? in
             guard let server = servers[key],
                   identity.claimsMCPEntry(key: key, command: server.command)
@@ -30,23 +31,24 @@ enum MCPTOML {
             return .notConfigured
         }
         guard let command = server.command else {
-            return .unreadable("the worklens entry has no \"command\"")
+            return .unreadable("the daytrace entry has no \"command\"")
         }
         return .configured(command: command, args: server.args, env: server.env)
     }
 
     static func installedKey(in text: String, identity: AppIdentity = .current) -> String? {
         let servers = File(text).servers
-        if servers[identity.mcpServerName] != nil { return identity.mcpServerName }
-        return renamedKey(in: servers, identity: identity)
+        return MCPClientConfig.namedKey(in: Set(servers.keys), identity: identity)
+            ?? renamedKey(in: servers, identity: identity)
     }
 
-    /// Same rule as the JSON side's `renamedEntryKey`: no `worklens` table, but one that launches
-    /// a binary called `Worklens`.
+    /// Same rule as the JSON side's `renamedEntryKey`: no `daytrace` or `worklens` table, but one
+    /// that launches a binary called `Worklens`.
     static func renamedKey(
         in servers: [String: Server], identity: AppIdentity = .current
     ) -> String? {
-        guard servers[identity.mcpServerName] == nil else { return nil }
+        guard MCPClientConfig.namedKey(in: Set(servers.keys), identity: identity) == nil
+        else { return nil }
         return servers.keys.sorted().first {
             identity.claimsMCPEntry(key: $0, command: servers[$0]?.command)
         }
@@ -54,16 +56,22 @@ enum MCPTOML {
 
     // MARK: Writing
 
-    /// The file with `key`'s tables replaced by `plan`, or with them appended when there are none.
+    /// The file with Daytrace's tables replaced by `plan`, in place, or with them appended when
+    /// there are none. With `migrateLegacyKey`, a `worklens` table an older build wrote comes
+    /// back as `daytrace`, and any other `worklens` table goes (`MCPClientConfig.install`).
     static func installing(
-        _ plan: MCPClientConfig.Plan, into text: String, identity: AppIdentity = .current
+        _ plan: MCPClientConfig.Plan, into text: String, identity: AppIdentity = .current,
+        migrateLegacyKey: Bool = true
     ) throws -> String {
         let file = File(text)
         if let why = file.unsupported { throw MCPClientConfig.InstallError.unmergeable(why) }
-        let key = renamedKey(in: file.servers, identity: identity) ?? identity.mcpServerName
+        let existing = MCPClientConfig.namedKey(in: Set(file.servers.keys), identity: identity)
+            ?? renamedKey(in: file.servers, identity: identity)
+        let key = MCPClientConfig.writeKey(
+            existing: existing, identity: identity, migrateLegacyKey: migrateLegacyKey)
         let block = entry(plan, key: key)
         var lines = file.lines
-        let owned = file.lineRanges(of: key)
+        let owned = file.lineRanges(of: existing ?? key)
         if let first = owned.first {
             for range in owned.reversed() { lines.removeSubrange(range) }
             lines.insert(contentsOf: block + [""], at: first.lowerBound)
@@ -72,7 +80,13 @@ enum MCPTOML {
             if !lines.isEmpty { lines.append("") }
             lines.append(contentsOf: block)
         }
-        return joined(lines)
+        var updated = joined(lines)
+        if migrateLegacyKey {
+            for legacy in identity.legacyMCPServerNames where legacy != existing && legacy != key {
+                if let without = try removing(key: legacy, from: updated) { updated = without }
+            }
+        }
+        return updated
     }
 
     /// The file without `key`'s tables, or nil when it has none.
@@ -85,7 +99,7 @@ enum MCPTOML {
         return joined(lines)
     }
 
-    /// `[mcp_servers.worklens]` and its three keys. The environment goes inline, so the entry is
+    /// `[mcp_servers.daytrace]` and its three keys. The environment goes inline, so the entry is
     /// one table and a removal has one thing to find.
     static func entry(_ plan: MCPClientConfig.Plan, key: String) -> [String] {
         var lines = [

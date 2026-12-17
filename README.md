@@ -8,12 +8,14 @@
 your day actually went.**
 
 <p align="center">
-  <a href="https://youtu.be/6wgLnOz1ZNs">
-    <img src="docs/media/demo-thumbnail.png" width="760"
-         alt="Watch the Daytrace demo on YouTube.">
-  </a>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/today.png">
+    <img src="docs/media/hero.webp" width="760"
+         alt="Daytrace's Today page: the day's bars rise and one opens up to say what you did there; then the Weeks page fills in and one of its blocks opens up.">
+  </picture>
   <br>
-  <sub><a href="https://youtu.be/6wgLnOz1ZNs">Watch the demo on YouTube</a></sub>
+  <sub>The built-in sample week. Invented days, not a real one.
+  <a href="https://youtu.be/6wgLnOz1ZNs">Watch the demo on YouTube</a></sub>
 </p>
 
 <p align="center">
@@ -26,30 +28,33 @@ your day actually went.**
        alt="The Weeks page: one column per day, each block of work colored by app, meetings in white.">
 </p>
 
-<sub>The built-in sample week, which the welcome window's tour opens. Invented days, not a real one.</sub>
+<sub>Today and Weeks on Monday, 5 October, the same day the loop plays.</sub>
 
 ## Install
 
-Daytrace was called Worklens until December 2026. Its data folder
-(`~/Library/Application Support/Worklens`) and the `worklens` command keep that name, and an
-update replaces an installed `Worklens.app` with `Daytrace.app`.
+<sub>A few minutes · up to 20 without Apple's tools</sub>
 
-You need macOS 14+ and a Swift 6.1+ toolchain (`xcode-select --install` is enough). Daytrace
-builds from source, so its signature, and the permissions macOS ties to it, survive updates.
+macOS 14 or later. The script installs Apple's developer tools if they are missing, which can
+take up to 20 minutes; otherwise it takes a few minutes. Daytrace builds from source, so its
+signature, and the permissions macOS ties to it, survive updates.
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)"
 ```
 
+It opens on a sample week you can look around before connecting anything.
+
 It names every step and asks once, then builds and installs Daytrace into
-`~/Library/Application Support/Worklens/src` and opens it. Safe to re-run. Leave that folder
+`~/Library/Application Support/Worklens/src`¹ and opens it. Safe to re-run. Leave that folder
 where it is, or the app can no longer update itself.
 
-To remove it, the same line with `uninstall.sh` in place of `bootstrap.sh` lists what it found,
-asks once and keeps your data unless you say to delete it ([Uninstall](docs/user/setup.md#uninstall)).
+To remove it, open Settings → Advanced → **Uninstall Daytrace…**: it shows what goes before
+anything is removed and keeps your data unless you say so. The same line with `uninstall.sh` in
+place of `bootstrap.sh` does it from Terminal ([Uninstall](docs/user/setup.md#uninstall)).
 
-Or paste this into [Claude Code](https://claude.com/claude-code). It shows you the plan, waits
-for your yes, and never signs you in or asks for a key:
+Or paste this into [Claude Code](https://claude.com/claude-code). It shows you the plan, the
+dialogs you will answer and how long it takes in one message, waits for your yes, and never signs
+you in or asks for a key:
 
 ```text
 Set up Daytrace on this Mac: https://github.com/Matheus-F-Scatolin/daytrace
@@ -63,6 +68,10 @@ git clone https://github.com/Matheus-F-Scatolin/daytrace.git
 cd daytrace
 make setup
 ```
+
+<sub>¹ Daytrace was called Worklens until December 2026; its data folder keeps that name,
+`worklens` still runs the `daytrace` command, and an update replaces an installed `Worklens.app`
+with `Daytrace.app`.</sub>
 
 ## First run
 

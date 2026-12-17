@@ -7,8 +7,8 @@ Recording grant on every rebuild anyway. Building it is one command.
 ## Requirements
 
 - macOS 14 or later (Apple silicon or Intel)
-- A Swift 6.1+ toolchain — Xcode, or the Command Line Tools: `xcode-select --install` (the
-  one-line install below starts that for you)
+- A Swift 6.1+ toolchain: Xcode, or Apple's command line tools. The one-line install below
+  installs the tools when they are missing, which can take up to 20 minutes
 - One way to summarize: a Claude or ChatGPT plan you are signed in to, or a Gemini API key —
   [summaries](#summaries)
 
@@ -29,7 +29,8 @@ entries that belong to your Mac and your provider accounts. None of them can be 
 
 ## Install
 
-One line, on a Mac that has never seen Daytrace:
+One line, on a Mac that has never seen Daytrace. It takes a few minutes, or up to 20 when
+Apple's tools have to download first:
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)"
@@ -41,15 +42,32 @@ new Macs), that block starts with installing them:
 
 ```
 Daytrace will:
-  • install Apple's command line tools (about a gigabyte), through Apple's own dialog
-  • download its source to ~/Library/Application Support/Worklens/src
-  • build it (a few minutes the first time, shown as one progress line)
   • create a certificate in your login keychain, so macOS remembers your permissions
+  • install Apple's command line tools (about a gigabyte), through Apple's own dialog
+  • download its source to its folder in Application Support
+  • build it (a few minutes the first time, shown as a bar with the time left)
   • install Daytrace to /Applications
-  • put a `worklens` command on your PATH
-  • open Daytrace, which starts on its welcome window
+  • put a `daytrace` command on your PATH
+  • open Daytrace, which starts on its welcome window, with a switch there to open it
+    each time you log in
+
+You will see 3 things to answer in the first minute, then you can walk away:
+  1. your login password, typed here, so builds can use the certificate
+  2. macOS: your password, to trust Daytrace's signing certificate
+  3. Apple: Install for its command line tools, then its license
+How long: a few minutes, plus up to 20 for Apple's tools to download, in 9 steps.
 Continue? [y/N]
 ```
+
+`-- --dry-run` at the end of the line prints the same plan and stops, changing nothing. That is what
+an agent shows you before it asks: the plan, what you will see and how long it takes, in one
+message, so one yes covers all of it.
+
+Everything that needs you comes straight after your yes: the certificate is made first, so its
+password and macOS's trust dialog arrive before the long download rather than ten minutes into
+it. Run by an agent, with no terminal to type in, the password line becomes a keychain dialog
+instead: click **Always Allow** there. After Apple's license nothing needs you until Daytrace
+opens on its welcome window.
 
 When the tools are missing, or are there but Swift will not run from them, your yes starts
 `xcode-select --install`. macOS shows its own dialog: click **Install** and agree to Apple's
@@ -59,24 +77,32 @@ stops and has changed nothing else; run the line again when you are ready. When 
 tools are already installed but they still do not work, see
 [the command line tools are broken](troubleshooting.md#the-command-line-tools-are-broken).
 
-After that it hands over to `make setup`. The build, the long part, is one line that keeps
-moving, counted from Swift's own build steps:
+From there the whole install is nine numbered steps, one line each, and every step that finishes
+leaves a ✓ line with how long it took:
 
 ```
-Building Daytrace · 212 of 480 · 1:42
+✓ Checked this Mac: macOS 15.3, Apple Swift version 6.1 · 0:01
+✓ Trusted the signing certificate · 0:24
+✓ Command line tools are ready · 0:00
+✓ Downloaded the source · 0:09
+✓ Packages ready · 0:31
+[6/9] Building Daytrace ▕██████░░░░▏ 64% · about 55 s left
 ```
 
-The second number can grow while Swift works out what to build; the first never goes back.
+The build, the long part, is a bar with the time left, timed from your Mac's last build (the
+first one guesses two and a half minutes, and says "still going" with a clock if it runs over).
 Everything the compiler prints goes to the data folder's `logs/build.log`
 (`~/Library/Application Support/Worklens/data/logs/build.log` unless you set `DATA_DIR`; setup
 prints the exact path) instead of your terminal, and that file is replaced on every run. If the build stops, setup stops with it and prints the last error
 lines, the log's path and the section of [troubleshooting](troubleshooting.md) for what went
-wrong; fix that and run the line again. Piped into a file or run by another program, the line
-becomes plain lines, one at every tenth of the way.
+wrong; fix that and run the line again. Every other step's output goes to `logs/setup.log` beside
+it, and `-- --verbose` at the end of the install line shows all of it instead. Piped into a file or
+run by another program, each step prints its line and its ✓ line, and the bar becomes plain
+lines, one at every tenth of the way.
 
 It ends by opening Daytrace on its welcome window and printing the two things only you can do:
-allow Screen Recording, and paste your Gemini key. Or look around the sample week first, no key
-needed.
+allow Screen Recording, then connect one way to summarize: your Claude plan, your ChatGPT plan or
+a Gemini key. Or take the tour first: it opens a sample week, nothing to connect.
 
 Two things worth knowing about that path:
 
@@ -126,13 +152,13 @@ built from the fixed path updates from it:
 
 ```bash
 git clone https://github.com/Matheus-F-Scatolin/daytrace.git
-cd worklens
+cd daytrace
 make setup
 ```
 
 `make setup` checks the toolchain, offers the self-signed certificate that keeps macOS
 permissions across rebuilds, builds and signs the app, copies it to `/Applications` with a
-`worklens` command on your `PATH`, and launches it. Every step says what it is about to do and
+`daytrace` command on your `PATH`, and launches it. Every step says what it is about to do and
 waits for an answer, every step is also its own make target, and re-running it after a failure or
 a `git pull` is the supported way to use it. `make setup SETUP_ARGS=--dry-run` prints the whole
 sequence and changes nothing.
@@ -142,14 +168,14 @@ By hand, that is:
 ```bash
 make dev-cert             # once per Mac — see ../contributing/signing.md
 make build bundle sign
-make install              # /Applications/Daytrace.app, plus `worklens` on PATH
+make install              # /Applications/Daytrace.app, plus `daytrace` on PATH
 make run
 ```
 
-`make install` symlinks `worklens` to the installed app's own binary, so the command and the
-menu bar are the same signed release build reading the same database. What it does **not** do is
-share permissions: macOS attributes a process launched from a shell to the shell's application,
-so `worklens capture-once` asks for Screen Recording on its own account even though the bytes are
+`make install` symlinks `daytrace`, and `worklens`, its name before the rename, to the installed
+app's own binary, so the command and the menu bar are the same signed release build reading the
+same database. What it does **not** do is share permissions: macOS attributes a process launched
+from a shell to the shell's application, so `daytrace capture-once` asks for Screen Recording on its own account even though the bytes are
 identical. That is a macOS rule, not a Daytrace one.
 
 Running it out of the checkout instead — `make build bundle sign && open build/Daytrace.app` — is
@@ -183,7 +209,10 @@ it. Six pages:
 6. **Ready.** One click adds Daytrace to Claude Desktop, and **Open Daytrace** opens the window
    your days are read in. With two or more ways to summarize connected, it says which Daytrace
    tries first. Accessibility and browser access are optional and live in
-   Settings → Capture → Access. **Done** closes the window, and that is what starts capture: until
+   Settings → Capture → Access. **Open Daytrace when you log in** is on unless you turn it off, so
+   a restart does not quietly stop capture. **Done** applies it; macOS usually lists a self-signed
+   app under Login Items switched off, so a short sheet offers **Open Login Items…**, where you
+   switch Daytrace on yourself. **Done** closes the window, and that is what starts capture: until
    you press it nothing is recorded.
 
 The menu offers **Finish setting up Daytrace** while Screen Recording, a way to summarize or the
@@ -216,7 +245,7 @@ of these three is enough, and you can connect more than one.
 
 **You sign in yourself.** Daytrace never runs `claude auth login` or `codex login`, never reads
 their credentials, and **Disconnect** only stops Daytrace using a command: it never signs you
-out. To see what each command says, `worklens summaries check`.
+out. To see what each command says, `daytrace summaries check`.
 
 **The order.** With more than one connected, Daytrace tries them in the order Settings →
 Connections → **Summaries** lists them (the arrows change it; it is `SUMMARY_PROVIDERS`). One
@@ -247,7 +276,14 @@ them, and why `DATA_DIR` is the one key Daytrace never writes for itself, are in
 
 ## Uninstall
 
-One line undoes the install. It lists everything it found, asks once, and keeps your data:
+From the app: Settings → Advanced → **Uninstall Daytrace…**. The sheet lists what goes before
+anything is removed, with **Also delete your data** unticked; ticking it asks once more, since
+that cannot be undone (**Keep my data** there still uninstalls, without the data). **Uninstall** quits Daytrace, removes the list and ends with a window
+saying how it went and what, if anything, is left for you. It runs the copy of the script inside
+the app, so it does not need the source folder.
+
+From Terminal, one line undoes the install. It lists everything it found, asks once, and keeps
+your data:
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/uninstall.sh)"
@@ -261,7 +297,7 @@ that file alone and says to run it again once Claude Desktop is closed. Then it 
 order, whatever of these it finds:
 
 - the running menu bar app
-- the `worklens` server in Claude Desktop's, Claude Code's and Codex's MCP settings, and only
+- the `daytrace` server (or `worklens`, from an older build) in Claude Desktop's, Claude Code's and Codex's MCP settings, and only
   that one, with a copy of the old file kept beside it
 - the Screen Recording, Accessibility and Automation answers macOS keeps for Daytrace
   (`tccutil reset`, no sudo)
@@ -269,7 +305,7 @@ order, whatever of these it finds:
 - the **Worklens Dev** signing certificate, its key and its trust setting; macOS may ask for your
   password for the trust setting, and Cancel keeps the certificate
 - `Daytrace.app` in `/Applications` or `~/Applications`, and its preferences and caches
-- the `worklens` command on your `PATH`, when it points at a Daytrace.app
+- the `daytrace` and `worklens` commands on your `PATH`, when they point at a Daytrace.app
 - the source in `~/Library/Application Support/Worklens/src`, unless something in it is yours:
   changes, files git ignores or commits that are not on GitHub (never deleted here), or a `.env`
   or your data (deleted only with your data)

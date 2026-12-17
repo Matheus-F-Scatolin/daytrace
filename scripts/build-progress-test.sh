@@ -55,13 +55,33 @@ for fixture in swiftbuild-success native-success; do
   run_plain cat "$FIX/$fixture.txt"
   (( status == 0 )) || fail "$fixture: exit $status"
   [[ "$out$err" != *"$CR"* ]] || fail "$fixture: plain output has a carriage return"
-  [[ "$(head -1 "$TMP/out")" == "Building Daytrace · starting" ]] || fail "$fixture: first line is '$(head -1 "$TMP/out")'"
-  [[ "$(tail -1 "$TMP/out")" =~ ^Built\ Daytrace\ ·\ [0-9]+:[0-9][0-9]$ ]] || fail "$fixture: last line is '$(tail -1 "$TMP/out")'"
+  [[ "$(head -1 "$TMP/out")" == "Fetching packages" ]] || fail "$fixture: first line is '$(head -1 "$TMP/out")'"
+  [[ "$(sed -n 2p "$TMP/out")" =~ ^✓\ Packages\ ready\ ·\ [0-9]+:[0-9][0-9]$ ]] || fail "$fixture: second line is '$(sed -n 2p "$TMP/out")'"
+  [[ "$(tail -1 "$TMP/out")" =~ ^✓\ Built\ Daytrace\ ·\ [0-9]+:[0-9][0-9]$ ]] || fail "$fixture: last line is '$(tail -1 "$TMP/out")'"
   [[ -z "$err" ]] || fail "$fixture: printed to stderr: $err"
   [[ "$(wc -l < "$TMP/build.log")" -eq "$(wc -l < "$FIX/$fixture.txt")" ]] || fail "$fixture: the log is not the whole output"
   ! grep -q "$ESC" "$TMP/build.log" || fail "$fixture: the log kept colour codes"
-  pass "$fixture: plain lines, whole log, ends in 'Built Daytrace'"
+  pass "$fixture: plain lines, whole log, packages then 'Built Daytrace'"
 done
+
+# The packages stage ends at the first line of the compile, never later.
+run_plain cat "$FIX/native-success.txt"
+first_count="$(grep -n ' of [0-9]* ·' "$TMP/out" | head -1 | cut -d: -f1)"
+ready_line="$(grep -n '^✓ Packages ready' "$TMP/out" | cut -d: -f1)"
+[[ -n "$first_count" && -n "$ready_line" ]] && (( ready_line < first_count )) \
+  || fail "native-success: 'Packages ready' did not come before the first count"$'\n'"$out"
+pass "packages are ready before the first build count"
+
+# --step numbers the two stages; --estimate is read for the bar and rewritten on success only.
+"$HELPER" --plain --step 5/9 --estimate "$TMP/est" --log "$TMP/build.log" -- cat "$FIX/native-success.txt" > "$TMP/out" 2>&1
+out="$(cat "$TMP/out")"
+[[ "$(head -1 "$TMP/out")" == "[5/9] Fetching packages" ]] || fail "--step: first line is '$(head -1 "$TMP/out")'"
+[[ "$out" == *"[6/9] Building Daytrace · 16 of 17 · "* ]] || fail "--step: the compile is not step 6"$'\n'"$out"
+[[ "$(cat "$TMP/est")" =~ ^[0-9]+$ ]] || fail "--estimate: no seconds written after a success"
+echo 999 > "$TMP/est"
+"$HELPER" --plain --estimate "$TMP/est" --log "$TMP/build.log" -- bash -c 'echo "[1/2] x"; exit 1' > /dev/null 2>&1
+[[ "$(cat "$TMP/est")" == 999 ]] || fail "--estimate: a failed build rewrote the remembered time"
+pass "--step numbers packages and compile; --estimate remembers successful compiles only"
 
 # swift-build's total grows from 82 to 212 while it plans; the last count is the real one.
 run_plain cat "$FIX/swiftbuild-success.txt"
@@ -130,16 +150,34 @@ run_plain bash -c "$doctor; echo 'error: the build failed'; exit 1" _
   || fail "a failed build does not show the toolchain warnings"$'\n'"$err"
 pass "toolchain warnings: kept in the log on success, shown on failure"
 
+# ---------------------------------------------------------------- the state file (H5)
+
+# update.sh runs this into a log, and the app reads --state for its progress: `packages` first,
+# then `compiling N` once a second, with nothing drawn and no carriage return in plain mode.
+"$HELPER" --plain --log "$TMP/state.log" --state "$TMP/state" -- \
+  bash -c 'echo "Fetching https://example.invalid/pkg"; sleep 1.3; echo "Building for production..."; sleep 2.3; echo "[2/2] Linking"' \
+  > "$TMP/out" 2> "$TMP/err"
+status=$?
+(( status == 0 )) || fail "state: exit $status"$'\n'"$(cat "$TMP/err")"
+[[ "$(cat "$TMP/out" "$TMP/err")" != *"$CR"* ]] || fail "state: plain output has a carriage return"
+[[ "$(cat "$TMP/state")" =~ ^compiling\ [0-9]+$ ]] || fail "state: last line is '$(cat "$TMP/state")'"
+[[ ! -e "$TMP/state.tmp" ]] || fail "state: the temporary file was left behind"
+"$HELPER" --plain --log "$TMP/state.log" --state "$TMP/state2" -- true > /dev/null 2>&1
+[[ "$(cat "$TMP/state2")" == "packages" ]] || fail "state: a build with no compile line says '$(cat "$TMP/state2")'"
+pass "state: packages, then compiling N, written in plain mode"
+
 # ---------------------------------------------------------------- a terminal
 
 if command -v script >/dev/null 2>&1; then
   # macOS script(1): `script -q FILE COMMAND…` runs COMMAND on a pseudo-terminal.
   script -q "$TMP/tty" "$HELPER" --log "$TMP/tty.log" -- bash -c 'cat "$1"; sleep 2' _ "$FIX/swiftbuild-success.txt" > /dev/null 2>&1 < /dev/null
   tty_out="$(cat "$TMP/tty")"
-  [[ "$tty_out" == *"${CR}Building Daytrace · 211 of 212 · "* ]] || fail "terminal: the line is not redrawn in place"$'\n'"$(printf '%q' "$tty_out")"
-  [[ "$tty_out" == *"Built Daytrace · 0:0"* ]] || fail "terminal: no 'Built Daytrace' line"
+  [[ "$tty_out" == *"${CR}Building Daytrace ▕"*"% · about "*" left"* ]] || fail "terminal: no time-based bar redrawn in place"$'\n'"$(printf '%q' "$tty_out")"
+  [[ "$tty_out" == *"✓ Packages ready · 0:0"* ]] || fail "terminal: no 'Packages ready' line"
+  [[ "$tty_out" == *"✓ Built Daytrace · 0:0"* ]] || fail "terminal: no 'Built Daytrace' line"
+  [[ "$tty_out" != *" of 212 "* ]] || fail "terminal: shows SwiftPM's step count instead of the bar"
   [[ "$(grep -c 'Building Daytrace' "$TMP/tty")" -le 2 ]] || fail "terminal: progress printed as separate lines"
-  pass "terminal: one line, redrawn in place, cleared at the end"
+  pass "terminal: packages, then one bar redrawn in place, cleared at the end"
 else
   echo "skip  terminal: no script(1) here"
 fi

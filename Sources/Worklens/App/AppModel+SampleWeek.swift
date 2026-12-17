@@ -82,7 +82,9 @@ extension AppModel {
     /// One build at a time: a second call while the first is still writing (the launch's
     /// auto-show racing a tour's `showSampleWeek()`, say) waits on that build instead of
     /// starting another on the same folder, and whichever call resumes first adopts it.
-    func presentSampleWeek() async {
+    /// `now` is the clock the week is built for; `render-demo --date` pins it so the README's
+    /// pictures come out the same every time (I3).
+    func presentSampleWeek(now: Date = Date()) async {
         if isShowingSampleWeek, sampleWeekDB != nil {
             showToday()
             return
@@ -91,7 +93,7 @@ extension AppModel {
             isShowingSampleWeek = true
             clearReaderForSwap()
         }
-        let build = sampleWeekBuild ?? startSampleWeekBuild()
+        let build = sampleWeekBuild ?? startSampleWeekBuild(now: now)
         let result = await build.result
         if sampleWeekBuild == build { sampleWeekBuild = nil }
         // Left while it was being built (exiting already went back to your days), or another
@@ -121,12 +123,12 @@ extension AppModel {
     /// Rebuilt on every show: the dates move with today, and a few hundred rows are cheaper to
     /// write again than to keep in step. Waits for a pending removal so it cannot delete the
     /// new folder.
-    private func startSampleWeekBuild() -> Task<Database, Error> {
+    private func startSampleWeekBuild(now: Date) -> Task<Database, Error> {
         let dataDir = config.dataDir
         let removal = sampleWeekRemoval
         let build = Task.detached(priority: .userInitiated) {
             await removal?.value
-            return try SampleWeek.rebuild(dataDir: dataDir)
+            return try SampleWeek.rebuild(dataDir: dataDir, now: now)
         }
         sampleWeekBuild = build
         return build

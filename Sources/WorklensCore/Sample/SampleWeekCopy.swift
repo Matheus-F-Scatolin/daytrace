@@ -14,18 +14,18 @@ public enum SampleWeekCopy {
     /// Settings → Advanced.
     public static var settingTitle: String { L10n.string("Sample week") }
     public static var settingDetail: String {
-        L10n.string("An invented week to look around in. It is never sent to Claude.")
+        L10n.string("An invented week to look around in. It never leaves this Mac.")
     }
     public static var show: String { L10n.string("Show sample week") }
 
     /// The one notification, on your first real summary.
     public static var startedTitle: String { L10n.string("Your day has started.") }
     public static var startedBody: String {
-        L10n.string("The sample week is gone. Your own day is on the Today page: choose Open Daytrace in the menu bar.")
+        L10n.string("The sample week is gone. Click to open your Today page.")
     }
 
     /// The same notification's body when there is a summary to quote: the proof that capture,
-    /// Screen Recording and the Gemini key all work, in the words the timeline will use. A click
+    /// Screen Recording and the way you summarize all work, in the words the timeline will use. A click
     /// opens the Today page. Without a quotable summary (none, or marked sensitive), the plain
     /// body above.
     public static func startedBody(quoting summary: String?) -> String {

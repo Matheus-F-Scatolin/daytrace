@@ -4,7 +4,7 @@ import Foundation
 ///
 /// One place for both halves of the list's life: `learn` grows it from the days the describer has
 /// already named, and `rename` / `merge` / `addAlias` / `forget` are the hand edits the CLI
-/// (`worklens projects …`) and the Projects settings tab both go through, so an edit means the
+/// (`daytrace projects …`) and the Projects settings tab both go through, so an edit means the
 /// same thing wherever it was made. Every write goes through `TaxonomyStore.save`, which
 /// validates, bumps the version and writes atomically.
 public struct ProjectCatalog: Sendable {
@@ -54,7 +54,7 @@ public struct ProjectCatalog: Sendable {
         return change
     }
 
-    /// What `learn` would do, without touching the file. `worklens projects learn --dry-run`.
+    /// What `learn` would do, without touching the file. `daytrace projects learn --dry-run`.
     public func preview(upTo day: String, days: Int = ProjectCatalog.learningWindow) throws -> Change {
         let window = Self.window(endingAt: day, days: days, timeZone: timeZone)
         var byDay: [String: [ProjectNames.Observation]] = [:]
@@ -405,12 +405,12 @@ public enum ProjectCatalogError: Error, Equatable, CustomStringConvertible {
         case .emptyName: "a project name cannot be empty"
         case .houseTaken(let owner): "\"\(owner)\" is already the house project; mark it as something else first"
         case .mergeWouldDropHouse(let house, let target):
-            "\"\(house)\" is your house project and \"\(target)\" has another kind; run `worklens projects kind \(target) none` first"
+            "\"\(house)\" is your house project and \"\(target)\" has another kind; run `daytrace projects kind \(target) none` first"
         case .invalidRule(let kind, let value): "\"\(value)\" is not a usable \(kind.flag) value"
         case .ruleTaken(let value, let owner): "\"\(value)\" is already a rule on \"\(owner)\"; remove it there first"
         case .unknownRule(let kind, let value): "no project has the \(kind.flag) rule \"\(value)\""
         case .assignmentsPointAt(let key, let count):
-            "\(count) \(count == 1 ? "assignment points" : "assignments point") at \"\(key)\"; remove \(count == 1 ? "it" : "them") with `worklens projects rule remove --assignment <id>` first"
+            "\(count) \(count == 1 ? "assignment points" : "assignments point") at \"\(key)\"; remove \(count == 1 ? "it" : "them") with `daytrace projects rule remove --assignment <id>` first"
         }
     }
 }

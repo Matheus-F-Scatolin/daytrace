@@ -45,6 +45,7 @@ struct ReaderView: View {
         .toolbarBackground(.visible, for: .windowToolbar)
         .background(windowShortcuts)
         .tourOverlay(model.tour)
+        .updateOverlays(model.updateFlow)
         .task {
             // The reader tick refreshes the day list and the open document, and nothing else
             // knows this window exists: closing a `Window(id:)` leaves the model's selection

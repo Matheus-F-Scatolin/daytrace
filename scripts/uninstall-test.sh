@@ -97,6 +97,7 @@ make_home() {
   fake_app "$H/Apps/Other.app" com.example.other
   mkdir -p "$H/bin" "$H/.local/bin"
   ln -s "$H/Apps/Daytrace.app/Contents/MacOS/Worklens" "$H/bin/worklens"
+  ln -s "$H/Apps/Daytrace.app/Contents/MacOS/Worklens" "$H/bin/daytrace"
   ln -s /usr/bin/true "$H/.local/bin/worklens"
 
   mkdir -p "$SUPPORT/data/screenshots"
@@ -131,11 +132,11 @@ model = "x"
 [mcp_servers.other]
 command = "/bin/other"
 
-[mcp_servers.worklens]
+[mcp_servers.daytrace]
 command = "$H/Apps/Daytrace.app/Contents/MacOS/Worklens"
 args = ["mcp"]
 
-[mcp_servers.worklens.env]
+[mcp_servers.daytrace.env]
 A = "b"
 
 [[hooks]]
@@ -179,7 +180,7 @@ check_log_is_fake() {
 }
 
 everything_still_there() {
-  [[ -d "$H/Apps/Daytrace.app" && -d "$H/Applications/Daytrace.app" && -L "$H/bin/worklens" \
+  [[ -d "$H/Apps/Daytrace.app" && -d "$H/Applications/Daytrace.app" && -L "$H/bin/worklens" && -L "$H/bin/daytrace" \
      && -d "$SRC" && -f "$SUPPORT/.env" && -f "$STATE/cert" && -f "$STATE/running" ]] \
     || fail "$1: something was removed"
   grep -q '"worklens"' "$H/Library/Application Support/Claude/claude_desktop_config.json" || fail "$1: Claude Desktop config changed"
@@ -194,6 +195,7 @@ uninstall "$SCRIPT" --dry-run
 for want in "quit the running Daytrace" "Claude Desktop's settings" "Claude Code's settings" \
     "Codex's settings" "Google Calendar token" "\"Worklens Dev\" signing certificate" \
     "$H/Apps/Daytrace.app" "$H/Applications/Daytrace.app" "the worklens command at $H/bin/worklens" \
+    "the daytrace command at $H/bin/daytrace" \
     "the source at $SRC" "keeping your data in $SUPPORT" "would run: tccutil reset ScreenCapture dev.worklens.app"; do
   [[ "$out" == *"$want"* ]] || fail "dry run: does not mention '$want'"
 done
@@ -207,6 +209,30 @@ uninstall -c "$(cat "$SCRIPT")" -- --dry-run
 (( status == 0 )) && [[ "$out" == *"dry run: nothing above actually happened"* ]] || fail "one-line form: exit $status"
 everything_still_there "one-line dry run"
 pass "the one-line bash -c form runs (dry run)"
+
+# ---------------------------------------------------------------- --list (H9)
+
+# A 4 MB build product in the source: the data's size must not count it (src is its own line).
+head -c 4194304 /dev/zero > "$SRC/.build/debug/big"
+uninstall "$SCRIPT" --list
+rm -f "$SRC/.build/debug/big"
+(( status == 0 )) || fail "--list: exit $status"
+TAB=$'\t'
+for want in "running" "permissions" "google" "prefs" "cert${TAB}Worklens Dev" \
+    "app${TAB}$H/Apps/Daytrace.app" "app${TAB}$H/Applications/Daytrace.app" \
+    "mcp${TAB}Claude Desktop${TAB}worklens${TAB}closed" "mcp${TAB}Codex${TAB}daytrace${TAB}closed" \
+    "command${TAB}$H/bin/worklens" "command${TAB}$H/bin/daytrace" "source${TAB}$SRC"; do
+  grep -qxF "$want" "$T/out" || fail "--list: no line '$want'"
+done
+grep -qE "^data${TAB}$SUPPORT${TAB}[0-9]+\$" "$T/out" || fail "--list: no data line with a size"
+data_kb="$(grep "^data${TAB}" "$T/out" | cut -f3)"
+(( data_kb < 1024 )) || fail "--list: the data's size counts the source checkout (${data_kb} KB)"
+bad="$(grep -vE "^[a-z-]+(${TAB}[^${TAB}]*)*\$" "$T/out" || true)"
+[[ -z "$bad" ]] || fail "--list: lines that are not a kind and tab-separated fields: $bad"
+[[ "$out" != *"would run"* && "$out" != *"==>"* && "$out" != *"Other.app"* ]] || fail "--list: prose in the list"
+everything_still_there "--list"
+check_log_is_fake "--list"
+pass "--list prints one tab-separated line per thing, the data with its size, and changes nothing"
 
 # ---------------------------------------------------------------- no terminal, no --yes
 
@@ -229,7 +255,7 @@ uninstall "$SCRIPT" --yes
 (( status == 0 )) || fail "--yes: exit $status"
 [[ ! -e "$H/Apps/Daytrace.app" && ! -e "$H/Applications/Daytrace.app" ]] || fail "--yes: an app is still there"
 [[ -d "$H/Apps/Other.app" ]] || fail "--yes: removed an app that is not Daytrace"
-[[ ! -e "$H/bin/worklens" ]] || fail "--yes: the worklens link is still there"
+[[ ! -e "$H/bin/worklens" && ! -e "$H/bin/daytrace" ]] || fail "--yes: a daytrace or worklens link is still there"
 [[ -L "$H/.local/bin/worklens" ]] || fail "--yes: removed a worklens link that pointed elsewhere"
 [[ ! -e "$SRC" ]] || fail "--yes: the source is still there"
 [[ -f "$SUPPORT/.env" && -f "$SUPPORT/settings.json" && -f "$SUPPORT/data/worklens.sqlite" && -f "$SUPPORT/data/screenshots/one.jpg" ]] \
@@ -276,6 +302,26 @@ pass "--yes --delete-data deletes the data folder"
 uninstall "$SCRIPT" --yes
 (( status == 0 )) && [[ "$out" == *"Daytrace is not on this Mac"* ]] || fail "nothing left: exit $status"
 pass "on a Mac with nothing left it says so"
+
+# ---------------------------------------------------------------- --gui (H9)
+
+make_home
+stub osascript 'echo "osascript $*" >> "$LOG"'
+uninstall "$SCRIPT" --yes --gui
+(( status == 0 )) || fail "--gui: exit $status"
+[[ ! -e "$H/Apps/Daytrace.app" && -f "$SUPPORT/data/worklens.sqlite" ]] || fail "--gui: did not remove the app, or deleted data"
+[[ "$(grep -c '^osascript' "$LOG")" == 1 ]] || fail "--gui: not exactly one dialog"
+grep '^osascript' "$LOG" | grep -q "Daytrace is removed Your data is still in Application Support" \
+  || fail "--gui: the dialog does not say the data stays: $(grep '^osascript' "$LOG")"
+uninstall "$SCRIPT" --yes --delete-data --gui
+grep '^osascript' "$LOG" | tail -1 | grep -q "Your data is deleted too" || fail "--gui --delete-data: wrong dialog"
+: > "$LOG"
+make_home
+stub osascript 'echo "osascript $*" >> "$LOG"'
+uninstall "$SCRIPT" --dry-run --gui
+! grep -q '^osascript' "$LOG" || fail "--gui: a dry run showed a dialog"
+stub osascript 'echo "UNEXPECTED osascript $*" >> "$LOG"; exit 1'
+pass "--gui ends in one dialog that says whether the data stayed, and a dry run shows none"
 
 # ---------------------------------------------------------------- the data question
 

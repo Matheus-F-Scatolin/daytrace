@@ -17,7 +17,8 @@ struct AutoUpdatePolicyTests {
         report: Bool = false,
         paused: Bool = false,
         attempted: String? = nil,
-        inFlight: Bool = false
+        inFlight: Bool = false,
+        inUse: Bool = false
     ) -> AutoUpdateFacts {
         AutoUpdateFacts(
             remoteCommit: remote,
@@ -29,7 +30,8 @@ struct AutoUpdatePolicyTests {
             activityRunning: report,
             capturePaused: paused,
             lastAttempted: attempted,
-            updateInFlight: inFlight
+            updateInFlight: inFlight,
+            windowInUse: inUse
         )
     }
 
@@ -134,9 +136,9 @@ struct AutoUpdatePolicyTests {
         #expect(AutoUpdatePolicy.manualCheckLine(facts(remote: nil)).hasPrefix("Couldn't check"))
         #expect(!AutoUpdatePolicy.offersUpdate(facts(remote: nil)))
 
-        // A copy that cannot follow main says so, without the reason, and offers no button.
+        // H5: a copy that cannot follow main names the one cause, and offers no update button.
         let blocked = AutoUpdatePolicy.manualCheckLine(facts(dirty: true))
-        #expect(blocked == AutoUpdatePolicy.blockedLine)
+        #expect(blocked == "This copy has local changes, so it skips updates.")
         #expect(!AutoUpdatePolicy.offersUpdate(facts(dirty: true)))
 
         // Work in flight is only the poller's reason to wait; somebody pressing the button is
@@ -161,5 +163,50 @@ struct AutoUpdatePolicyTests {
         #expect(!moved.contains("online"))
         #expect(!moved.contains("/Users/x"))
         #expect(AutoUpdatePolicy.noCheckoutLine(stampedPath: nil) == "This copy of Daytrace can't update itself.")
+    }
+
+    // MARK: H5
+
+    @Test("somebody using a Daytrace window is offered the update, not restarted under")
+    func windowInUseOffers() {
+        #expect(AutoUpdatePolicy.decide(facts(inUse: true)) == .ready(commit: main))
+        #expect(AutoUpdatePolicy.manualCheckLine(facts(inUse: true)) == "A new version is available.")
+        #expect(AutoUpdatePolicy.offersUpdate(facts(inUse: true)))
+        // Only an update that could run is offered: a blocked copy still says why.
+        guard case .blocked = AutoUpdatePolicy.decide(facts(dirty: true, inUse: true)) else {
+            return #expect(Bool(false), "a blocked copy must not show the Update ready pill")
+        }
+        // And the quiet answers still come first.
+        #expect(AutoUpdatePolicy.decide(facts(running: main, inUse: true)) == .upToDate)
+    }
+
+    @Test("a window in front, or used in the last two minutes, is in use")
+    func windowInUseClock() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        #expect(AutoUpdatePolicy.windowInUse(windowIsKey: true, lastUsed: nil, now: now))
+        #expect(!AutoUpdatePolicy.windowInUse(windowIsKey: false, lastUsed: nil, now: now))
+        #expect(AutoUpdatePolicy.windowInUse(windowIsKey: false, lastUsed: now.addingTimeInterval(-119), now: now))
+        #expect(!AutoUpdatePolicy.windowInUse(windowIsKey: false, lastUsed: now.addingTimeInterval(-121), now: now))
+    }
+
+    @Test("a blocked copy names one cause and one fix")
+    func blockCauses() {
+        #expect(AutoUpdatePolicy.block(facts(branch: "my-experiment")) == .otherBranch("my-experiment"))
+        #expect(AutoUpdatePolicy.block(facts(branch: nil)) == .noBranch)
+        #expect(AutoUpdatePolicy.block(facts(dirty: true)) == .localChanges)
+        #expect(AutoUpdatePolicy.block(facts(upstream: false)) == .noUpstream)
+        #expect(AutoUpdatePolicy.block(facts(adHoc: true)) == .notSigned)
+        // Nothing to name when main has not moved, or nobody can tell.
+        #expect(AutoUpdatePolicy.block(facts(running: main, dirty: true)) == nil)
+        #expect(AutoUpdatePolicy.block(facts(remote: nil, dirty: true)) == nil)
+        #expect(AutoUpdatePolicy.block(facts()) == nil)
+
+        #expect(UpdateBlock.otherBranch("my-experiment").line
+            == "This copy is on the branch my-experiment, so it skips updates.")
+        #expect(UpdateBlock.notSigned.line == "This copy isn't signed with your certificate, so it skips updates.")
+        #expect(UpdateBlock.localChanges.fix == .showFolder)
+        #expect(UpdateBlock.notSigned.fix == .howToFix)
+        #expect(UpdateBlock.localChanges.fixTitle == "Show the folder")
+        #expect(UpdateBlock.notSigned.fixTitle == "How to fix it…")
     }
 }

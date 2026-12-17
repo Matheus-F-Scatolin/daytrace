@@ -1,5 +1,5 @@
 # Daytrace — SwiftPM only, no Xcode project.
-.PHONY: bootstrap setup build bundle icon sign dev-cert install uninstall run update dev test \
+.PHONY: bootstrap setup build bundle icon demo-media sign dev-cert install uninstall run update dev test \
         format format-check lint-strings lint-design test-scripts check doctor-toolchain clean \
         install-env rehearse rehearse-clean help
 
@@ -58,8 +58,11 @@ dev:  ## Debug build
 bundle:  ## Assemble build/Daytrace.app from the release binary
 	scripts/bundle.sh
 
-icon:  ## Re-render AppIcon.icns, the glyph previews and the README images in docs/media (ARGS=--banner: those images alone)
+icon:  ## Re-render AppIcon.icns, the glyph previews, the social card and the demo thumbnail in docs/media (ARGS=--banner: those two images alone)
 	scripts/render-icon.sh $(ARGS)
+
+demo-media:  ## Re-render the README's today.png, week.png and moving hero.webp from the sample week, the date pinned (DEMO_DATE=2026-10-05; needs img2webp)
+	scripts/demo-media.sh
 
 dev-cert:  ## Create the self-signed "Worklens Dev" certificate (once per Mac; asks for your password)
 	scripts/make-dev-cert.sh
@@ -67,7 +70,7 @@ dev-cert:  ## Create the self-signed "Worklens Dev" certificate (once per Mac; a
 sign:  ## Codesign the app (uses the "Worklens Dev" certificate if present, else ad-hoc)
 	scripts/sign.sh
 
-install:  ## Copy the app to /Applications and put a `worklens` command on PATH
+install:  ## Copy the app to /Applications and put a `daytrace` command (and its old name, `worklens`) on PATH
 	scripts/install.sh
 
 uninstall:  ## Remove what setup put on this Mac, keeping your data (UNINSTALL_ARGS=--dry-run prints the list; --delete-data deletes the data too)

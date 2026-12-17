@@ -26,7 +26,7 @@ and #299 deleted what they stored on their first launch; an install that skipped
 any old Slack or Gmail rows until you erase their days. What is left for you: remove the Daytrace app at
 [api.slack.com/apps](https://api.slack.com/apps), and, if you like, the Gmail access at
 [myaccount.google.com/permissions](https://myaccount.google.com/permissions). A `.env` that still
-sets `SLACK_USER_TOKEN` keeps working — the line is ignored, and `worklens config-dump` names it as
+sets `SLACK_USER_TOKEN` keeps working — the line is ignored, and `daytrace config-dump` names it as
 one to delete.
 
 Claude and Codex are not context sources — nothing is read from them — but they are the other thing

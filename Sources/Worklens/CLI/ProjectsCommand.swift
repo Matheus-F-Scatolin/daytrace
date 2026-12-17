@@ -2,7 +2,7 @@ import ArgumentParser
 import Foundation
 import WorklensCore
 
-/// `worklens projects …` — the canonical project list the timeline headings, the by-project table
+/// `daytrace projects …` — the canonical project list the timeline headings, the by-project table
 /// and the describe prompt all read (#90).
 ///
 /// The list lives in `taxonomy.json` under `projects`, grows on its own (`learn`) and is corrected
@@ -31,7 +31,7 @@ struct ProjectsCommand: ParsableCommand {
 
     static func printList(_ projects: [ProjectEntry]) {
         guard !projects.isEmpty else {
-            print("(no projects yet: run `worklens projects learn` after a described day)")
+            print("(no projects yet: run `daytrace projects learn` after a described day)")
             return
         }
         for project in projects {
@@ -147,7 +147,7 @@ struct ProjectsCommand: ParsableCommand {
             print("window    \(days) days ending \(day) (\(change.daysRead) with hints)")
             // #318: a meeting domain whose name a project already answers to is not added twice.
             for merge in change.suggestedMerges {
-                print("suggest   worklens projects merge \(merge.key) \(merge.into)")
+                print("suggest   daytrace projects merge \(merge.key) \(merge.into)")
             }
             guard !change.isEmpty else {
                 print("status    nothing to add (\(before.count) projects)")
@@ -284,7 +284,7 @@ struct ProjectsCommand: ParsableCommand {
             let projects = stack.taxonomy.projects
             guard projects.contains(where: { $0.kind == .house }) else {
                 throw CLIFailure.config(
-                    "No project is marked as your house yet: run `worklens projects kind <key> house` first."
+                    "No project is marked as your house yet: run `daytrace projects kind <key> house` first."
                 )
             }
             let picked = try ProjectKeyCheck.toAsk(db: stack.db, projects: projects, sample: sample)
@@ -328,7 +328,7 @@ struct ProjectsCommand: ParsableCommand {
 }
 
 extension ProjectsCommand {
-    /// `worklens projects coverage` (#322): how much of your screen and meeting time the project
+    /// `daytrace projects coverage` (#322): how much of your screen and meeting time the project
     /// spans attribute, and why the rest is not, next to what each frame alone would say. Minutes
     /// and counts only: never a project key, name, title or URL.
     struct CoverageCommand: ParsableCommand {

@@ -203,6 +203,33 @@ struct SampleWeekTests {
         #expect(chart.summary(for: chart.steps.last!) == nil, "Total says no sentence")
     }
 
+    /// I4: Monday is the README's hero day (`make demo-media` pins it), so its bars are the
+    /// week's own colours: Codex makes the top three, the calls are a Meetings bar rather than a
+    /// "Web browser / Google Meet" app bar, and Others is the smallest bar.
+    @Test("the README's Monday: three coloured apps, a Meetings bar and a small Others")
+    func heroMonday() throws {
+        let dataDir = try Self.temporaryDataDir()
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        // Noon on the Monday after, as `render-demo --date 2026-10-05` builds it.
+        let now = DayBoundaries.range(day: "2026-10-12", timeZone: .current)!.start.addingTimeInterval(12 * 3600)
+        let db = try SampleWeek.rebuild(dataDir: dataDir, now: now)
+        let stats = try StatsService(db, now: { now }).daily(day: "2026-10-05")
+        let blocks = try ActivityBlockStore(db).fetch(day: "2026-10-05")
+        let labels = TimelineLabels.from(Taxonomy.seed)
+        let chart = try #require(Waterfall.of(stats, labels: labels, blocks: blocks))
+        #expect(chart.steps.map(\.kind) == [.app, .app, .app, .meetings, .others, .total])
+        #expect(chart.steps.map(\.minutes) == [170, 100, 65, 60, 35, 430])
+        #expect(chart.steps.prefix(3).map(\.key) == ["claude_desktop", "browser", "codex_desktop"])
+        #expect(chart.others.map(\.minutes) == [15, 10, 10], "Slack, Mail and Terminal")
+        #expect(chart.activeMinutes == 430)
+        #expect(!blocks.contains { $0.source == .screen && $0.appKey == "gmeet" }, "Monday's calls are off the screen")
+        // The calls still reach the day as meetings, and every app bar says what you did there.
+        #expect(stats.meetingsCount == 2)
+        for step in chart.steps where step.kind == .app {
+            #expect(chart.summary(for: step) != nil, "\(step.name) has nothing to say")
+        }
+    }
+
     /// #357 review: the moment stop opens one bar on whatever day today is, and promises what
     /// you were doing there. Bar 0 is the biggest, and on Monday and Thursday evenings that is
     /// Others, so the stop opens `momentIndex`: on every weekday and hour the tour can run, an app

@@ -35,6 +35,8 @@ struct ReaderRail: View {
                 .tourAnchor(place == .weeks ? .openWeeks : nil)
             }
             Spacer(minLength: 0)
+            // H5: an update waiting for you, above the gear.
+            UpdateReadyPill(flow: model.updateFlow)
             // #286: Settings, at the rail's foot. Not a `ReaderPlace` — the two above stay the
             // reading places — and lit with only the soft square the places get, never a solid
             // terracotta tile. The dot is the needs-you dot the section list carries too.

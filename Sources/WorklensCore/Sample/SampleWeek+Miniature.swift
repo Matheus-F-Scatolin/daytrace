@@ -43,9 +43,11 @@ extension SampleWeek {
             for run in shape.runs {
                 guard let start = minute(run.clock) else { continue }
                 let end = start + Double(run.minutes)
-                let name = labels.app(run.app.key)
-                if keyOf[name] == nil { keyOf[name] = run.app.key }
-                spans.append(WeekCalendar.Span(app: name, start: start, end: end))
+                if run.onScreen {
+                    let name = labels.app(run.app.key)
+                    if keyOf[name] == nil { keyOf[name] = run.app.key }
+                    spans.append(WeekCalendar.Span(app: name, start: start, end: end))
+                }
                 if let meeting = run.meeting {
                     meetings.append(WeekCalendar.Meeting(title: meeting.title, start: start, end: end))
                 }

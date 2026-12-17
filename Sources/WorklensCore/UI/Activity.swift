@@ -18,6 +18,9 @@ public struct Activity: Equatable, Sendable, Identifiable {
         case sync
         case reload
         case erase
+        /// `scripts/update.sh` pulling and building a new version (H5): the glyph goes busy while
+        /// it runs, and the menu's row says how far it has got.
+        case update
     }
 
     /// Unique per thing-being-done.
@@ -56,16 +59,26 @@ public struct Activity: Equatable, Sendable, Identifiable {
 public enum UpdatePending {
     public static let key = "update_pending"
 
-    /// `Daytrace is back — now on 0ae882e`, or nil when there is nothing honest to say: no key,
-    /// an unstamped build that cannot be compared, or an update that relaunched the same commit
-    /// because it failed. The caller clears the key either way, so a failed update stays quiet
-    /// exactly once rather than every launch afterwards.
-    public static func notice(pending: String?, running: String?) -> String? {
-        guard let pending, !pending.isEmpty else { return nil }
-        guard let running, !running.isEmpty else { return nil }
-        guard pending != running else { return nil }
-        return "Daytrace is back: now on \(UpdatePending.short(running))"
+    /// `Daytrace updated: Weekly view shows meetings in white` — the title `scripts/bundle.sh`
+    /// stamps — or plain `Daytrace updated.` for a build with none, or nil when there is nothing
+    /// honest to say: no key, an unstamped build that cannot be compared, or an update that
+    /// relaunched the same commit because it failed. H5 took the commit out of it: a SHA says
+    /// nothing to the person reading the menu, and it stays in the log and in Settings. The caller
+    /// clears the key either way, so a failed update stays quiet exactly once rather than every
+    /// launch afterwards.
+    public static func notice(pending: String?, running: String?, title: String? = nil) -> String? {
+        guard landed(pending: pending, running: running) else { return nil }
+        if let title = title?.trimmingCharacters(in: .whitespaces), !title.isEmpty {
+            return L10n.format("Daytrace updated: %@", title)
+        }
+        return L10n.string("Daytrace updated.")
     }
 
-    static func short(_ commit: String) -> String { String(commit.prefix(7)) }
+    /// Whether the commit running now is a different one from the commit that was running when
+    /// the update started: the update landed.
+    public static func landed(pending: String?, running: String?) -> Bool {
+        guard let pending, !pending.isEmpty else { return false }
+        guard let running, !running.isEmpty else { return false }
+        return pending != running
+    }
 }

@@ -43,6 +43,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var lastDescribedAt: Date?
     /// #18's Settings → General toggle, read from `SMAppService` rather than remembered.
     @Published private(set) var launchAtLogin: LaunchAtLogin.State = .disabled
+    /// The welcome window's "Open Daytrace when you log in" switch (H4) as the person set it, or
+    /// nil for its starting position (`setupWantsOpenAtLogin`). Applied by the Ready page's Done.
+    @Published var setupOpenAtLogin: Bool?
     /// The pause hotkey in force, or nil when it could not be registered (another app owns it).
     @Published private(set) var pauseHotkey: HotkeySpec?
     /// #252: the hotkey that opens and fronts the home window, on the same terms. Settable
@@ -70,6 +73,9 @@ final class AppModel: ObservableObject {
     /// A check is in flight. `git ls-remote` over a slow network takes seconds, and a button that
     /// looks inert is a button people press again.
     @Published var checkingForUpdates = false
+    /// H5: an update from "there is one" to "you are back on your page" — the pill, its popover,
+    /// the menu row, the failure sheet and the toast all read this.
+    let updateFlow = UpdateFlow()
     /// #131: which page the welcome window is showing. Held here rather than in the view so
     /// that re-opening from Settings always starts at page 1, and so a configuration reload —
     /// which rebuilds the whole stack — cannot lose the place somebody was at.
@@ -286,6 +292,7 @@ final class AppModel: ObservableObject {
 
         restoreDockIcon()
         restoreAppearance()
+        updateFlow.attach(to: self)
         announceUpdateReturn()
         restorePermissionState()
         checkPreviousRun()
@@ -1316,19 +1323,14 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// #150: says "Daytrace is back" on the first launch after an update, and only then.
+    /// #150: says so on the first launch after an update, and only then. H5: reopens the window
+    /// where the update found it, says "Updated just now" there, and turns a build that failed
+    /// after the quit into the same calm sheet a failure before it gets (`UpdateFlow.launched`).
     ///
     /// The key is cleared whatever the comparison decides, so an update that failed and relaunched
     /// the same build says nothing — once, rather than at every launch afterwards.
     private func announceUpdateReturn() {
-        guard let db else { return }
-        let store = AppStateStore(db)
-        let pending = (try? store.get(UpdatePending.key)) ?? nil
-        try? store.delete(UpdatePending.key)
-        guard let line = UpdatePending.notice(
-            pending: pending, running: BuildStamp.current.commit
-        ) else { return }
-        note(done: line)
+        updateFlow.launched(repo: AppModel.updateRepoRoot)
     }
 
     /// Puts a problem on the menu and in the log, and leaves it there. #110 replaced the
@@ -2514,6 +2516,9 @@ final class AppModel: ObservableObject {
             checkingForUpdates = false
             updateCheckLine = AutoUpdatePolicy.manualCheckLine(facts)
             updateOffered = AutoUpdatePolicy.offersUpdate(facts)
+            // H5: the same answer as the pill and the fix button.
+            updateFlow.setBlock(AutoUpdatePolicy.block(facts))
+            if updateOffered { updateFlow.offer() } else if facts.remoteCommit != nil { updateFlow.clearOffer() }
         }
     }
 
@@ -2568,7 +2573,7 @@ final class AppModel: ObservableObject {
         String(localized: "The rehearsal never updates itself. Run make rehearse again for a newer build.", comment: "Setting detail")
     }
 
-    /// The menu item: confirm, then run the script with `--gui` so a failure opens the log.
+    /// Settings' button: confirm, then run the script with `--gui`.
     func updateAndRestart() {
         guard let repo = AppModel.updateRepoRoot, confirmUpdate(repo: repo) else { return }
         runUpdateScript(arguments: ["--gui"], announce: true)
@@ -2578,12 +2583,11 @@ final class AppModel: ObservableObject {
     /// out of its way. The script builds first and only then quits this app, so a compile error
     /// leaves the running build alone.
     ///
-    /// `--gui` opens `build/update.log` when anything fails, which is the only way to report a
-    /// failure to someone whose app is halfway through quitting — and exactly the wrong thing for
-    /// the auto-update poll, which nobody asked for: it passes `--log` instead and a window
-    /// never appears on its own.
+    /// H5: `UpdateFlow` reads the script's stage line from here on, for the pill, the menu row
+    /// and the busy glyph, and reports a failure itself. `announce` is a run somebody asked for —
+    /// only that one puts the failure sheet in front of them; the poller's (`--log`) never does.
     func runUpdateScript(arguments: [String], announce: Bool) {
-        guard let repo = AppModel.updateRepoRoot else { return }
+        guard let repo = AppModel.updateRepoRoot, !updateFlow.isRunning else { return }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
         process.arguments = [repo.appendingPathComponent("scripts/update.sh").path] + arguments
@@ -2600,8 +2604,9 @@ final class AppModel: ObservableObject {
             if let db, let commit = BuildStamp.current.commit {
                 try? AppStateStore(db).set(UpdatePending.key, commit)
             }
+            updateFlow.willStart(repo: repo)
             try process.run()
-            if announce { note(notice: "Updating: Daytrace will quit and come back on its own.") }
+            updateFlow.started(repo: repo, userAsked: announce)
         } catch {
             note(error: "Could not start the update: \(error.localizedDescription)")
         }
@@ -2667,7 +2672,7 @@ final class AppModel: ObservableObject {
         confirm(
             title: String(localized: "Update Daytrace and restart?", comment: "Alert"),
             message: String(
-                localized: "Daytrace closes and opens again by itself in about a minute.",
+                localized: "Daytrace builds the new version while you work, then restarts in about 10 seconds and opens on this page.",
                 comment: "Alert body"),
             confirmTitle: String(localized: "Update", comment: "Alert button")
         )

@@ -109,9 +109,9 @@ public struct MCPClientConfig: Sendable, Equatable {
         /// There is a file but it could not be read or parsed — which is worth telling apart
         /// from "missing", because editing it by hand is how it got there.
         case unreadable(String)
-        /// The file parsed and has no `worklens` server in it.
+        /// The file parsed and has no `daytrace` (or older `worklens`) server in it.
         case notConfigured
-        /// A `worklens` entry, exactly as written. `env` is the launch environment the entry
+        /// A `daytrace` entry, exactly as written. `env` is the launch environment the entry
         /// pins, which is the difference between a server that finds this `DATA_DIR` and one
         /// that reads an empty database (#140).
         case configured(command: String, args: [String], env: [String: String])
@@ -126,11 +126,13 @@ public struct MCPClientConfig: Sendable, Equatable {
         guard let servers = object["mcpServers"] as? [String: Any] else {
             return .notConfigured
         }
-        // docs/user/claude-desktop.md names the server `worklens`; anything else is the user's
-        // own name for it, so fall back to whichever entry launches a binary called Daytrace.
-        // The install rehearsal reads `worklens-rehearsal` and only its own bundle's binary, and
-        // the real app never takes the rehearsal's entry for its own (`AppIdentity`).
-        let named = servers[identity.mcpServerName] as? [String: Any]
+        // docs/user/claude-desktop.md names the server `daytrace`, and older builds wrote
+        // `worklens`; anything else is the user's own name for it, so fall back to whichever
+        // entry launches a binary called Worklens. The install rehearsal reads
+        // `worklens-rehearsal` and only its own bundle's binary, and the real app never takes
+        // the rehearsal's entry for its own (`AppIdentity`).
+        let named = namedKey(in: Set(servers.keys), identity: identity)
+            .flatMap { servers[$0] as? [String: Any] }
         let byCommand = servers.keys.sorted().compactMap { key -> [String: Any]? in
             guard let entry = servers[key] as? [String: Any],
                   identity.claimsMCPEntry(key: key, command: entry["command"] as? String)
@@ -139,7 +141,7 @@ public struct MCPClientConfig: Sendable, Equatable {
         }.first
         guard let entry = named ?? byCommand else { return .notConfigured }
         guard let command = entry["command"] as? String else {
-            return .unreadable("the worklens entry has no \"command\"")
+            return .unreadable("the daytrace entry has no \"command\"")
         }
         let env = (entry["env"] as? [String: String]) ?? [:]
         return .configured(command: command, args: (entry["args"] as? [String]) ?? [], env: env)
@@ -174,7 +176,7 @@ public struct MCPClientConfig: Sendable, Equatable {
     /// hard-coding a path. Verified against the copy on this machine, 2026-09.
     public static let claudeDesktopBundleID = "com.anthropic.claudefordesktop"
 
-    /// The `mcpServers.worklens` entry Daytrace would write for itself.
+    /// The `mcpServers.daytrace` entry Daytrace would write for itself.
     ///
     /// `env` is the half that is easy to miss. Claude Desktop launches the command with a
     /// minimal environment and no working directory, so `Config.loadWithProvenance` sees only
@@ -199,8 +201,8 @@ public struct MCPClientConfig: Sendable, Equatable {
             return entry
         }
 
-        /// `{"mcpServers": {"worklens": …}}`, pretty-printed — what Copy JSON puts on the
-        /// pasteboard and what `worklens mcp install --print` writes to stdout, for a client
+        /// `{"mcpServers": {"daytrace": …}}`, pretty-printed — what Copy JSON puts on the
+        /// pasteboard and what `daytrace mcp install --print` writes to stdout, for a client
         /// whose file Daytrace does not write (Cowork).
         public var json: String {
             let object: [String: Any] = ["mcpServers": [serverName: entry]]
@@ -210,7 +212,7 @@ public struct MCPClientConfig: Sendable, Equatable {
             return String(decoding: data, as: UTF8.self)
         }
 
-        /// The same entry as the `[mcp_servers.worklens]` table Codex's `config.toml` holds.
+        /// The same entry as the `[mcp_servers.daytrace]` table Codex's `config.toml` holds.
         public var toml: String {
             MCPTOML.entry(self, key: serverName).joined(separator: "\n")
         }
@@ -266,7 +268,8 @@ public struct MCPClientConfig: Sendable, Equatable {
               isLegacyPath(command, of: executable, identity: identity)
         else { return nil }
         return try install(
-            Plan(command: executable, args: args, env: env), at: url, now: now, identity: identity
+            Plan(command: executable, args: args, env: env), at: url, now: now, identity: identity,
+            migrateLegacyKey: false
         )
     }
 
@@ -399,21 +402,30 @@ public struct MCPClientConfig: Sendable, Equatable {
     }
 
     /// Reads the client's file, copies it aside with a timestamp, merges **only**
-    /// `mcpServers.worklens` and writes the result atomically.
+    /// `mcpServers.daytrace` and writes the result atomically.
     ///
     /// Everything else in the file survives byte-for-byte in meaning: other servers, other
     /// top-level keys, and any entry the user renamed. A file that does not parse is an error
     /// rather than a fresh start.
+    ///
+    /// `migrateLegacyKey` is the rename (H6): an entry an older build filed as `worklens` is moved
+    /// to `daytrace`, so the client lists the product by its name. Connect passes true, being the
+    /// person's own click; the silent repair of a moved bundle keeps the key it found, since a
+    /// new key also renames every tool the client has already been allowed to call.
     @discardableResult
     public static func install(
-        _ plan: Plan, at url: URL, now: Date = Date(), identity: AppIdentity = .current
+        _ plan: Plan, at url: URL, now: Date = Date(), identity: AppIdentity = .current,
+        migrateLegacyKey: Bool = true
     ) throws -> Installation {
         let manager = FileManager.default
         var object: [String: Any] = [:]
         var backup: URL?
         let existed = manager.fileExists(atPath: url.path)
 
-        if isTOML(url) { return try installTOML(plan, at: url, now: now, identity: identity) }
+        if isTOML(url) {
+            return try installTOML(
+                plan, at: url, now: now, identity: identity, migrateLegacyKey: migrateLegacyKey)
+        }
 
         if existed {
             guard let data = try? Data(contentsOf: url) else {
@@ -437,11 +449,22 @@ public struct MCPClientConfig: Sendable, Equatable {
             servers = existing
         }
         // `parse` reads a renamed entry back by its command, so the card can say "points at a
-        // build that is gone" about an entry the user called something else. Writing `worklens`
+        // build that is gone" about an entry the user called something else. Writing `daytrace`
         // regardless would leave that entry behind, still launching the old path, while health
         // — which finds the new one first — reported everything fine. So the entry that is
-        // already there is the one that gets repointed, under the name its owner gave it.
-        servers[renamedEntryKey(in: servers, identity: identity) ?? identity.mcpServerName] = plan.entry
+        // already there is the one that gets repointed, under the name its owner gave it; only
+        // the old name Daytrace itself once wrote is moved (`writeKey`).
+        let key = writeKey(
+            existing: namedKey(in: Set(servers.keys), identity: identity)
+                ?? renamedEntryKey(in: servers, identity: identity),
+            identity: identity, migrateLegacyKey: migrateLegacyKey
+        )
+        if migrateLegacyKey {
+            for legacy in identity.legacyMCPServerNames where legacy != key {
+                servers.removeValue(forKey: legacy)
+            }
+        }
+        servers[key] = plan.entry
         object["mcpServers"] = servers
 
         do {
@@ -460,7 +483,7 @@ public struct MCPClientConfig: Sendable, Equatable {
 
     /// `install` for Codex: the same backup and the same refusal, with `MCPTOML` doing the edit.
     private static func installTOML(
-        _ plan: Plan, at url: URL, now: Date, identity: AppIdentity
+        _ plan: Plan, at url: URL, now: Date, identity: AppIdentity, migrateLegacyKey: Bool
     ) throws -> Installation {
         let manager = FileManager.default
         let existed = manager.fileExists(atPath: url.path)
@@ -472,11 +495,13 @@ public struct MCPClientConfig: Sendable, Equatable {
             }
             text = String(decoding: data, as: UTF8.self)
             // Refuse before the backup, as the JSON side does for a file that does not parse.
-            let updated = try MCPTOML.installing(plan, into: text, identity: identity)
+            let updated = try MCPTOML.installing(
+                plan, into: text, identity: identity, migrateLegacyKey: migrateLegacyKey)
             backup = try keepBackup(of: data, beside: url, now: now)
             text = updated
         } else {
-            text = try MCPTOML.installing(plan, into: "", identity: identity)
+            text = try MCPTOML.installing(
+                plan, into: "", identity: identity, migrateLegacyKey: migrateLegacyKey)
         }
         do {
             try manager.createDirectory(
@@ -536,8 +561,8 @@ public struct MCPClientConfig: Sendable, Equatable {
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let servers = object["mcpServers"] as? [String: Any]
         else { return nil }
-        if servers[identity.mcpServerName] != nil { return identity.mcpServerName }
-        return renamedEntryKey(in: servers, identity: identity)
+        return namedKey(in: Set(servers.keys), identity: identity)
+            ?? renamedEntryKey(in: servers, identity: identity)
     }
 
     /// Copies the file aside and takes out exactly one `mcpServers` key.
@@ -590,13 +615,32 @@ public struct MCPClientConfig: Sendable, Equatable {
         return Removal(url: url, key: key, backup: backup)
     }
 
-    /// The key of an entry the user renamed: no `worklens` key, but one that launches a binary
-    /// called `Worklens` — the same entry `parse` falls back to. Nil when `worklens` is there or
-    /// nothing matches. Sorted, so a file with two of them resolves the same way every time.
+    /// The first of this identity's own keys the file has: `daytrace`, then the `worklens` an
+    /// older build wrote. Nil when it has neither.
+    static func namedKey(in keys: Set<String>, identity: AppIdentity = .current) -> String? {
+        identity.knownMCPServerNames.first { keys.contains($0) }
+    }
+
+    /// The key a write files the entry under: the one already there, unless that is an old name
+    /// Daytrace wrote itself and this write may move it, and `daytrace` when there is none.
+    static func writeKey(
+        existing: String?, identity: AppIdentity, migrateLegacyKey: Bool
+    ) -> String {
+        guard let existing else { return identity.mcpServerName }
+        if migrateLegacyKey && identity.legacyMCPServerNames.contains(existing) {
+            return identity.mcpServerName
+        }
+        return existing
+    }
+
+    /// The key of an entry the user renamed: no `daytrace` or `worklens` key, but one that
+    /// launches a binary called `Worklens` — the same entry `parse` falls back to. Nil when one
+    /// of those keys is there or nothing matches. Sorted, so a file with two of them resolves
+    /// the same way every time.
     static func renamedEntryKey(
         in servers: [String: Any], identity: AppIdentity = .current
     ) -> String? {
-        guard servers[identity.mcpServerName] == nil else { return nil }
+        guard namedKey(in: Set(servers.keys), identity: identity) == nil else { return nil }
         return servers.keys.sorted().first {
             identity.claimsMCPEntry(
                 key: $0, command: (servers[$0] as? [String: Any])?["command"] as? String
