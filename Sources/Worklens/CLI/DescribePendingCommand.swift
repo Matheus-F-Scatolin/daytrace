@@ -26,7 +26,7 @@ struct DescribeStack {
                 )
             }
             throw CLIFailure.config(
-                "Nothing is set up to summarize screenshots. `worklens summaries check` says what "
+                "Nothing is set up to summarize screenshots. `daytrace summaries check` says what "
                     + "Claude Code, Codex and Gemini each need."
             )
         }

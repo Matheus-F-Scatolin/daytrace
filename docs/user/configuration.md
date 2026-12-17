@@ -10,7 +10,7 @@ Keys resolve in this order, first hit wins per key:
 
 1. the process environment
 2. `$WORKLENS_ENV_FILE`, if set
-3. `~/Library/Application Support/Worklens/settings.json` — what Settings and `worklens config
+3. `~/Library/Application Support/Worklens/settings.json` — what Settings and `daytrace config
    set` write; mode 0600, validated before anything lands in it
 4. `~/Library/Application Support/Worklens/.env`
 5. `./.env`
@@ -25,8 +25,8 @@ asks Google straight away (one free models-list request; no tokens, $0). It is s
 masked in the settings file above, so a layer that outranks it still wins — the row says so rather than accepting an edit that would
 change nothing.
 
-`worklens config-dump` prints every key with the layer that supplied it, secrets masked;
-`worklens config get|set|unset|path` reads and writes the settings file from a terminal. A running
+`daytrace config-dump` prints every key with the layer that supplied it, secrets masked;
+`daytrace config get|set|unset|path` reads and writes the settings file from a terminal. A running
 app keeps the old value until Settings → Advanced → Settings file → **Reload**.
 
 `DATA_DIR` is the one key Daytrace never writes for itself: `WORKLENS_ENV_FILE` is how a worktree,
@@ -53,7 +53,7 @@ takes effect on the next screenshot, with no relaunch.
   screenshot size and the how-much-changed cut-off. A pair you set by hand in a `.env` file shows
   as *Custom* and is left alone until you pick a preset.
 
-The keys behind those controls, for a `.env` file or `worklens config set`. A number outside its
+The keys behind those controls, for a `.env` file or `daytrace config set`. A number outside its
 range is refused the same way in the app and in the terminal, with the same sentence. The
 steppers walk a narrower span than the range allows — 15 s and up, 30 s and up in a meeting, one
 minute and up for away — so a smaller number you set by hand keeps working but is not offered.

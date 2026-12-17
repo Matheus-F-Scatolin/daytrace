@@ -59,7 +59,7 @@ How long: a few minutes, plus up to 20 for Apple's tools to download, in 9 steps
 Continue? [y/N]
 ```
 
-`--dry-run` at the end of the line prints the same plan and stops, changing nothing. That is what
+`-- --dry-run` at the end of the line prints the same plan and stops, changing nothing. That is what
 an agent shows you before it asks: the plan, what you will see and how long it takes, in one
 message, so one yes covers all of it.
 

@@ -4,7 +4,7 @@ import Darwin
 import Foundation
 import WorklensCore
 
-/// `worklens mcp install` — writes the `mcpServers.worklens` entry into Claude Desktop's
+/// `daytrace mcp install` — writes the `mcpServers.daytrace` entry into Claude Desktop's
 /// configuration, the same one Settings → Integrations' button writes (#140).
 ///
 /// Both surfaces sit on `MCPClientConfig`, so the JSON, the backup and the merge rules cannot
@@ -22,7 +22,7 @@ struct MCPInstallCommand: ParsableCommand {
     var printOnly = false
 
     /// #248: the same writer, for either client on this Mac. The default is what it has always
-    /// been, so a typed `worklens mcp install` and `--print` are unchanged.
+    /// been, so a typed `daytrace mcp install` and `--print` are unchanged.
     @Option(
         name: .customLong("client"),
         help: "Which client's configuration to write: claudeDesktop, claudeCode or codex."
@@ -61,7 +61,7 @@ struct MCPInstallCommand: ParsableCommand {
         if case .unparseable(let why) = health {
             throw ValidationError(
                 "\(url.path) \(why): Daytrace will not overwrite a file it cannot merge into. "
-                    + "Fix the file, or use `worklens mcp install --print` and paste the entry in."
+                    + "Fix the file, or use `daytrace mcp install --print` and paste the entry in."
             )
         }
 
@@ -115,7 +115,7 @@ struct MCPInstallCommand: ParsableCommand {
     private func describe(_ health: MCPClientConfig.Health, url: URL) -> String {
         switch health {
         case .notInstalled:
-            return "\(url.lastPathComponent) has no worklens server yet."
+            return "\(url.lastPathComponent) has no \(MCPClientConfig.serverName) server yet."
         case .pointsHere:
             return "\(url.lastPathComponent) already points at this binary."
         case .pointsElsewhere(let command):
@@ -136,7 +136,7 @@ struct MCPInstallCommand: ParsableCommand {
     private func confirm(_ question: String) -> Bool {
         guard isatty(STDIN_FILENO) == 1 else {
             say("Not a terminal, so there is nobody to confirm with. Run this from a terminal, "
-                + "or use `worklens mcp install --print` and paste the entry in yourself.")
+                + "or use `daytrace mcp install --print` and paste the entry in yourself.")
             return false
         }
         FileHandle.standardError.write(Data(question.utf8))

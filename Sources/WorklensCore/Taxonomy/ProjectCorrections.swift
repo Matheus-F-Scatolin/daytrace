@@ -195,12 +195,12 @@ public enum ProjectCorrections {
     public static func lines(_ list: RuleList, timeZone: TimeZone = .current) -> [String] {
         var lines = ["Rules"]
         lines += list.rules.isEmpty
-            ? ["  none yet: `worklens projects rule add --domain <domain> --project <key> --dry-run`"]
+            ? ["  none yet: `daytrace projects rule add --domain <domain> --project <key> --dry-run`"]
             : list.rules.map { "  \($0.project)  \($0.kind.flag) \($0.value)" }
         lines.append("")
         lines.append("Assignments")
         lines += list.assignments.isEmpty
-            ? ["  none yet: `worklens projects assign --from <time> --to <time> --project <key> --dry-run`"]
+            ? ["  none yet: `daytrace projects assign --from <time> --to <time> --project <key> --dry-run`"]
             : list.assignments.map {
                 "  \($0.id)  \(stamp($0.from, timeZone)) to \(stamp($0.to, timeZone))  \($0.projectKey)"
             }
@@ -216,7 +216,7 @@ public enum ProjectCorrections {
     }
 }
 
-/// The writes behind `worklens projects rule` and `projects assign` (#324): each one previews
+/// The writes behind `daytrace projects rule` and `projects assign` (#324): each one previews
 /// first, through the allocator, and saves only when `dryRun` is false, so the minutes a dry run
 /// prints are the minutes a save moves.
 public struct ProjectCorrector: Sendable {
@@ -325,7 +325,7 @@ public enum ProjectCorrectionError: Error, Equatable, CustomStringConvertible {
         switch self {
         case .emptyRange: "--to must come after --from"
         case .futureEnd: "--to is in the future; you can assign only time that has passed"
-        case .unknownAssignment(let id): "no assignment with id \(id); `worklens projects rule list` shows them"
+        case .unknownAssignment(let id): "no assignment with id \(id); `daytrace projects rule list` shows them"
         }
     }
 }

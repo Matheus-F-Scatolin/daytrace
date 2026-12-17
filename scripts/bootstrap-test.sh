@@ -236,7 +236,7 @@ no_dashes "one message, dry run"
 pass "dry run ends with what you will see and how long, after its own details"
 
 run ready-cert --dry-run
-[[ "$out" == *"nothing that needs you after your yes"* ]] || fail "certificate present, dry run: $out"
+[[ "$out" == *"Nothing will need you after your yes"* ]] || fail "certificate present, dry run: $out"
 [[ "$out" == *"How long: a few minutes, in 9 steps."* ]] || fail "certificate present, dry run: no time"$'\n'"$out"
 [[ "$out" != *"create a certificate"* ]] || fail "certificate present, dry run: plans to make one again"
 pass "certificate and tools already here: nothing to answer"

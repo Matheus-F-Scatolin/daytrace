@@ -41,7 +41,7 @@ enum CLIEntryPoint {
         let note = """
             note: this is the development binary, not Daytrace.app; macOS treats them as \
             different apps, so screen-recording and automation permissions granted here do not \
-            carry over. `make install` gives you a `worklens` command that runs the app's own \
+            carry over. `make install` gives you a `daytrace` command that runs the app's own \
             binary.
 
             """

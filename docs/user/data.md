@@ -68,7 +68,7 @@ mount, or on a volume that is not local, it says so in the menu and does not sta
 reading, the MCP tools and `search` all still work, so nothing you already have
 becomes unreachable. The writing CLI subcommands (`capture-once`, `describe-pending`,
 `describe-one`) refuse with exit code 3, and
-`worklens config-dump` says so. Set `ALLOW_NONLOCAL_DATA_DIR=true` if you have
+`daytrace config-dump` says so. Set `ALLOW_NONLOCAL_DATA_DIR=true` if you have
 read that and want it anyway.
 
 ### Two Macs

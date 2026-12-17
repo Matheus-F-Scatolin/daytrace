@@ -25,7 +25,7 @@ public enum SampleWeekCopy {
     }
 
     /// The same notification's body when there is a summary to quote: the proof that capture,
-    /// Screen Recording and the Gemini key all work, in the words the timeline will use. A click
+    /// Screen Recording and the way you summarize all work, in the words the timeline will use. A click
     /// opens the Today page. Without a quotable summary (none, or marked sensitive), the plain
     /// body above.
     public static func startedBody(quoting summary: String?) -> String {

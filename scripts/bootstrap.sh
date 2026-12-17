@@ -341,7 +341,7 @@ fi
 
 echo
 if (( ${#asks[@]} == 0 )); then
-  echo "You will see nothing that needs you after your yes: you can walk away."
+  echo "Nothing will need you after your yes: you can walk away."
 else
   if (( ${#asks[@]} == 1 )); then things="1 thing"; else things="${#asks[@]} things"; fi
   echo "You will see $things to answer in the first minute, then you can walk away:"

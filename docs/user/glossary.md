@@ -14,7 +14,7 @@ it. `121 described` in the counts line. The description, not the picture, is wha
 written from.
 
 **Pending** — captured but not described yet, usually because the queue is a few seconds behind.
-`3 pending`. `worklens describe-pending` drains it from a terminal.
+`3 pending`. `daytrace describe-pending` drains it from a terminal.
 
 **Over budget** — captured, and deliberately *not* described because today's spend has reached
 `DAILY_BUDGET_USD`. `7 over budget`, and the counts line turns red. Nothing is lost: click
@@ -35,7 +35,7 @@ any entry, a browser whose address Daytrace cannot read counts as blocked too
 summary. Blocks are what the day is made of; frames are only their raw material.
 
 **Timeline** — the day as plain text, built from its blocks when asked for: the `timeline`
-tool over `worklens mcp` returns it, and `worklens timeline --date YYYY-MM-DD --rebuild`
+tool over `daytrace mcp` returns it, and `daytrace timeline --date YYYY-MM-DD --rebuild`
 rebuilds a past day's blocks. It is the most direct answer to "what does Daytrace actually have about me":
 everything the numbers are built from is in there, in order. Since 2026-10-05 nothing writes it
 to `data/timeline/`; files an older version left there stay until the day is erased or aged out.

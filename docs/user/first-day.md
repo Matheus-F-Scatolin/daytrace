@@ -98,7 +98,7 @@ the same when it ends, so after setting up you are on your own days, empty until
 moments arrive; Settings → Advanced → **Show sample week** brings it back.
 
 The sample lives in its own file under `sample-week/` in the data directory, and nothing but
-that window reads it: Claude over MCP, the `worklens` commands, search, spend, retention, deletes
+that window reads it: Claude over MCP, the `daytrace` commands, search, spend, retention, deletes
 and exports only ever see your own ledger. When your first screenshot is summarized, the window
 fades over to your real Today and one notification says "Your day has started." and quotes
 that first summary, so you can see what Daytrace saw without opening anything (only if
@@ -163,5 +163,5 @@ starts it on its own.
 
 Today and Weeks draw yesterday as a chart and a grid, and the MCP `timeline` tool hands it to
 Claude as plain Markdown. From there on nothing needs doing. If you want to ask about
-a specific day, that happens in Claude Desktop over `worklens mcp`
+a specific day, that happens in Claude Desktop over `daytrace mcp`
 ([claude-desktop.md](claude-desktop.md)).

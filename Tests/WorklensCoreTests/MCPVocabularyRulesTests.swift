@@ -74,7 +74,7 @@ struct MCPVocabularyRulesTests {
             #expect(!["rule", "assign", "correct"].contains { tool.name.contains($0) })
         }
         let vocabulary = try #require(registry.tool(named: "vocabulary"))
-        #expect(vocabulary.description.contains("worklens projects rule add --domain"))
+        #expect(vocabulary.description.contains("daytrace projects rule add --domain"))
         #expect(vocabulary.description.contains("--dry-run"))
     }
 }
