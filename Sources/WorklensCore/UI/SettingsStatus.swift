@@ -74,7 +74,7 @@ public struct SettingsNeed: Equatable, Sendable {
         case .openAccountSettings, .reconnectGoogle, .reconnectClaude, .syncIntegrations: return .connections
         case .grantScreenRecording, .grantAccessibility, .relaunchWorklens: return .capture
         case .openEnvFile, .reloadConfig, .openLogFile: return .advanced
-        case .retryDailyReport, .retryWeeklyReport: return .general
+        case .retryDailyReport, .retryWeeklyReport, .tryAgain: return .general
         }
     }
 }

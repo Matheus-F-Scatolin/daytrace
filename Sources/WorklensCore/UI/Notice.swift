@@ -42,6 +42,11 @@ public enum NoticeAction: String, Codable, Sendable, Equatable, CaseIterable {
     /// #156: the last run ended without shutting down, and the log for the day it stopped is the
     /// only place that says what it was doing.
     case openLogFile
+    /// A2: something you asked for failed for a reason that may pass (a busy database), so the
+    /// row under it offers to run it again. What to run is a closure `AppModel` keeps beside the
+    /// notice for this run only; after a relaunch the button has nothing to repeat, and the
+    /// notice falls back to opening Settings.
+    case tryAgain
 
     /// What the button says. Second person, like everything else the user reads.
     public var label: String {
@@ -58,6 +63,7 @@ public enum NoticeAction: String, Codable, Sendable, Equatable, CaseIterable {
         case .reconnectGoogle: return L10n.string("Reconnect Google\u{2026}")
         case .reconnectClaude: return L10n.string("Reconnect Claude\u{2026}")
         case .openLogFile: return L10n.string("Open the log\u{2026}")
+        case .tryAgain: return L10n.string("Try again")
         }
     }
 }
@@ -229,6 +235,9 @@ public struct Notice: Codable, Sendable, Equatable, Identifiable {
     public let issue: SetupIssue?
     /// When the user dismissed it, if they did.
     public var dismissedAt: Date?
+    /// A2, A3: what the menu says instead of `message`, when the caller wrote it. Optional so a
+    /// log stored before it existed still decodes; `menuLine` fills the gap.
+    public let menu: MenuLine?
 
     public init(
         id: UUID = UUID(),
@@ -237,7 +246,8 @@ public struct Notice: Codable, Sendable, Equatable, Identifiable {
         at: Date = Date(),
         action: NoticeAction? = nil,
         issue: SetupIssue? = nil,
-        dismissedAt: Date? = nil
+        dismissedAt: Date? = nil,
+        menu: MenuLine? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -246,6 +256,13 @@ public struct Notice: Codable, Sendable, Equatable, Identifiable {
         self.action = action
         self.issue = issue
         self.dismissedAt = dismissedAt
+        self.menu = menu
+    }
+
+    /// The two lines the menu draws for this notice: the caller's own, or the sentence split at
+    /// its first colon. Never the whole sentence trimmed in the middle.
+    public var menuLine: MenuLine {
+        menu ?? MenuLine.splitting(message)
     }
 
     /// `message` overrides `issue.message` where the condition alone cannot say everything: the

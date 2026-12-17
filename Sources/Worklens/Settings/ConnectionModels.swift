@@ -737,7 +737,9 @@ final class IntegrationsModel: ObservableObject {
             }
             app.note(done: "Deleted \(done.summary).")
         } catch {
-            app.note(error: "Could not delete: \(ContextSyncScheduler.describe(error))")
+            app.note(
+                failed: L10n.string("Couldn't delete synced data"), error: error,
+                retry: { [weak self] in Task { await self?.deleteSyncedData(plan) } })
         }
         await refresh()
     }

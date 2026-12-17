@@ -116,14 +116,24 @@ struct MenuContent: View {
             // #117: the one grant that stops capture, and the click that asks for it.
             if let fix = menu.permissionFixLine {
                 Button(fix) { model.requestScreenRecording() }
-            } else if let problem = menu.problem, let line = menu.problemLine {
-                // The notice's own remedy where it has one; Settings → General, whose status line
-                // lists every open notice (#286), where it does not.
-                Button(line) {
-                    if let action = problem.action {
-                        model.perform(action)
-                    } else {
-                        model.openSettings(SettingsTarget(.status))
+            } else if let problem = menu.problem, let line = menu.problemMenu {
+                if problem.action == .tryAgain {
+                    // A2: the failure is the row, and the retry is its own row under it, so the
+                    // words say what went wrong and the click below says what it will do. The
+                    // row itself opens Settings → General, where the whole sentence is.
+                    MenuLineButton(line: line) { model.openSettings(SettingsTarget(.status)) }
+                    if model.canRetry(problem.id) {
+                        Button(NoticeAction.tryAgain.label) { model.retryNotice(problem.id) }
+                    }
+                } else {
+                    // The notice's own remedy where it has one; Settings → General, whose status
+                    // line lists every open notice (#286), where it does not.
+                    MenuLineButton(line: line) {
+                        if let action = problem.action {
+                            model.perform(action)
+                        } else {
+                            model.openSettings(SettingsTarget(.status))
+                        }
                     }
                 }
             } else if let attention = menu.integrationAttentionLine {
@@ -210,6 +220,27 @@ struct MenuContent: View {
             Button(String(localized: "Open log folder", comment: "Menu row")) {
                 model.openLogFolder()
             }
+        }
+    }
+}
+
+/// One menu item in two lines (A2, A3): the title, and the subtitle in grey under it.
+///
+/// A `Button` whose label is two `Text`s becomes an `NSMenuItem` with a `subtitle` on macOS 14.4
+/// and later. Before 14.4 there is no subtitle to map to, so the item is the title alone, which
+/// is why every title is written to stand on its own.
+struct MenuLineButton: View {
+    let line: MenuLine
+    let action: () -> Void
+
+    var body: some View {
+        if #available(macOS 14.4, *), let subtitle = line.subtitle {
+            Button(action: action) {
+                Text(line.title)
+                Text(subtitle)
+            }
+        } else {
+            Button(line.title, action: action)
         }
     }
 }

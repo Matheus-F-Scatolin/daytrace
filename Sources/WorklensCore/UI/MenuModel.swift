@@ -426,6 +426,9 @@ public struct MenuModel: Equatable, Sendable {
     public let problem: Notice?
     /// The words of `problem`, or nil.
     public let problemLine: String?
+    /// A2, A3: what the menu draws for `problem`: a short title, and the cause or the fix in
+    /// grey under it. `problemLine` stays the sentence, for the places that still quote it.
+    public let problemMenu: MenuLine?
     /// #125: `Not summarizing — Gemini rejected the key (HTTP 403)`, or nil while the queue is
     /// moving. A persistent row, not a ten-minute note: the condition is still true tomorrow
     /// morning, and it is the single most expensive thing that can fail quietly here. Nil when an
@@ -523,6 +526,7 @@ public struct MenuModel: Equatable, Sendable {
             iconLabel = L10n.format("Daytrace, %@", headline.lowercased())
             problem = nil
             problemLine = nil
+            problemMenu = nil
             describeHealthLine = nil
             describeFixAction = nil
             permissionFixLine = nil
@@ -540,6 +544,7 @@ public struct MenuModel: Equatable, Sendable {
         // Trimmed here, so a provider's error dump cannot stretch the menu to the width of the
         // screen.
         problemLine = problems.first.map { MenuRow.quoted($0.message) }
+        problemMenu = problems.first?.menuLine
 
         // The health sentence, unless a problem row is already saying it: `AppModel` raises a
         // rejected key as a `SetupIssue` so it survives a relaunch and reaches the Activity log,

@@ -641,8 +641,13 @@ final class AppModel: ObservableObject {
             // #126: a data directory that will not open is not a bad value, and telling somebody
             // to fix their `.env` when every value in it is fine sends them looking in the wrong
             // place. Its own field, its own sentence, its own remedy.
-            state.storageError = "Daytrace could not open its data folder at \(config.dataDir.path): \(error)"
-            Log.ui.error("could not open the data directory: \(error)")
+            // A2: the folder by its last part and the cause in a clause; the raw SQLite text and
+            // the whole path go to the log at debug only.
+            let folder = ErrorSentence.folderName(config.dataDir)
+            let cause = ErrorSentence.cause(of: error, folder: config.dataDir)
+            state.storageError = L10n.format("Couldn't open %@", folder) + ": " + cause.clause
+            Log.ui.error("could not open the data directory: \(cause.rawValue)")
+            Log.ui.debug("could not open the data directory: \(error)")
         }
         render()
     }
@@ -1259,7 +1264,9 @@ final class AppModel: ObservableObject {
                         + "\(requeued == 1 ? "" : "s") back in the queue.")
                 await self.refreshCounters()
             } catch {
-                self.note(error: "Could not raise today's budget: \(error)")
+                self.note(
+                    failed: L10n.string("Couldn't raise today's budget"), error: error,
+                    retry: { [weak self] in self?.raiseBudgetToday(to: amount) })
             }
         }
     }
@@ -1341,6 +1348,44 @@ final class AppModel: ObservableObject {
         Log.ui.warn(message)
     }
 
+    /// A2: something you asked for failed. `title` names the action as its subject
+    /// (`Couldn't delete the last hour`) and `ErrorSentence` names the cause in a clause, so the
+    /// menu reads two short lines instead of a SQLite dump cut in half. The friendly sentence is
+    /// logged at warn; the raw error only at debug, because it can quote SQL.
+    ///
+    /// `retry`, when given, is what "Try again" under the row runs. It lives for this run only
+    /// (`noticeRetries`); a notice read back after a relaunch has nothing to repeat.
+    func note(
+        failed title: String, error: Error, folder: URL? = nil,
+        retry: (@MainActor () -> Void)? = nil
+    ) {
+        let cause = ErrorSentence.cause(of: error, folder: folder)
+        let message = title + ": " + cause.clause
+        let notice = Notice(
+            kind: .problem, message: message, action: retry == nil ? nil : .tryAgain,
+            menu: MenuLine(title: title, subtitle: cause.standalone)
+        )
+        if let retry { noticeRetries[notice.id] = retry }
+        add(notice)
+        Log.ui.warn(message)
+        Log.ui.debug("\(title): \(error)")
+    }
+
+    /// Whether the notice's "Try again" still has something to run.
+    func canRetry(_ id: UUID) -> Bool { noticeRetries[id] != nil }
+
+    /// Runs a notice's "Try again": the old row is dismissed first, so a second failure raises a
+    /// fresh one and a success leaves only its done line. With nothing to repeat (a notice from
+    /// before a relaunch) it opens Settings, where the notice can be read and dismissed.
+    func retryNotice(_ id: UUID) {
+        guard let retry = noticeRetries.removeValue(forKey: id) else {
+            openSettings(SettingsTarget(.status))
+            return
+        }
+        dismissNotice(id)
+        retry()
+    }
+
     /// Something that is not going wrong and is not worth keeping — a folder opened because the
     /// file was missing. Gone after `Notice.infoVisibility`.
     func note(notice message: String, action: NoticeAction? = nil) {
@@ -1354,6 +1399,10 @@ final class AppModel: ObservableObject {
     /// rather than on `Activity` because `MenuState` is `Equatable` and `Sendable` and a closure
     /// is neither — and because cancelling is an app-side act, not a fact about the menu.
     private var activityCancels: [String: @MainActor () -> Void] = [:]
+
+    /// A2: what each notice's "Try again" runs, keyed by notice id. Here rather than on `Notice`
+    /// for the reason `activityCancels` is: a closure is neither `Equatable` nor storable.
+    private var noticeRetries: [UUID: @MainActor () -> Void] = [:]
 
     /// Registers something that has just started. Replaces an entry with the same id, so a second
     /// press of the same button never draws the row twice.
@@ -1458,6 +1507,7 @@ final class AppModel: ObservableObject {
     /// The user pressed Dismiss. Kept in the log — the Activity list still shows it, without the
     /// "still open" mark — because hiding it from the menu is not the same as it never happening.
     func dismissNotice(_ id: UUID) {
+        noticeRetries[id] = nil
         guard let index = state.notices.firstIndex(where: { $0.id == id }) else { return }
         state.notices[index].dismissedAt = Date()
         persistNotices()
@@ -1497,6 +1547,14 @@ final class AppModel: ObservableObject {
         case .reconnectGoogle: openSettings(SettingsTarget(.sources))
         case .reconnectClaude: openSettings(SettingsTarget(.assistants))
         case .openLogFile: openTodaysLog()
+        // Without a notice to say which, the newest one that can still be repeated: Settings'
+        // status line names the newest problem first.
+        case .tryAgain:
+            if let id = state.notices.first(where: { $0.isOpen && canRetry($0.id) })?.id {
+                retryNotice(id)
+            } else {
+                openSettings(SettingsTarget(.status))
+            }
         }
     }
 
@@ -2254,7 +2312,9 @@ final class AppModel: ObservableObject {
                 : "Their timelines went too, as RETENTION_KEEP_REPORTS asks."
             note(done: sentence)
         } catch {
-            note(error: "Could not delete the history older than \(config.retentionDays) days: \(error)")
+            note(
+                failed: L10n.string("Couldn't delete old history"), error: error,
+                retry: { [weak self] in Task { await self?.ageOutHistory() } })
         }
     }
 
@@ -2270,7 +2330,10 @@ final class AppModel: ObservableObject {
                 + "to stay under the \(config.screenshotDiskBudgetGB) GB budget. "
                 + "Descriptions and timelines are untouched.")
         } catch {
-            note(error: "Could not prune old screenshots: \(error)")
+            note(
+                failed: L10n.string("Couldn't free disk space"), error: error,
+                folder: config.dataDir.appendingPathComponent("screenshots"),
+                retry: { [weak self] in Task { await self?.sweepScreenshots() } })
         }
     }
 
@@ -2393,7 +2456,7 @@ final class AppModel: ObservableObject {
         let range = eraser.recentRange(minutes: minutes)
         let label = minutes < 60
             ? "the last \(minutes) minutes"
-            : "the last \(minutes / 60) hour\(minutes == 60 ? "" : "s")"
+            : minutes == 60 ? "the last hour" : "the last \(minutes / 60) hours"
         erase(range: range, label: label, eraser: eraser)
     }
 
@@ -2423,6 +2486,12 @@ final class AppModel: ObservableObject {
         }
         guard confirmed || confirmErase(frames: frames, label: label) else { return }
 
+        runErase(range: range, label: label, eraser: eraser)
+    }
+
+    /// The erase itself, after the count and the confirm. Its own method so "Try again" (A2)
+    /// repeats the erase without asking a second time: you already said yes to this range.
+    private func runErase(range: (from: Date, to: Date), label: String, eraser: DataEraser) {
         // #150: an erase over a wide range walks every screenshot on disk. It already said what
         // it deleted; what it never said was that it was still going.
         let id = "erase:\(label)"
@@ -2437,7 +2506,9 @@ final class AppModel: ObservableObject {
                 await self.refreshCounters()
                 await self.refreshScreenshotBytes()
             } catch {
-                self.note(error: "Could not delete \(label): \(error)")
+                self.note(
+                    failed: L10n.format("Couldn't delete %@", label), error: error,
+                    retry: { [weak self] in self?.runErase(range: range, label: label, eraser: eraser) })
             }
         }
     }
