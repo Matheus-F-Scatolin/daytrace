@@ -273,7 +273,7 @@ them, and why `DATA_DIR` is the one key Daytrace never writes for itself, are in
 
 From the app: Settings → Advanced → **Uninstall Daytrace…**. The sheet lists what goes before
 anything is removed, with **Also delete your data** unticked; ticking it asks once more, since
-that cannot be undone. **Uninstall** quits Daytrace, removes the list and ends with a window
+that cannot be undone (**Keep my data** there still uninstalls, without the data). **Uninstall** quits Daytrace, removes the list and ends with a window
 saying how it went and what, if anything, is left for you. It runs the copy of the script inside
 the app, so it does not need the source folder.
 

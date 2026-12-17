@@ -210,7 +210,10 @@ pass "the one-line bash -c form runs (dry run)"
 
 # ---------------------------------------------------------------- --list (H9)
 
+# A 4 MB build product in the source: the data's size must not count it (src is its own line).
+head -c 4194304 /dev/zero > "$SRC/.build/debug/big"
 uninstall "$SCRIPT" --list
+rm -f "$SRC/.build/debug/big"
 (( status == 0 )) || fail "--list: exit $status"
 TAB=$'\t'
 for want in "running" "permissions" "google" "prefs" "cert${TAB}Worklens Dev" \
@@ -220,6 +223,8 @@ for want in "running" "permissions" "google" "prefs" "cert${TAB}Worklens Dev" \
   grep -qxF "$want" "$T/out" || fail "--list: no line '$want'"
 done
 grep -qE "^data${TAB}$SUPPORT${TAB}[0-9]+\$" "$T/out" || fail "--list: no data line with a size"
+data_kb="$(grep "^data${TAB}" "$T/out" | cut -f3)"
+(( data_kb < 1024 )) || fail "--list: the data's size counts the source checkout (${data_kb} KB)"
 bad="$(grep -vE "^[a-z-]+(${TAB}[^${TAB}]*)*\$" "$T/out" || true)"
 [[ -z "$bad" ]] || fail "--list: lines that are not a kind and tab-separated fields: $bad"
 [[ "$out" != *"would run"* && "$out" != *"==>"* && "$out" != *"Other.app"* ]] || fail "--list: prose in the list"

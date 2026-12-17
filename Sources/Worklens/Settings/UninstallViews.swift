@@ -98,6 +98,24 @@ final class UninstallFlow: ObservableObject {
             process.standardOutput = handle
             process.standardError = handle
         }
+        // The script quits this app before it removes anything, so a run that ends while the
+        // app is still here stopped short (a `die`, an app it could not quit): its own dialog
+        // says why, and the sheet must not sit on "Removing…" with Cancel greyed out. A clean
+        // exit with the app still running means it was not an installed copy; it is gone now.
+        process.terminationHandler = { [weak self] finished in
+            let status = finished.terminationStatus
+            Task { @MainActor in
+                guard let self, self.phase == .removing else { return }
+                if status == 0 {
+                    NSApp.terminate(nil)
+                } else {
+                    Log.ui.info("uninstall: uninstall.sh stopped with status \(status)")
+                    self.phase = .failed(L10n.format(
+                        "Daytrace wasn't removed. What happened is in %@.", log.path
+                    ))
+                }
+            }
+        }
         do {
             try process.run()
             phase = .removing
@@ -137,10 +155,14 @@ struct UninstallSheet: View {
             await flow.look()
         }
         .alert(
-            L10n.plural(count: days ?? 0, one: "Delete %lld day of data too?", other: "Delete %lld days of data too?"),
+            UninstallPlan.deleteDataQuestion(days: days),
             isPresented: $confirmData
         ) {
-            Button(String(localized: "Keep my data", comment: "Button"), role: .cancel) { deleteData = false }
+            // You pressed Uninstall: keeping the data still uninstalls, without it.
+            Button(String(localized: "Keep my data", comment: "Button"), role: .cancel) {
+                deleteData = false
+                flow.remove(deleteData: false)
+            }
             Button(String(localized: "Delete", comment: "Button"), role: .destructive) { flow.remove(deleteData: true) }
         } message: {
             Text(String(

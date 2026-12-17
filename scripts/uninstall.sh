@@ -96,7 +96,9 @@ detail() { echo "${DIM}    $*${PLAIN}"; }
 # --gui: the app that started this has quit, so the last word is a dialog. Never in a dry run.
 dialog() {
   (( GUI && ! DRY_RUN )) || return 0
-  "${OSASCRIPT:-osascript}" -e 'on run argv' \
+  # `activate` first: the dialog belongs to osascript, which is nobody's front app, and without
+  # it the result could open behind whatever window you were in.
+  "${OSASCRIPT:-osascript}" -e 'on run argv' -e 'activate' \
     -e 'display dialog (item 2 of argv) with title (item 1 of argv) buttons {"OK"} default button 1' \
     -e 'end run' "$1" "$2" >/dev/null 2>&1 || true
 }
@@ -668,7 +670,13 @@ detail "Nothing here uses sudo. A checkout of your own somewhere else is left al
 
 if (( LIST )); then
   if (( SOURCE )) && ! source_goes; then entry keep-source "$SRC" "$(source_reason)"; fi
-  if (( HAVE_DATA )); then entry data "$SUPPORT" "$(du -sk "$SUPPORT" 2>/dev/null | cut -f1 || echo 0)"; fi
+  # The size is the data's alone: the source checkout beside it (src, with its build folder) is
+  # its own line, and counting it would make "Also delete your data" read gigabytes too big.
+  if (( HAVE_DATA )); then
+    kb="$(find "$SUPPORT" -mindepth 1 -maxdepth 1 ! -name src -exec du -sk {} + 2>/dev/null \
+      | awk '{ s += $1 } END { print s + 0 }' || echo 0)"
+    entry data "$SUPPORT" "${kb:-0}"
+  fi
   exit 0
 fi
 

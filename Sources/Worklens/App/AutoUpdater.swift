@@ -133,6 +133,13 @@ final class AutoUpdater {
         case let .update(commit):
             // You chose Tonight: the screen locking or sleeping runs it, not the next poll.
             if model?.updateFlow.phase == .tonight { return }
+            // One is already running (Restart now, Settings' button, or Tonight's): this poll
+            // only notes the commit, so neither a second banner nor a retry of a failed build
+            // follows from it.
+            if model?.updateFlow.isRunning == true {
+                lastAttempted = commit
+                return
+            }
             lastAttempted = commit
             lastBlocked = nil
             update(to: commit)

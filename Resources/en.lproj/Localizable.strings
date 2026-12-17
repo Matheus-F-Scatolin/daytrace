@@ -798,6 +798,8 @@
 "Its preferences and caches" = "Its preferences and caches";
 "Its signing certificate" = "Its signing certificate";
 "Keep my data" = "Keep my data";
+"Delete your data too?" = "Delete your data too?";
+"Daytrace wasn't removed. What happened is in %@." = "Daytrace wasn't removed. What happened is in %@.";
 "Looking at what Daytrace put on this Mac…" = "Looking at what Daytrace put on this Mac…";
 "Nothing of Daytrace's setup is on this Mac apart from your data." = "Nothing of Daytrace's setup is on this Mac apart from your data.";
 "Remove Daytrace" = "Remove Daytrace";

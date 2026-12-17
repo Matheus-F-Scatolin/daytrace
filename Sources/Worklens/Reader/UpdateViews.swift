@@ -14,6 +14,13 @@ struct UpdateReadyPill: View {
     @State private var hovered = false
 
     var body: some View {
+        // The container animates the pill in and out: the poller and the run change `phase`
+        // outside any view, so there is no `withAnimation` around them.
+        VStack(spacing: 0) { pill }
+            .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: flow.showsPill)
+    }
+
+    @ViewBuilder private var pill: some View {
         if flow.showsPill {
             Button { flow.popoverShown.toggle() } label: {
                 VStack(spacing: 3) {
@@ -191,7 +198,7 @@ private struct UpdateOverlays: ViewModifier {
                 }
             }
             .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: flow.toast)
-            .animation(.easeOut(duration: 0.22), value: restarting)
+            .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: restarting)
             .sheet(isPresented: $flow.failureShown) {
                 UpdateFailedSheet(flow: flow)
             }

@@ -137,6 +137,13 @@ public struct UninstallPlan: Equatable, Sendable {
         )
     }
 
+    /// The second confirmation's question: "Delete 41 days of data too?", or, when no day can be
+    /// counted (no captures yet, only settings), "Delete your data too?" rather than "0 days".
+    public static func deleteDataQuestion(days: Int?) -> String {
+        guard let days, days > 0 else { return L10n.string("Delete your data too?") }
+        return L10n.plural(count: days, one: "Delete %lld day of data too?", other: "Delete %lld days of data too?")
+    }
+
     /// How many local days have a capture: the "41 days" the data checkbox and its second
     /// confirmation name.
     public static func capturedDays(_ db: Database) -> Int? {

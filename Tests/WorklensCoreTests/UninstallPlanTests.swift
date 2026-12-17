@@ -57,6 +57,14 @@ struct UninstallPlanTests {
         #expect(!UninstallPlan.dataLine(kilobytes: 1024, days: nil).contains("days"))
     }
 
+    @Test("the second confirmation names the days, and never says 0 days")
+    func question() {
+        #expect(UninstallPlan.deleteDataQuestion(days: 41) == "Delete 41 days of data too?")
+        #expect(UninstallPlan.deleteDataQuestion(days: 1) == "Delete 1 day of data too?")
+        #expect(UninstallPlan.deleteDataQuestion(days: 0) == "Delete your data too?")
+        #expect(UninstallPlan.deleteDataQuestion(days: nil) == "Delete your data too?")
+    }
+
     @Test("a path in the home folder reads with a tilde, and nothing else does")
     func tilde() {
         #expect(UninstallPlan.tilde("/Users/you/.local/bin/worklens", home: home) == "~/.local/bin/worklens")
