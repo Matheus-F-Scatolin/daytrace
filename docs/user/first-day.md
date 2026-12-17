@@ -113,14 +113,17 @@ summarized as soon as it is taken, rather than waiting for the usual batch, so t
 lands about a minute after you finish the welcome window. What happens then depends on what is
 on screen:
 
-- **You are reading the sample.** It stays where it is. The ribbon turns green, says "Your first
-  summary is in." with that summary quoted, and offers **Show my day** (or **Stay here**, which
-  keeps the offer as one button).
+- **You are reading the sample** (or the tour is running over it). It stays where it is. The
+  ribbon turns green, says "Your first summary is in." with that summary quoted, and offers
+  **Show my day** (or **Stay here**, which keeps the offer as one button).
 - **Your own Today is open, waiting.** The waiting line gives way to your first bar rising, and
   "Your day has started." shows above it.
-- **The window is closed or behind another app.** The sample is put away, and one notification
-  says "Your day has started." and quotes that first summary (only if notifications are on;
-  nothing else reminds you). Clicking it opens the Today page.
+- **The window is closed, or the sample is open behind another app.** The sample is put away, so
+  the next time you open the window it is on your own Today.
+
+Unless your own Today was in front of you, one notification also says "Your day has started."
+and quotes that first summary (only if notifications are on; nothing else reminds you). Clicking
+it opens the Today page.
 
 That happens once ever. Settings → Advanced → **Show sample week** opens the sample again
 whenever you want to look around; it is rebuilt for today each time and stays until you leave it.

@@ -76,6 +76,35 @@ struct SetupSummaryChoiceTests {
         #expect(pill(.gemini, .connected(plan: nil), listed: true) == ("Connected", .ok))
     }
 
+    @Test("a Gemini key Google refused says so, and the footer will not use it")
+    func refusedKey() {
+        // A refused key is still saved, so the connection alone reads as connected.
+        let gemini = SummaryConnection(provider: .gemini, state: .connected(plan: nil), listed: true)
+        let pill = SetupSummaryChoice.pill(gemini, refused: true)
+        #expect(pill.text == "Key refused")
+        #expect(pill.tone == .need)
+        // Only the Gemini tile takes the flag, and no key means nothing was refused.
+        let claude = SummaryConnection(provider: .claude, state: .ready(plan: "max"), listed: false)
+        #expect(SetupSummaryChoice.pill(claude, refused: true).text == "Signed in \u{00B7} Max plan")
+        let empty = SummaryConnection(provider: .gemini, state: .needsKey, listed: false)
+        #expect(SetupSummaryChoice.pill(empty, refused: true).text == "No key")
+
+        let connections = [claude, gemini]
+        let anyConnected = SetupSummaryChoice.anyConnected(connections, geminiRefused: true)
+        #expect(!anyConnected)
+        #expect(SetupSummaryChoice.anyConnected(connections, geminiRefused: false))
+        let held = SetupSummaryChoice.primary(selected: gemini, anyConnected: anyConnected, geminiRefused: true)
+        #expect(held.label == "Use Gemini")
+        #expect(!held.enabled)
+        // Another way already connected: the footer moves on without the refused key.
+        let codex = SummaryConnection(provider: .codex, state: .connected(plan: nil), listed: true)
+        let other = SetupSummaryChoice.anyConnected([codex, gemini], geminiRefused: true)
+        let free = SetupSummaryChoice.primary(selected: gemini, anyConnected: other, geminiRefused: true)
+        #expect(free.label == SetupCopy.continueLabel)
+        #expect(free.enabled)
+        #expect(free.connects == nil)
+    }
+
     @Test("the heading line names the plan it found, or says to pick one")
     func summary() {
         #expect(SetupSummaryChoice.summary(three(claude: .ready(plan: "max")))

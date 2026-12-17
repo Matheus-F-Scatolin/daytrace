@@ -126,12 +126,13 @@ public actor DescribeWorker {
 
     public private(set) var state: State = .idle
 
-    /// Consecutive cycles that ended in an unreachable provider; paces `holdForOutage` and is
-    /// reset by the first call that gets through. In memory on purpose: a relaunch is a good
-    /// enough reason to try the network again immediately.
     /// Something was summarized on this install already. Until then the first batch is sent as
     /// soon as it holds a screenshot (`BatchPlanner.plan`'s `firstOfInstall`, G4).
     private var installHasSummary = false
+
+    /// Consecutive cycles that ended in an unreachable provider; paces `holdForOutage` and is
+    /// reset by the first call that gets through. In memory on purpose: a relaunch is a good
+    /// enough reason to try the network again immediately.
     private var networkOutages = 0
 
     /// Consecutive cycles that the provider refused outright; paces the queue-wide hold the same

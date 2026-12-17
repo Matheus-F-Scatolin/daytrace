@@ -313,7 +313,7 @@ struct SampleWeekTests {
     func copy() {
         let copy = [
             SampleWeekCopy.ribbon, SampleWeekCopy.ribbonDetail, SampleWeekCopy.leave,
-            SampleWeekCopy.waiting, SampleWeekCopy.opening, SampleWeekCopy.pill,
+            SampleWeekCopy.waiting, SampleWeekCopy.opening, SampleWeekCopy.openingDetail, SampleWeekCopy.pill,
             SampleWeekCopy.continueSetup, SampleWeekCopy.arrivedTitle, SampleWeekCopy.arrivedPlain,
             SampleWeekCopy.showMyDay, SampleWeekCopy.stayHere, SampleWeekCopy.waitingTitle,
             SampleWeekCopy.waitingDetail, SampleWeekCopy.lookAgain,
@@ -500,13 +500,13 @@ struct SampleWeekTests {
         #expect(H.atLaunch(done, now: now) == .nothing)
     }
 
-    @Test("the first real summary records; it offers your day to someone reading the sample, and leaves quietly otherwise")
+    @Test("the first real summary records; it offers your day to someone reading the sample, and leaves otherwise")
     func firstSummary() {
         typealias H = SampleWeekHandoff
-        // I1: reading the sample when it lands: the page stays, the ribbon offers your day, and
-        // no banner covers what you are reading.
+        // I1: reading the sample when it lands: the page stays and the ribbon offers your day;
+        // the one banner is kept, as the handoff always posted it.
         #expect(H.onSummary(provider: "gemini", isShowingSample: true, handedOff: false, watching: true)
-            == .init(leave: false, offer: true, notify: false, record: true))
+            == .init(leave: false, offer: true, notify: true, record: true))
         // The sample is up but nobody is looking: it goes, and the banner says so.
         #expect(H.onSummary(provider: "gemini", isShowingSample: true, handedOff: false, watching: false)
             == .init(leave: true, offer: false, notify: true, record: true))

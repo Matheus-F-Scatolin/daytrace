@@ -66,6 +66,9 @@ struct SampleWeekRibbon: View {
                 Text(SampleWeekCopy.opening)
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(ReaderTheme.text)
+                Text(SampleWeekCopy.openingDetail)
+                    .font(.callout)
+                    .foregroundStyle(ReaderTheme.muted)
             } else if let offer {
                 Text(SampleWeekCopy.arrivedTitle)
                     .font(.callout.weight(.semibold))

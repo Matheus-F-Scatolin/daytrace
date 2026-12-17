@@ -246,8 +246,9 @@ extension AppModel {
     /// Synchronous up to the flag, so two summaries landing together cannot both hand over.
     func sampleWeekSummaryArrived(provider: String) {
         guard !sampleWeekHandedOff, let db else { return }
-        // Someone is looking at the reader right now: nothing is swapped under them (I1).
-        let watching = readerIsVisible && NSApp.isActive
+        // Someone is looking at the reader right now, or a tour is walking them through it:
+        // nothing is swapped under them (I1).
+        let watching = (readerIsVisible && NSApp.isActive) || tour.isRunning
         let decision = SampleWeekHandoff.onSummary(
             provider: provider, isShowingSample: isShowingSampleWeek, handedOff: false,
             watching: watching
@@ -266,9 +267,9 @@ extension AppModel {
             // The quote is shown on the ribbon, never logged.
             let line = SampleWeekCopy.arrivedLine(quoting: SampleWeekHandoff.firstSummary(db))
             Theme.Motion.run(.select) { sampleWeekOffer = line }
-        } else if watching, !isShowingSampleWeek {
-            // G4: your own Today is on screen, waiting: it fills in now rather than at the next
-            // reader tick, and the first bar rises into it.
+        } else if readerIsVisible, !isShowingSampleWeek {
+            // G4: your own Today is on screen, waiting (in front or behind another app): it fills
+            // in now rather than at the next reader tick, and the first bar rises into it.
             Task { [weak self] in await self?.showFirstSummary() }
         }
         if decision.leave { exitSampleWeek() }

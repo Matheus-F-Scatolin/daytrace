@@ -170,7 +170,10 @@ struct SetupWindowView: View {
     private func keysPrimary(then next: SetupPage) -> some View {
         let selected = model.summaryConnections.first { $0.provider == keysChoice.selected }
         let primary = SetupSummaryChoice.primary(
-            selected: selected, anyConnected: model.setupProgress.summaries)
+            selected: selected,
+            anyConnected: SetupSummaryChoice.anyConnected(
+                model.summaryConnections, geminiRefused: keysChoice.geminiRefused),
+            geminiRefused: keysChoice.geminiRefused)
         return Button {
             guard let provider = primary.connects else { return step(to: next) }
             keysChoice.connecting = true

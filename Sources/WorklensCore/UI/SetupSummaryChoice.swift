@@ -39,7 +39,13 @@ public enum SetupSummaryChoice {
     }
 
     /// The tile's status pill: its words, and whether it is working, off, or needs you.
-    public static func pill(_ connection: SummaryConnection) -> (text: String, tone: StatusTone) {
+    ///
+    /// `refused`: Google turned down the Gemini key just pasted. The key stays saved (so its
+    /// connection alone would still read as connected), but the tile says it does not work.
+    public static func pill(_ connection: SummaryConnection, refused: Bool = false) -> (text: String, tone: StatusTone) {
+        if refused, connection.provider.tool == nil, connection.state != .needsKey {
+            return (L10n.string("Key refused"), .need)
+        }
         switch connection.state {
         case .checking:
             return (L10n.string("Checking\u{2026}"), .off)
@@ -83,11 +89,16 @@ public enum SetupSummaryChoice {
     /// `Use my Claude plan` for the picked tile, enabled once it can be used. A plain
     /// **Continue** when nothing is picked, or when the picked tile cannot be used but another
     /// way is already connected, so a look at another tile never traps you on the page.
-    public static func primary(selected: SummaryConnection?, anyConnected: Bool) -> Primary {
+    ///
+    /// `geminiRefused`: a Gemini key Google turned down is not a way to summarize, even though
+    /// it is saved, so it neither enables **Use Gemini** nor counts as connected.
+    public static func primary(
+        selected: SummaryConnection?, anyConnected: Bool, geminiRefused: Bool = false
+    ) -> Primary {
         guard let selected else {
             return Primary(label: SetupCopy.continueLabel, enabled: anyConnected, connects: nil)
         }
-        if isUsable(selected) {
+        if isUsable(selected), !(geminiRefused && selected.provider.tool == nil) {
             return Primary(
                 label: useLabel(selected.provider), enabled: true,
                 connects: selected.isConnected ? nil : selected.provider
@@ -97,6 +108,11 @@ public enum SetupSummaryChoice {
             return Primary(label: SetupCopy.continueLabel, enabled: true, connects: nil)
         }
         return Primary(label: useLabel(selected.provider), enabled: false, connects: nil)
+    }
+
+    /// Whether any tile already summarizes, leaving out a Gemini key Google refused.
+    public static func anyConnected(_ connections: [SummaryConnection], geminiRefused: Bool) -> Bool {
+        connections.contains { $0.isConnected && !(geminiRefused && $0.provider.tool == nil) }
     }
 
     /// `Use my Claude plan`, `Use my ChatGPT plan`, `Use Gemini`.

@@ -118,10 +118,11 @@ public enum SampleWeekHandoff {
     ///
     /// - The first one from a real provider hands over and records it, whether or not you had
     ///   already left the sample yourself.
-    /// - `watching` (the reader is on screen and Daytrace is in front): the sample stays and its
-    ///   ribbon offers your day (I1), and an open page of your own fills in by itself, so there
-    ///   is no banner. Not watching: a sample still up is left quietly, so the next open is your
-    ///   own day, and the one banner says so.
+    /// - `watching` (the reader is on screen and Daytrace is in front, or the tour is running):
+    ///   the sample stays and its ribbon offers your day (I1), and the one banner is still
+    ///   posted, as the approved handoff keeps it. An open page of your own fills in by itself,
+    ///   so it gets no banner. Not watching: a sample still up is left quietly, so the next open
+    ///   is your own day, and the one banner says so.
     /// - Every one after that (or any at all once the handoff is recorded) does nothing, which
     ///   is what keeps a sample you re-open from Settings from being closed under you.
     /// - The offline fake never counts: it is not your day.
@@ -132,7 +133,7 @@ public enum SampleWeekHandoff {
         return Decision(
             leave: isShowingSample && !watching,
             offer: isShowingSample && watching,
-            notify: !watching,
+            notify: isShowingSample || !watching,
             record: true
         )
     }

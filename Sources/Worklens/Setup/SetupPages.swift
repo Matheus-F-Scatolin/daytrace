@@ -454,6 +454,9 @@ final class SetupKeysChoice: ObservableObject {
     @Published private(set) var selected: SummaryProvider?
     /// The footer's press is connecting the open tile.
     @Published var connecting = false
+    /// Google turned down the Gemini key just pasted: the tile says so and the footer will not
+    /// use it, though the key stays saved until another is pasted.
+    @Published var geminiRefused = false
     private var picked = false
 
     func follow(_ connections: [SummaryConnection]) {
@@ -494,7 +497,9 @@ struct SetupKeysPage: View {
                 ForEach(model.summaryConnections) { connection in
                     SetupSummaryTile(
                         model: model, connection: connection,
-                        open: choice.selected == connection.provider
+                        open: choice.selected == connection.provider,
+                        refused: connection.provider.tool == nil && choice.geminiRefused,
+                        verdict: { choice.geminiRefused = Self.isRefusal($0) }
                     ) { choice.pick(connection.provider) }
                 }
             }
@@ -510,6 +515,11 @@ struct SetupKeysPage: View {
             model.refreshSubscriptionStatuses()
         }
     }
+
+    private static func isRefusal(_ verdict: KeyVerdict?) -> Bool {
+        if case .rejected? = verdict { return true }
+        return false
+    }
 }
 
 /// One way to summarize as a tile: the header is a button that opens it, the pill says where it
@@ -519,10 +529,16 @@ struct SetupSummaryTile: View {
     @ObservedObject var model: AppModel
     let connection: SummaryConnection
     let open: Bool
+    /// The Gemini key just pasted was turned down (G3): the pill says so.
+    var refused = false
+    /// The Gemini field's latest verdict, for the footer.
+    var verdict: (KeyVerdict?) -> Void = { _ in }
     let pick: () -> Void
 
     @State private var showingInfo = false
     @State private var copied = false
+    /// The pointer is over the tile: it lifts a point with a soft shadow, as the mock's tiles do.
+    @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var provider: SummaryProvider { connection.provider }
@@ -541,7 +557,7 @@ struct SetupSummaryTile: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer(minLength: Theme.Space.row)
-                        let pill = SetupSummaryChoice.pill(connection)
+                        let pill = SetupSummaryChoice.pill(connection, refused: refused)
                         SettingsPill(text: pill.text, kind: pill.tone)
                     }
                     .contentShape(Rectangle())
@@ -582,6 +598,11 @@ struct SetupSummaryTile: View {
                 lineWidth: open ? 2 : 1)
         )
         .clipShape(Theme.Surface.shape)
+        .shadow(color: .black.opacity(hovering ? 0.08 : 0), radius: 5, y: 3)
+        // Under Reduce Motion the shadow still fades in; the tile does not move.
+        .offset(y: hovering && !reduceMotion ? -1 : 0)
+        .onHover { hovering = $0 }
+        .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovering)
     }
 
     private var brand: BrandMark {
@@ -675,9 +696,9 @@ struct SetupSummaryTile: View {
     @ViewBuilder
     private var gemini: some View {
         if let row = model.accountRows.first(where: { $0.provider == .gemini }) {
-            AccountRowView(model: model, row: row, layout: .setupPage)
+            AccountRowView(model: model, row: row, layout: .setupPage, onVerdict: verdict)
         }
-        if case .ready = connection.state {
+        if case .ready = connection.state, !refused {
             SettingsNote(text: connection.stateLine)
         }
         Link(SetupCopy.geminiLinkLabel, destination: SetupLinks.geminiKey)

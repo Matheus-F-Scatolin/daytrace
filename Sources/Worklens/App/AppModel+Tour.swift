@@ -65,7 +65,9 @@ extension AppModel {
     /// the way **Leave sample week** leaves it; the waiting page has the way back.
     func skipTourToToday() {
         finishSetup()
-        if isShowingSampleWeek { leaveSampleWeek() }
+        // Recorded even when the sample is not on screen (its build failed, or the reader was
+        // never opened on it), so it does not come back by itself at the next launch.
+        leaveSampleWeek()
         openToday()
     }
 

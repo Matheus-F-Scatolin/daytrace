@@ -23,6 +23,9 @@ struct AccountRowView: View {
     @ObservedObject var model: AppModel
     let row: AccountRow
     var layout: Layout = .settingsRow
+    /// G3: told each time the key's verdict changes (nil when there is none), so the welcome
+    /// window's Gemini tile and footer can follow a refusal.
+    var onVerdict: ((KeyVerdict?) -> Void)?
 
     @State private var typed = ""
     @State private var editing = false
@@ -58,6 +61,7 @@ struct AccountRowView: View {
         }
         // A key typed in one row must not leave the other row claiming yesterday's answer.
         .onChange(of: row.masked) { _, _ in verdict = nil }
+        .onChange(of: verdict?.verdict) { _, answer in onVerdict?(answer) }
         // G3: on the welcome window a key not set yet opens straight to the field, so the whole
         // step is one paste. Settings keeps its Set… button.
         .onAppear {

@@ -312,6 +312,7 @@
 "Install Claude Code" = "Install Claude Code";
 "Install Codex" = "Install Codex";
 "It always stays in the menu bar." = "It always stays in the menu bar.";
+"It is rebuilt for today, on this Mac." = "It is rebuilt for today, on this Mac.";
 "It launches %@." = "It launches %@.";
 "It takes a screenshot of the window you are in, about once a minute." = "It takes a screenshot of the window you are in, about once a minute.";
 "Its configuration file cannot be read" = "Its configuration file cannot be read";
@@ -322,6 +323,7 @@
 "Keep the Google sign-in in" = "Keep the Google sign-in in";
 "Keeps a long read or a video on the timeline." = "Keeps a long read or a video on the timeline.";
 "Key" = "Key";
+"Key refused" = "Key refused";
 "Key saved" = "Key saved";
 "Keystrokes. The only thing it asks the input system is how long ago you last touched the keyboard or mouse, so it can tell whether you are there. Not what you pressed." = "Keystrokes. The only thing it asks the input system is how long ago you last touched the keyboard or mouse, so it can tell whether you are there. Not what you pressed.";
 "Language" = "Language";

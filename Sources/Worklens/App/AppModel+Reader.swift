@@ -100,9 +100,12 @@ extension AppModel {
     }
 
     /// G4 and I7: your own Today before anything was ever summarized, after the welcome: a live
-    /// waiting page rather than an empty one.
+    /// waiting page rather than an empty one. It also covers the moment between the first summary
+    /// landing and its day being read in, so the page goes from waiting straight to the first bar
+    /// and never says "Nothing recorded on this day yet." in between.
     var waitingForFirstSummary: Bool {
-        setupProgress.onboarded && !sampleWeekHandedOff && !isShowingSampleWeek
+        guard setupProgress.onboarded, !isShowingSampleWeek else { return false }
+        return !sampleWeekHandedOff || firstSummaryJustArrived
     }
 
     /// The day before / after the selected one, in sidebar order. Bound to ⌘← and ⌘→.

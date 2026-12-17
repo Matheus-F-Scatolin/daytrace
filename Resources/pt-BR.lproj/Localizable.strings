@@ -473,12 +473,14 @@
 "Pick one. You can add others later in Settings." = "Escolha um. Você pode adicionar outros depois nos Ajustes.";
 "Waiting for you in Terminal…" = "Esperando por você no Terminal…";
 "Paste your Gemini key" = "Cole sua chave do Gemini";
+"Key refused" = "Chave recusada";
 
 /* G4, I1, I7: the sample week ribbon, its offer, and your Today while it waits. */
 "You are looking at a sample week." = "Você está vendo uma semana de exemplo.";
 "Every day in it is invented, so nothing here is yours." = "Todos os dias nela são inventados, então nada aqui é seu.";
 "Waiting for your first summary. It shows up in about a minute." = "Esperando seu primeiro resumo. Ele aparece em cerca de um minuto.";
 "Opening the sample week…" = "Abrindo a semana de exemplo…";
+"It is rebuilt for today, on this Mac." = "Ela é refeita para hoje, neste Mac.";
 "Sample" = "Exemplo";
 "Continue setting up" = "Continuar a configuração";
 "Your first summary is in." = "Seu primeiro resumo chegou.";

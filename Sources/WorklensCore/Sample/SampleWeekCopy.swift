@@ -21,6 +21,7 @@ public enum SampleWeekCopy {
 
     /// The ribbon while the sample is still being built, beside a spinner (I7).
     public static var opening: String { L10n.string("Opening the sample week\u{2026}") }
+    public static var openingDetail: String { L10n.string("It is rebuilt for today, on this Mac.") }
 
     /// The pill beside the page's date heading while the sample is shown (I7).
     public static var pill: String { L10n.string("Sample") }
