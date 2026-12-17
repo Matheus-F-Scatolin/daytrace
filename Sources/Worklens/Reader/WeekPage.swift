@@ -25,7 +25,7 @@ struct WeekPage: View {
                     .padding(.bottom, 36)
                 }
                 .opacity(model.readerIsTurning ? ReaderTheme.turningOpacity : 1)
-                .animation(.easeOut(duration: 0.15), value: model.readerIsTurning)
+                .animation(Theme.Motion.crossfade, value: model.readerIsTurning)
             } else {
                 EmptyPageLines(
                     title: ReaderShellCopy.weekNothing,

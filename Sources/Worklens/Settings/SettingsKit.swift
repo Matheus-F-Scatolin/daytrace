@@ -194,6 +194,7 @@ struct SettingsCard<Content: View>: View {
 /// The switch: a terracotta track when on, the bar colour when off, a white knob.
 struct SettingsSwitchStyle: ToggleStyle {
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         Button {
@@ -208,7 +209,7 @@ struct SettingsSwitchStyle: ToggleStyle {
             }
             .frame(width: 36, height: 21)
             .contentShape(Capsule())
-            .animation(.easeOut(duration: 0.18), value: configuration.isOn)
+            .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.press), value: configuration.isOn)
         }
         .buttonStyle(.plain)
         .opacity(isEnabled ? 1 : 0.5)
@@ -464,6 +465,7 @@ struct SettingsDisclosureButton: View {
     let title: String
     @Binding var isOpen: Bool
     var accessibilityName: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button {
@@ -474,7 +476,7 @@ struct SettingsDisclosureButton: View {
                 Image(systemName: "chevron.right")
                     .font(ReaderTheme.Size.small)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
-                    .animation(.easeOut(duration: 0.15), value: isOpen)
+                    .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout), value: isOpen)
                     .accessibilityHidden(true)
             }
         }
@@ -568,6 +570,11 @@ struct SettingsAnchorModifier: ViewModifier {
     let anchor: SettingsAnchor
     var cornerRadius: CGFloat = ReaderTheme.Radius.card
     @State private var lit = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The flash fades slowly enough to be seen landing: a named exception to the tokens, and
+    /// the plain crossfade under Reduce Motion.
+    private static let fade: Animation = .easeOut(duration: 0.7)
 
     func body(content: Content) -> some View {
         content
@@ -587,7 +594,7 @@ struct SettingsAnchorModifier: ViewModifier {
         lit = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(700))
-            withAnimation(.easeOut(duration: 0.7)) { lit = false }
+            withAnimation(reduceMotion ? Theme.Motion.crossfade : Self.fade) { lit = false }
             if model.settingsHighlight == anchor { model.settingsHighlight = nil }
         }
     }

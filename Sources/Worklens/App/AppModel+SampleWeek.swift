@@ -157,9 +157,7 @@ extension AppModel {
         let document = await buildReaderDocument(.day(day), db: db, entries: entries)
         // Left twice at once, or the other call already swapped.
         guard isShowingSampleWeek else { return }
-        let fade: Animation? = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            ? nil : .easeInOut(duration: 0.35)
-        withAnimation(fade) {
+        Theme.Motion.run(.layout) {
             readerLoad?.cancel()
             isShowingSampleWeek = false
             sampleWeekDB = nil

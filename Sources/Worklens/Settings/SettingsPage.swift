@@ -123,6 +123,7 @@ private struct SettingsSectionRow: View {
 private struct SettingsContent: View {
     @ObservedObject var model: AppModel
     let section: SettingsSection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -179,7 +180,9 @@ private struct SettingsContent: View {
         guard let anchor = model.settingsHighlight, anchor.section == section else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(80))
-            withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(anchor, anchor: .center) }
+            withAnimation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout)) {
+                proxy.scrollTo(anchor, anchor: .center)
+            }
         }
     }
 }

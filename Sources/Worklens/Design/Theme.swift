@@ -85,19 +85,68 @@ enum Theme {
         }
     }
 
-    /// Two durations and one curve, so a hover and a disclosure do not each invent their own
-    /// timing (#237). Nothing here is decorative: `quick` is a state settling, `reveal` is
-    /// something appearing.
+    /// The seven named motions (D1, after #237), so no view types its own curve. The values live
+    /// in `MotionToken` (WorklensCore), where a test holds them to the rule: springs that barely
+    /// overshoot, a press that only shrinks, and a 0.15 s crossfade under Reduce Motion.
+    ///
+    /// Pick by what is happening, not by how it should feel: `hover` for a tint, `press` for a
+    /// held control, `select` for a highlight moving, `layout` for a disclosure, `lift` for a
+    /// toast, `number` for a figure, `entrance` for a page. Under Reduce Motion a call site keeps
+    /// its colour and opacity changes (they crossfade) and drops its scale, offset and slide.
+    /// TourOverlay's `draw` and `pulse` are the named exceptions.
     enum Motion {
-        /// A hover or a press settling.
-        static let quick: Animation = .easeOut(duration: 0.12)
-        /// A disclosure, a row appearing.
-        static let reveal: Animation = .easeOut(duration: 0.22)
+        static let hover = animation(.hover)
+        static let press = animation(.press)
+        static let select = animation(.select)
+        static let layout = animation(.layout)
+        static let lift = animation(.lift)
+        static let number = animation(.number)
+        static let entrance = animation(.entrance)
+        /// Every motion under Reduce Motion, and a plain dim or fade any time.
+        static let crossfade: Animation = .easeInOut(duration: MotionToken.reducedDuration)
+
+        /// The older names, kept for their call sites: a state settling, something appearing.
+        static var quick: Animation { hover }
+        static var reveal: Animation { layout }
+
+        /// The token as SwiftUI runs it.
+        static func animation(_ token: MotionToken) -> Animation {
+            switch token.curve {
+            case let .easeOut(duration):
+                return .easeOut(duration: duration)
+            case let .spring(response, damping):
+                return .spring(response: response, dampingFraction: damping)
+            }
+        }
+
+        /// The token, or the crossfade under Reduce Motion. For colour and opacity; a scale or an
+        /// offset the call site has to leave at rest itself when `reduceMotion` is true.
+        static func animation(_ token: MotionToken, reduceMotion: Bool) -> Animation {
+            reduceMotion ? crossfade : animation(token)
+        }
 
         /// `nil` under Reduce Motion, which is how SwiftUI is told to change the value with no
-        /// animation at all.
+        /// animation at all: for a turn or a scroll, which no crossfade can stand in for.
         static func animation(reduceMotion: Bool, _ animation: Animation = quick) -> Animation? {
             reduceMotion ? nil : animation
+        }
+
+        /// A transition that becomes a plain fade under Reduce Motion.
+        static func transition(_ transition: AnyTransition, reduceMotion: Bool) -> AnyTransition {
+            reduceMotion ? .opacity : transition
+        }
+
+        /// For a change made away from any view (the model swapping what the reader shows), which
+        /// has no `\.accessibilityReduceMotion` to read: asks the system instead.
+        @MainActor
+        static func run<Result>(_ token: MotionToken, _ body: () throws -> Result) rethrows -> Result {
+            let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            return try withAnimation(animation(token, reduceMotion: reduce), body)
+        }
+
+        /// How far a held control shrinks, or 1 under Reduce Motion.
+        static func pressScale(_ pressed: Bool, reduceMotion: Bool, to scale: Double = MotionToken.pressScale) -> CGFloat {
+            pressed && !reduceMotion ? CGFloat(scale) : 1
         }
     }
 
