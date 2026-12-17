@@ -749,3 +749,10 @@
 "← → to change day" = "← → to change day";
 "Pinned. Esc or a click elsewhere closes it." = "Pinned. Esc or a click elsewhere closes it.";
 "Left and right arrows move between bars; Return pins one open." = "Left and right arrows move between bars; Return pins one open.";
+"Open Connections" = "Open Connections";
+"Open Usage" = "Open Usage";
+"Your day fills in here as each one is summarized." = "Your day fills in here as each one is summarized.";
+"Nothing is set up to summarize them yet." = "Nothing is set up to summarize them yet.";
+"The API key was rejected, so nothing is summarized until it is fixed." = "The API key was rejected, so nothing is summarized until it is fixed.";
+"Summarizing is not working right now." = "Summarizing is not working right now.";
+"Today's budget is spent: they are summarized after midnight, or once you raise it." = "Today's budget is spent: they are summarized after midnight, or once you raise it.";

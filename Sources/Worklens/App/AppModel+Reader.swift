@@ -23,6 +23,22 @@ extension AppModel {
         )
     }
 
+    /// E4: the line under Today's title that counts the screenshots still waiting for a summary,
+    /// and names what is in the way. Nil on the sample week, whose summaries never wait, and on
+    /// a day with nothing waiting.
+    func readerWaiting(for day: String?) -> ReaderWaiting? {
+        guard let day, !isShowingSampleWeek else { return nil }
+        let overBudget: Bool = if case .budgetExceeded = state.scheduler { true } else { false }
+        return ReaderWaiting.of(
+            entry: readerEntries[day],
+            isToday: day == DayBoundaries.dayString(Date()),
+            summariesSetUp: setupProgress.summaries,
+            health: state.describeHealth,
+            notices: state.notices,
+            overBudget: overBudget
+        )
+    }
+
     /// A step's page is still being built: the page on screen is the one being left, and is
     /// drawn faded so the click is seen to have landed.
     var readerIsTurning: Bool {

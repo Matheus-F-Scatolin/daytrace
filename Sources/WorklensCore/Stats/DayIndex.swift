@@ -39,6 +39,13 @@ public struct DayIndexEntry: Sendable, Equatable {
     /// #249: the day's sentence — a historical report's lede when there is one, and what the
     /// day's own apps and minutes say when there is not. Nil for a day with nothing to say.
     public var headline: String?
+    /// E4: the screenshots still waiting for a summary (`describe_status = 'pending'`). Never
+    /// `frames - described`: that difference also counts every skipped and failed screenshot,
+    /// so every ordinary day, old ones included, would look stuck.
+    public var pending: Int
+    /// E4: the screenshots the budget stopped (`skipped` for `budget`), which docs/copy.md calls
+    /// *on hold*: a separate line, because a raise releases them and waiting does not.
+    public var onHold: Int
 
     public init(
         day: String,
@@ -46,7 +53,9 @@ public struct DayIndexEntry: Sendable, Equatable {
         described: Int,
         hasTimeline: Bool = false,
         activeMinutes: Int = 0,
-        headline: String? = nil
+        headline: String? = nil,
+        pending: Int = 0,
+        onHold: Int = 0
     ) {
         self.day = day
         self.frames = frames
@@ -54,6 +63,8 @@ public struct DayIndexEntry: Sendable, Equatable {
         self.hasTimeline = hasTimeline
         self.activeMinutes = activeMinutes
         self.headline = headline
+        self.pending = pending
+        self.onHold = onHold
     }
 
     /// The fields MCP is allowed to see.
@@ -126,8 +137,11 @@ public struct DayIndex: Sendable {
         // joining them costs the index on both. The block fetch is bounded to the days this call
         // actually returns.
         let window = DayIndex.window(after: after, before: before, timeZone: timeZone)
+        // E4: two more sums on the same group, so the waiting and on-hold counts cost no query.
         var arguments: [(any DatabaseValueConvertible)?] = [
             DescribeStatus.described.rawValue, DescribeStatus.inherited.rawValue,
+            DescribeStatus.pending.rawValue,
+            DescribeStatus.skipped.rawValue, SkipReason.budget.rawValue,
         ]
         arguments.append(contentsOf: window.arguments.map { $0 as (any DatabaseValueConvertible)? })
         arguments.append(limit)
@@ -135,7 +149,9 @@ public struct DayIndex: Sendable {
             try Row.fetchAll(db, sql: """
                 SELECT date(captured_at, 'localtime') AS day,
                        COUNT(*) AS frames,
-                       SUM(CASE WHEN describe_status IN (?, ?) THEN 1 ELSE 0 END) AS described
+                       SUM(CASE WHEN describe_status IN (?, ?) THEN 1 ELSE 0 END) AS described,
+                       SUM(CASE WHEN describe_status = ? THEN 1 ELSE 0 END) AS pending,
+                       SUM(CASE WHEN describe_status = ? AND skip_reason = ? THEN 1 ELSE 0 END) AS on_hold
                 FROM captures
                 WHERE \(window.sql)
                 GROUP BY day
@@ -157,7 +173,9 @@ public struct DayIndex: Sendable {
                 activeMinutes: facts.activeMinutes,
                 headline: reportHeadlines[day] ?? DayHeadline.fromStats(
                     names: facts.topApps, activeMinutes: facts.activeMinutes
-                )
+                ),
+                pending: row["pending"] ?? 0,
+                onHold: row["on_hold"] ?? 0
             )
         }
     }

@@ -21,6 +21,12 @@ struct TodayPage: View {
         ScrollView {
             VStack(spacing: 12) {
                 header
+                // E4: screenshots still waiting for a summary, and what is in the way. Folds away
+                // when the count reaches nothing, and the chart slides up into its room.
+                if hasChart, let waiting {
+                    ReaderWaitingLine(waiting: waiting) { model.openSettings($0) }
+                        .transition(.opacity)
+                }
                 if let chart = model.readerDocument?.waterfall {
                     VStack(spacing: 12) {
                         facts(chart)
@@ -42,6 +48,12 @@ struct TodayPage: View {
                     // E7: the page's own shape while it builds, not a spinner.
                     ReaderSkeleton(place: .today, showsTitle: false)
                         .transition(.opacity)
+                } else if let waiting, waiting.pending > 0 {
+                    // E4: nothing is drawn because nothing is summarized yet, not because
+                    // nothing was recorded.
+                    ReaderWaitingEmpty(waiting: waiting) { model.openSettings($0) }
+                        .padding(.top, 80)
+                        .transition(.opacity)
                 } else {
                     EmptyPageLines(
                         title: ReaderShellCopy.todayNothing,
@@ -51,6 +63,7 @@ struct TodayPage: View {
                     .transition(.opacity)
                 }
             }
+            .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: waiting == nil)
             // E7: the built page crossfades in over its skeleton.
             .animation(.easeOut(duration: ReaderLoading.contentFade), value: contentPhase)
             .frame(maxWidth: ReaderTheme.columnWidth)
@@ -74,9 +87,12 @@ struct TodayPage: View {
 
     private var hasChart: Bool { model.readerDocument?.waterfall != nil }
 
+    /// E4: the open day's waiting and on-hold counts, with their cause.
+    private var waiting: ReaderWaiting? { model.readerWaiting(for: day) }
+
     /// Which of its three states the page is in, so a change between them crossfades.
     private var contentPhase: Int {
-        hasChart ? 0 : model.readerLoading ? 1 : 2
+        hasChart ? 0 : model.readerLoading ? 1 : (waiting?.pending ?? 0) > 0 ? 3 : 2
     }
 
     /// The first time a day's chart is up, the arrow hint fades in, stays three seconds and

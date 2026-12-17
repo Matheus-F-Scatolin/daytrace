@@ -437,3 +437,10 @@
 "← → to change day" = "← → para mudar de dia";
 "Pinned. Esc or a click elsewhere closes it." = "Fixado. Esc ou um clique fora fecha.";
 "Left and right arrows move between bars; Return pins one open." = "As setas para a esquerda e para a direita passam de uma barra a outra; Return fixa uma aberta.";
+"Open Connections" = "Abrir Conexões";
+"Open Usage" = "Abrir Uso";
+"Your day fills in here as each one is summarized." = "Seu dia aparece aqui conforme cada uma é resumida.";
+"Nothing is set up to summarize them yet." = "Nada está configurado para resumi-las ainda.";
+"The API key was rejected, so nothing is summarized until it is fixed." = "A chave de API foi recusada, então nada é resumido até que ela seja corrigida.";
+"Summarizing is not working right now." = "Os resumos não estão funcionando agora.";
+"Today's budget is spent: they are summarized after midnight, or once you raise it." = "O orçamento de hoje acabou: elas são resumidas depois da meia-noite, ou assim que você o aumentar.";

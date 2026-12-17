@@ -167,5 +167,37 @@
 			<string>%lld capturas</string>
 		</dict>
 	</dict>
+	<key>%lld screenshots waiting for a summary</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld captura esperando um resumo</string>
+			<key>other</key>
+			<string>%lld capturas esperando um resumo</string>
+		</dict>
+	</dict>
+	<key>%lld screenshots on hold until the budget allows them</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld captura em espera até o orçamento permitir</string>
+			<key>other</key>
+			<string>%lld capturas em espera até o orçamento permitir</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
