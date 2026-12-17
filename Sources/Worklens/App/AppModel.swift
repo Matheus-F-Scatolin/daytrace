@@ -132,7 +132,8 @@ final class AppModel: ObservableObject {
     /// When the status commands were last asked, so a failing sign-in is re-checked every few
     /// minutes rather than on every refresh.
     var subscriptionStatusCheckedAt: Date?
-    var subscriptionStatusTask: Task<Void, Never>?
+    /// Published so a row can say it is looking while a re-check runs (D4).
+    @Published var subscriptionStatusTask: Task<Void, Never>?
     /// Whether anything in the order could summarize at the last notice refresh, so the screenshots
     /// set aside as `unavailable` go back in the queue the moment one can again. Nil until the
     /// first refresh.

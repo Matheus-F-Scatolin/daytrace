@@ -184,8 +184,8 @@ struct ConnectionCopyButton: View {
     @State private var reset: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// How long "Copied" stays, in seconds.
-    static let dwell = 1.6
+    /// How long "Copied" stays, in seconds: the one length every copy button shares (D4).
+    static let dwell = MotionToken.copiedDwell
 
     var body: some View {
         Button(action: copy) {
@@ -246,4 +246,34 @@ struct ShakeEffect: GeometryEffect {
     func effectValue(size: CGSize) -> ProjectionTransform {
         ProjectionTransform(CGAffineTransform(translationX: Self.reach * sin(travel * .pi * 3), y: 0))
     }
+}
+
+// MARK: - Busy beside a pill
+
+/// A check running under a status that does not change (D4): a small spinner just ahead of the
+/// pill, in the gap the row always keeps between its words and its controls, so neither the pill
+/// nor the words beside it move when it comes and goes.
+private struct PillSpinner: ViewModifier {
+    let busy: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .leading) {
+                if busy {
+                    ProgressView()
+                        .controlSize(.small)
+                        .scaleEffect(0.7)
+                        .frame(width: 12, height: 12)
+                        .offset(x: -16)
+                        .transition(.opacity)
+                        .accessibilityHidden(true)
+                }
+            }
+            .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: busy)
+    }
+}
+
+extension View {
+    func pillSpinner(_ busy: Bool) -> some View { modifier(PillSpinner(busy: busy)) }
 }

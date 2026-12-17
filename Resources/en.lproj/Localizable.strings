@@ -146,6 +146,7 @@
 "Connect" = "Connect";
 "Connect Google…" = "Connect Google…";
 "Connect Daytrace to %@?" = "Connect Daytrace to %@?";
+"Connect did not go through." = "Connect did not go through.";
 "Connect through Google Cloud" = "Connect through Google Cloud";
 "Connect your Google account" = "Connect your Google account";
 "Connected" = "Connected";
@@ -270,6 +271,7 @@
 "Longest focus block" = "Longest focus block";
 "Look at it again" = "Look at it again";
 "Look at your screen every" = "Look at your screen every";
+"Looking for your %@ sign-in…" = "Looking for your %@ sign-in…";
 "Looks like a %@ key" = "Looks like a %@ key";
 "Looks right" = "Looks right";
 "Low Power Mode" = "Low Power Mode";

@@ -60,6 +60,13 @@ public enum MotionToken: String, CaseIterable, Sendable {
     /// …and its new glyph scales in from this fraction of its size, on the `lift` spring.
     public static let statusGlyphFrom = 0.6
 
+    /// How long a "Copied" stays before the button says what it copies again, in seconds (D4).
+    /// One length for every copy button, the MCP config's included.
+    public static let copiedDwell = 2.0
+    /// How long a re-check runs before a row says it is looking, in seconds (D4): a quick answer
+    /// never flickers a line in and straight out again.
+    public static let quietDelay = 0.3
+
     /// The wash's fade for a pointer arriving (`true`) or leaving (`false`).
     public static func washDuration(entering: Bool) -> Double {
         entering ? washIn : washOut

@@ -521,3 +521,8 @@
 "Learn more…" = "Saiba mais…";
 "Save" = "Salvar";
 "Test" = "Testar";
+
+/* Connections: state changes get an acknowledgement (D4) */
+"Connect did not go through." = "A conexão não deu certo.";
+"Copied" = "Copiado";
+"Looking for your %@ sign-in…" = "Procurando seu login do %@…";

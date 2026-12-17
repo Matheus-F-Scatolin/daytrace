@@ -235,4 +235,27 @@ struct SummaryConnectionsTests {
         #expect(SetupIssue.summariesWaiting.helpLink == .screenshotsWaiting)
         #expect(SummaryNotices.derivedIssues.allSatisfy { $0.helpLink != nil })
     }
+
+    // MARK: Acknowledgements (D4)
+
+    @Test("a re-check says it is looking only where a sign-in would change the row")
+    func recheckLine() {
+        func line(_ provider: SummaryProvider, _ state: SummaryConnection.State) -> String? {
+            SummaryConnection(provider: provider, state: state, listed: false).recheckLine
+        }
+        #expect(line(.claude, .signedOut) == "Looking for your Claude Code sign-in\u{2026}")
+        #expect(line(.codex, .notSubscription) == "Looking for your Codex sign-in\u{2026}")
+        #expect(line(.claude, .connected(plan: "max")) == nil)
+        #expect(line(.claude, .ready(plan: nil)) == nil)
+        #expect(line(.claude, .notInstalled) == nil)
+        #expect(line(.claude, .checking) == nil)
+        #expect(line(.gemini, .needsKey) == nil)
+        #expect(SummaryConnection.refusedLine == "Connect did not go through.")
+    }
+
+    @Test("one Copied length, and a re-check line that waits long enough not to flicker")
+    func acknowledgementTimings() {
+        #expect(MotionToken.copiedDwell == 2)
+        #expect(MotionToken.quietDelay > 0 && MotionToken.quietDelay < 1)
+    }
 }

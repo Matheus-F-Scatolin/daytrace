@@ -156,8 +156,12 @@ struct SettingsRow<Control: View, Leading: View>: View {
                             .foregroundStyle(note.color)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, 2)
+                            .contentTransition(.opacity)
+                            .transition(.opacity)
                     }
                 }
+                // A note arriving, changing or leaving fades instead of snapping (D4).
+                .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: note)
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)

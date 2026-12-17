@@ -156,6 +156,13 @@ private struct SubscriptionRow: View {
     @ObservedObject var model: AppModel
     let provider: SummaryProvider
     @State private var connecting = false
+    /// Connect came back without connecting (D4): the row says so until its state next moves.
+    @State private var refused = false
+    @State private var shakes: CGFloat = 0
+    /// A re-check that has run past `MotionToken.quietDelay` (D4), so a quick one never flickers
+    /// a line in.
+    @State private var showsRecheck = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var connection: SummaryConnection {
         SummaryConnection.make(
@@ -169,54 +176,95 @@ private struct SubscriptionRow: View {
             SettingsRow(
                 connection.title,
                 detail: summaryRowDetail(model, connection),
-                note: summaryRowNote(model, connection),
+                note: note(connection),
                 leading: {
                     SummaryRankBadge()
                     ConnectionGlyph(brand: provider == .claude ? .claude : .openAI)
                 }
             ) {
-                switch connection.state {
-                case .connected:
-                    SettingsPill(.connected)
-                    more(connection)
-                case .ready:
-                    SettingsPill(.notConnected)
-                    // The spinner sits inside Connect, at its size, like every other Connect (B8).
-                    Button(action: connect) {
-                        BusyButtonLabel(title: String(localized: "Connect", comment: "Button"), busy: connecting)
-                    }
-                    .buttonStyle(.settingsPrimary)
-                    .disabled(connecting)
-                case .signedOut, .notSubscription:
-                    // A provider Daytrace is still trying has lapsed and needs you; one it is not
-                    // is simply not connected yet.
-                    SettingsPill(
-                        StatusWord.account(connected: false, lapsed: connection.listed),
-                        pulses: connection.listed
-                    )
-                    if let command = connection.loginCommand {
-                        ConnectionCopyButton(
-                            title: String(localized: "Copy sign-in command", comment: "Button"), value: command
-                        )
-                        .help(command)
-                    }
-                    if connection.listed || model.summaryRowProblem(provider)?.help != nil { more(connection) }
-                case .notInstalled:
-                    SettingsPill(text: String(localized: "Not installed", comment: "Pill"), kind: .off)
-                    if let install = SetupLinks.install(provider) {
-                        Link(
-                            provider == .claude ? SetupCopy.installClaudeLabel : SetupCopy.installCodexLabel,
-                            destination: install
-                        )
-                        .font(ReaderTheme.Size.control)
-                        .foregroundStyle(ReaderTheme.accentInk)
-                    }
-                    if connection.listed { more(connection) }
-                case .checking, .needsKey:
-                    ProgressView().controlSize(.small)
+                // One pill across every state (D4), so Not connected cross-fades into Connected
+                // and its check scales in, instead of one pill being swapped for another.
+                Group {
+                    if let pill = pill(connection) { pill }
+                    controls(connection)
                 }
+                .modifier(ShakeEffect(travel: shakes))
             }
+            .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: connection.state)
         }
+        .task(id: model.subscriptionStatusTask != nil) { await followRecheck(model.subscriptionStatusTask != nil) }
+        .onChange(of: connection.state) { _, _ in
+            if !connecting { refused = false }
+        }
+    }
+
+    private func pill(_ connection: SummaryConnection) -> SettingsPill? {
+        switch connection.state {
+        case .connected:
+            return SettingsPill(.connected)
+        case .ready:
+            return SettingsPill(.notConnected)
+        case .signedOut, .notSubscription:
+            // A provider Daytrace is still trying has lapsed and needs you; one it is not is
+            // simply not connected yet.
+            return SettingsPill(StatusWord.account(connected: false, lapsed: connection.listed), pulses: connection.listed)
+        case .notInstalled:
+            return SettingsPill(text: String(localized: "Not installed", comment: "Pill"), kind: .off)
+        case .checking, .needsKey:
+            return nil
+        }
+    }
+
+    @ViewBuilder
+    private func controls(_ connection: SummaryConnection) -> some View {
+        switch connection.state {
+        case .connected:
+            more(connection)
+        case .ready:
+            // The spinner sits inside Connect, at its size, like every other Connect (B8).
+            Button(action: connect) {
+                BusyButtonLabel(title: String(localized: "Connect", comment: "Button"), busy: connecting)
+            }
+            .buttonStyle(.settingsPrimary)
+            .disabled(connecting)
+        case .signedOut, .notSubscription:
+            if let command = connection.loginCommand {
+                ConnectionCopyButton(
+                    title: String(localized: "Copy sign-in command", comment: "Button"), value: command
+                )
+                .help(command)
+            }
+            if connection.listed || model.summaryRowProblem(provider)?.help != nil { more(connection) }
+        case .notInstalled:
+            if let install = SetupLinks.install(provider) {
+                Link(
+                    provider == .claude ? SetupCopy.installClaudeLabel : SetupCopy.installCodexLabel,
+                    destination: install
+                )
+                .font(ReaderTheme.Size.control)
+                .foregroundStyle(ReaderTheme.accentInk)
+            }
+            if connection.listed { more(connection) }
+        case .checking, .needsKey:
+            // Only before the first answer, and the row's line already says Checking: a spinner
+            // the size of a pill's glyph, not a control-sized one pushing the words aside (D4).
+            ProgressView()
+                .controlSize(.small)
+                .scaleEffect(0.7)
+                .frame(width: 12, height: 12)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// Looking, then a refusal, then whatever went wrong last time: the freshest news first.
+    private func note(_ connection: SummaryConnection) -> SettingsRowNote? {
+        if showsRecheck, !connecting, let line = connection.recheckLine {
+            return SettingsRowNote(text: line)
+        }
+        if refused {
+            return SettingsRowNote(text: SummaryConnection.refusedLine, tone: .attention)
+        }
+        return summaryRowNote(model, connection)
     }
 
     private func more(_ connection: SummaryConnection) -> some View {
@@ -236,10 +284,40 @@ private struct SubscriptionRow: View {
 
     private func connect() {
         connecting = true
+        refused = false
         Task {
-            await model.connectSummaryProvider(provider)
+            let connected = await model.connectSummaryProvider(provider)
             connecting = false
+            if !connected { refuse() }
         }
+    }
+
+    /// Connect was heard and did not go through: the row's line has already changed to say why,
+    /// so the controls shake once and a line says the click landed. Under Reduce Motion the line
+    /// is the whole answer.
+    private func refuse() {
+        refused = true
+        NSAccessibility.post(
+            element: NSApp as Any,
+            notification: .announcementRequested,
+            userInfo: [.announcement: SummaryConnection.refusedLine]
+        )
+        guard !reduceMotion else { return }
+        withAnimation(.linear(duration: ShakeEffect.duration)) { shakes += 1 }
+    }
+
+    /// Coming back from Terminal re-asks the command (D4). A re-check that runs past the quiet
+    /// delay puts "Looking for your … sign-in" under the row; one that ends sooner says nothing.
+    private func followRecheck(_ running: Bool) async {
+        guard running else {
+            showsRecheck = false
+            return
+        }
+        // The old refusal is about a click from before you went away.
+        if !connecting { refused = false }
+        try? await Task.sleep(for: .seconds(MotionToken.quietDelay))
+        guard !Task.isCancelled else { return }
+        showsRecheck = true
     }
 }
 
@@ -513,8 +591,9 @@ private struct AssistantRow: View {
                     }
                 } else if connected {
                     if case .pointsHere = client.health {
-                        if client.busy { ProgressView().controlSize(.small).scaleEffect(0.7) }
-                        SettingsPill(.connected)
+                        // A check under a pill that stays Connected: the spinner sits in the gap
+                        // ahead of it, so nothing shifts (D4).
+                        SettingsPill(.connected).pillSpinner(client.busy)
                     } else {
                         // An entry of ours that points at another copy, an older build or a path
                         // that moved: say so, and offer the one fix.

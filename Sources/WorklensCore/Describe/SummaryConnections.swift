@@ -227,6 +227,24 @@ public struct SummaryConnection: Sendable, Equatable, Identifiable {
     /// How close a sign-in's end has to be before the row says so (B4): a week.
     public static let expiryWarningWindow: TimeInterval = 7 * 24 * 3600
 
+    /// What the row says while the command is asked again (D4), as when you come back from
+    /// signing in in Terminal: the old line is about to be replaced, so the row says it is looking
+    /// rather than going on telling you to sign in. Only for the two states a sign-in fixes; a
+    /// connected row re-checks every time the app comes forward and says nothing about it.
+    public var recheckLine: String? {
+        guard let tool = provider.tool else { return nil }
+        switch state {
+        case .signedOut, .notSubscription:
+            return L10n.format("Looking for your %@ sign-in\u{2026}", DescribeHealth.commandName(tool))
+        default:
+            return nil
+        }
+    }
+
+    /// The line under a row whose Connect came back without connecting (D4). The row's own line
+    /// has already changed to say why; this one says the click was heard.
+    public static var refusedLine: String { L10n.string("Connect did not go through.") }
+
     /// `Your sign-in ends 17 Dec`, only inside the last week of a sign-in that has not ended yet
     /// (one that has is `signedOut`, and the row says that instead). Nil the rest of the time: a
     /// date months away is not worth a line.

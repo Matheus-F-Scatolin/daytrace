@@ -773,7 +773,7 @@ final class MCPClientModel: ObservableObject {
         copied = true
         copiedReset?.cancel()
         copiedReset = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(MotionToken.copiedDwell))
             guard !Task.isCancelled else { return }
             self?.copied = false
         }
