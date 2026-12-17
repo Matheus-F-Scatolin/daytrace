@@ -156,8 +156,10 @@ private struct SubscriptionRow: View {
     @ObservedObject var model: AppModel
     let provider: SummaryProvider
     @State private var connecting = false
-    /// Connect came back without connecting (D4): the row says so until its state next moves.
-    @State private var refused = false
+    /// Connect came back without connecting (D4): the state the row was in when it did, so the
+    /// line stays until the state moves away from that one. Kept as a state rather than a flag
+    /// because the status update that came with the refusal can reach `onChange` after it.
+    @State private var refusedIn: SummaryConnection.State?
     @State private var shakes: CGFloat = 0
     /// A re-check that has run past `MotionToken.quietDelay` (D4), so a quick one never flickers
     /// a line in.
@@ -193,8 +195,8 @@ private struct SubscriptionRow: View {
             .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: connection.state)
         }
         .task(id: model.subscriptionStatusTask != nil) { await followRecheck(model.subscriptionStatusTask != nil) }
-        .onChange(of: connection.state) { _, _ in
-            if !connecting { refused = false }
+        .onChange(of: connection.state) { _, state in
+            if !connecting, let refusedIn, refusedIn != state { self.refusedIn = nil }
         }
     }
 
@@ -261,7 +263,7 @@ private struct SubscriptionRow: View {
         if showsRecheck, !connecting, let line = connection.recheckLine {
             return SettingsRowNote(text: line)
         }
-        if refused {
+        if refusedIn != nil {
             return SettingsRowNote(text: SummaryConnection.refusedLine, tone: .attention)
         }
         return summaryRowNote(model, connection)
@@ -284,7 +286,7 @@ private struct SubscriptionRow: View {
 
     private func connect() {
         connecting = true
-        refused = false
+        refusedIn = nil
         Task {
             let connected = await model.connectSummaryProvider(provider)
             connecting = false
@@ -296,7 +298,7 @@ private struct SubscriptionRow: View {
     /// so the controls shake once and a line says the click landed. Under Reduce Motion the line
     /// is the whole answer.
     private func refuse() {
-        refused = true
+        refusedIn = connection.state
         NSAccessibility.post(
             element: NSApp as Any,
             notification: .announcementRequested,
@@ -314,7 +316,7 @@ private struct SubscriptionRow: View {
             return
         }
         // The old refusal is about a click from before you went away.
-        if !connecting { refused = false }
+        if !connecting { refusedIn = nil }
         try? await Task.sleep(for: .seconds(MotionToken.quietDelay))
         guard !Task.isCancelled else { return }
         showsRecheck = true

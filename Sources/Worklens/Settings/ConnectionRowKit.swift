@@ -172,7 +172,7 @@ struct BusyButtonLabel: View {
 }
 
 /// Copy: the value goes on the clipboard and the label turns into a check and "Copied", then
-/// settles back after 1.6 s (B8), so a second copy can say so too. The button keeps the width of
+/// settles back after 2 s (B8, D4), so a second copy can say so too. The button keeps the width of
 /// its longer label.
 struct ConnectionCopyButton: View {
     let title: String

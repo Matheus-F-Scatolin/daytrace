@@ -87,6 +87,8 @@ struct CalendarSetupSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(24)
+            // Arrives like the Granola sheet (B7): settles a few points after macOS slides it in.
+            .setupSheetEntrance()
             footer(path)
         }
         .frame(width: 520)
