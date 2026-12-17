@@ -102,7 +102,7 @@ public struct UninstallPlan: Equatable, Sendable {
                 kind: kind, title: L10n.string("Its preferences and caches"), detail: L10n.string("In your Library folder")
             )
         case .command:
-            return Item(kind: kind, title: L10n.string("The worklens command"), detail: list(commands))
+            return Item(kind: kind, title: L10n.string("The daytrace command"), detail: list(commands))
         case .source:
             return Item(
                 kind: kind, title: L10n.string("The source it updates from"), detail: L10n.string("In Application Support")

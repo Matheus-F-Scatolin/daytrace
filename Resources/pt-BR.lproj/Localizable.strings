@@ -500,7 +500,7 @@
 "The entry in %@" = "A entrada no %@";
 "The source it updates from" = "O código-fonte de onde ele se atualiza";
 "The token in your keychain" = "O token nas suas chaves";
-"The worklens command" = "O comando worklens";
+"The daytrace command" = "O comando daytrace";
 "These go. Daytrace quits first." = "Estes saem. O Daytrace fecha antes.";
 "Uninstall" = "Desinstalar";
 "Uninstall Daytrace" = "Desinstalar o Daytrace";

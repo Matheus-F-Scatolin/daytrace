@@ -199,7 +199,7 @@ fi
 
 # What the real app looks like before the rehearsal, to check it is unchanged at the end.
 REAL_LINK_BEFORE="$(readlink "$(command -v worklens 2>/dev/null || echo /nonexistent)" 2>/dev/null || echo "(none)")"
-REAL_MCP_BEFORE="$(mcp_command worklens)"
+REAL_MCP_BEFORE="daytrace: $(mcp_command daytrace), worklens: $(mcp_command worklens)"
 
 # ---------------------------------------------------------------- the install
 
@@ -310,14 +310,16 @@ verdict
 
 begin "Claude Desktop (optional)"
 say "The welcome window's last page offers to add Daytrace to Claude Desktop. In the rehearsal"
-say "its Connect adds an entry called \"$WL_MCP_NAME\" and leaves \"worklens\" alone. Claude"
-say "Desktop puts its old settings back while it is open: quit it first, press Connect, then open"
-say "it again. If you are running this from inside Claude Desktop, quitting it ends that session."
+say "its Connect adds an entry called \"$WL_MCP_NAME\" and leaves the real app's \"daytrace\" (or"
+say "\"worklens\", from an older build) alone. Claude Desktop puts its old settings back while it"
+say "is open: quit it first, press Connect, then open it again. If you are running this from"
+say "inside Claude Desktop, quitting it ends that session."
 if (( DRY_RUN )); then
-  say "would show: the \"$WL_MCP_NAME\" and \"worklens\" entries' commands, read-only"
+  say "would show: the \"$WL_MCP_NAME\", \"daytrace\" and \"worklens\" entries' commands, read-only"
 else
   read -r -p "    Return when you are done, or have decided to skip it " _ || true
   say "\"$WL_MCP_NAME\": $(mcp_command "$WL_MCP_NAME")"
+  say "\"daytrace\": $(mcp_command daytrace)"
   say "\"worklens\": $(mcp_command worklens)"
 fi
 verdict
@@ -331,20 +333,20 @@ verdict
 
 begin "The real Daytrace is untouched"
 if (( DRY_RUN )); then
-  say "would compare: where the worklens command points and the \"worklens\" Claude Desktop entry,"
+  say "would compare: where the worklens command points and the real Claude Desktop entries,"
   say "before and after"
 else
   real_link_after="$(readlink "$(command -v worklens 2>/dev/null || echo /nonexistent)" 2>/dev/null || echo "(none)")"
-  real_mcp_after="$(mcp_command worklens)"
+  real_mcp_after="daytrace: $(mcp_command daytrace), worklens: $(mcp_command worklens)"
   untouched=1
   if [[ "$real_link_after" != "$REAL_LINK_BEFORE" ]]; then
     untouched=0; say "the worklens command moved: $REAL_LINK_BEFORE -> $real_link_after"
   fi
   if [[ "$real_mcp_after" != "$REAL_MCP_BEFORE" ]]; then
-    untouched=0; say "the \"worklens\" entry changed: $REAL_MCP_BEFORE -> $real_mcp_after"
+    untouched=0; say "the real Claude Desktop entries changed: $REAL_MCP_BEFORE -> $real_mcp_after"
   fi
   if (( untouched )); then
-    say "the worklens command and the \"worklens\" Claude Desktop entry are as they were"
+    say "the worklens command and the real Claude Desktop entries are as they were"
     record "$STEP_N" "$STEP_TITLE" pass ""
   else
     record "$STEP_N" "$STEP_TITLE" fail "the real app's command or Claude Desktop entry changed"

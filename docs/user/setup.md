@@ -44,10 +44,10 @@ new Macs), that block starts with installing them:
 Daytrace will:
   • create a certificate in your login keychain, so macOS remembers your permissions
   • install Apple's command line tools (about a gigabyte), through Apple's own dialog
-  • download its source to ~/Library/Application Support/Worklens/src
+  • download its source to its folder in Application Support
   • build it (a few minutes the first time, shown as a bar with the time left)
   • install Daytrace to /Applications
-  • put a `worklens` command on your PATH
+  • put a `daytrace` command on your PATH
   • open Daytrace, which starts on its welcome window, with a switch there to open it
     each time you log in
 
@@ -147,13 +147,13 @@ built from the fixed path updates from it:
 
 ```bash
 git clone https://github.com/Matheus-F-Scatolin/daytrace.git
-cd worklens
+cd daytrace
 make setup
 ```
 
 `make setup` checks the toolchain, offers the self-signed certificate that keeps macOS
 permissions across rebuilds, builds and signs the app, copies it to `/Applications` with a
-`worklens` command on your `PATH`, and launches it. Every step says what it is about to do and
+`daytrace` command on your `PATH`, and launches it. Every step says what it is about to do and
 waits for an answer, every step is also its own make target, and re-running it after a failure or
 a `git pull` is the supported way to use it. `make setup SETUP_ARGS=--dry-run` prints the whole
 sequence and changes nothing.
@@ -163,14 +163,14 @@ By hand, that is:
 ```bash
 make dev-cert             # once per Mac — see ../contributing/signing.md
 make build bundle sign
-make install              # /Applications/Daytrace.app, plus `worklens` on PATH
+make install              # /Applications/Daytrace.app, plus `daytrace` on PATH
 make run
 ```
 
-`make install` symlinks `worklens` to the installed app's own binary, so the command and the
-menu bar are the same signed release build reading the same database. What it does **not** do is
-share permissions: macOS attributes a process launched from a shell to the shell's application,
-so `worklens capture-once` asks for Screen Recording on its own account even though the bytes are
+`make install` symlinks `daytrace`, and `worklens`, its name before the rename, to the installed
+app's own binary, so the command and the menu bar are the same signed release build reading the
+same database. What it does **not** do is share permissions: macOS attributes a process launched
+from a shell to the shell's application, so `daytrace capture-once` asks for Screen Recording on its own account even though the bytes are
 identical. That is a macOS rule, not a Daytrace one.
 
 Running it out of the checkout instead — `make build bundle sign && open build/Daytrace.app` — is
@@ -240,7 +240,7 @@ of these three is enough, and you can connect more than one.
 
 **You sign in yourself.** Daytrace never runs `claude auth login` or `codex login`, never reads
 their credentials, and **Disconnect** only stops Daytrace using a command: it never signs you
-out. To see what each command says, `worklens summaries check`.
+out. To see what each command says, `daytrace summaries check`.
 
 **The order.** With more than one connected, Daytrace tries them in the order Settings →
 Connections → **Summaries** lists them (the arrows change it; it is `SUMMARY_PROVIDERS`). One
@@ -292,7 +292,7 @@ that file alone and says to run it again once Claude Desktop is closed. Then it 
 order, whatever of these it finds:
 
 - the running menu bar app
-- the `worklens` server in Claude Desktop's, Claude Code's and Codex's MCP settings, and only
+- the `daytrace` server (or `worklens`, from an older build) in Claude Desktop's, Claude Code's and Codex's MCP settings, and only
   that one, with a copy of the old file kept beside it
 - the Screen Recording, Accessibility and Automation answers macOS keeps for Daytrace
   (`tccutil reset`, no sudo)
@@ -300,7 +300,7 @@ order, whatever of these it finds:
 - the **Worklens Dev** signing certificate, its key and its trust setting; macOS may ask for your
   password for the trust setting, and Cancel keeps the certificate
 - `Daytrace.app` in `/Applications` or `~/Applications`, and its preferences and caches
-- the `worklens` command on your `PATH`, when it points at a Daytrace.app
+- the `daytrace` and `worklens` commands on your `PATH`, when they point at a Daytrace.app
 - the source in `~/Library/Application Support/Worklens/src`, unless something in it is yours:
   changes, files git ignores or commits that are not on GitHub (never deleted here), or a `.env`
   or your data (deleted only with your data)

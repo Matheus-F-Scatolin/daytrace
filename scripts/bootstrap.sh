@@ -309,15 +309,15 @@ if [[ "$toolchain" != ready ]]; then
   echo "  • install Apple's command line tools (about a gigabyte), through Apple's own dialog"
 fi
 cat <<EOF
-  • download its source to ~/Library/Application Support/Worklens/src
+  • download its source to its folder in Application Support
   • build it (a few minutes the first time, shown as a bar with the time left)
   • install Daytrace to /Applications
-  • put a \`worklens\` command on your PATH
+  • put a \`daytrace\` command on your PATH
   • open Daytrace, which starts on its welcome window, with a switch there to open it
     each time you log in
 EOF
-detail "Nothing here uses sudo, and your keys and database stay in"
-detail "~/Library/Application Support/Worklens, beside that folder and never inside it."
+detail "Nothing here uses sudo, and your keys and database stay beside the source, never"
+detail "inside it."
 echo
 if (( ${#asks[@]} == 0 )); then
   echo "Nothing needs you after your yes: you can walk away."
@@ -402,7 +402,7 @@ else
   git clone --quiet "$REPO_URL" "$SRC"
   qdone "Downloaded the source"
 fi
-detail "Daytrace updates itself from ~/Library/Application Support/Worklens/src, so leave it there."
+detail "Daytrace updates itself from its source folder in Application Support, so leave it there."
 
 if (( CLONE_ONLY )); then
   echo

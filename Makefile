@@ -67,7 +67,7 @@ dev-cert:  ## Create the self-signed "Worklens Dev" certificate (once per Mac; a
 sign:  ## Codesign the app (uses the "Worklens Dev" certificate if present, else ad-hoc)
 	scripts/sign.sh
 
-install:  ## Copy the app to /Applications and put a `worklens` command on PATH
+install:  ## Copy the app to /Applications and put a `daytrace` command (and its old name, `worklens`) on PATH
 	scripts/install.sh
 
 uninstall:  ## Remove what setup put on this Mac, keeping your data (UNINSTALL_ARGS=--dry-run prints the list; --delete-data deletes the data too)

@@ -5,11 +5,11 @@
 #   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/uninstall.sh)"
 #
 # It looks first and changes nothing until you have read the list and said yes once. What it can
-# remove: the running menu bar app, the `worklens` entry in Claude Desktop's, Claude Code's and
+# remove: the running menu bar app, the `daytrace` (or older `worklens`) entry in Claude Desktop's, Claude Code's and
 # Codex's MCP configuration (that entry only, with a copy of the old file kept beside it), the
 # Screen Recording, Accessibility and Automation answers macOS keeps for dev.worklens.app, the
 # Google token in your keychain, the "Worklens Dev" signing certificate with its trust
-# setting, Daytrace.app, its preferences and caches, the `worklens` symlink on your PATH, and the
+# setting, Daytrace.app, its preferences and caches, the `daytrace` and `worklens` symlinks on your PATH, and the
 # source checkout at ~/Library/Application Support/Worklens/src.
 #
 # Your data is not on that list. The database, the screenshots, settings.json and the .env with
@@ -285,8 +285,10 @@ def json_key(obj):
     servers = obj.get("mcpServers") if isinstance(obj, dict) else None
     if not isinstance(servers, dict):
         return None
-    if "worklens" in servers:
-        return "worklens"
+    # `daytrace`, then `worklens`, the key builds before the rename wrote.
+    for key in ("daytrace", "worklens"):
+        if key in servers:
+            return key
     for key in sorted(servers):
         entry = servers[key]
         command = str(entry.get("command", "")) if isinstance(entry, dict) else ""
@@ -333,16 +335,18 @@ def scan(lines):
         yield line, parts
 
 def toml_key(lines):
-    current, renamed = None, []
+    current, renamed, named = None, [], []
     for line, parts in scan(lines):
         if parts is not None:
             current = parts
-            if parts[:2] == ["mcp_servers", "worklens"]:
-                return "worklens"
+            if len(parts) >= 2 and parts[0] == "mcp_servers" and parts[1] in ("daytrace", "worklens"):
+                named.append(parts[1])
             continue
         m = COMMAND.match(line)
         if m and current and len(current) == 2 and current[0] == "mcp_servers" and m.group(2).endswith("/Worklens") and "/Daytrace Rehearsal.app/" not in m.group(2) and "/Worklens Rehearsal.app/" not in m.group(2):
             renamed.append(current[1])
+    if named:
+        return "daytrace" if "daytrace" in named else "worklens"
     return sorted(renamed)[0] if renamed else None
 
 def toml_remove(lines, key):
@@ -459,16 +463,19 @@ for dir in "${APP_DIRS[@]}"; do
 done
 
 LINKS=()
+# `daytrace`, and `worklens`, the command's name before the rename, which install.sh links too.
 for dir in "${BIN_DIRS[@]}"; do
-  link="${dir%/}/worklens"
-  [[ -L "$link" ]] || continue
-  target="$(readlink "$link" || true)"
-  if [[ "$target" == */Daytrace.app/Contents/MacOS/Worklens || "$target" == */Worklens.app/Contents/MacOS/Worklens ]]; then
-    case " ${LINKS[*]-} " in *" $link "*) continue ;; esac
-    LINKS+=("$link")
-  else
-    detail "$link points at $target, not at a Daytrace.app, so it stays"
-  fi
+  for name in daytrace worklens; do
+    link="${dir%/}/$name"
+    [[ -L "$link" ]] || continue
+    target="$(readlink "$link" || true)"
+    if [[ "$target" == */Daytrace.app/Contents/MacOS/Worklens || "$target" == */Worklens.app/Contents/MacOS/Worklens ]]; then
+      case " ${LINKS[*]-} " in *" $link "*) continue ;; esac
+      LINKS+=("$link")
+    else
+      detail "$link points at $target, not at a Daytrace.app, so it stays"
+    fi
+  done
 done
 
 RUNNING=0
@@ -490,7 +497,7 @@ add_mcp() {
   if (( status == 0 )) && [[ -n "$key" ]]; then
     MCP_NAMES+=("$1"); MCP_FILES+=("$2"); MCP_KEYS+=("$key")
   elif (( status == 3 )); then
-    detail "$2 does not parse, so it is left as it is; take any worklens entry out by hand"
+    detail "$2 does not parse, so it is left as it is; take any daytrace or worklens entry out by hand"
   elif (( status == 5 )); then
     detail "$2 is a link to a file outside your home folder, so it is left as it is"
   fi
@@ -498,7 +505,7 @@ add_mcp() {
 if [[ -z "$PYTHON" ]]; then
   for f in "$CLAUDE_DESKTOP_CONFIG" "$CLAUDE_CODE_CONFIG" "$CODEX_CONFIG"; do
     if [[ -f "$f" ]] && grep -q 'Worklens' "$f" 2>/dev/null; then
-      left "Take the worklens entry out of $f by hand: this Mac has no python3 to do it safely."
+      left "Take the daytrace or worklens entry out of $f by hand: this Mac has no python3 to do it safely."
     fi
   done
 else
@@ -651,7 +658,7 @@ done
 (( ${#CERTS[@]} )) && { item "the \"$CERT_NAME\" signing certificate, its key and its trust setting"; entry cert "$CERT_NAME"; }
 for app in ${APPS[@]+"${APPS[@]}"}; do item "$app"; entry app "$app"; done
 (( ${#PREFS[@]} + ${#CACHES[@]} )) && { item "the app's preferences and caches in ~/Library"; entry prefs; }
-for link in ${LINKS[@]+"${LINKS[@]}"}; do item "the worklens command at $link"; entry command "$link"; done
+for link in ${LINKS[@]+"${LINKS[@]}"}; do item "the ${link##*/} command at $link"; entry command "$link"; done
 if source_goes; then item "the source at $SRC"; entry source "$SRC"; fi
 if (( HAVE_DATA && DELETE_DATA )); then
   item "${BOLD}your data${PLAIN}: everything in $SUPPORT, including the database, the screenshots and the .env with your key"
@@ -838,7 +845,7 @@ if (( ${#PREFS[@]} + ${#CACHES[@]} )); then
 fi
 
 if (( ${#LINKS[@]} )); then
-  step "The worklens command"
+  step "The daytrace command"
   for link in "${LINKS[@]}"; do
     if run rm -f "$link"; then
       (( DRY_RUN )) || detail "removed $link"

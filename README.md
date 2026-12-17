@@ -66,8 +66,9 @@ cd daytrace
 make setup
 ```
 
-<sub>¹ Daytrace was called Worklens until December 2026; its data folder and the `worklens`
-command keep that name, and an update replaces an installed `Worklens.app` with `Daytrace.app`.</sub>
+<sub>¹ Daytrace was called Worklens until December 2026; its data folder keeps that name,
+`worklens` still runs the `daytrace` command, and an update replaces an installed `Worklens.app`
+with `Daytrace.app`.</sub>
 
 ## First run
 

@@ -32,7 +32,8 @@ struct MCPInstallTests {
     func planShape() throws {
         let json = plan().json
         #expect(json.contains("\"mcpServers\""))
-        #expect(json.contains("\"worklens\""))
+        #expect(json.contains("\"daytrace\""))
+        #expect(!json.contains("\"worklens\""))
         #expect(json.contains("\"mcp\""))
         // Pretty-printed JSON escapes nothing in a path that a reader would have to undo.
         #expect(json.contains("/Applications/Daytrace.app/Contents/MacOS/Worklens"))
@@ -64,12 +65,12 @@ struct MCPInstallTests {
         #expect(installation.backup == nil)
 
         let servers = try #require(try object(at: url)["mcpServers"] as? [String: Any])
-        let entry = try #require(servers["worklens"] as? [String: Any])
+        let entry = try #require(servers["daytrace"] as? [String: Any])
         #expect(entry["command"] as? String == "/Applications/Daytrace.app/Contents/MacOS/Worklens")
         #expect(entry["args"] as? [String] == ["mcp"])
     }
 
-    @Test("only the worklens entry is merged; everything else survives")
+    @Test("only Daytrace's entry is merged, an old worklens one moves to daytrace; everything else survives")
     func mergesOnlyItsOwnEntry() throws {
         let dir = try temporaryDirectory()
         let url = dir.appendingPathComponent("claude_desktop_config.json")
@@ -88,9 +89,11 @@ struct MCPInstallTests {
         let servers = try #require(written["mcpServers"] as? [String: Any])
         let other = try #require(servers["filesystem"] as? [String: Any])
         #expect(other["command"] as? String == "/usr/bin/npx")
-        let entry = try #require(servers["worklens"] as? [String: Any])
+        let entry = try #require(servers["daytrace"] as? [String: Any])
         #expect(entry["command"] as? String == "/Applications/Daytrace.app/Contents/MacOS/Worklens")
         #expect(entry["args"] as? [String] == ["mcp"])
+        #expect(servers["worklens"] == nil)
+        #expect(MCPClientConfig.installedKey(at: url) == "daytrace")
 
         // The old file is still readable, byte for byte.
         let backup = try #require(installation.backup)
@@ -418,7 +421,7 @@ struct MCPClientTests {
 
     /// `~/.claude.json` is Claude Code's whole state file, not only its servers: everything in it
     /// has to come back out unchanged.
-    @Test("a Claude Code file keeps everything that is not the worklens entry")
+    @Test("a Claude Code file keeps everything that is not the daytrace entry")
     func mergesIntoClaudeCodeFile() throws {
         let dir = try temporaryDirectory()
         let url = dir.appendingPathComponent(".claude.json")
@@ -441,8 +444,59 @@ struct MCPClientTests {
         #expect(object["projects"] as? [String: Any] != nil)
         let servers = try #require(object["mcpServers"] as? [String: Any])
         #expect(servers["other"] != nil)
+        let entry = try #require(servers["daytrace"] as? [String: Any])
+        #expect(entry["command"] as? String == "/Applications/Daytrace.app/Contents/MacOS/Worklens")
+    }
+
+    // MARK: The rename (H6)
+
+    private func servers(at url: URL) throws -> [String: Any]? {
+        let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        return object?["mcpServers"] as? [String: Any]
+    }
+
+    /// The silent repair of a moved bundle keeps the old key: a new key would also rename every
+    /// tool the client was already allowed to call, and nobody clicked anything.
+    @Test("a write that may not migrate keeps an old worklens key where it is")
+    func keepsLegacyKeyWithoutMigration() throws {
+        let dir = try temporaryDirectory()
+        let url = dir.appendingPathComponent("claude_desktop_config.json")
+        try Data(#"{"mcpServers": {"worklens": {"command": "/old/Worklens", "args": ["mcp"]}}}"#.utf8)
+            .write(to: url)
+
+        try MCPClientConfig.install(plan(), at: url, migrateLegacyKey: false)
+
+        let servers = try #require(try servers(at: url))
+        #expect(servers["daytrace"] == nil)
         let entry = try #require(servers["worklens"] as? [String: Any])
         #expect(entry["command"] as? String == "/Applications/Daytrace.app/Contents/MacOS/Worklens")
+        #expect(MCPClientConfig.installedKey(at: url) == "worklens")
+    }
+
+    @Test("a Connect with both keys keeps daytrace and takes the old worklens one out")
+    func dropsLeftoverLegacyKey() throws {
+        let dir = try temporaryDirectory()
+        let url = dir.appendingPathComponent("claude_desktop_config.json")
+        try Data(#"""
+            {"mcpServers": {"daytrace": {"command": "/a/Worklens", "args": ["mcp"]},
+                            "worklens": {"command": "/b/Worklens", "args": ["mcp"]},
+                            "my-day": {"command": "/usr/bin/other"}}}
+            """#.utf8).write(to: url)
+
+        try MCPClientConfig.install(plan(), at: url)
+
+        let servers = try #require(try servers(at: url))
+        #expect(Set(servers.keys) == ["daytrace", "my-day"])
+        #expect((servers["daytrace"] as? [String: Any])?["command"] as? String
+            == "/Applications/Daytrace.app/Contents/MacOS/Worklens")
+    }
+
+    @Test("an entry under the old worklens key reads back as configured")
+    func readsLegacyKey() {
+        let entry = MCPClientConfig.parse(Data(#"""
+            {"mcpServers": {"worklens": {"command": "/usr/local/bin/worklens", "args": ["mcp"]}}}
+            """#.utf8))
+        #expect(entry == .configured(command: "/usr/local/bin/worklens", args: ["mcp"], env: [:]))
     }
 
     /// The one failure this feature must not have, now that it writes a file a person's whole

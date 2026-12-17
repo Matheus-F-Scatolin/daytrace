@@ -36,7 +36,7 @@ These are all of them — `make help` prints the same list.
 | `make bundle` | Assemble `build/Daytrace.app` from the release binary and stamp the build into its `Info.plist` |
 | `make sign` | Codesign the app (the "Worklens Dev" certificate if present, ad-hoc otherwise) |
 | `make dev-cert` | Create that certificate — once per Mac, asks for your login password |
-| `make install` | Copy the app to `/Applications` and symlink `worklens` onto your `PATH` |
+| `make install` | Copy the app to `/Applications` and symlink `daytrace` (and its old name, `worklens`) onto your `PATH` |
 | `make uninstall` | Remove what setup put on this Mac and keep the data (`UNINSTALL_ARGS=--dry-run` prints the list; `--delete-data` deletes the data too) |
 | `make rehearse` | Rehearse a new person's first install with a second app, Daytrace Rehearsal, that never touches your real one, then a pass/fail checklist and a report ([docs/rehearsal.md](docs/rehearsal.md); `REHEARSE_ARGS=--dry-run` prints the plan) |
 | `make rehearse-clean` | List what the rehearsal added; `REHEARSE_CLEAN_ARGS=--yes` removes it |

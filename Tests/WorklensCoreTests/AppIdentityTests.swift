@@ -68,8 +68,11 @@ struct AppIdentityTests {
         #expect(main.legacyAppBundleName == "Worklens.app")
         #expect(main.appSupportDir(home: home).path == "/Users/someone/Library/Application Support/Worklens")
         #expect(main.keychainService("google") == "dev.worklens.google")
-        #expect(main.commandName == "worklens")
-        #expect(main.mcpServerName == "worklens")
+        #expect(main.commandName == "daytrace")
+        #expect(main.legacyCommandNames == ["worklens"])
+        #expect(main.mcpServerName == "daytrace")
+        #expect(main.legacyMCPServerNames == ["worklens"])
+        #expect(main.knownMCPServerNames == ["daytrace", "worklens"])
         #expect(main.updatesInPlace)
     }
 
@@ -86,6 +89,8 @@ struct AppIdentityTests {
         #expect(rehearsal.keychainService("google") == "dev.worklens.rehearsal.google")
         #expect(rehearsal.commandName == "worklens-rehearsal")
         #expect(rehearsal.mcpServerName == "worklens-rehearsal")
+        #expect(rehearsal.legacyCommandNames.isEmpty)
+        #expect(rehearsal.legacyMCPServerNames.isEmpty)
         #expect(!rehearsal.updatesInPlace)
     }
 
@@ -135,6 +140,7 @@ struct AppIdentityTests {
         #expect(AppIdentity.rehearsal.claimsMCPEntry(key: "renamed", command: rehearsal))
         #expect(!AppIdentity.rehearsal.claimsMCPEntry(key: "renamed", command: real))
         #expect(!AppIdentity.rehearsal.claimsMCPEntry(key: "worklens", command: rehearsal))
+        #expect(!AppIdentity.rehearsal.claimsMCPEntry(key: "daytrace", command: rehearsal))
         #expect(!AppIdentity.rehearsal.claimsMCPEntry(key: "x", command: nil))
     }
 

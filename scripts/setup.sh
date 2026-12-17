@@ -473,10 +473,14 @@ fi
 qdone "Configured Daytrace"
 qstep "Installing Daytrace"
 step "Installing the app and the $WL_CLI command"
+legacy_cli_note=""
+if [[ -n "${WL_LEGACY_CLI:-}" ]]; then
+  legacy_cli_note=$'\n'"    '$WL_LEGACY_CLI', the command's name before the rename, is linked beside it."
+fi
 cat <<EOF
     'make install' copies $WL_BUILD_APP to /Applications (or ~/Applications when that is not
     writable) so Spotlight can find it, and symlinks that copy's binary to /usr/local/bin/$WL_CLI
-    when that directory already exists and is writable, or ~/.local/bin otherwise.
+    when that directory already exists and is writable, or ~/.local/bin otherwise.$legacy_cli_note
 
     It does not carry permissions over: a command run from a terminal is attributed to the
     terminal, so '$WL_CLI capture-once' asks for Screen Recording on its own account.

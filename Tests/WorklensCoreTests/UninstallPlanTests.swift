@@ -17,6 +17,7 @@ struct UninstallPlanTests {
             "cert\tWorklens Dev",
             "app\t/Applications/Daytrace.app",
             "prefs",
+            "command\t/Users/you/.local/bin/daytrace",
             "command\t/Users/you/.local/bin/worklens",
             "source\t/Users/you/Library/Application Support/Worklens/src",
             "data\t/Users/you/Library/Application Support/Worklens\t3355443",
@@ -26,7 +27,9 @@ struct UninstallPlanTests {
         #expect(plan.items[0].title == "Daytrace" && plan.items[0].detail == "/Applications/Daytrace.app")
         #expect(plan.items[1].detail == "“Worklens Dev”, its key and its trust setting")
         #expect(plan.items[2].title == "The entries in Claude Desktop and Codex")
-        #expect(plan.items[6].detail == "~/.local/bin/worklens")
+        #expect(plan.items[6].title == "The daytrace command")
+        #expect(plan.items[6].detail.contains("~/.local/bin/daytrace"))
+        #expect(plan.items[6].detail.contains("~/.local/bin/worklens"))
         #expect(plan.data?.path == "/Users/you/Library/Application Support/Worklens")
         #expect(plan.data?.kilobytes == 3_355_443)
         #expect(!plan.claudeDesktopOpen)

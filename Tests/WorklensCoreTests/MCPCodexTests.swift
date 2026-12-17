@@ -45,7 +45,7 @@ struct MCPCodexTests {
     @Test("the entry is a table with the command, args and an inline env")
     func entryShape() {
         #expect(plan.toml == """
-            [mcp_servers.worklens]
+            [mcp_servers.daytrace]
             command = "/Applications/Daytrace.app/Contents/MacOS/Worklens"
             args = ["mcp"]
             env = { WORKLENS_ENV_FILE = "/Users/me/worklens/.env" }
@@ -74,7 +74,7 @@ struct MCPCodexTests {
         #expect(try String(contentsOf: url, encoding: .utf8) == plan.toml + "\n")
     }
 
-    @Test("a second connect replaces the table in place rather than adding another")
+    @Test("a second connect replaces the table in place rather than adding another, moving worklens to daytrace")
     func replacesInPlace() throws {
         let stale = """
             [mcp_servers.worklens]
@@ -97,6 +97,36 @@ struct MCPCodexTests {
             command = "npx"
 
             """)
+    }
+
+    @Test("a write that may not migrate keeps an old worklens table, and a Connect drops a leftover one")
+    func legacyTable() throws {
+        let old = """
+            [mcp_servers.worklens]
+            command = "/old/Daytrace.app/Contents/MacOS/Worklens"
+            args = ["mcp"]
+            """
+        let kept = try temporaryFile(old)
+        try MCPClientConfig.install(plan, at: kept, migrateLegacyKey: false)
+        let keptText = try String(contentsOf: kept, encoding: .utf8)
+        #expect(keptText.hasPrefix("[mcp_servers.worklens]\ncommand = \"/Applications/"))
+        #expect(!keptText.contains("[mcp_servers.daytrace]"))
+
+        let both = try temporaryFile("""
+            [mcp_servers.daytrace]
+            command = "/a/Worklens"
+
+            \(old)
+
+            [mcp_servers.docs]
+            command = "npx"
+            """)
+        try MCPClientConfig.install(plan, at: both)
+        let bothText = try String(contentsOf: both, encoding: .utf8)
+        #expect(bothText.hasPrefix(plan.toml))
+        #expect(!bothText.contains("[mcp_servers.worklens]"))
+        #expect(bothText.contains("[mcp_servers.docs]"))
+        #expect(MCPClientConfig.installedKey(at: both) == "daytrace")
     }
 
     @Test("an entry the user renamed is repointed under its own name")
@@ -165,11 +195,11 @@ struct MCPCodexTests {
     func removes() throws {
         let url = try temporaryFile(codexFile)
         try MCPClientConfig.install(plan, at: url)
-        let removal = try #require(try MCPClientConfig.remove(key: "worklens", at: url))
+        let removal = try #require(try MCPClientConfig.remove(key: "daytrace", at: url))
         #expect(removal.backup != nil)
         #expect(try String(contentsOf: url, encoding: .utf8) == codexFile)
         #expect(MCPClientConfig.installedKey(at: url) == nil)
-        #expect(try MCPClientConfig.remove(key: "worklens", at: url) == nil)
+        #expect(try MCPClientConfig.remove(key: "daytrace", at: url) == nil)
 
         let docs = try #require(try MCPClientConfig.remove(key: "docs", at: url))
         #expect(docs.key == "docs")

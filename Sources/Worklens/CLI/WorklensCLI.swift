@@ -18,8 +18,8 @@ struct WorklensCLI: AsyncParsableCommand {
         abstract: "Daytrace: see where your day actually went.",
         // The prose paragraphs are single lines because the help screen rewraps them; the exit
         // table is the one place newlines are meant, and its rows are short enough to survive.
-        discussion: "Most days you only need `worklens app` (the menu bar); Claude reads the record "
-            + "through the MCP tools that `worklens mcp install` connects."
+        discussion: "Most days you only need `daytrace app` (the menu bar); Claude reads the record "
+            + "through the MCP tools that `daytrace mcp install` connects."
             + "\n\nA `--date` takes 2026-09-07, today, yesterday or -N days back. Write a negative "
             + "one with an equals sign, `--date=-3`, because a bare -3 looks like an option.\n\n"
             + CLIFailure.table,
