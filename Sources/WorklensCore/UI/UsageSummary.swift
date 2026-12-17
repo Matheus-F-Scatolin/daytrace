@@ -3,20 +3,27 @@ import Foundation
 /// Settings → Usage (#286): today's spend against the budget, and the 30-day bar chart. The page
 /// draws bars; which days there are, what each is made of and where the axis stops are here.
 public enum UsageSummary {
-    /// One bar: a local day, what summaries and reports cost on it, and anything else.
+    /// One bar: a local day, what summaries and reports cost on it, and anything else, plus each
+    /// summarizer's share of it (C4).
     public struct Day: Sendable, Equatable, Identifiable {
         public let day: String
         public let summariesUSD: Double
         public let reportsUSD: Double
         public let otherUSD: Double
+        /// Keyed by `llm_calls.provider`: describe calls only.
+        public let providers: [String: ProviderUsage]
         public var id: String { day }
         public var totalUSD: Double { summariesUSD + reportsUSD + otherUSD }
 
-        public init(day: String, summariesUSD: Double, reportsUSD: Double, otherUSD: Double) {
+        public init(
+            day: String, summariesUSD: Double, reportsUSD: Double, otherUSD: Double,
+            providers: [String: ProviderUsage] = [:]
+        ) {
             self.day = day
             self.summariesUSD = summariesUSD
             self.reportsUSD = reportsUSD
             self.otherUSD = otherUSD
+            self.providers = providers
         }
     }
 
@@ -24,31 +31,193 @@ public enum UsageSummary {
     /// row for is a zero bar, so the chart's spacing is the calendar's and a quiet weekend shows
     /// as a gap rather than disappearing.
     public static func days(
-        _ history: [DailySpend], today: String, count: Int = 30, timeZone: TimeZone = .current
+        _ history: [DailySpend], providers: [String: [String: ProviderUsage]] = [:], today: String,
+        count: Int = 30, timeZone: TimeZone = .current
     ) -> [Day] {
         let byDay = Dictionary(history.map { ($0.day, $0) }, uniquingKeysWith: { first, _ in first })
         return (0..<count).reversed().compactMap { back in
             guard let day = DayBoundaries.shift(day: today, by: -back, timeZone: timeZone) else { return nil }
+            let split = providers[day] ?? [:]
             guard let spend = byDay[day] else {
-                return Day(day: day, summariesUSD: 0, reportsUSD: 0, otherUSD: 0)
+                return Day(day: day, summariesUSD: 0, reportsUSD: 0, otherUSD: 0, providers: split)
             }
             // `costUsd` is the ledger's total; whatever no named purpose accounts for is "other",
             // so the three always add up to the day.
             let other = max(0, spend.costUsd - spend.describeUSD - spend.reportsUSD)
-            return Day(day: day, summariesUSD: spend.describeUSD, reportsUSD: spend.reportsUSD, otherUSD: other)
+            return Day(
+                day: day, summariesUSD: spend.describeUSD, reportsUSD: spend.reportsUSD, otherUSD: other,
+                providers: split)
         }
     }
 
-    /// The axis stops: 0 and three more at a round step, the top one at or above the tallest
-    /// bar. `[0, 0.5, 1, 1.5]` for a month that peaked at $1.42. The step is never under a cent,
-    /// so a month of fractions of a cent still labels its axis in whole cents that fit.
+    // MARK: The chart's unit (C4)
+
+    /// What the 30 bars measure. Screenshots by default: on a plan every day is $0.
+    public enum Metric: String, CaseIterable, Sendable {
+        case screenshots
+        case tokens
+        case dollars
+
+        public var title: String {
+            switch self {
+            case .screenshots: L10n.string("Screenshots")
+            case .tokens: L10n.string("Tokens")
+            case .dollars: L10n.string("Dollars")
+            }
+        }
+    }
+
+    /// The stack key for a day's dollars that no summarizer accounts for: reports from before
+    /// they were cut, and anything else.
+    public static let otherKey = "other"
+
+    /// One part of a stacked bar.
+    public struct Segment: Sendable, Equatable, Identifiable {
+        public let key: String
+        public let value: Double
+        public var id: String { key }
+    }
+
+    /// The order the bars stack in, bottom up: Claude, ChatGPT, Gemini, then any other
+    /// summarizer in the window, then `otherKey`. The same for every day, so a colour never
+    /// changes place between bars.
+    public static func stackOrder(_ days: [Day]) -> [String] {
+        let known = SummaryProviders.defaultOrder.map(\.rawValue)
+        let extra = Set(days.flatMap(\.providers.keys)).subtracting(known).sorted()
+        return known + extra + [otherKey]
+    }
+
+    /// One provider's share of a day in `metric`.
+    public static func value(_ usage: ProviderUsage?, metric: Metric) -> Double {
+        guard let usage else { return 0 }
+        switch metric {
+        case .screenshots: return Double(usage.screenshots)
+        case .tokens: return Double(usage.promptTokens + usage.outputTokens)
+        case .dollars: return usage.costUSD
+        }
+    }
+
+    /// The day's bar, one segment per key in `order` (zero ones included, so each keeps its
+    /// identity as the unit changes). In dollars, `otherKey` holds what no summarizer accounts for.
+    public static func segments(_ day: Day, metric: Metric, order: [String]) -> [Segment] {
+        let providerUSD = day.providers.values.reduce(0) { $0 + $1.costUSD }
+        return order.map { key in
+            if key == otherKey {
+                // Below a millionth of a dollar is rounding between the two sums, not spend.
+                let rest = day.totalUSD - providerUSD
+                return Segment(key: key, value: metric == .dollars && rest > 0.000_001 ? rest : 0)
+            }
+            return Segment(key: key, value: value(day.providers[key], metric: metric))
+        }
+    }
+
+    /// How tall the day's bar is in `metric`.
+    public static func total(_ day: Day, metric: Metric) -> Double {
+        switch metric {
+        case .dollars: return max(day.totalUSD, day.providers.values.reduce(0) { $0 + $1.costUSD })
+        default: return day.providers.values.reduce(0) { $0 + value($1, metric: metric) }
+        }
+    }
+
+    /// The axis stops: 0, then a round step (1, 2 or 5 of a power of ten, never under a cent or
+    /// under one) up to the first stop at or above the tallest bar, at least three of them. No
+    /// 2.5 step, so a peak near $0.07 labels `$0.02 $0.04 $0.06 $0.08` rather than half cents
+    /// that round off their gridlines.
+    public static func ticks(peak: Double, metric: Metric) -> [Double] {
+        guard peak > 0 else {
+            switch metric {
+            case .dollars: return [0, 0.25, 0.5, 0.75]
+            case .screenshots: return [0, 10, 20, 30]
+            case .tokens: return [0, 10_000, 20_000, 30_000]
+            }
+        }
+        let least = metric == .dollars ? 0.01 : 1
+        let raw = peak / 4
+        let magnitude = pow(10, floor(log10(max(raw, least))))
+        let step = max(least, [1, 2, 5, 10].map { $0 * magnitude }.first { $0 >= raw } ?? raw)
+        let count = max(3, Int((peak / step - 1e-9).rounded(.up)))
+        return (0...count).map { (Double($0) * step * 1_000_000).rounded() / 1_000_000 }
+    }
+
+    /// The dollar axis for a set of days.
     public static func ticks(for days: [Day]) -> [Double] {
-        let peak = days.map(\.totalUSD).max() ?? 0
-        guard peak > 0 else { return [0, 0.25, 0.5, 0.75] }
-        let raw = peak / 3
-        let magnitude = pow(10, floor(log10(raw)))
-        let step = max(0.01, [1, 2, 2.5, 5, 10].map { $0 * magnitude }.first { $0 >= raw } ?? raw)
-        return (0...3).map { Double($0) * step }
+        ticks(peak: days.map(\.totalUSD).max() ?? 0, metric: .dollars)
+    }
+
+    /// An axis label: `$0.04`, `150`, `400k`.
+    public static func tickLabel(_ value: Double, metric: Metric, locale: Locale = .autoupdatingCurrent) -> String {
+        switch metric {
+        case .dollars: return Format.money(value, locale: locale)
+        case .screenshots: return Format.count(Int(value.rounded()), locale: locale)
+        case .tokens: return Format.tokens(Int(value.rounded()), locale: locale)
+        }
+    }
+
+    /// A figure in words: `193 screenshots`, `547k tokens`, `$0.07`.
+    public static func amount(_ value: Double, metric: Metric, locale: Locale = .autoupdatingCurrent) -> String {
+        switch metric {
+        case .dollars: return Format.money(value, locale: locale)
+        case .screenshots:
+            return L10n.plural(count: Int(value.rounded()), one: "%lld screenshot", other: "%lld screenshots")
+        case .tokens: return L10n.format("%@ tokens", Format.tokens(Int(value.rounded()), locale: locale))
+        }
+    }
+
+    /// The hover over one bar: the day, its total, and a row per summarizer that did anything.
+    public struct Tooltip: Sendable, Equatable {
+        public struct Row: Sendable, Equatable {
+            public let key: String
+            public let label: String
+            public let value: String
+        }
+
+        public let title: String
+        public let value: String
+        public let rows: [Row]
+        /// `Nothing summarized` for a quiet day, nil otherwise.
+        public let empty: String?
+    }
+
+    public static func tooltip(
+        _ day: Day, metric: Metric, order: [String], today: String,
+        timeZone: TimeZone = .current, locale: Locale = .autoupdatingCurrent
+    ) -> Tooltip {
+        let title = label(day: day.day, today: today, timeZone: timeZone, locale: locale)
+        let active = order.filter { key in
+            guard let usage = day.providers[key] else { return false }
+            return usage.screenshots > 0 || usage.costUSD > 0
+        }
+        guard !active.isEmpty || day.totalUSD > 0 else {
+            return Tooltip(title: title, value: "", rows: [], empty: L10n.string("Nothing summarized"))
+        }
+        var rows = active.map { key in
+            let onPlan = metric == .dollars && SummaryProvider(rawValue: key)?.tool != nil
+            return Tooltip.Row(
+                key: key, label: providerTitle(key),
+                value: onPlan
+                    ? L10n.string("on your plan")
+                    : amount(value(day.providers[key], metric: metric), metric: metric, locale: locale))
+        }
+        if metric == .dollars {
+            // Anything that rounds to $0.0000 is the sums' rounding, not spend.
+            if day.reportsUSD >= 0.000_05 {
+                rows.append(.init(key: otherKey, label: L10n.string("Reports"), value: Format.money(day.reportsUSD, locale: locale)))
+            }
+            if day.otherUSD >= 0.000_05 {
+                rows.append(.init(key: otherKey, label: L10n.string("Other"), value: Format.money(day.otherUSD, locale: locale)))
+            }
+        }
+        return Tooltip(
+            title: title, value: amount(total(day, metric: metric), metric: metric, locale: locale),
+            rows: rows, empty: nil)
+    }
+
+    /// The summarizers the legend names: those in the order and any that summarized in the
+    /// window, in stack order.
+    public static func legend(_ days: [Day], order: [SummaryProvider]) -> [String] {
+        let named = Set(order.map(\.rawValue))
+        let busy = Set(days.flatMap { $0.providers.filter { $0.value.calls > 0 || $0.value.costUSD > 0 }.keys })
+        return stackOrder(days).filter { $0 != otherKey && (named.contains($0) || busy.contains($0)) }
     }
 
     /// Under the big figure: `of a $2.00 daily budget · $1.58 left`, or what is over, or that no

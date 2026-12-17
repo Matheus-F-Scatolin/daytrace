@@ -161,7 +161,6 @@
 "Daily budget" = "Daily budget";
 "Daily budget in dollars" = "Daily budget in dollars";
 "Daily budget reached" = "Daily budget reached";
-"Daily spend for the last 30 days" = "Daily spend for the last 30 days";
 "Dark" = "Dark";
 "Data folder" = "Data folder";
 "Data folder problem" = "Data folder problem";
@@ -784,3 +783,12 @@
 "from cache" = "from cache";
 "screenshot" = "screenshot";
 "screenshots" = "screenshots";
+"%@ tokens" = "%@ tokens";
+"Dollars" = "Dollars";
+"Nothing summarized" = "Nothing summarized";
+"Screenshots" = "Screenshots";
+"Summaries for the last 30 days" = "Summaries for the last 30 days";
+"Today on your %@ plan" = "Today on your %@ plan";
+"Tokens" = "Tokens";
+"Unit" = "Unit";
+"on your plan" = "on your plan";

@@ -34,6 +34,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var summaryUsageToday: [String: ProviderUsage] = [:]
     /// The same over the last 7 local days, for Usage's "7 days" cards (C3).
     @Published private(set) var summaryUsageWeek: [String: ProviderUsage] = [:]
+    /// Summaries per day and provider for the last 30 days, for Usage's chart (C4).
+    @Published private(set) var providerDays: [String: [String: ProviderUsage]] = [:]
     /// C1: the last Claude plan reading, from `app_state` at launch and from every Claude call
     /// after, for Settings → Usage's plan card.
     @Published var claudePlan: ClaudePlanReading?
@@ -878,6 +880,7 @@ final class AppModel: ObservableObject {
             summaryUsageToday = (try? LLMCallStore(db).summaryUsage(from: today.start, to: today.end)) ?? [:]
         }
         summaryUsageWeek = (try? LLMCallStore(db).summaryUsage(days: 7)) ?? [:]
+        providerDays = (try? LLMCallStore(db).providerDays(days: 30)) ?? [:]
     }
 
     /// What `DATA_DIR/screenshots` weighs. A directory walk, so it is called at launch, after a

@@ -789,7 +789,9 @@ which `DescribeWorker` turns into `.overBudget` for the batch, with no ledger ro
 spent. `SummaryBudgetGate` wraps the tracker for the scheduler and the worker, so a frame is never
 budget-skipped at capture while a plan is in the order. Plan rows are written at `cost_usd = 0`
 with their tokens; `averageCost` leaves them out, and `LLMCallStore.summaryUsage` gives Usage's
-per-provider calls and screenshots.
+per-provider calls, screenshots and tokens (today, or `days: 7`), `providerDays` the same per local
+day for the 30-day chart. ChatGPT's `thought_tokens` are not added to its output, which already
+holds them (C3).
 
 **Screenshots nothing could summarize (2026-11-27).** `SkipReason.unavailable`. At the day's
 rollover `CostTracker.markStalePending` retires frames still pending after 24 h as `budget`, or
@@ -1635,7 +1637,9 @@ SwiftUI's standard panel.
 Only Capture's Access card is boxed (`SettingsCard`). Terracotta is the only accent: the switch,
 the selected segment, small primary buttons. A read-only fact — a model id, the pricing version —
 lives on Advanced, never beside a control on the other pages. Usage's 30 days are
-a bar chart now (`UsageSummary.days` fills the calendar); "Copy as CSV" still renders `SpendCSV`.
+a bar chart now (`UsageSummary.days` fills the calendar), in screenshots, tokens or dollars and
+stacked by provider (`UsageSummary.segments`, C4); "Copy as CSV" still renders `SpendCSV`. The page
+leads with `UsageSummary.hero` (C2) and one `ProviderCard` per way of summarizing (C3).
 
 **The next auxiliary window is a `Window(id:)` scene, not a window host.** #95 deleted
 `ChatWindowScene`, a plain `Window("Ask Daytrace", id: "chat")` (recoverable at

@@ -105,4 +105,56 @@ struct UsageSummaryTests {
         #expect(UsageSummary.showsBudget(order: [.claude], spent: 0.01))
         #expect(UsageSummary.showsBudget(order: [.claude, .gemini], spent: 0))
     }
+
+    @Test("unit-aware axis steps: no half cents, round counts (C4)")
+    func unitTicks() {
+        #expect(UsageSummary.ticks(peak: 0.07, metric: .dollars) == [0, 0.02, 0.04, 0.06, 0.08])
+        #expect(UsageSummary.ticks(peak: 0.30, metric: .dollars) == [0, 0.1, 0.2, 0.3])
+        #expect(UsageSummary.ticks(peak: 381, metric: .screenshots) == [0, 100, 200, 300, 400])
+        #expect(UsageSummary.ticks(peak: 585_000, metric: .tokens) == [0, 200_000, 400_000, 600_000])
+        #expect(UsageSummary.ticks(peak: 2, metric: .screenshots) == [0, 1, 2, 3])
+        #expect(UsageSummary.ticks(peak: 0, metric: .screenshots) == [0, 10, 20, 30])
+        let us = Locale(identifier: "en_US")
+        #expect(UsageSummary.tickLabel(0.04, metric: .dollars, locale: us) == "$0.04")
+        #expect(UsageSummary.tickLabel(400_000, metric: .tokens, locale: us) == "400k")
+        #expect(UsageSummary.tickLabel(1_200, metric: .screenshots, locale: us) == "1,200")
+    }
+
+    @Test("bars stack by provider in every unit, and dollars keep what no provider accounts for (C4)")
+    func stacks() {
+        let providers = [
+            "2026-12-07": [
+                "claude": ProviderUsage(calls: 81, screenshots: 147, promptTokens: 400_000, outputTokens: 30_000),
+                "gemini": ProviderUsage(calls: 22, screenshots: 45, costUSD: 0.033, promptTokens: 70_000, outputTokens: 4_000),
+            ],
+        ]
+        let history = [
+            DailySpend(day: "2026-12-07", costUsd: 0.043, calls: 104, purposes: [
+                PurposeSpend(purpose: .describe, costUsd: 0.033, calls: 103),
+                PurposeSpend(purpose: .reportDaily, costUsd: 0.01, calls: 1),
+            ]),
+        ]
+        let days = UsageSummary.days(history, providers: providers, today: "2026-12-08", timeZone: utc)
+        let day = days.first { $0.day == "2026-12-07" }!
+        let order = UsageSummary.stackOrder(days)
+        #expect(order == ["claude", "codex", "gemini", "other"])
+        #expect(UsageSummary.segments(day, metric: .screenshots, order: order).map(\.value) == [147, 0, 45, 0])
+        #expect(UsageSummary.total(day, metric: .tokens) == 504_000)
+        let dollars = UsageSummary.segments(day, metric: .dollars, order: order)
+        #expect(abs(dollars[2].value - 0.033) < 1e-9)
+        #expect(abs(dollars[3].value - 0.01) < 1e-9)
+
+        let us = Locale(identifier: "en_US")
+        let shots = UsageSummary.tooltip(day, metric: .screenshots, order: order, today: "2026-12-08", timeZone: utc, locale: us)
+        #expect(shots.value == "192 screenshots")
+        #expect(shots.rows.map(\.label) == ["Claude plan", "Gemini API key"])
+        #expect(shots.rows.map(\.value) == ["147 screenshots", "45 screenshots"])
+        let money = UsageSummary.tooltip(day, metric: .dollars, order: order, today: "2026-12-08", timeZone: utc, locale: us)
+        #expect(money.rows.map(\.value) == ["on your plan", "$0.03", "$0.01"])
+        #expect(money.rows.last?.label == "Reports")
+        let quiet = UsageSummary.tooltip(days.last!, metric: .tokens, order: order, today: "2026-12-08", timeZone: utc, locale: us)
+        #expect(quiet.title == "Today")
+        #expect(quiet.empty == "Nothing summarized")
+        #expect(UsageSummary.legend(days, order: [.claude]) == ["claude", "gemini"])
+    }
 }

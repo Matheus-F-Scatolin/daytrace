@@ -157,6 +157,44 @@ public struct LLMCallStore: Sendable {
         return try summaryUsage(from: window.start, to: window.end)
     }
 
+    /// Summaries per **local** day and provider for the last `days` days, for Usage's 30-day
+    /// chart (C4): calls, screenshots and tokens from successful calls, dollars from every one.
+    /// Grouped in Swift, like `summary(days:)`, for the same daylight-saving reason. Returned
+    /// tokens follow `summaryUsage`: ChatGPT's reasoning is already inside its output.
+    public func providerDays(
+        days: Int, timeZone: TimeZone = .current, now: Date = Date()
+    ) throws -> [String: [String: ProviderUsage]] {
+        guard days > 0, let window = LLMCallStore.window(days: days, timeZone: timeZone, now: now) else {
+            return [:]
+        }
+        let rows = try db.writer.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT created_at, provider, frames, cost_usd, prompt_tokens, output_tokens,
+                       thought_tokens, cached_tokens, error
+                FROM llm_calls
+                WHERE purpose = ? AND created_at >= ? AND created_at < ?
+                """, arguments: [LLMPurpose.describe.rawValue, window.start, window.end])
+        }
+        var byDay: [String: [String: ProviderUsage]] = [:]
+        for row in rows {
+            let createdAt: Date = row["created_at"]
+            let day = DayBoundaries.dayString(createdAt, timeZone: timeZone)
+            let provider: String = row["provider"]
+            var usage = byDay[day]?[provider] ?? ProviderUsage()
+            usage.costUSD += (row["cost_usd"] as Double?) ?? 0
+            if (row["error"] as String?) == nil {
+                let thought = provider == CodexDescriber.provider ? 0 : ((row["thought_tokens"] as Int?) ?? 0)
+                usage.calls += 1
+                usage.screenshots += (row["frames"] as Int?) ?? 0
+                usage.promptTokens += (row["prompt_tokens"] as Int?) ?? 0
+                usage.outputTokens += ((row["output_tokens"] as Int?) ?? 0) + thought
+                usage.cachedTokens += (row["cached_tokens"] as Int?) ?? 0
+            }
+            byDay[day, default: [:]][provider] = usage
+        }
+        return byDay
+    }
+
     /// The half-open instant range covering the last `days` **local** days, ending at tomorrow's
     /// midnight. Calendar arithmetic rather than `days * 86 400`, so the oldest day is whole
     /// across a daylight-saving change.

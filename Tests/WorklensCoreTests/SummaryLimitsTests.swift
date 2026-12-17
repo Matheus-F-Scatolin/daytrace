@@ -238,6 +238,34 @@ struct PlanUsageLedgerTests {
         #expect(try store.summaryUsage(days: 1, timeZone: utc, now: t0)["claude"]?.screenshots == 1)
     }
 
+    @Test("summaries per local day and provider: dollars from every call, the rest from successful ones (C4)")
+    func providerDays() throws {
+        let db = try Database.inMemory()
+        let store = LLMCallStore(db)
+        try store.insert(LLMCall(
+            provider: "claude", model: "m", purpose: .describe, promptTokens: 5_000, outputTokens: 400,
+            frames: 2, createdAt: t0))
+        try store.insert(LLMCall(
+            provider: "gemini", model: "m", purpose: .describe, promptTokens: 1_600, outputTokens: 90,
+            thoughtTokens: 6, costUsd: 0.0008, frames: 1, createdAt: t0.addingTimeInterval(-86_400)))
+        try store.insert(LLMCall(
+            provider: "gemini", model: "m", purpose: .describe, costUsd: 0.0001, error: "bad answer",
+            frames: 1, createdAt: t0.addingTimeInterval(-86_400)))
+        try store.insert(LLMCall(
+            provider: "codex", model: "m", purpose: .describe, promptTokens: 9_000, outputTokens: 700,
+            thoughtTokens: 300, frames: 3, createdAt: t0))
+        let days = try store.providerDays(days: 30, timeZone: utc, now: t0)
+        let today = DayBoundaries.dayString(t0, timeZone: utc)
+        let yesterday = DayBoundaries.dayString(t0.addingTimeInterval(-86_400), timeZone: utc)
+        #expect(days[today]?["claude"] == ProviderUsage(calls: 1, screenshots: 2, promptTokens: 5_000, outputTokens: 400))
+        #expect(days[today]?["codex"]?.outputTokens == 700)
+        let gemini = days[yesterday]?["gemini"]
+        #expect(gemini?.calls == 1)
+        #expect(gemini?.screenshots == 1)
+        #expect(gemini?.outputTokens == 96)
+        #expect(abs((gemini?.costUSD ?? 0) - 0.0009) < 1e-9)
+    }
+
     @Test("Usage has a card per way in the order, dollars for Gemini only (C3)")
     func providerCards() {
         let cards = UsageSummary.providerCards(
