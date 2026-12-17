@@ -21,15 +21,36 @@ struct ProjectsSection: View {
 /// The names your time is grouped under, and the other names each goes by (#286). One row
 /// per project with a ••• menu: Rename…, Add an alias…, Merge into, Delete. Renaming and adding
 /// an alias edit in place — Return saves, Esc leaves it as it was.
+///
+/// F3: an edit the catalog refuses is answered on the row it was made on — the row shakes and
+/// says, in a sentence with names (`ProjectsCopy`), what is in the way, with the fix right under
+/// it: Merge into… for a project with stretches filed under it by hand, Show it for a name
+/// another project already has. Aliases are chips; a project with none shows nothing.
 struct ProjectsList: View {
     @ObservedObject var model: AppModel
     @State private var projects: [ProjectEntry] = []
     @State private var editing: (key: String, isRename: Bool)?
     @State private var draft = ""
+    /// The refused edit, on the row it was made on.
+    @State private var refusal: Refusal?
+    /// The learner's own failure, which belongs to no row.
     @State private var problem: String?
     @State private var learning = false
     @State private var learned: String?
+    @State private var shakes: [String: Int] = [:]
+    @State private var flashes: [String: Int] = [:]
     @FocusState private var fieldFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.settingsScrollTo) private var scrollTo
+
+    private struct Refusal: Equatable {
+        let key: String
+        let sentence: String
+        let fix: ProjectsCopy.Fix?
+    }
+
+    /// The scroll id of a project's row, distinct from every section anchor.
+    private static func rowID(_ key: String) -> String { "project-row:\(key)" }
 
     var body: some View {
         SettingsGroup(
@@ -43,6 +64,8 @@ struct ProjectsList: View {
             }
             ForEach(projects, id: \.key) { project in
                 row(project)
+                    .id(Self.rowID(project.key))
+                    .transition(Theme.Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
             }
             HStack(spacing: 10) {
                 Button(learning
@@ -59,9 +82,12 @@ struct ProjectsList: View {
                 Text(problem)
                     .font(ReaderTheme.Size.rowDetail)
                     .foregroundStyle(ReaderTheme.warn)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
             }
         }
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: projects.map(\.key))
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: refusal)
         .onAppear(perform: reload)
     }
 
@@ -76,64 +102,122 @@ struct ProjectsList: View {
 
     private func row(_ project: ProjectEntry) -> some View {
         let aliases = project.aliases ?? []
-        return HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 1) {
-                if let editing, editing.key == project.key, editing.isRename {
-                    field(String(localized: "New name", comment: "Placeholder"), project)
-                } else {
-                    Text(project.name).font(ReaderTheme.Size.rowTitle)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let editing, editing.key == project.key, editing.isRename {
+                        field(String(localized: "New name", comment: "Placeholder"), project)
+                    } else {
+                        Text(project.name).font(ReaderTheme.Size.rowTitle)
+                    }
+                    if let editing, editing.key == project.key, !editing.isRename {
+                        field(L10n.format("Another name for %@", project.name), project)
+                    } else if !aliases.isEmpty {
+                        AliasChips(aliases: aliases)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel(L10n.format("also %@", aliases.joined(separator: ", ")))
+                    }
                 }
-                if let editing, editing.key == project.key, !editing.isRename {
-                    field(L10n.format("Another name for %@", project.name), project)
-                } else {
-                    Text(aliases.isEmpty
-                        ? String(localized: "no aliases", comment: "Label")
-                        : L10n.format("also %@", aliases.joined(separator: ", ")))
-                        .font(ReaderTheme.Size.rowDetail)
-                        .foregroundStyle(ReaderTheme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                .settingsShake(shakes[project.key] ?? 0, reduceMotion: reduceMotion)
+                Spacer(minLength: 0)
+                menu(project, aliases: aliases)
             }
-            Spacer(minLength: 0)
-            Menu {
-                Button(String(localized: "Rename…", comment: "Menu")) { begin(project, rename: true) }
-                Button(String(localized: "Add an alias…", comment: "Menu")) { begin(project, rename: false) }
-                if !aliases.isEmpty {
-                    Menu(String(localized: "Remove an alias", comment: "Menu")) {
-                        ForEach(aliases, id: \.self) { alias in
-                            Button(alias) {
-                                edit(L10n.format("Removed %@", alias)) { try $0.removeAlias(alias, from: project.key) }
-                            }
+            .padding(.vertical, 10)
+            .frame(minHeight: 52)
+            if let refusal, refusal.key == project.key {
+                fixNote(refusal, project: project)
+                    .padding(.bottom, 10)
+                    .transition(Theme.Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
+            }
+        }
+        .settingsFlash(flashes[project.key] ?? 0)
+        .overlay(alignment: .bottom) { SettingsHairline() }
+    }
+
+    private func menu(_ project: ProjectEntry, aliases: [String]) -> some View {
+        Menu {
+            Button(String(localized: "Rename…", comment: "Menu")) { begin(project, rename: true) }
+            Button(String(localized: "Add an alias…", comment: "Menu")) { begin(project, rename: false) }
+            if !aliases.isEmpty {
+                Menu(String(localized: "Remove an alias", comment: "Menu")) {
+                    ForEach(aliases, id: \.self) { alias in
+                        Button(alias) {
+                            edit(project.key, L10n.format("Removed %@", alias)) { try $0.removeAlias(alias, from: project.key) }
                         }
                     }
                 }
-                if projects.count > 1 {
-                    Menu(String(localized: "Merge into", comment: "Menu")) {
-                        ForEach(projects.filter { $0.key != project.key }, id: \.key) { other in
-                            Button(other.name) {
-                                edit(L10n.format("Merged %@ into %@", project.name, other.name)) {
-                                    try $0.merge(key: project.key, into: other.key)
+            }
+            if projects.count > 1 {
+                Menu(String(localized: "Merge into", comment: "Menu")) {
+                    ForEach(projects.filter { $0.key != project.key }, id: \.key) { other in
+                        Button(other.name) { merge(project, into: other) }
+                    }
+                }
+            }
+            Divider()
+            Button(String(localized: "Delete", comment: "Menu"), role: .destructive) {
+                edit(project.key, L10n.format("Deleted %@", project.name)) { try $0.forget(key: project.key) }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(ReaderTheme.muted)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(L10n.format("More for %@", project.name))
+    }
+
+    /// The sentence under a refused row, and the fix it offers.
+    private func fixNote(_ refusal: Refusal, project: ProjectEntry) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .foregroundStyle(ReaderTheme.warn)
+                    .font(ReaderTheme.Size.small)
+                    .accessibilityHidden(true)
+                Text(refusal.sentence)
+                    .font(ReaderTheme.Size.rowDetail)
+                    .foregroundStyle(ReaderTheme.text)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 8) {
+                switch refusal.fix {
+                case .mergeInto:
+                    let others = projects.filter { $0.key != project.key }
+                    if !others.isEmpty {
+                        SettingsValueText(String(localized: "Merge into", comment: "Menu"))
+                        ForEach(others.prefix(4), id: \.key) { other in
+                            Button(other.name) { merge(project, into: other) }
+                                .buttonStyle(.settings)
+                        }
+                        if others.count > 4 {
+                            Menu(String(localized: "Another…", comment: "Menu")) {
+                                ForEach(others.dropFirst(4), id: \.key) { other in
+                                    Button(other.name) { merge(project, into: other) }
                                 }
                             }
+                            .menuStyle(.borderlessButton)
+                            .fixedSize()
                         }
                     }
+                case let .show(owner):
+                    if projects.contains(where: { $0.key == owner }) {
+                        Button(String(localized: "Show it", comment: "Button")) { show(owner) }
+                            .buttonStyle(.settings)
+                    }
+                case nil:
+                    EmptyView()
                 }
-                Divider()
-                Button(String(localized: "Delete", comment: "Menu"), role: .destructive) {
-                    edit(L10n.format("Deleted %@", project.name)) { try $0.forget(key: project.key) }
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .foregroundStyle(ReaderTheme.muted)
+                Button(String(localized: "Dismiss", comment: "Button")) { self.refusal = nil }
+                    .buttonStyle(.settingsMutedLink)
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .accessibilityLabel(L10n.format("More for %@", project.name))
         }
+        .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .frame(minHeight: 52)
-        .overlay(alignment: .bottom) { SettingsHairline() }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel).fill(ReaderTheme.accentSoft))
+        .accessibilityElement(children: .contain)
     }
 
     private func field(_ prompt: String, _ project: ProjectEntry) -> some View {
@@ -157,24 +241,44 @@ struct ProjectsList: View {
         guard !value.isEmpty else { return }
         if editing.isRename {
             guard value != project.name else { return }
-            edit(String(localized: "Project renamed", comment: "Toast")) { try $0.rename(key: project.key, to: value) }
+            edit(project.key, String(localized: "Project renamed", comment: "Toast")) { try $0.rename(key: project.key, to: value) }
         } else {
-            edit(String(localized: "Alias added", comment: "Toast")) { try $0.addAlias(value, to: project.key) }
+            edit(project.key, String(localized: "Alias added", comment: "Toast")) { try $0.addAlias(value, to: project.key) }
         }
+    }
+
+    private func merge(_ project: ProjectEntry, into other: ProjectEntry) {
+        edit(project.key, L10n.format("Merged %@ into %@", project.name, other.name)) {
+            try $0.merge(key: project.key, into: other.key)
+        }
+        if refusal == nil {
+            flashes[other.key, default: 0] += 1
+        }
+    }
+
+    /// "Show it": the row that already has the name, scrolled to and lit for a moment.
+    private func show(_ key: String) {
+        refusal = nil
+        scrollTo(Self.rowID(key))
+        flashes[key, default: 0] += 1
     }
 
     private func reload() {
         projects = model.projectCatalog?.projects ?? []
     }
 
-    private func edit(_ toast: String, _ change: (ProjectCatalog) throws -> Void) {
+    /// Runs one edit; a refusal lands on `key`'s row, shaking it, in the sentence Settings uses.
+    private func edit(_ key: String, _ toast: String, _ change: (ProjectCatalog) throws -> Void) {
         guard let catalog = model.projectCatalog else { return }
         problem = nil
         do {
             try change(catalog)
+            refusal = nil
             model.settingsToast(toast)
         } catch {
-            problem = "\(error)"
+            let names = Dictionary(projects.map { ($0.key, $0.name) }, uniquingKeysWith: { first, _ in first })
+            refusal = Refusal(key: key, sentence: ProjectsCopy.sentence(for: error, names: names), fix: ProjectsCopy.fix(for: error))
+            shakes[key, default: 0] += 1
         }
         reload()
     }
@@ -196,10 +300,68 @@ struct ProjectsList: View {
                     learned = L10n.format("Found %@", ListFormatter.localizedString(byJoining: names))
                 }
             } catch {
-                problem = "\(error)"
+                problem = ProjectsCopy.sentence(for: error, names: [:])
             }
             learning = false
             reload()
+        }
+    }
+}
+
+/// A project's other names as small chips, wrapping onto a second line when there are many.
+private struct AliasChips: View {
+    let aliases: [String]
+
+    var body: some View {
+        WrappingStack(spacing: 4, lineSpacing: 4) {
+            ForEach(aliases, id: \.self) { alias in
+                Text(alias)
+                    .font(ReaderTheme.Size.chip)
+                    .foregroundStyle(ReaderTheme.muted)
+                    .lineLimit(1)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip).fill(ReaderTheme.rail))
+                    .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip).strokeBorder(ReaderTheme.line))
+            }
+        }
+    }
+}
+
+/// Left-to-right, wrapping to a new line when the next view would not fit.
+struct WrappingStack: Layout {
+    var spacing: CGFloat = 4
+    var lineSpacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                y += line + lineSpacing
+                x = 0
+                line = 0
+            }
+            x += size.width + spacing
+            line = max(line, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return CGSize(width: proposal.width ?? widest, height: y + line)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX {
+                y += line + lineSpacing
+                x = bounds.minX
+                line = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            line = max(line, size.height)
         }
     }
 }

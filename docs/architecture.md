@@ -1519,7 +1519,8 @@ with `SettingsCopy.lockNote`, which names neither. The logic the page only lays 
 `WorklensCore` with tests: the status line's priority (`SettingsStatus`: a missing grant or an
 open notice, then everything is working — the same condition lights the dot on
 the gear), Privacy's mixed "Never look at" list and its type guess (`NeverLookAt`), the delete
-confirm's count, and Usage's 30 days (`UsageSummary`). Key names appear in exactly one place,
+confirm's count, Usage's 30 days (`UsageSummary`), and what a refused Projects edit says on its
+row and which fix it offers (`ProjectsCopy`, F3; the CLI keeps `ProjectCatalogError.description`). Key names appear in exactly one place,
 Advanced's "Every value and where it comes from".
 **The menu is grouped, and the maintenance is not in it (#136).** `MenuContent` was six
 `Section`s — a read-only header, then Capture, Reports, Files, Erase and an unlabelled trailing

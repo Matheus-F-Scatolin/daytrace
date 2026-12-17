@@ -169,6 +169,13 @@ private struct SettingsContent: View {
                 DispatchQueue.main.async { NSApp.keyWindow?.makeFirstResponder(nil) }
             }
             .onChange(of: model.settingsHighlight) { _, _ in scroll(proxy) }
+            // F3: a row inside a section (one project) can ask the page to bring another row into
+            // view; `SettingsAnchor` names sections only.
+            .environment(\.settingsScrollTo, SettingsScrollTo { id in
+                withAnimation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout)) {
+                    proxy.scrollTo(id, anchor: .center)
+                }
+            })
         }
     }
 
@@ -317,5 +324,28 @@ private struct SettingsEscape: NSViewRepresentable {
         deinit {
             if let monitor { NSEvent.removeMonitor(monitor) }
         }
+    }
+}
+
+// MARK: - Scrolling to a row
+
+/// Brings the view carrying `.id(value)` on the current Settings page into view. A no-op outside
+/// a Settings page.
+struct SettingsScrollTo {
+    let perform: (AnyHashable) -> Void
+
+    init(_ perform: @escaping (AnyHashable) -> Void) { self.perform = perform }
+
+    func callAsFunction(_ id: some Hashable) { perform(AnyHashable(id)) }
+}
+
+private struct SettingsScrollToKey: EnvironmentKey {
+    static let defaultValue = SettingsScrollTo { _ in }
+}
+
+extension EnvironmentValues {
+    var settingsScrollTo: SettingsScrollTo {
+        get { self[SettingsScrollToKey.self] }
+        set { self[SettingsScrollToKey.self] = newValue }
     }
 }
