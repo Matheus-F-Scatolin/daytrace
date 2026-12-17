@@ -146,6 +146,7 @@
 "Connect Daytrace to %@?" = "Connect Daytrace to %@?";
 "Connect your Google account" = "Connect your Google account";
 "Connected" = "Connected";
+"Connected just now" = "Connected just now";
 "Connected to another build" = "Connected to another build";
 "Connected to this app" = "Connected to this app";
 "Connected, with other settings" = "Connected, with other settings";
@@ -363,6 +364,7 @@
 "Projects" = "Projects";
 "Pull the week together from the days that have data." = "Pull the week together from the days that have data.";
 "Quit Claude Desktop before connecting, then open it again." = "Quit Claude Desktop before connecting, then open it again.";
+"Quit Claude Desktop to connect" = "Quit Claude Desktop to connect";
 "Quit Daytrace" = "Quit Daytrace";
 "Raise to %@ and resume" = "Raise to %@ and resume";
 "Raised to %@ for today; back to this tomorrow." = "Raised to %@ for today; back to this tomorrow.";
@@ -372,6 +374,7 @@
 "Reading text needs Accessibility, which is off, so Daytrace takes pictures only. Allow it under Access." = "Reading text needs Accessibility, which is off, so Daytrace takes pictures only. Allow it under Access.";
 "Reading text needs Accessibility, which is off, so nothing is being collected. Allow it under Access." = "Reading text needs Accessibility, which is off, so nothing is being collected. Allow it under Access.";
 "Reading the last %@ days…" = "Reading the last %@ days…";
+"Ready to connect" = "Ready to connect";
 "Reconnect" = "Reconnect";
 "Reconnect Claude…" = "Reconnect Claude…";
 "Reconnect Google…" = "Reconnect Google…";

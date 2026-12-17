@@ -858,6 +858,11 @@ final class MCPClientModel: ObservableObject {
     private let envFile: URL?
     /// Puts the Copy button's label back, so a second copy can say "Copied" too.
     private var copiedReset: Task<Void, Never>?
+    /// B6: true from a Connect that worked until Claude Desktop opens, for the row's "Open Claude
+    /// Desktop". Daytrace opens it only when you press that; it never quits it.
+    @Published private(set) var offersOpen = false
+    /// Watches the client app open and quit, so the row's Connect follows without a click.
+    private var launchWatch: LaunchWatch?
 
     init(app: AppModel, client: MCPClientConfig.Client = .claudeDesktop) {
         self.app = app
@@ -869,6 +874,13 @@ final class MCPClientModel: ObservableObject {
         let executable = Bundle.main.executableURL
             ?? URL(fileURLWithPath: CommandLine.arguments.first ?? "Worklens")
         plan = MCPClientConfig.plan(executable: executable, envFile: envFile)
+        if let bundleID = client.bundleID {
+            launchWatch = LaunchWatch(bundleID: bundleID) { [weak self] launched in
+                guard let self else { return }
+                if launched { self.offersOpen = false }
+                self.refresh()
+            }
+        }
     }
 
     // MARK: What is there now
@@ -880,9 +892,11 @@ final class MCPClientModel: ObservableObject {
             claudeInstalled = NSWorkspace.shared.urlForApplication(
                 withBundleIdentifier: bundleID
             ) != nil
-            claudeRunning = !NSRunningApplication.runningApplications(
+            // A quit is announced before the list forgets the app, so a terminated one is not
+            // counted as open.
+            claudeRunning = NSRunningApplication.runningApplications(
                 withBundleIdentifier: bundleID
-            ).isEmpty
+            ).contains { !$0.isTerminated }
         } else {
             // A command, not an application: its own files are what say it is here, and there is
             // no "it is open" to warn about.
@@ -1008,6 +1022,7 @@ final class MCPClientModel: ObservableObject {
             // backup is still written beside the file, it just is not read out here.
             try MCPClientConfig.install(plan, at: configURL)
             note = restartLine
+            offersOpen = client == .claudeDesktop
         } catch {
             problem = "Nothing was written. \(error)"
             busy = false
@@ -1033,11 +1048,21 @@ final class MCPClientModel: ObservableObject {
         do {
             try MCPClientConfig.remove(key: key, at: configURL)
             note = nil
+            offersOpen = false
         } catch {
             problem = "Nothing was written. \(error)"
         }
         busy = false
         refresh()
+    }
+
+    /// "Open Claude Desktop" after a Connect (B6): the app, by its bundle id, as Finder would.
+    func openClient() {
+        guard let bundleID = client.bundleID,
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+        else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        offersOpen = false
     }
 
     /// The "Check it works" button: the same round trip with no write in front of it.
@@ -1094,3 +1119,30 @@ final class MCPClientModel: ObservableObject {
 /// The name the setup flow's ready page asks for (`Sources/Worklens/Setup/SetupPages.swift`),
 /// which another issue owns this wave. One client, its own default, same model.
 typealias ClaudeDesktopModel = MCPClientModel
+
+// MARK: - Watching a client app open and quit
+
+/// B6: calls back on the main actor when the app with `bundleID` launches (`true`) or quits
+/// (`false`). Removes its observers when it goes, with the model that owns it.
+private final class LaunchWatch {
+    private var tokens: [NSObjectProtocol] = []
+
+    init(bundleID: String, changed: @escaping @MainActor (Bool) -> Void) {
+        let center = NSWorkspace.shared.notificationCenter
+        for (name, launched) in [
+            (NSWorkspace.didLaunchApplicationNotification, true),
+            (NSWorkspace.didTerminateApplicationNotification, false),
+        ] {
+            tokens.append(center.addObserver(forName: name, object: nil, queue: .main) { note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                guard app?.bundleIdentifier == bundleID else { return }
+                MainActor.assumeIsolated { changed(launched) }
+            })
+        }
+    }
+
+    deinit {
+        let center = NSWorkspace.shared.notificationCenter
+        tokens.forEach(center.removeObserver)
+    }
+}

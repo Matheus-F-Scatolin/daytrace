@@ -471,3 +471,9 @@
 "Waits for the sync that is running to finish" = "Espera a sincronização em andamento terminar";
 "Working" = "Trabalhando";
 "Your %@ key is also set outside Daytrace. Remove it there too, or it reconnects at next launch." = "Sua chave do %@ também está definida fora do Daytrace. Remova-a lá também, ou ela se reconecta na próxima abertura.";
+
+/* Connections: Claude Desktop waits for a quit (B6) */
+"Connected just now" = "Conectado agora";
+"Quit Claude Desktop to connect" = "Feche o Claude Desktop para conectar";
+"Ready to connect" = "Pronto para conectar";
+"Open %@" = "Abrir o %@";

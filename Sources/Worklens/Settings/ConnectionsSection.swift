@@ -479,19 +479,33 @@ private struct AssistantRow: View {
     @ObservedObject var model: AppModel
     @ObservedObject var client: MCPClientModel
     @State private var confirmingDisconnect = false
+    /// One pulse on Connect when Claude Desktop quits and Connect lights up (B6).
+    @State private var pulse = false
+    /// The detail in green for a moment after a Connect that worked.
+    @State private var justConnected = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var connected: Bool { client.canDisconnect }
+
+    /// B6: Claude Desktop writes its old settings back while it is open, so nothing is written
+    /// until it quits. Daytrace never quits it; the button says what it waits for.
+    private var waitsForQuit: Bool { client.client == .claudeDesktop && client.claudeRunning }
+
+    private var quitReason: String {
+        String(localized: "Quit Claude Desktop to connect", comment: "Setting detail")
+    }
 
     var body: some View {
         ConnectionRowStack {
             SettingsRow(
                 client.client.title,
-                detail: detail,
+                detail: justConnected
+                    ? String(localized: "Connected just now", comment: "Setting detail")
+                    : detail,
                 note: rowNote,
+                detailTone: justConnected ? .ok : .muted,
                 leading: { ConnectionGlyph(brand: client.client == .codex ? .openAI : .claude) }
             ) {
-                if client.busy { ProgressView().controlSize(.small) }
                 if !client.claudeInstalled {
                     SettingsPill(text: String(localized: "Not installed", comment: "Pill"), kind: .off)
                     if let download = client.client.downloadURL {
@@ -501,25 +515,29 @@ private struct AssistantRow: View {
                     }
                 } else if connected {
                     if case .pointsHere = client.health {
+                        if client.busy { ProgressView().controlSize(.small).scaleEffect(0.7) }
                         SettingsPill(.connected)
                     } else {
                         // An entry of ours that points at another copy, an older build or a path
                         // that moved: say so, and offer the one fix.
                         SettingsPill(.needsReconnecting)
-                        Button(client.actionTitle) { Task { await client.install() } }
-                            .buttonStyle(.settingsPrimary)
-                            .disabled(client.busy)
+                        connectButton(client.actionTitle)
                     }
                     more
                 } else {
                     SettingsPill(.notConnected)
-                    Button(String(localized: "Connect", comment: "Button")) { Task { await client.install() } }
-                        .buttonStyle(.settingsPrimary)
-                        .disabled(client.busy)
+                    connectButton(String(localized: "Connect", comment: "Button"))
                         .help(String(localized: "Daytrace copies that app's settings file aside, then adds only its own entry. Nothing else in it changes.", comment: "Alert body"))
                 }
             }
         } tail: {
+            if client.offersOpen, connected, !client.claudeRunning {
+                Button(L10n.format("Open %@", client.client.title)) { client.openClient() }
+                    .buttonStyle(.settingsLink)
+                    .padding(.leading, 42)
+                    .padding(.bottom, 12)
+                    .transition(.connectionReveal(reduceMotion: reduceMotion))
+            }
             if confirmingDisconnect {
                 ConnectionConfirmStrip(
                     question: L10n.format("Disconnect Daytrace from %@?", client.client.title),
@@ -536,7 +554,41 @@ private struct AssistantRow: View {
                 )
             }
         }
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: client.offersOpen)
         .task { client.refresh() }
+        .onChange(of: client.claudeRunning) { wasRunning, running in
+            // Connect lights up with one pulse when Claude Desktop quits; none under Reduce Motion.
+            guard client.client == .claudeDesktop, wasRunning, !running, !connected || client.health != .pointsHere,
+                  !reduceMotion
+            else { return }
+            pulse = true
+        }
+    }
+
+    /// Connect or Reconnect: disabled with its reason while Claude Desktop is open (the reason
+    /// shows on hover too), and a spinner inside it, at its own size, while it writes.
+    private func connectButton(_ title: String) -> some View {
+        Button {
+            Task { await connect() }
+        } label: {
+            BusyButtonLabel(title: title, busy: client.busy)
+        }
+        .buttonStyle(.settingsPrimary)
+        .disabled(client.busy)
+        .disabled(waitsForQuit, because: quitReason)
+        .background { ConnectPulse(active: $pulse) }
+    }
+
+    private func connect() async {
+        await client.install()
+        guard client.problem == nil, case .pointsHere = client.health else { return }
+        justConnected = true
+        NSAccessibility.post(
+            element: NSApp as Any, notification: .announcementRequested,
+            userInfo: [.announcement: L10n.format("%@ connected", client.client.title)]
+        )
+        try? await Task.sleep(for: .seconds(1.7))
+        justConnected = false
     }
 
     private var more: some View {
@@ -572,11 +624,14 @@ private struct AssistantRow: View {
     private var detail: String {
         switch (client.client, connected) {
         case (.claudeDesktop, true):
+            if client.health != .pointsHere, client.claudeRunning { return quitReason }
             return String(localized: "Available in every new chat.", comment: "Setting detail")
         case (.claudeCode, true), (.codex, true):
             return String(localized: "Available in every new session.", comment: "Setting detail")
         case (.claudeDesktop, false):
-            return String(localized: "Adds Daytrace to Claude Desktop's settings.", comment: "Setting detail")
+            return client.claudeRunning
+                ? quitReason
+                : String(localized: "Ready to connect", comment: "Setting detail")
         case (.claudeCode, false):
             return String(localized: "Adds Daytrace to your Claude Code settings.", comment: "Setting detail")
         case (.codex, false):
@@ -585,15 +640,37 @@ private struct AssistantRow: View {
     }
 
     /// What the client model has to say, most important first: a failure, then what to do next.
+    /// "Open Claude Desktop to use it." is the Open button under the row instead (B6).
     private var rowNote: SettingsRowNote? {
         if let problem = client.problem { return SettingsRowNote(text: problem, tone: .attention) }
+        if client.offersOpen, !client.claudeRunning { return nil }
         if let note = client.note { return SettingsRowNote(text: note) }
-        // Not "reopen it afterwards": while it is open it writes its own settings back over the
-        // entry, so the order is quit, connect, open (MCPClientModel.install).
-        if client.claudeRunning, client.health != .pointsHere, client.client == .claudeDesktop {
-            return SettingsRowNote(text: String(localized: "Quit Claude Desktop before connecting, then open it again.", comment: "Setting note"))
-        }
         return nil
+    }
+}
+
+/// One accent ring that grows out of Connect and fades, once, when it lights up (B6).
+private struct ConnectPulse: View {
+    @Binding var active: Bool
+    @State private var out = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
+            .stroke(ReaderTheme.accent, lineWidth: 2)
+            .scaleEffect(out ? 1.35 : 1)
+            .opacity(active ? (out ? 0 : 0.7) : 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: active) { _, on in
+                guard on else { return }
+                out = false
+                withAnimation(.easeOut(duration: 0.7)) { out = true }
+                Task {
+                    try? await Task.sleep(for: .seconds(0.75))
+                    active = false
+                    out = false
+                }
+            }
     }
 }
 
