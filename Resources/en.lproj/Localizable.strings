@@ -162,7 +162,6 @@
 "Delete %@" = "Delete %@";
 "Delete %@ screenshots from %@?" = "Delete %@ screenshots from %@?";
 "Delete 1 screenshot from %@?" = "Delete 1 screenshot from %@?";
-"Delete a date range" = "Delete a date range";
 "Delete each screenshot once it is summarized" = "Delete each screenshot once it is summarized";
 "Delete everything Daytrace synced from this source?" = "Delete everything Daytrace synced from this source?";
 "Delete sensitive screenshots at once" = "Delete sensitive screenshots at once";

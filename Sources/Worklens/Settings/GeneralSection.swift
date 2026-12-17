@@ -58,6 +58,8 @@ struct GeneralSection: View {
                     button: SetupCopy.settingsButton
                 ) { model.openSetup() }
             }
+            // The three cards share the tallest one's height.
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, 10)
         }
     }

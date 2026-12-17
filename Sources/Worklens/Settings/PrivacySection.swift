@@ -612,7 +612,8 @@ struct NeverLookAtList: View {
                 .onSubmit(submit)
                 .onKeyPress(.downArrow) { move(1) }
                 .onKeyPress(.upArrow) { move(-1) }
-                .onExitCommand { suggestionsDismissed = true }
+                // Only while suggestions show: otherwise Esc keeps closing Settings.
+                .onExitCommand(perform: suggestions.isEmpty ? nil : { suggestionsDismissed = true })
             Button(String(localized: "Add", comment: "Button"), action: submit)
                 .buttonStyle(.settings)
                 .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)

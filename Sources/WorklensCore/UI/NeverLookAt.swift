@@ -141,7 +141,7 @@ public enum NeverLookAt {
 }
 
 extension NeverLookAt {
-    /// The inline confirm on Privacy's "Delete a date range":
+    /// The inline confirm on Privacy → Delete → Choose days…:
     /// `Delete 4,312 screenshots from 1–7 Sep?`. The count is the one the eraser will delete —
     /// `DataEraser.count(from:to:)` over the same range — never an estimate.
     public static func deleteQuestion(

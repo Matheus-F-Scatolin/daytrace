@@ -31,6 +31,8 @@ struct LeavesThisMacTests {
             == "Each screenshot or window text goes to ChatGPT, through your ChatGPT plan, once, for a one-sentence summary. Claude sees nothing unless ChatGPT cannot answer.")
         #expect(LeavesThisMac.sentence(order: [.claude, .codex, .gemini], headroomPercent: 70, locale: gb)
             == "Each screenshot or window text goes to Claude, through your Claude plan, once, for a one-sentence summary. ChatGPT and Gemini see nothing unless Claude cannot answer or your plan passes 70%, and then only the next in your order.")
+        #expect(LeavesThisMac.sentence(order: [.claude, .gemini], headroomPercent: 100, locale: gb)
+            .hasSuffix("Gemini sees nothing unless Claude cannot answer."))
         #expect(LeavesThisMac.sentence(order: [.gemini, .codex, .claude], headroomPercent: 70, locale: gb)
             .hasSuffix("ChatGPT and Claude see nothing unless Gemini cannot answer, and then only the next in your order."))
     }

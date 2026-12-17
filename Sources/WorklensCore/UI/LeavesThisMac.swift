@@ -21,8 +21,10 @@ public enum LeavesThisMac {
         guard !rest.isEmpty else { return lead }
         let others = join(rest.map(name), locale: locale)
         let plan = Format.percent(headroomPercent, locale: locale)
+        // At 100% nothing is held back (`PlanHeadroom`): only the plan's own limit stops it.
+        let stepsAside = first == .claude && headroomPercent < 100
         let tail: String
-        switch (rest.count == 1, first == .claude) {
+        switch (rest.count == 1, stepsAside) {
         case (true, false):
             tail = L10n.format("%@ sees nothing unless %@ cannot answer.", others, name(first))
         case (true, true):
