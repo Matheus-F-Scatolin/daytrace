@@ -430,13 +430,17 @@ struct GoogleConnectControls: View {
     /// live: a way out, and a way back to the page they lost.
     private var connecting: some View {
         VStack(alignment: .leading, spacing: Theme.Space.row) {
+            // The same two lines the Calendar row's strip shows (B5).
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(String(localized: "Waiting for you in the browser; on Google's unverified-app screen, choose Advanced, then continue.", comment: "Label"))
+                Text(CalendarRow.waitingLine)
                     .font(Theme.Text.rowBody)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
+            Text(CalendarRow.unverifiedHint)
+                .font(Theme.Text.rowBody)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button(String(localized: "Cancel", comment: "Button")) { Task { await integrations.cancelGoogleConnect() } }
                 Button(String(localized: "Open the consent page again", comment: "Button")) {

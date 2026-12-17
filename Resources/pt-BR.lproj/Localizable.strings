@@ -443,7 +443,6 @@
 "Test key" = "Testar a chave";
 "That is not a %1$@ key: they start with %2$@." = "Isso não é uma chave do %1$@: elas começam com %2$@.";
 "Disconnect Calendar? Daytrace stops reading your Google calendars." = "Desconectar o Calendar? O Daytrace para de ler suas agendas do Google.";
-"Disconnect your Google account? Calendar stops syncing." = "Desconectar sua conta Google? O Calendar para de sincronizar.";
 "Forget your Gemini key? Daytrace stops using it." = "Esquecer sua chave do Gemini? O Daytrace para de usá-la.";
 "Forget your Granola key? Daytrace stops syncing it." = "Esquecer sua chave do Granola? O Daytrace para de sincronizá-lo.";
 "Meeting notes on your timeline" = "Notas de reunião na sua linha do tempo";
@@ -473,7 +472,13 @@
 "New Gemini key" = "Nova chave do Gemini";
 "Paste this prompt into Claude Code or Codex; it sets up Google Cloud and tells you what to paste." = "Cole este prompt no Claude Code ou no Codex; ele configura o Google Cloud e diz o que colar.";
 "Verified just now" = "Verificada agora";
-"Waiting for you in the browser; on Google's unverified-app screen, choose Advanced, then continue." = "Esperando por você no navegador; na tela de app não verificado do Google, escolha Avançado e continue.";
+"Google Cloud · %@" = "Google Cloud · %@";
+"Google Cloud · not signed in" = "Google Cloud · sem login";
+"Google Cloud · paused until you reconnect" = "Google Cloud · pausado até você reconectar";
+"Google shows an unverified-app screen first: choose Advanced, then continue." = "O Google mostra antes uma tela de app não verificado: escolha Avançado e continue.";
+"This Mac's calendars · %@" = "Calendários deste Mac · %@";
+"Waiting for you in the browser" = "Esperando por você no navegador";
+"Open it again" = "Abrir de novo";
 "Waits for %@ to finish syncing" = "Espera o %@ terminar de sincronizar";
 "Waits for the sync that is running to finish" = "Espera a sincronização em andamento terminar";
 "Working" = "Trabalhando";

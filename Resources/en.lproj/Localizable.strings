@@ -98,7 +98,6 @@
 "Anything at all while paused, locked, asleep, idle, or in front of a blocked app." = "Anything at all while paused, locked, asleep, idle, or in front of a blocked app.";
 "App" = "App";
 "Appearance" = "Appearance";
-"Approve Daytrace in your browser. Google shows an unverified-app screen first: Advanced, then continue." = "Approve Daytrace in your browser. Google shows an unverified-app screen first: Advanced, then continue.";
 "Ask about your day. They read your Daytrace data on this Mac and never change it." = "Ask about your day. They read your Daytrace data on this Mac and never change it.";
 "Ask macOS for %@…" = "Ask macOS for %@…";
 "Ask macOS for Screen Recording…" = "Ask macOS for Screen Recording…";
@@ -116,7 +115,6 @@
 "Browsers" = "Browsers";
 "Budget reached: screenshots on hold" = "Budget reached: screenshots on hold";
 "Calendar is paused until you reconnect." = "Calendar is paused until you reconnect.";
-"Calendar reads your events with it. It opens your browser." = "Calendar reads your events with it. It opens your browser.";
 "Cancel" = "Cancel";
 "Capture" = "Capture";
 "Capture now" = "Capture now";
@@ -182,7 +180,6 @@
 "Disconnect" = "Disconnect";
 "Disconnect Calendar? Daytrace stops reading your Google calendars." = "Disconnect Calendar? Daytrace stops reading your Google calendars.";
 "Disconnect Daytrace from %@?" = "Disconnect Daytrace from %@?";
-"Disconnect your Google account? Calendar stops syncing." = "Disconnect your Google account? Calendar stops syncing.";
 "Disk limit" = "Disk limit";
 "Dismiss" = "Dismiss";
 "Don't remind me about Accessibility" = "Don't remind me about Accessibility";
@@ -219,7 +216,11 @@
 "Getting started…" = "Getting started…";
 "GitHub" = "GitHub";
 "Google (Gemini) describes each frame." = "Google (Gemini) describes each frame.";
+"Google Cloud · %@" = "Google Cloud · %@";
+"Google Cloud · not signed in" = "Google Cloud · not signed in";
+"Google Cloud · paused until you reconnect" = "Google Cloud · paused until you reconnect";
 "Google account" = "Google account";
+"Google shows an unverified-app screen first: choose Advanced, then continue." = "Google shows an unverified-app screen first: choose Advanced, then continue.";
 "Google sign-in" = "Google sign-in";
 "Granola gives personal API keys only on a Business plan." = "Granola gives personal API keys only on a Business plan.";
 "Grant Accessibility…" = "Grant Accessibility…";
@@ -487,6 +488,7 @@
 "The window's text, and a picture of what it missed. Set outside the app, for testing." = "The window's text, and a picture of what it missed. Set outside the app, for testing.";
 "Theme" = "Theme";
 "These keys no longer do anything and can be deleted: %@" = "These keys no longer do anything and can be deleted: %@";
+"This Mac's calendars · %@" = "This Mac's calendars · %@";
 "This data directory was last written by a different Mac." = "This data directory was last written by a different Mac.";
 "This removes %@ from this Mac and redraws those days. It does not disconnect the source." = "This removes %@ from this Mac and redraws those days. It does not disconnect the source.";
 "Timelines older than this are deleted too." = "Timelines older than this are deleted too.";
@@ -516,7 +518,7 @@
 "Verified just now" = "Verified just now";
 "Wait for the charger" = "Wait for the charger";
 "Waiting for macOS…" = "Waiting for macOS…";
-"Waiting for you in the browser; on Google's unverified-app screen, choose Advanced, then continue." = "Waiting for you in the browser; on Google's unverified-app screen, choose Advanced, then continue.";
+"Waiting for you in the browser" = "Waiting for you in the browser";
 "Waiting for you to approve Daytrace in the browser. There are five minutes to do it in: Google shows an “unverified app” screen first; Advanced, then continue, is the way through it." = "Waiting for you to approve Daytrace in the browser. There are five minutes to do it in: Google shows an “unverified app” screen first; Advanced, then continue, is the way through it.";
 "Waits for %@ to finish syncing" = "Waits for %@ to finish syncing";
 "Waits for the sync that is running to finish" = "Waits for the sync that is running to finish";

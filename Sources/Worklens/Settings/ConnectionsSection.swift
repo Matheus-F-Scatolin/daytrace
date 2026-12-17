@@ -684,7 +684,9 @@ private struct SourcesGroup: View {
     @State private var deletePlan: IntegrationRemoval.Plan?
     /// The source whose Disconnect is asking, inline, under its row (B4).
     @State private var confirming: ContextSource?
-    @State private var confirmingGoogle = false
+    /// For a moment after the browser said yes, the Calendar row's new line is green (B5).
+    @State private var googleJustConnected = false
+    @State private var googleJustConnectedReset: Task<Void, Never>?
     /// The source whose key field is open under its row (B3).
     @State private var keyEntry: ContextSource?
     /// A saved key being asked again from ⋯ → Test key (B3), and what the source said.
@@ -702,7 +704,10 @@ private struct SourcesGroup: View {
             ForEach(integrations.cards) { card in
                 sourceRow(card)
             }
-            googleRow
+        }
+        .onChange(of: integrations.google) { old, new in
+            guard old == .connecting, case .connected = new else { return }
+            flashGoogleConnected()
         }
         .sheet(item: $setupSource) { source in
             IntegrationSetupSheet(model: model, integrations: integrations, source: source)
@@ -727,14 +732,60 @@ private struct SourcesGroup: View {
     }
 
     private func sourceRow(_ card: IntegrationCard) -> some View {
-        ConnectionRowStack {
+        let calendar = card.source == .calendar ? calendarRow(card) : nil
+        return ConnectionRowStack {
             SettingsRow(
                 card.displayName,
-                detail: detail(card),
-                note: note(card),
-                detailTone: integrations.justSynced == card.source || keyCheck?.worked(card.source) == true ? .ok : .muted,
+                detail: calendar?.detail ?? detail(card),
+                note: calendar.map { row in row.note.map { SettingsRowNote(text: $0, tone: .attention) } ?? note(card) } ?? note(card),
+                detailTone: justWorked(card) ? .ok : .muted,
                 leading: { ConnectionGlyph(systemName: glyph(card.source)) }
             ) {
+                if let calendar {
+                    calendarControls(card, calendar)
+                } else {
+                    sourceControls(card)
+                }
+            }
+        } tail: {
+            if let calendar, calendar.waiting {
+                GoogleWaitingStrip(
+                    reopen: { Task { await integrations.reopenGoogleConsent() } },
+                    cancel: { Task { await integrations.cancelGoogleConnect() } }
+                )
+                .transition(.connectionReveal(reduceMotion: reduceMotion))
+            }
+            if keyEntry == card.source, let field = inlineField(card) {
+                SourceKeyField(
+                    model: model, integrations: integrations, source: card.source, field: field,
+                    replacing: card.isConfigured, close: { setKeyEntry(nil) }
+                )
+                .transition(.connectionReveal(reduceMotion: reduceMotion))
+            }
+            if confirming == card.source {
+                ConnectionConfirmStrip(
+                    question: disconnectQuestion(card),
+                    cancel: { setConfirming(nil) },
+                    confirm: {
+                        setConfirming(nil)
+                        Task { await integrations.disconnect(card.source) }
+                    }
+                )
+            }
+        }
+        // The sign-in moving on (the strip opening, the pill and the address arriving) springs
+        // into place, or only fades under Reduce Motion.
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: integrations.google)
+    }
+
+    private func justWorked(_ card: IntegrationCard) -> Bool {
+        integrations.justSynced == card.source
+            || keyCheck?.worked(card.source) == true
+            || (card.source == .calendar && googleJustConnected)
+    }
+
+    @ViewBuilder
+    private func sourceControls(_ card: IntegrationCard) -> some View {
                 switch card.state {
                 case .notSetUp:
                     SettingsPill(.notConnected)
@@ -763,25 +814,72 @@ private struct SourcesGroup: View {
                     syncButton(card)
                     more(card)
                 }
+    }
+
+    // MARK: Calendar, one row whichever way it reads (B5)
+
+    private func calendarRow(_ card: IntegrationCard) -> CalendarRow {
+        let grant: CalendarRow.Grant
+        switch integrations.google {
+        case .notConfigured: grant = .notConfigured
+        case .disconnected: grant = .disconnected
+        case .connecting: grant = .connecting
+        case let .connected(email): grant = .connected(email: email)
+        case let .failed(message): grant = .failed(message)
+        }
+        return CalendarRow.make(
+            card: card, macGranted: integrations.macCalendar == .granted,
+            grant: grant, needsReconnect: integrations.googleNeedsReconnect
+        )
+    }
+
+    /// The pill, the one action the path needs (or Sync now), and ⋯. While the browser is open
+    /// the action steps aside for the strip under the row.
+    @ViewBuilder
+    private func calendarControls(_ card: IntegrationCard, _ row: CalendarRow) -> some View {
+        switch row.pill {
+        case .connected: SettingsPill(.connected)
+        case .notConnected: SettingsPill(.notConnected)
+        case let .needs(text): SettingsPill(text: text, kind: .need)
+        }
+        if !row.waiting {
+            switch row.action {
+            case .setUp:
+                Button(String(localized: "Connect…", comment: "Button")) { setupSource = card.source }
+                    .buttonStyle(.settingsPrimary)
+            case .connectGoogle:
+                Button(String(localized: "Connect Google…", comment: "Button")) { Task { await integrations.connectGoogle() } }
+                    .buttonStyle(.settingsPrimary)
+                    .transition(.opacity)
+            case .reconnect:
+                Button(String(localized: "Reconnect", comment: "Button")) { Task { await integrations.connectGoogle() } }
+                    .buttonStyle(.settingsPrimary)
+                    .transition(.opacity)
+            case .tryAgain:
+                Button(String(localized: "Try again", comment: "Button")) { Task { await integrations.connectGoogle() } }
+                    .buttonStyle(.settings)
+                    .transition(.opacity)
+            case .none:
+                if card.isConfigured { syncButton(card) }
             }
-        } tail: {
-            if keyEntry == card.source, let field = inlineField(card) {
-                SourceKeyField(
-                    model: model, integrations: integrations, source: card.source, field: field,
-                    replacing: card.isConfigured, close: { setKeyEntry(nil) }
-                )
-                .transition(.connectionReveal(reduceMotion: reduceMotion))
+        }
+        if card.isConfigured {
+            more(card)
+        } else if row.action != .setUp {
+            // Signed out of Google Cloud: the sheet is still where this Mac's calendars are offered.
+            ConnectionMoreMenu(name: card.displayName) {
+                Button(card.setUpTitle) { setupSource = card.source }
             }
-            if confirming == card.source {
-                ConnectionConfirmStrip(
-                    question: disconnectQuestion(card),
-                    cancel: { setConfirming(nil) },
-                    confirm: {
-                        setConfirming(nil)
-                        Task { await integrations.disconnect(card.source) }
-                    }
-                )
-            }
+        }
+    }
+
+    private func flashGoogleConnected() {
+        googleJustConnected = true
+        googleJustConnectedReset?.cancel()
+        googleJustConnectedReset = Task {
+            try? await Task.sleep(for: .seconds(1.8))
+            guard !Task.isCancelled else { return }
+            googleJustConnected = false
         }
     }
 
@@ -951,86 +1049,5 @@ private struct SourcesGroup: View {
             return
         }
         deletePlan = plan
-    }
-
-    // MARK: The Google account
-
-    @ViewBuilder
-    private var googleRow: some View {
-        switch integrations.google {
-        case .notConfigured:
-            EmptyView()
-        case .disconnected where integrations.macCalendar == .granted:
-            // Calendar reads this Mac's calendars, so there is nothing to connect here.
-            EmptyView()
-        case .disconnected:
-            SettingsRow(
-                String(localized: "Google account", comment: "Setting"),
-                detail: String(localized: "Calendar reads your events with it. It opens your browser.", comment: "Setting detail"),
-                leading: { ConnectionGlyph(systemName: "person.crop.circle") }
-            ) {
-                SettingsPill(.notConnected)
-                Button(String(localized: "Connect Google…", comment: "Button")) { Task { await integrations.connectGoogle() } }
-                    .buttonStyle(.settingsPrimary)
-            }
-        case .connecting:
-            SettingsRow(
-                String(localized: "Google account", comment: "Setting"),
-                detail: String(localized: "Approve Daytrace in your browser. Google shows an unverified-app screen first: Advanced, then continue.", comment: "Setting detail"),
-                leading: { ConnectionGlyph(systemName: "person.crop.circle") }
-            ) {
-                ProgressView().controlSize(.small)
-                Button(String(localized: "Open it again", comment: "Button")) { Task { await integrations.reopenGoogleConsent() } }
-                    .buttonStyle(.settingsLink)
-                Button(String(localized: "Cancel", comment: "Button")) { Task { await integrations.cancelGoogleConnect() } }
-                    .buttonStyle(.settings)
-            }
-        case let .connected(email):
-            ConnectionRowStack {
-                SettingsRow(
-                    String(localized: "Google account", comment: "Setting"),
-                    detail: integrations.googleNeedsReconnect
-                        ? String(localized: "Your Google sign-in expired, so Calendar is paused.", comment: "Setting detail")
-                        : (email ?? GoogleGrantStatus.addressUnknownNote),
-                    leading: { ConnectionGlyph(systemName: "person.crop.circle") }
-                ) {
-                    if integrations.googleNeedsReconnect || email == nil {
-                        // Every row carries its one pill, this one too (B4).
-                        SettingsPill(.needsReconnecting)
-                        Button(String(localized: "Reconnect", comment: "Button")) { Task { await integrations.connectGoogle() } }
-                            .buttonStyle(.settingsPrimary)
-                    } else {
-                        SettingsPill(.connected)
-                    }
-                    ConnectionMoreMenu(name: String(localized: "Google account", comment: "Setting")) {
-                        Button(String(localized: "Disconnect", comment: "Button")) {
-                            withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { confirmingGoogle = true }
-                        }
-                    }
-                }
-            } tail: {
-                if confirmingGoogle {
-                    ConnectionConfirmStrip(
-                        question: String(localized: "Disconnect your Google account? Calendar stops syncing.", comment: "Inline confirm"),
-                        cancel: {
-                            withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { confirmingGoogle = false }
-                        },
-                        confirm: {
-                            withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { confirmingGoogle = false }
-                            Task { await integrations.disconnectGoogle() }
-                        }
-                    )
-                }
-            }
-        case let .failed(message):
-            SettingsRow(
-                String(localized: "Google account", comment: "Setting"),
-                detail: message,
-                leading: { ConnectionGlyph(systemName: "person.crop.circle") }
-            ) {
-                Button(String(localized: "Try again", comment: "Button")) { Task { await integrations.connectGoogle() } }
-                    .buttonStyle(.settings)
-            }
-        }
     }
 }
