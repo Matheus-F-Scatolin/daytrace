@@ -142,6 +142,11 @@ struct ReaderView: View {
             Button(ReaderShellCopy.nextDay) { step(by: -1) }
                 .keyboardShortcut(.rightArrow, modifiers: [])
                 .disabled(model.settingsSection != nil)
+            // E3: T, back to today (on Weeks, to this week). Off in Settings, which has text
+            // fields, and while the tour is walking you through the pages.
+            Button(ReaderShellCopy.backToToday) { model.showTodayFromKeyboard() }
+                .keyboardShortcut("t", modifiers: [])
+                .disabled(model.settingsSection != nil || model.tour.state != nil)
         }
         .opacity(0)
         .accessibilityHidden(true)

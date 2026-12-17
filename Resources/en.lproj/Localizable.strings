@@ -743,3 +743,5 @@
 "This Mac does not allow apps to read calendars. Use Google Cloud below instead." = "This Mac does not allow apps to read calendars. Use Google Cloud below instead.";
 "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars." = "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars.";
 "Use this Mac's calendars" = "Use this Mac's calendars";
+"Yesterday" = "Yesterday";
+"Back to today" = "Back to today";

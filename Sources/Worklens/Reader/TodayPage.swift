@@ -58,6 +58,44 @@ struct TodayPage: View {
     private var dayKey: String { day ?? "" }
 
     private var header: some View {
+        VStack(spacing: 2) {
+            todayLine
+            dateLine
+        }
+    }
+
+    /// E3: `Today` or `Yesterday` above the date, and Back to today on any other day. Always
+    /// its own height, so the capsule popping in never moves the date under it.
+    private var todayLine: some View {
+        let offersBack = model.readerOffersBackToToday(from: day)
+        let eyebrow = day.flatMap {
+            ReaderTodayLink.eyebrow(day: $0, today: DayBoundaries.dayString(Date()))
+        }
+        return HStack(spacing: 6) {
+            if let eyebrow {
+                Text(eyebrow)
+                    .font(ReaderTheme.Size.chip.weight(.semibold))
+                    .foregroundStyle(ReaderTheme.accentInk)
+                    .id(eyebrow)
+                    .transition(.opacity)
+            }
+            if offersBack {
+                BackToTodayButton { model.showToday() }
+                    .transition(Theme.Motion.transition(
+                        .asymmetric(
+                            insertion: .scale(scale: 0.6).combined(with: .opacity),
+                            removal: .scale(scale: 0.8).combined(with: .opacity)
+                        ),
+                        reduceMotion: reduceMotion
+                    ))
+            }
+        }
+        .frame(minHeight: 22)
+        .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: offersBack)
+        .animation(Theme.Motion.crossfade, value: eyebrow)
+    }
+
+    private var dateLine: some View {
         HStack(spacing: 6) {
             // ⌘← is "previous day", which is one step further down a newest-first list.
             ReaderChevron(
@@ -290,5 +328,39 @@ struct WaterfallChart: View {
         risen = false
         try? await Task.sleep(for: .milliseconds(30))
         risen = true
+    }
+}
+
+/// E3: the capsule that takes you back to today from any other day.
+private struct BackToTodayButton: View {
+    let action: () -> Void
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 3) {
+                Text(ReaderShellCopy.backToToday)
+                Image(systemName: "chevron.right")
+                    .font(ReaderTheme.Size.axis.weight(.semibold))
+                    .accessibilityHidden(true)
+            }
+            .font(ReaderTheme.Size.chip.weight(.medium))
+            .foregroundStyle(ReaderTheme.text)
+            .padding(.leading, 10)
+            .padding(.trailing, 9)
+            .padding(.vertical, 2)
+            .background(
+                Capsule().fill(ReaderTheme.surface)
+                    .shadow(color: ReaderTheme.tooltipShadow.opacity(hovered ? 1 : 0.6), radius: hovered ? 3 : 1.5, y: 1)
+            )
+            .overlay(Capsule().strokeBorder(ReaderTheme.line))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(ReaderPressStyle(scale: 0.95))
+        .onHover { hovered = $0 }
+        .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered)
+        // The key beside the words, as the rail's labels carry theirs.
+        .help("\(ReaderShellCopy.backToToday)  T")
     }
 }

@@ -147,6 +147,23 @@ extension AppModel {
         select(.day(days.contains(today) || days.isEmpty ? today : days[0]))
     }
 
+    /// E3: T on the keyboard. On Today, the rail's Today; on Weeks, back to this week.
+    func showTodayFromKeyboard() {
+        guard readerPlace == .weeks else { return showToday() }
+        let today = DayBoundaries.dayString(Date())
+        guard let monday = ReaderTodayLink.thisWeek(today: today, mondays: readerWeeks.map(\.monday))
+        else { return }
+        select(.week(monday))
+    }
+
+    /// E3: whether the Today page on `day` offers Back to today.
+    func readerOffersBackToToday(from day: String?) -> Bool {
+        ReaderTodayLink.offersBackToToday(
+            day: day, today: DayBoundaries.dayString(Date()),
+            days: readerWeeks.flatMap(\.days).map(\.day)
+        )
+    }
+
     /// A day header on the Weeks grid: that day's Today page.
     func openDayFromWeek(_ day: String) {
         readerPlace = .today
