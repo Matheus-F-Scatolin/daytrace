@@ -756,3 +756,8 @@
 "The API key was rejected, so nothing is summarized until it is fixed." = "The API key was rejected, so nothing is summarized until it is fixed.";
 "Summarizing is not working right now." = "Summarizing is not working right now.";
 "Today's budget is spent: they are summarized after midnight, or once you raise it." = "Today's budget is spent: they are summarized after midnight, or once you raise it.";
+"Paused" = "Paused";
+"Not capturing" = "Not capturing";
+"until you resume" = "until you resume";
+"until tomorrow" = "until tomorrow";
+"until %@" = "until %@";

@@ -58,8 +58,10 @@ struct ReaderView: View {
             minHeight: Theme.ReaderWindow.minHeight,
             idealHeight: Theme.ReaderWindow.idealHeight
         )
-        .toolbarBackground(ReaderTheme.canvas, for: .windowToolbar)
-        .toolbarBackground(.visible, for: .windowToolbar)
+        // E8: the title bar is hidden (`WorklensApp`), so the page's own serif title is the only
+        // heading; the window's title still follows the page for the Window menu and Mission
+        // Control.
+        .navigationTitle(windowTitle)
         .background(windowShortcuts)
         .tourOverlay(model.tour)
         .task {
@@ -73,6 +75,26 @@ struct ReaderView: View {
     }
 
     // MARK: The page
+
+    /// E8: `Today`, the day's date, `Week of 14 December 2026` or `Settings`: what the page is.
+    private var windowTitle: String {
+        if model.settingsSection != nil { return String(localized: "Settings", comment: "Rail item") }
+        guard model.readerIndexLoaded, model.readerHasDays else { return ReaderCopy.windowTitle }
+        switch model.readerPlace {
+        case .today:
+            guard case let .day(day)? = model.readerDocument?.selection ?? model.readerSelection else {
+                return ReaderPlace.today.title
+            }
+            return day == DayBoundaries.dayString(Date())
+                ? ReaderShellCopy.today
+                : ReaderShellCopy.dayTitle(day, locale: .autoupdatingCurrent)
+        case .weeks:
+            guard let document = model.readerDocument, document.kind == .weekly else {
+                return ReaderPlace.weeks.title
+            }
+            return document.calendar?.title ?? document.title
+        }
+    }
 
     /// The skeleton, or what replaced it.
     private var pagePhase: Int {

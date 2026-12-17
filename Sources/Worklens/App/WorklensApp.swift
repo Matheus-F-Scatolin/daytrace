@@ -50,6 +50,10 @@ struct WorklensApp: App {
         }
         .defaultSize(width: Theme.ReaderWindow.idealWidth, height: Theme.ReaderWindow.idealHeight)
         .windowResizability(.contentMinSize)
+        // E8: no title band. The rail runs up to the top edge with the window buttons inside
+        // it, and the page's own serif title is the only heading; the window's title still
+        // follows the page (`ReaderView.windowTitle`).
+        .windowStyle(.hiddenTitleBar)
         // No `.commands` for ⌘← / ⌘→: they live inside `ReaderView`, where the window itself is
         // the responder, which works whether or not `DockPresence` has put a menu bar up yet.
         // The menu bar across the top, which exists only while a window is open (`DockPresence`).

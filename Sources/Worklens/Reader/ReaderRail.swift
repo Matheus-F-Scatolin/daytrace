@@ -4,6 +4,12 @@ import WorklensCore
 /// The icon-only rail down the reader's left edge (reader redesign): Today, Weeks, and the
 /// Settings gear at its foot.
 struct ReaderRail: View {
+    /// E8: the rail runs up under the window's own buttons, which reach about 61 pt in from the
+    /// window's edge, so it is wider than the token's 60 pt by enough to hold them.
+    static let width: CGFloat = ReaderTheme.railWidth + 12
+    /// E8: how far down the lens sits, clear of the window buttons above it.
+    static let topInset: CGFloat = 40
+
     @ObservedObject var model: AppModel
     /// D3: the one active square, shared by every item, so it glides between them.
     @Namespace private var highlight
@@ -16,8 +22,10 @@ struct ReaderRail: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            lensMark
-                .padding(.bottom, 12)
+            // E8: live, and a button: capturing, paused or stopped, with Pause, Resume and
+            // Capture now behind a click.
+            ReaderLensControl(model: model)
+                .padding(.bottom, 8)
             ForEach(ReaderPlace.allCases) { place in
                 ReaderRailItem(
                     symbolName: place.symbolName,
@@ -56,23 +64,20 @@ struct ReaderRail: View {
             .tourAnchor(.askClaude)
         }
         .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: lit)
-        .padding(.top, 10)
+        // E8: the lens's caption opening or closing moves the items under it, together.
+        .animation(
+            Theme.Motion.animation(.layout, reduceMotion: reduceMotion),
+            value: ReaderLens.of(model.state.scheduler).mode
+        )
+        .padding(.top, Self.topInset)
         .padding(.bottom, 14)
-        .frame(width: ReaderTheme.railWidth)
+        .frame(width: Self.width)
         .frame(maxHeight: .infinity)
         .background(ReaderTheme.rail)
+        // E8: up to the window's top edge, under the transparent title bar.
+        .ignoresSafeArea(.container, edges: .top)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(String(localized: "Daytrace", comment: "VoiceOver"))
-    }
-
-    /// A ring and a dot, in the accent: the lens.
-    private var lensMark: some View {
-        ZStack {
-            Circle().stroke(ReaderTheme.accent, lineWidth: 2.2).frame(width: 15, height: 15)
-            Circle().fill(ReaderTheme.accent).frame(width: 5.2, height: 5.2)
-        }
-        .frame(width: 34, height: 34)
-        .accessibilityHidden(true)
     }
 }
 

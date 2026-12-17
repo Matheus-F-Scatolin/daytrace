@@ -444,3 +444,8 @@
 "The API key was rejected, so nothing is summarized until it is fixed." = "A chave de API foi recusada, então nada é resumido até que ela seja corrigida.";
 "Summarizing is not working right now." = "Os resumos não estão funcionando agora.";
 "Today's budget is spent: they are summarized after midnight, or once you raise it." = "O orçamento de hoje acabou: elas são resumidas depois da meia-noite, ou assim que você o aumentar.";
+"Paused" = "Pausado";
+"Not capturing" = "Sem capturar";
+"until you resume" = "até você retomar";
+"until tomorrow" = "até amanhã";
+"until %@" = "até %@";
