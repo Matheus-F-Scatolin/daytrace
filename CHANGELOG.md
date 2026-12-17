@@ -28,6 +28,31 @@ and opening a fresh empty one above it.
   icon pinned to `Worklens.app` has to be pinned again.
 
 ### Added
+- **How full your Claude plan is, on Settings → Usage.** A card shows the 5-hour and weekly
+  windows with their percentage, when each resets and the tick where Daytrace leaves the rest of
+  the plan to you. It counts all your Claude use, not only Daytrace's, and the last reading is
+  kept across a relaunch; a window past its reset says so instead of showing 0%.
+- **The Usage page says when the plan is left to you, and stays live.** While Daytrace leaves
+  the rest of your Claude plan for your own work, or the plan is at its limit, the plan card says
+  so in the same words as Settings → Connections, until the window resets. While the page is open,
+  today's figures and bar update as summaries land.
+- **Set how much of your Claude plan Daytrace uses, on the plan itself.** A handle above the
+  5-hour and weekly meters snaps through 50 to 100% and moves the tick and the striped share left
+  for your own work on both windows as you drag; it saves when you let go, and the arrow keys move
+  it too. Settings → Advanced keeps the same setting as a menu.
+- **The Usage page moves with its numbers.** Its meters fill as the page opens and slide to a
+  new value, the screenshots-on-disk meter turns warn past 90% of its limit, changed figures roll,
+  and the 30-day bars rise left to right like Today's. Under Reduce Motion everything is simply
+  drawn at its value.
+- **The menu's tally speaks your plan.** On a Claude plan it ends in how full the plan is,
+  `Claude plan · 34% of the 5-hour window`, with a small meter, then says where Daytrace leaves
+  the plan as it gets close and who summarizes until it resets once it is there. The figure is
+  your whole plan, your own chats included. On a ChatGPT plan it counts today's summaries, and
+  dollars appear only when Gemini spent some, instead of `$0.00 of $1.50` all day.
+- **The Usage page is plain about your ChatGPT plan.** ChatGPT does not tell Daytrace how full
+  your plan is, so its card shows today's screenshots and tokens with an empty dashed track and a
+  sentence saying so, never a percentage or an estimate. When ChatGPT says the plan is at its
+  limit, the card says when Daytrace tries again.
 - **Google Calendar without Google Cloud.** Add your Google account in System Settings → Internet
   Accounts with only Calendars on, then press **Allow Calendar access…** at the top of the
   Calendar setup sheet. Daytrace reads this Mac's calendars through macOS: no OAuth client to

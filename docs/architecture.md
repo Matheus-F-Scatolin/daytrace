@@ -580,6 +580,9 @@ raised budget; the rollover deletes every row but today's, so a raise never outl
 `last_erase` (`DataEraser`), `last_ax_text_hash` (`CaptureStore`, #53 — the
 previous frame's *redacted* accessibility text hash, cleared whenever the frontmost bundle
 changes or continuity breaks), `projects_learned_day` (`ProjectCatalog`, #298),
+`claude_plan_windows` (`ClaudePlanReading`, C1 — the last Claude call's plan windows and when
+they were read, as JSON, so Settings → Usage's plan card outlives a relaunch or a Settings save,
+and the `ClaudeDescriber` a save rebuilds starts from it, `seed:`, C5),
 `retired_sources_removed` (#285 — set by the one-time Slack and Gmail cleanup, which #299
 removed; an older database may still hold it, and nothing reads or writes it now), `context_sync_status_<source>` (`SourceStatus.statusKey`, #141 — the last
 round's time, inserted count, error, actionable flag and consecutive-failure count as one JSON
@@ -787,7 +790,9 @@ which `DescribeWorker` turns into `.overBudget` for the batch, with no ledger ro
 spent. `SummaryBudgetGate` wraps the tracker for the scheduler and the worker, so a frame is never
 budget-skipped at capture while a plan is in the order. Plan rows are written at `cost_usd = 0`
 with their tokens; `averageCost` leaves them out, and `LLMCallStore.summaryUsage` gives Usage's
-per-provider calls and screenshots.
+per-provider calls, screenshots and tokens (today, or `days: 7`), `providerDays` the same per local
+day for the 30-day chart. ChatGPT's `thought_tokens` are not added to its output, which already
+holds them (C3).
 
 **Screenshots nothing could summarize (2026-11-27).** `SkipReason.unavailable`. At the day's
 rollover `CostTracker.markStalePending` retires frames still pending after 24 h as `budget`, or
@@ -1577,7 +1582,11 @@ The 30 s refresh loop never computes one, which is the whole reason the type exi
 Yesterday's blocks are read only when today has fewer than three, so the `recent` rows are not
 empty at 00:30; each row carries its own `day`. #231 draws none of them in the menu — the one
 thing the menu takes from the snapshot is `tallyLine`, `2h 05m active · 45m in meetings · $0.42
-of $2.00`, omitted entirely before anything is tracked.
+of $2.00`, omitted entirely before anything is tracked. On a plan (A8) `TallyEnding` replaces the
+money: `Claude plan · 34% of the 5-hour window` from the same `claude_plan_windows` reading Settings
+→ Usage draws, with a small template meter (`PlanMeterGlyph`) and a tooltip saying it is the whole
+plan, or `ChatGPT plan · 212 summaries today` from `TodaySnapshot.summaries`; dollars come back
+only when Gemini spent some.
 
 **The menu says it in symbols and words, never in emoji (#132).** `MenuModel` used to build
 state into strings with an emoji prefix — a filled circle before `Capturing`, a sleep glyph before
@@ -1635,7 +1644,9 @@ SwiftUI's standard panel.
 Only Capture's Access card is boxed (`SettingsCard`). Terracotta is the only accent: the switch,
 the selected segment, small primary buttons. A read-only fact — a model id, the pricing version —
 lives on Advanced, never beside a control on the other pages. Usage's 30 days are
-a bar chart now (`UsageSummary.days` fills the calendar); "Copy as CSV" still renders `SpendCSV`.
+a bar chart now (`UsageSummary.days` fills the calendar), in screenshots, tokens or dollars and
+stacked by provider (`UsageSummary.segments`, C4); "Copy as CSV" still renders `SpendCSV`. The page
+leads with `UsageSummary.hero` (C2) and one `ProviderCard` per way of summarizing (C3).
 
 **The next auxiliary window is a `Window(id:)` scene, not a window host.** #95 deleted
 `ChatWindowScene`, a plain `Window("Ask Daytrace", id: "chat")` (recoverable at

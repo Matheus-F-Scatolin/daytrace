@@ -32,6 +32,13 @@ final class AppModel: ObservableObject {
     /// Today's summaries per summarizer, for Settings → Usage (Part 4: calls and screenshots for
     /// every one, dollars only for Gemini).
     @Published private(set) var summaryUsageToday: [String: ProviderUsage] = [:]
+    /// The same over the last 7 local days, for Usage's "7 days" cards (C3).
+    @Published private(set) var summaryUsageWeek: [String: ProviderUsage] = [:]
+    /// Summaries per day and provider for the last 30 days, for Usage's chart (C4).
+    @Published private(set) var providerDays: [String: [String: ProviderUsage]] = [:]
+    /// C1: the last Claude plan reading, from `app_state` at launch and from every Claude call
+    /// after, for Settings → Usage's plan card.
+    @Published var claudePlan: ClaudePlanReading?
     /// What `DATA_DIR/screenshots` weighs right now, for Settings → Models & cost. Measured at
     /// launch and after every sweep, not on every render: it is a directory walk.
     @Published private(set) var screenshotBytes: Int64 = 0
@@ -512,7 +519,14 @@ final class AppModel: ObservableObject {
             // SUMMARY_PROVIDERS, built before the scheduler so both see the same budget: with a
             // Claude or ChatGPT plan in the order, a spent budget stops only Gemini's calls
             // (`SummaryBudgetGate`), and the chain asks `cost` before each one.
-            let summarizer = SummaryProviders.describer(config: config, budget: cost)
+            // C5: seeded with the kept reading, so a save from the threshold handle does not
+            // forget a window already at it.
+            let keptPlan = ClaudePlanReading.load(from: AppStateStore(db))
+            let summarizer = SummaryProviders.describer(
+                config: config, budget: cost, claudePlanReading: claudePlanRecorder(db: db),
+                claudePlanSeed: keptPlan
+            )
+            claudePlan = keptPlan
             let summaryGate = SummaryBudgetGate(cost, describer: summarizer)
 
             // Held rather than built inline: the context sync scheduler feeds it the meetings
@@ -899,6 +913,8 @@ final class AppModel: ObservableObject {
         if let today = DayBoundaries.range(day: DayBoundaries.dayString(Date())) {
             summaryUsageToday = (try? LLMCallStore(db).summaryUsage(from: today.start, to: today.end)) ?? [:]
         }
+        summaryUsageWeek = (try? LLMCallStore(db).summaryUsage(days: 7)) ?? [:]
+        providerDays = (try? LLMCallStore(db).providerDays(days: 30)) ?? [:]
     }
 
     /// What `DATA_DIR/screenshots` weighs. A directory walk, so it is called at launch, after a
@@ -2888,8 +2904,12 @@ final class AppModel: ObservableObject {
         timeZone: TimeZone
     ) async -> TodaySnapshot {
         let blocks = (try? ActivityBlockStore(db).fetch(day: day)) ?? []
+        // A8: today's summaries per way of summarizing, so a ChatGPT plan's tally can count them.
+        let summaries = DayBoundaries.range(day: day, timeZone: timeZone).flatMap {
+            try? LLMCallStore(db).summaryUsage(from: $0.start, to: $0.end)
+        } ?? [:]
         return TodaySnapshot.make(
-            day: day, blocks: blocks, spendUSD: spendUSD, budgetUSD: budgetUSD,
+            day: day, blocks: blocks, spendUSD: spendUSD, budgetUSD: budgetUSD, summaries: summaries,
             timeZone: timeZone, locale: .autoupdatingCurrent
         )
     }

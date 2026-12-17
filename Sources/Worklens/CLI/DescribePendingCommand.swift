@@ -37,7 +37,13 @@ struct DescribeStack {
         let cost = CostTracker(db: db, config: config)
         // Rebuilt with the budget now that the ledger is open: a plan in the order summarizes
         // with the budget spent, Gemini does not (`SummaryBudgetGate`).
-        let budgeted = fake ? built : SummaryProviders.describer(config: config, only: provider, budget: cost)
+        // The plan reading goes to `app_state` here too, for Settings → Usage's plan card (C1).
+        let planState = AppStateStore(db)
+        let budgeted = fake ? built : SummaryProviders.describer(
+            config: config, only: provider, budget: cost,
+            claudePlanReading: { try? $0.save(in: planState) },
+            claudePlanSeed: ClaudePlanReading.load(from: planState)
+        )
         taxonomy = try TaxonomyStore(dataDir: config.dataDir)
         let timeline = TimelineWriter(config: config, db: db, taxonomy: taxonomy)
         self.timeline = timeline

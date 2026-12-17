@@ -194,6 +194,22 @@ public enum Format {
         return NoEmDash.range(formatter.string(from: start, to: end))
     }
 
+    /// A token count at a glance: `940`, `2.9k`, `392k`, `1.2M` (C7). The `k` and `M` stay as
+    /// they are in every language, like `min` in `cadence`; the locale changes the separator.
+    public static func tokens(_ value: Int, locale: Locale = Format.fixed) -> String {
+        let value = max(0, value)
+        func trimmed(_ number: Double) -> String {
+            number.rounded() == number ? String(Int(number)) : decimal(number, places: 1, locale: locale)
+        }
+        switch value {
+        case ..<1_000: return String(value)
+        case ..<10_000: return trimmed((Double(value) / 100).rounded() / 10) + "k"
+        case ..<999_500: return "\(Int((Double(value) / 1_000).rounded()))k"
+        case ..<10_000_000: return trimmed((Double(value) / 100_000).rounded() / 10) + "M"
+        default: return "\(Int((Double(value) / 1_000_000).rounded()))M"
+        }
+    }
+
     /// A plain number with a fixed number of decimals, in the user's separators.
     public static func decimal(
         _ value: Double, places: Int, locale: Locale = Format.fixed

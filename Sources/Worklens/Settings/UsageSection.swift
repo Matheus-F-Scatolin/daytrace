@@ -12,16 +12,62 @@ struct UsageSection: View {
     @ObservedObject var model: AppModel
     @State private var budgetText = ""
     @FocusState private var budgetFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// How often the open page re-reads today's summaries and the plan (C6).
+    private static let refreshInterval: Duration = .seconds(10)
 
     private var spent: Double { model.state.counts.spendUSD }
     private var budget: Double { model.state.budgetUSD }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
+            plans
             hero
-            SettingsGroup {
-                budgetRow
-                if model.menu.spendLevel == .over, let target = model.menu.budgetRaiseTarget {
+            if UsageSummary.showsBudget(order: order, spent: spent) {
+                gemini
+            }
+            ProviderCards(model: model)
+            SpendChart(model: model)
+            storage
+        }
+        .onAppear { budgetText = Self.amount(model.config.dailyBudgetUSD) }
+        .onChange(of: model.config.dailyBudgetUSD) { _, value in
+            if !budgetFocused { budgetText = Self.amount(value) }
+        }
+        .task {
+            await model.refreshCounters()
+            await model.refreshScreenshotBytes()
+            // C6: live while the page is open. The ledger has no publisher, so the page asks again
+            // on its own cadence, and stops when it closes.
+            while !Task.isCancelled {
+                await model.refreshSpendHistory()
+                model.reloadClaudePlan()
+                try? await Task.sleep(for: Self.refreshInterval)
+            }
+        }
+    }
+
+    private var order: [SummaryProvider] { SummaryProviders.effective(model.config) }
+
+    /// C2: the budget is Gemini's alone, so it sits under Gemini's name, says what really happens
+    /// once it is spent, and — with a plan leading the hero — what Gemini spent today.
+    private var gemini: some View {
+        let heroIsScreenshots = UsageSummary.hero(
+            order: order, usage: model.summaryUsageToday, spent: spent, budget: budget
+        ).isScreenshots
+        return SettingsGroup(String(localized: "Gemini API key", comment: "Settings group")) {
+            budgetRow
+            if heroIsScreenshots {
+                SettingsRow(String(localized: "Spent today", comment: "Setting")) {
+                    SettingsValueText(Format.money(spent, locale: .autoupdatingCurrent))
+                        .contentTransition(reduceMotion ? .opacity : .numericText(value: spent))
+                        .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: spent)
+                }
+            }
+            // With a plan in the order only Gemini waits; summarizing carries on.
+            if !UsageSummary.hasPlan(order), model.menu.spendLevel == .over,
+               let target = model.menu.budgetRaiseTarget {
                     SettingsRow(
                         String(localized: "Summarizing is on hold for today", comment: "Setting"),
                         detail: String(localized: "Screenshots are kept on hold until the budget allows them.", comment: "Setting detail")
@@ -33,45 +79,87 @@ struct UsageSection: View {
                         .buttonStyle(.settingsPrimary)
                     }
                 }
+        }
+    }
+
+    // MARK: Plans
+
+    /// C1, C7: how full each plan in the order is, first, since on a plan the dollars below are $0.
+    /// ChatGPT's card says plainly that its fill is not shared.
+    @ViewBuilder private var plans: some View {
+        let order = SummaryProviders.effective(model.config)
+        if order.contains(.claude) || order.contains(.codex) {
+            VStack(alignment: .leading, spacing: 8) {
+                if order.contains(.claude) { ClaudePlanCard(model: model) }
+                if order.contains(.codex) { CodexPlanCard(model: model) }
             }
-            summariesToday
-            SpendChart(model: model)
-            storage
-        }
-        .onAppear { budgetText = Self.amount(model.config.dailyBudgetUSD) }
-        .onChange(of: model.config.dailyBudgetUSD) { _, value in
-            if !budgetFocused { budgetText = Self.amount(value) }
-        }
-        .task {
-            await model.refreshCounters()
-            await model.refreshSpendHistory()
-            await model.refreshScreenshotBytes()
         }
     }
 
     // MARK: Today
 
+    /// C2: screenshots summarized today when a plan leads the order, dollars when Gemini does.
+    /// Switching the order crossfades one into the other; the figures roll.
     private var hero: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(Format.money(spent, locale: .autoupdatingCurrent))
-                .font(ReaderTheme.Size.hero)
-                .monospacedDigit()
-                .foregroundStyle(ReaderTheme.text)
-            Text(UsageSummary.budgetLine(spent: spent, budget: budget))
-                .font(ReaderTheme.Size.rowTitle)
-                .foregroundStyle(ReaderTheme.muted)
-            SettingsMeter(fraction: UsageSummary.fraction(spent: spent, budget: budget))
-                .padding(.top, 8)
+        let hero = UsageSummary.hero(order: order, usage: model.summaryUsageToday, spent: spent, budget: budget)
+        return ZStack(alignment: .topLeading) {
+            switch hero {
+            case let .screenshots(count, line, tokens):
+                VStack(alignment: .leading, spacing: 6) {
+                    heroFigure(Format.count(count, locale: .autoupdatingCurrent), value: Double(count))
+                    heroLine(line)
+                    if let tokens { heroSubline(tokens) }
+                }
+                .transition(Theme.Motion.transition(.opacity.combined(with: .offset(y: 6)), reduceMotion: reduceMotion))
+            case let .dollars(spent, line, plans, fraction):
+                VStack(alignment: .leading, spacing: 6) {
+                    heroFigure(Format.money(spent, locale: .autoupdatingCurrent), value: spent)
+                    heroLine(line)
+                    if let plans { heroSubline(plans) }
+                    SettingsMeter(fraction: fraction)
+                        .padding(.top, 8)
+                }
+                .transition(Theme.Motion.transition(.opacity.combined(with: .offset(y: 6)), reduceMotion: reduceMotion))
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: hero.isScreenshots)
         .accessibilityElement(children: .combine)
+    }
+
+    private func heroFigure(_ text: String, value: Double) -> some View {
+        Text(text)
+            .font(ReaderTheme.Size.hero)
+            .monospacedDigit()
+            .foregroundStyle(ReaderTheme.text)
+            .contentTransition(reduceMotion ? .opacity : .numericText(value: value))
+            .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: value)
+    }
+
+    /// D5: `$0.18 left` and the like roll with the hero figure when today's spend changes.
+    private func heroLine(_ text: String) -> some View {
+        Text(text)
+            .font(ReaderTheme.Size.rowTitle)
+            .foregroundStyle(ReaderTheme.muted)
+            .monospacedDigit()
+            .contentTransition(reduceMotion ? .opacity : .numericText())
+            .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: text)
+    }
+
+    private func heroSubline(_ text: String) -> some View {
+        Text(text)
+            .font(ReaderTheme.Size.rowDetail)
+            .foregroundStyle(ReaderTheme.faint)
+            .monospacedDigit()
+            .contentTransition(reduceMotion ? .opacity : .numericText())
+            .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: text)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var budgetRow: some View {
         SettingsRow(
             String(localized: "Daily budget", comment: "Setting"),
-            detail: model.budgetOverrideUSD.map {
-                L10n.format("Raised to %@ for today; back to this tomorrow.", Format.money($0, locale: .autoupdatingCurrent))
-            } ?? String(localized: "Once it is spent, screenshots wait on hold until tomorrow.", comment: "Setting detail"),
+            detail: UsageSummary.budgetDetail(order: order, override: model.budgetOverrideUSD),
             note: model.settingNote("DAILY_BUDGET_USD")
         ) {
             HStack(spacing: 3) {
@@ -127,24 +215,6 @@ struct UsageSection: View {
         }
     }
 
-    // MARK: Summaries per provider
-
-    /// Calls and screenshots for each way of summarizing; dollars only where a call costs money.
-    @ViewBuilder private var summariesToday: some View {
-        let rows = UsageSummary.providerRows(
-            order: SummaryProviders.effective(model.config), usage: model.summaryUsageToday
-        )
-        if !rows.isEmpty {
-            SettingsGroup(String(localized: "Summaries today", comment: "Settings group")) {
-                ForEach(rows) { row in
-                    SettingsRow(row.name) {
-                        SettingsValueText(row.detail)
-                    }
-                }
-            }
-        }
-    }
-
     // MARK: Storage
 
     private var storage: some View {
@@ -158,6 +228,8 @@ struct UsageSection: View {
                 VStack(alignment: .trailing, spacing: 6) {
                     HStack(spacing: 6) {
                         SettingsValueText(L10n.format("%@ of", DiskBudget.humanBytes(model.screenshotBytes)))
+                            .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(model.screenshotBytes)))
+                            .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: model.screenshotBytes)
                         SettingsMenu(
                             label: String(localized: "Disk limit", comment: "Setting"),
                             options: diskChoices.map { ($0, L10n.format("%@ GB", Format.decimal($0, places: $0.rounded() == $0 ? 0 : 1, locale: .autoupdatingCurrent))) },
@@ -167,8 +239,11 @@ struct UsageSection: View {
                         }
                         .disabled(model.isSettingLocked("SCREENSHOT_DISK_BUDGET_GB"))
                     }
-                    SettingsMeter(fraction: budgetBytes > 0 ? Double(model.screenshotBytes) / Double(budgetBytes) : 0)
-                        .frame(width: 180)
+                    SettingsMeter(
+                        fraction: budgetBytes > 0 ? Double(model.screenshotBytes) / Double(budgetBytes) : 0,
+                        warnAbove: Self.diskWarnAbove
+                    )
+                    .frame(width: 180)
                 }
             }
             SettingsRow(
@@ -187,6 +262,10 @@ struct UsageSection: View {
         }
     }
 
+    /// D5: the disk meter turns warn past this share of its limit, where the oldest screenshots
+    /// are about to go.
+    private static let diskWarnAbove = 0.9
+
     private var diskChoices: [Double] {
         let offered: [Double] = [5, 10, 20, 50]
         let current = model.config.screenshotDiskBudgetGB
@@ -194,38 +273,235 @@ struct UsageSection: View {
     }
 }
 
+// MARK: - Summaries per provider
+
+/// C3: one card per way of summarizing — screenshots, tokens sent and returned, the average per
+/// screenshot, dollars only where a call costs money — for today or the last 7 days. Switching
+/// the range slides the segment and rolls the figures; the bar's hover splits the tokens.
+private struct ProviderCards: View {
+    @ObservedObject var model: AppModel
+    @State private var range: UsageSummary.Range = .today
+
+    var body: some View {
+        let cards = UsageSummary.providerCards(
+            order: SummaryProviders.effective(model.config),
+            usage: range == .today ? model.summaryUsageToday : model.summaryUsageWeek,
+            range: range
+        )
+        if !cards.isEmpty {
+            SettingsGroup(
+                String(localized: "Summaries", comment: "Settings group"),
+                trailing: {
+                    SettingsSegmented(
+                        label: String(localized: "Range", comment: "VoiceOver"),
+                        options: UsageSummary.Range.allCases.map { ($0, $0.title) },
+                        selection: range
+                    ) { range = $0 }
+                }
+            ) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(cards) { ProviderCardView(card: $0, range: range) }
+                }
+                .padding(.top, 10)
+            }
+        }
+    }
+}
+
+private struct ProviderCardView: View {
+    let card: UsageSummary.ProviderCard
+    let range: UsageSummary.Range
+    @State private var tipX: CGFloat?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let barHeight: CGFloat = 8
+
+    var body: some View {
+        PlanCardFrame(brand: brand, title: card.title, accessory: {
+            if let money = card.money {
+                Text(money)
+                    .font(ReaderTheme.Size.rowDetail)
+                    .foregroundStyle(ReaderTheme.muted)
+                    .monospacedDigit()
+                    .contentTransition(reduceMotion ? .opacity : .numericText())
+                    .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: money)
+            }
+        }) {
+            if let empty = card.empty {
+                Text(empty)
+                    .font(ReaderTheme.Size.rowDetail)
+                    .foregroundStyle(ReaderTheme.faint)
+                    .padding(.top, 6)
+                    .transition(.opacity)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    (Text(Format.count(card.screenshots, locale: .autoupdatingCurrent))
+                        .font(ReaderTheme.Size.listTitle)
+                        .foregroundColor(ReaderTheme.text)
+                        + Text(" " + card.screenshotsWord)
+                        .font(ReaderTheme.Size.control)
+                        .foregroundColor(ReaderTheme.muted))
+                        .monospacedDigit()
+                        .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(card.screenshots)))
+                    HStack(spacing: 12) {
+                        ForEach(Array(card.figures.enumerated()), id: \.offset) { _, figure in
+                            (Text(figure.before) + Text(figure.value).foregroundColor(ReaderTheme.text).fontWeight(.medium)
+                                + Text(figure.after))
+                                .monospacedDigit()
+                                .contentTransition(reduceMotion ? .opacity : .numericText())
+                        }
+                    }
+                    .font(ReaderTheme.Size.rowDetail)
+                    .foregroundStyle(ReaderTheme.muted)
+                    bar.padding(.top, 4)
+                }
+                .padding(.top, 6)
+                .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: card)
+                .transition(.opacity)
+            }
+        }
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: card.empty == nil)
+        .zIndex(tipX == nil ? 0 : 1)
+    }
+
+    private var brand: BrandMark? {
+        switch SummaryProvider(rawValue: card.provider) {
+        case .claude: .claude
+        case .codex: .openAI
+        case .gemini: .gemini
+        case nil: nil
+        }
+    }
+
+    /// The provider's own shade: terracotta for Claude, the dark total bar for ChatGPT, and the
+    /// palette's blue for Gemini.
+    private var tint: Color {
+        switch SummaryProvider(rawValue: card.provider) {
+        case .claude: ReaderTheme.accent
+        case .codex: ReaderTheme.totalBar
+        // AppPalette's fifth family colour, the Gemini card's in the approved mock.
+        case .gemini: Color(hex: AppPalette.family[4])
+        case nil: ReaderTheme.muted
+        }
+    }
+
+    /// Sent fresh, sent from cache, returned: three lengths on one track, as shares of the
+    /// busiest card, so the cards read against each other.
+    private var bar: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let length = { (fraction: Double) -> CGFloat in fraction > 0 ? max(3, CGFloat(fraction) * width) : 0 }
+            HStack(spacing: 0) {
+                Rectangle().fill(tint).frame(width: length(card.freshFraction))
+                Rectangle().fill(tint.opacity(0.42)).frame(width: length(card.cachedFraction))
+                Rectangle().fill(tint).overlay(ReaderTheme.text.opacity(0.45)).frame(width: length(card.returnedFraction))
+                Spacer(minLength: 0)
+            }
+            .frame(height: Self.barHeight)
+            .background(ReaderTheme.line)
+            .clipShape(Capsule())
+            .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout), value: card)
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case let .active(location): tipX = location.x
+                case .ended: tipX = nil
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if let tipX {
+                    tooltip
+                        .fixedSize()
+                        .alignmentGuide(.top) { $0[.bottom] + 8 }
+                        .alignmentGuide(.leading) { size in
+                            -min(max(0, tipX - size.width / 2), max(0, width - size.width))
+                        }
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
+            }
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: tipX == nil)
+        }
+        .frame(height: Self.barHeight)
+        .accessibilityElement()
+        .accessibilityLabel(String(localized: "Tokens sent and returned", comment: "VoiceOver"))
+        .accessibilityValue(card.tooltip.map { "\($0.label) \($0.value)" }.joined(separator: ", "))
+    }
+
+    private var tooltip: some View {
+        ReaderTooltip(
+            title: card.title,
+            value: range.title,
+            rows: card.tooltip.map { (label: $0.indented ? "   " + $0.label : $0.label, value: $0.value) }
+        )
+    }
+}
+
 // MARK: - The chart
 
-/// Thirty bars, today in terracotta, with the summaries split out on hover. Report spend from
-/// before the reports were cut (2026-10-05) still shows, for the days it was spent on.
+/// C4: thirty bars in screenshots, tokens or dollars, stacked by the way each day was summarized,
+/// today brightened. Switching the unit morphs the bars in a quick left-to-right wave; hovering
+/// dims the other days and the tooltip glides from bar to bar. Report spend from before the
+/// reports were cut (2026-10-05) still shows in dollars, for the days it was spent on.
 private struct SpendChart: View {
     @ObservedObject var model: AppModel
-    @State private var hovered: String?
+    @State private var metric: UsageSummary.Metric = .screenshots
+    @State private var hovered: Int?
+    @State private var tipIndex = 0
+    /// False until the first frame, so the bars grow in once when the page opens.
+    @State private var grown = false
+    /// True once the opening sweep has finished; later changes use the layout spring.
+    @State private var swept = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var today: String { DayBoundaries.dayString(Date()) }
 
     var body: some View {
-        let days = UsageSummary.days(model.spendHistory, today: today)
-        let ticks = UsageSummary.ticks(for: days)
+        let days = UsageSummary.days(model.spendHistory, providers: model.providerDays, today: today)
+        let order = UsageSummary.stackOrder(days)
+        let peak = days.map { UsageSummary.total($0, metric: metric) }.max() ?? 0
+        let ticks = UsageSummary.ticks(peak: peak, metric: metric)
+        let legend = UsageSummary.legend(days, order: SummaryProviders.effective(model.config))
         SettingsGroup(
             String(localized: "Last 30 days", comment: "Settings group"),
             trailing: {
-                Button(String(localized: "Copy as CSV", comment: "Button")) {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(SpendCSV.render(model.spendHistory), forType: .string)
-                    model.settingsToast(String(localized: "Copied 30 days as CSV", comment: "Toast"))
+                HStack(spacing: 14) {
+                    Button(String(localized: "Copy as CSV", comment: "Button")) {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(SpendCSV.render(model.spendHistory), forType: .string)
+                        model.settingsToast(String(localized: "Copied 30 days as CSV", comment: "Toast"))
+                    }
+                    .buttonStyle(.settingsLink)
+                    .disabled(model.spendHistory.isEmpty)
+                    SettingsSegmented(
+                        label: String(localized: "Unit", comment: "VoiceOver"),
+                        options: UsageSummary.Metric.allCases.map { ($0, $0.title) },
+                        selection: metric
+                    ) { metric = $0 }
                 }
-                .buttonStyle(.settingsLink)
-                .disabled(model.spendHistory.isEmpty)
             }
         ) {
-            chart(days, ticks: ticks)
-                .padding(.top, 10)
-                .frame(height: 190)
+            VStack(alignment: .leading, spacing: 8) {
+                chart(days, order: order, ticks: ticks)
+                    .padding(.top, 10)
+                    .frame(height: 190)
+                if !legend.isEmpty { legendRow(legend) }
+            }
+        }
+        .onAppear {
+            guard !grown else { return }
+            if reduceMotion {
+                grown = true
+                swept = true
+            } else {
+                // After the first frame, so there is a zero height to grow from.
+                DispatchQueue.main.async { grown = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.sweepLength) { swept = true }
+            }
         }
     }
 
-    private func chart(_ days: [UsageSummary.Day], ticks: [Double]) -> some View {
+    private func chart(_ days: [UsageSummary.Day], order: [String], ticks: [Double]) -> some View {
         let top = ticks.last ?? 1
         // Wide enough for `US$ 1,50`, the longest a region writes a tick.
         let axis: CGFloat = 56
@@ -236,83 +512,188 @@ private struct SpendChart: View {
             let step = plotWidth / CGFloat(max(days.count, 1))
             let barWidth = step * 0.62
             ZStack(alignment: .topLeading) {
-                // The gridlines and their dollar labels.
-                ForEach(Array(ticks.enumerated()), id: \.offset) { index, tick in
-                    let y = plotHeight * (1 - CGFloat(tick / top))
-                    Rectangle()
-                        .fill(index == 0 ? ReaderTheme.faint : ReaderTheme.line)
-                        .frame(width: plotWidth, height: 1)
-                        .offset(x: axis, y: y)
-                    Text(Format.money(tick, locale: .autoupdatingCurrent))
-                        .font(ReaderTheme.Size.chip)
-                        .foregroundStyle(ReaderTheme.faint)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(width: axis - 8, alignment: .trailing)
-                        .offset(y: y - 7)
+                // The gridlines and their labels, faded across when the unit changes. The fade
+                // is keyed outside the `.id`, which a view replaced by a new identity never sees.
+                ZStack(alignment: .topLeading) {
+                    ZStack(alignment: .topLeading) {
+                        ForEach(Array(ticks.enumerated()), id: \.offset) { index, tick in
+                            let y = plotHeight * (1 - CGFloat(tick / top))
+                            Rectangle()
+                                .fill(index == 0 ? ReaderTheme.faint : ReaderTheme.line)
+                                .frame(width: plotWidth, height: 1)
+                                .offset(x: axis, y: y)
+                            Text(UsageSummary.tickLabel(tick, metric: metric))
+                                .font(ReaderTheme.Size.chip)
+                                .foregroundStyle(ReaderTheme.faint)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(width: axis - 8, alignment: .trailing)
+                                .offset(y: y - 7)
+                        }
+                    }
+                    .id(ticks)
+                    .transition(.opacity)
                 }
+                .animation(Theme.Motion.crossfade, value: ticks)
                 ForEach(Array(days.enumerated()), id: \.element.day) { index, day in
-                    let height = max(day.totalUSD > 0 ? 2 : 0, plotHeight * CGFloat(day.totalUSD / top))
-                    let x = axis + CGFloat(index) * step + (step - barWidth) / 2
                     let isToday = day.day == today
-                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.bar)
-                        .fill(fill(isToday: isToday, hovered: hovered == day.day))
-                        .frame(width: barWidth, height: height)
-                        .offset(x: x, y: plotHeight - height)
-                    // A full-height hit area, so a zero day still has a hover.
+                    let segments = UsageSummary.segments(day, metric: metric, order: order)
+                    VStack(spacing: 0) {
+                        ForEach(segments.reversed()) { segment in
+                            Rectangle()
+                                .fill(color(segment.key, today: isToday))
+                                .frame(width: barWidth, height: grown ? height(segment.value, top: top, plot: plotHeight) : 0)
+                        }
+                    }
+                    .clipShape(UnevenRoundedRectangle(
+                        topLeadingRadius: ReaderTheme.Radius.bar, topTrailingRadius: ReaderTheme.Radius.bar))
+                    .frame(width: barWidth, height: plotHeight, alignment: .bottom)
+                    .opacity(hovered != nil && hovered != index ? 0.42 : 1)
+                    .animation(Theme.Motion.wash(entering: hovered != nil, reduceMotion: reduceMotion), value: hovered)
+                    .animation(barAnimation(index), value: BarState(metric: metric, grown: grown, segments: segments))
+                    .offset(x: axis + CGFloat(index) * step + (step - barWidth) / 2)
+                    // One VoiceOver stop per day.
                     Rectangle()
                         .fill(Color.clear)
-                        .contentShape(Rectangle())
                         .frame(width: step, height: plotHeight)
                         .offset(x: axis + CGFloat(index) * step)
-                        .onHover { inside in
-                            if inside { hovered = day.day } else if hovered == day.day { hovered = nil }
-                        }
                         .accessibilityElement()
                         .accessibilityLabel(UsageSummary.label(day: day.day, today: today))
-                        .accessibilityValue(Format.money(day.totalUSD, locale: .autoupdatingCurrent))
+                        .accessibilityValue(spokenValue(day, order: order))
                     if index % 7 == 1 || isToday {
                         Text(isToday ? String(localized: "Today", comment: "Chart") : shortDay(day.day))
                             .font(ReaderTheme.Size.chip)
-                            .foregroundStyle(ReaderTheme.faint)
+                            .foregroundStyle(isToday ? ReaderTheme.muted : ReaderTheme.faint)
                             .fixedSize()
                             .frame(width: 60)
                             .offset(x: axis + CGFloat(index) * step + step / 2 - 30, y: plotHeight + 6)
                     }
                 }
-                if let hovered, let index = days.firstIndex(where: { $0.day == hovered }) {
-                    let day = days[index]
-                    let x = axis + CGFloat(index) * step + step / 2
+                // One hover area for the whole plot, so moving across bars never drops the tooltip
+                // between them.
+                Rectangle()
+                    .fill(Color.clear)
+                    .contentShape(Rectangle())
+                    .frame(width: plotWidth, height: plotHeight)
+                    .offset(x: axis)
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case let .active(location):
+                            hover(min(days.count - 1, max(0, Int(location.x / max(step, 1)))))
+                        case .ended:
+                            hover(nil)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                if hovered != nil, days.indices.contains(tipIndex) {
+                    let tip = UsageSummary.tooltip(days[tipIndex], metric: metric, order: order, today: today)
+                    let x = axis + CGFloat(tipIndex) * step + step / 2
                     ReaderTooltip(
-                        title: UsageSummary.label(day: day.day, today: today),
-                        value: Format.money(day.totalUSD, locale: .autoupdatingCurrent),
-                        rows: tooltipRows(day)
+                        title: tip.title,
+                        value: tip.value,
+                        rows: tip.rows.map { (label: $0.label, value: $0.value) },
+                        sentences: tip.empty.map { [$0] } ?? []
                     )
-                    .offset(x: min(max(0, x - 90), proxy.size.width - 180), y: -84)
+                    .fixedSize()
+                    .alignmentGuide(.top) { $0[.bottom] + 4 }
+                    .alignmentGuide(.leading) { size in
+                        -min(max(0, x - size.width / 2), max(0, proxy.size.width - size.width))
+                    }
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
                     .zIndex(2)
                 }
             }
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered == nil)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(String(localized: "Daily spend for the last 30 days", comment: "VoiceOver"))
+        .accessibilityLabel(String(localized: "Summaries for the last 30 days", comment: "VoiceOver"))
     }
 
-    private func tooltipRows(_ day: UsageSummary.Day) -> [(label: String, value: String)] {
-        var rows: [(label: String, value: String)] = [
-            (String(localized: "Summaries", comment: "Chart"), Format.money(day.summariesUSD, locale: .autoupdatingCurrent)),
-        ]
-        if day.reportsUSD > 0 {
-            rows.append((String(localized: "Reports", comment: "Chart"), Format.money(day.reportsUSD, locale: .autoupdatingCurrent)))
-        }
-        if day.otherUSD > 0 {
-            rows.append((String(localized: "Other", comment: "Chart"), Format.money(day.otherUSD, locale: .autoupdatingCurrent)))
-        }
-        return rows
+    /// What animates a bar: the unit, the first grow-in, and a new reading while the page is open.
+    private struct BarState: Equatable {
+        let metric: UsageSummary.Metric
+        let grown: Bool
+        let segments: [UsageSummary.Segment]
     }
 
-    private func fill(isToday: Bool, hovered: Bool) -> Color {
-        if isToday { return hovered ? ReaderTheme.accentInk : ReaderTheme.accent }
-        return hovered ? ReaderTheme.muted : ReaderTheme.bar
+    /// D5: as the page opens the bars rise left to right in one sweep, on the curve Today's
+    /// waterfall rises on (a named exception to the tokens, like it), each 14 ms after the one to
+    /// its left. After that, the layout spring with a few milliseconds between bars. No movement
+    /// under Reduce Motion.
+    private func barAnimation(_ index: Int) -> Animation? {
+        if reduceMotion { return nil }
+        guard swept else {
+            return Self.rise.delay(Self.sweepDelay + Double(index) * Self.sweepStagger)
+        }
+        return Theme.Motion.layout.delay(Double(index) * 0.007)
+    }
+
+    private static let rise: Animation = .timingCurve(0.2, 0.7, 0.2, 1, duration: 0.5)
+    private static let sweepDelay = 0.12
+    private static let sweepStagger = 0.014
+    /// The whole sweep: the last bar's delay and its rise, and a little to spare.
+    private static let sweepLength = sweepDelay + 30 * sweepStagger + 0.6
+
+    /// A tooltip arriving appears where it is; one already showing glides to the next bar.
+    private func hover(_ index: Int?) {
+        guard index != hovered else { return }
+        if let index {
+            if hovered != nil, !reduceMotion {
+                withAnimation(Theme.Motion.select) { tipIndex = index }
+            } else {
+                var instant = Transaction()
+                instant.disablesAnimations = true
+                withTransaction(instant) { tipIndex = index }
+            }
+        }
+        hovered = index
+    }
+
+    private func height(_ value: Double, top: Double, plot: CGFloat) -> CGFloat {
+        guard value > 0, top > 0 else { return 0 }
+        return max(2, plot * CGFloat(min(1, value / top)))
+    }
+
+    private func spokenValue(_ day: UsageSummary.Day, order: [String]) -> String {
+        let tip = UsageSummary.tooltip(day, metric: metric, order: order, today: today)
+        if let empty = tip.empty { return empty }
+        return ([tip.value] + tip.rows.map { "\($0.label) \($0.value)" }).joined(separator: ", ")
+    }
+
+    /// Each summarizer's shade, today's brightened: Claude a soft terracotta with today in full
+    /// terracotta, ChatGPT the dark total bar, Gemini the plain bar with today a shade darker.
+    private func color(_ key: String, today: Bool) -> Color {
+        switch SummaryProvider(rawValue: key) {
+        case .claude: return today ? ReaderTheme.accent : ReaderTheme.accent.opacity(0.52)
+        case .codex: return ReaderTheme.totalBar
+        case .gemini: return today ? ReaderTheme.faint : ReaderTheme.bar
+        case nil: return today ? ReaderTheme.muted : ReaderTheme.active
+        }
+    }
+
+    private func legendRow(_ keys: [String]) -> some View {
+        HStack(spacing: 12) {
+            ForEach(keys, id: \.self) { key in
+                legendItem(UsageSummary.providerTitle(key), color: color(key, today: false))
+            }
+            if keys.contains(SummaryProvider.claude.rawValue) {
+                legendItem(
+                    L10n.format("Today on your %@ plan", SummaryConnection.name(.claude)),
+                    color: ReaderTheme.accent)
+            }
+        }
+        .padding(.leading, 56)
+        .font(ReaderTheme.Size.chip)
+        .foregroundStyle(ReaderTheme.muted)
+    }
+
+    private func legendItem(_ title: String, color: Color) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(title)
+        }
     }
 
     private func shortDay(_ day: String) -> String {

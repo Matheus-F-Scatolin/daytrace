@@ -25,10 +25,22 @@ extension AppModel {
     /// Nil while a configuration or storage fault has degraded the menu: the row under the
     /// status line is then the sentence that says what went wrong, carrying the remedies, and
     /// today's numbers are not the question at that moment.
-    var menuTallyLine: String? {
-        guard !menu.isDegraded else { return nil }
-        guard let line = today?.tallyLine, !line.isEmpty else { return nil }
-        return line
+    var menuTallyLine: String? { menuTally?.line }
+
+    /// The tally row with what A8 adds on a plan: how full the Claude window it names is, for a
+    /// small meter beside it, and what that percentage counts, for its tooltip. The ending is
+    /// worked out when the menu opens, from the plan reading Settings → Usage shows too.
+    var menuTally: (line: String, meter: Double?, help: String?)? {
+        guard !menu.isDegraded, let today else { return nil }
+        let ending = TallyEnding.make(
+            order: SummaryProviders.effective(config), summaries: today.summaries,
+            spendUSD: today.spendUSD, budgetUSD: today.budgetUSD, reading: claudePlan,
+            thresholdPercent: config.subscriptionHeadroomPercent, skips: summarySkips,
+            now: Date(), timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent
+        )
+        let line = today.tallyLine(ending: ending.clauses)
+        guard !line.isEmpty else { return nil }
+        return (line, ending.meter, ending.help)
     }
 
     /// A1: the confirmation row, picked now rather than at the last render, so `just now` is
