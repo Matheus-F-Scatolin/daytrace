@@ -709,6 +709,10 @@ private struct SourcesGroup: View {
             guard old == .connecting, case .connected = new else { return }
             flashGoogleConnected()
         }
+        // A refused Test key stays under the row only until a sync answers for that key again.
+        .onChange(of: integrations.justSynced) { _, synced in
+            if let synced, keyCheck?.source == synced { clearKeyCheck() }
+        }
         .sheet(item: $setupSource) { source in
             IntegrationSetupSheet(model: model, integrations: integrations, source: source)
         }

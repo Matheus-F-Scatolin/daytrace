@@ -475,6 +475,8 @@
 "Google Cloud · %@" = "Google Cloud · %@";
 "Google Cloud · not signed in" = "Google Cloud · sem login";
 "Google Cloud · paused until you reconnect" = "Google Cloud · pausado até você reconectar";
+"Connect Google…" = "Conectar o Google…";
+"Google Cloud · signed in" = "Google Cloud · com login";
 "Google shows an unverified-app screen first: choose Advanced, then continue." = "O Google mostra antes uma tela de app não verificado: escolha Avançado e continue.";
 "This Mac's calendars · %@" = "Calendários deste Mac · %@";
 "Waiting for you in the browser" = "Esperando por você no navegador";

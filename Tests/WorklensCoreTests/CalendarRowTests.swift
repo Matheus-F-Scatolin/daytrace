@@ -46,6 +46,32 @@ struct CalendarRowTests {
         #expect(unknown.detail == "Google Cloud · Synced 3 min ago · 2 new events")
     }
 
+    @Test("just signed in, before the first sync redraws the card: green, with the address")
+    func justSignedIn() {
+        let row = CalendarRow.make(
+            card: card(.notSetUp, detail: "What was scheduled, on your timeline"), macGranted: false,
+            grant: .connected(email: "you@example.com"), needsReconnect: false
+        )
+        #expect(row.detail == "Google Cloud · you@example.com")
+        #expect(row.pill == .connected)
+        #expect(row.action == .none)
+        let unknown = CalendarRow.make(
+            card: card(.notSetUp), macGranted: false, grant: .connected(email: nil), needsReconnect: false
+        )
+        #expect(unknown.detail == "Google Cloud · signed in")
+    }
+
+    @Test("signed in, but the last round failed for another reason: the card's words, under the path")
+    func signedInButFailing() {
+        let row = CalendarRow.make(
+            card: card(.failed, detail: "Could not reach Google"), macGranted: false,
+            grant: .connected(email: "you@example.com"), needsReconnect: false
+        )
+        #expect(row.detail == "Google Cloud · Could not reach Google")
+        #expect(row.action == .none)
+        if case .needs = row.pill {} else { Issue.record("expected a needs pill, got \(row.pill)") }
+    }
+
     @Test("an expired sign-in: Sign in again and one Reconnect")
     func expired() {
         let row = CalendarRow.make(

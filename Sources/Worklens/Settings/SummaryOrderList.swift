@@ -270,7 +270,15 @@ struct SummaryOrderList<Row: View>: View {
         withAnimation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout)) {
             model.moveSummaryProvider(provider, by: press.key == .upArrow ? -1 : 1)
         }
-        if SummaryProviders.listed(model.config) != before { tick() }
+        if SummaryProviders.listed(model.config) != before {
+            tick()
+            // Under Reduce Motion the rows trade places with no slide, so the list dips and comes
+            // back, the same acknowledgement a drop gets.
+            if reduceMotion {
+                dimmed = true
+                withAnimation(Theme.Motion.crossfade) { dimmed = false }
+            }
+        }
         return .handled
     }
 }

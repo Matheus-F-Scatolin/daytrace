@@ -95,16 +95,26 @@ public struct CalendarRow: Equatable, Sendable {
                     detail: paused, note: nil, pill: .needs(card.statusText), action: .reconnect, waiting: false
                 )
             }
-            guard card.state == .connected else {
+            switch card.state {
+            case .connected, .notSetUp:
+                // A card still `notSetUp` beside a grant is the one from before Google said yes:
+                // a stored grant is what makes Calendar set up, and the first sync redraws the
+                // card a moment later. The address is the news, so it shows now.
+                let detail = email.map { L10n.format("Google Cloud · %@", $0) }
+                    ?? (card.state == .connected
+                        ? L10n.format("Google Cloud · %@", card.rowDetail)
+                        : L10n.string("Google Cloud · signed in"))
+                return CalendarRow(detail: detail, note: nil, pill: .connected, action: .none, waiting: false)
+            case .refused, .failed:
                 // Signed in, but the last round failed for another reason: say that one.
-                return CalendarRow(detail: card.rowDetail, note: nil, pill: cardPill, action: .none, waiting: false)
+                return CalendarRow(
+                    detail: L10n.format("Google Cloud · %@", card.rowDetail),
+                    note: nil, pill: cardPill, action: .none, waiting: false
+                )
             }
-            let detail = email.map { L10n.format("Google Cloud · %@", $0) }
-                ?? L10n.format("Google Cloud · %@", card.rowDetail)
-            return CalendarRow(detail: detail, note: nil, pill: .connected, action: .none, waiting: false)
         case let .failed(message):
             return CalendarRow(
-                detail: card.isConfigured ? card.rowDetail : notSignedIn,
+                detail: card.isConfigured ? L10n.format("Google Cloud · %@", card.rowDetail) : notSignedIn,
                 note: message,
                 pill: card.isConfigured ? cardPill : .notConnected,
                 action: .tryAgain,
