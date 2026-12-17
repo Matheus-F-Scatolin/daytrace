@@ -2566,13 +2566,23 @@ final class AppModel: ObservableObject {
             ? "the last \(minutes) minutes"
             : minutes == 60 ? "the last hour" : "the last \(minutes / 60) hours"
         // A2: the menu's failure row is translated whole, so pt-BR never reads half a sentence
-        // in English. The rest of the delete flow is not in that partial locale yet (A10).
+        // in English.
         let failed = minutes < 60
             ? L10n.format("Couldn't delete the last %@ minutes", "\(minutes)")
             : minutes == 60
                 ? L10n.string("Couldn't delete the last hour")
                 : L10n.format("Couldn't delete the last %@ hours", "\(minutes / 60)")
-        erase(range: range, label: label, failed: failed, eraser: eraser)
+        // A10: the menu asks in Daytrace's own panel, "Delete the last hour?", and mentions
+        // the ledger only when Gemini was paid for something in that stretch.
+        let frames = (try? eraser.count(from: range.from, to: range.to)) ?? 0
+        guard frames > 0 else {
+            return note(notice: "Nothing recorded in \(label): nothing to delete.")
+        }
+        let spent = (try? eraser.spent(from: range.from, to: range.to)) ?? 0
+        guard DeleteConfirmPanel.run(DeleteConfirm(minutes: minutes, frames: frames, spent: spent)) else {
+            return
+        }
+        runErase(range: range, label: label, failed: failed, eraser: eraser, spent: spent, hud: true)
     }
 
     /// Settings → Privacy → "Delete data for a date range…", inclusive of both days.
@@ -2602,14 +2612,23 @@ final class AppModel: ObservableObject {
         guard frames > 0 else {
             return note(notice: "Nothing recorded in \(label): nothing to delete.")
         }
-        guard confirmed || confirmErase(frames: frames, label: label) else { return }
+        let spent = (try? eraser.spent(from: range.from, to: range.to)) ?? 0
+        guard confirmed || confirmErase(frames: frames, label: label, spent: spent) else { return }
 
-        runErase(range: range, label: label, failed: failed ?? L10n.format("Couldn't delete %@", label), eraser: eraser)
+        runErase(
+            range: range, label: label, failed: failed ?? L10n.format("Couldn't delete %@", label),
+            eraser: eraser, spent: spent)
     }
 
     /// The erase itself, after the count and the confirm. Its own method so "Try again" (A2)
     /// repeats the erase without asking a second time: you already said yes to this range.
-    private func runErase(range: (from: Date, to: Date), label: String, failed: String, eraser: DataEraser) {
+    ///
+    /// A10: `spent` is what Gemini cost in that stretch; the ledger sentence is said only when it
+    /// is above zero. `hud`: the menu's delete answers with the HUD, since no window is open.
+    private func runErase(
+        range: (from: Date, to: Date), label: String, failed: String, eraser: DataEraser,
+        spent: Double = 0, hud: Bool = false
+    ) {
         // #150: an erase over a wide range walks every screenshot on disk. It already said what
         // it deleted; what it never said was that it was still going.
         let id = "erase:\(label)"
@@ -2620,39 +2639,31 @@ final class AppModel: ObservableObject {
             do {
                 let summary = try await eraser.erase(from: range.from, to: range.to)
                 self.resolve(.erase(label))
+                let done = DeleteConfirm.done(frames: summary.frames)
                 self.note(
-                    done: "Deleted \(summary.sentence). "
-                        + "What those calls cost stays in the ledger.",
-                    menu: MenuLine(title: L10n.plural(
-                        count: summary.frames, one: "Deleted %lld screenshot",
-                        other: "Deleted %lld screenshots")))
+                    done: "Deleted \(summary.sentence)."
+                        + (spent > 0 ? " " + DeleteConfirm.ledgerSentence : ""),
+                    menu: MenuLine(title: done))
                 MenuBarIconMotion.shared.shutter()
+                if hud { HUD.shared.show(.line(symbol: "trash", text: done)) }
                 await self.refreshCounters()
                 await self.refreshScreenshotBytes()
             } catch {
                 self.note(
                     failed: failed, error: error, origin: .erase(label),
                     retry: { [weak self] in
-                        self?.runErase(range: range, label: label, failed: failed, eraser: eraser)
+                        self?.runErase(
+                            range: range, label: label, failed: failed, eraser: eraser, spent: spent, hud: hud)
                     })
             }
         }
     }
 
-    private func confirmErase(frames: Int, label: String) -> Bool {
-        confirm(
-            title: String(
-                format: L10n.plural(
-                    count: frames,
-                    one: "Delete %lld screenshot from %%@?",
-                    other: "Delete %lld screenshots from %%@?"),
-                label),
-            message: String(
-                localized: "The screenshots, their descriptions and the timeline for that stretch are removed for good. What the model calls cost stays in the ledger, so the budget keeps adding up.",
-                comment: "Alert body"),
-            confirmTitle: String(localized: "Delete", comment: "Alert button"),
-            destructive: true
-        )
+    /// The fallback for a date-range erase that was not already confirmed inline (A10): the
+    /// same panel as the menu's, with the range in the question.
+    private func confirmErase(frames: Int, label: String, spent: Double) -> Bool {
+        DeleteConfirmPanel.run(DeleteConfirm(
+            title: L10n.format("Delete %@?", label), frames: frames, spent: spent))
     }
 
     // MARK: - Launch at login (#18)

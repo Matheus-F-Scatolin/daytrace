@@ -2,8 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   The counted nouns the popover and the status line show, in Portuguese (#161). Keys are the
-  English plural, as everywhere else. `Delete %lld screenshots from %%@?` is left out on purpose:
-  it belongs to an alert this partial locale does not cover.
+  English plural, as everywhere else.
 -->
 <plist version="1.0">
 <dict>
@@ -213,6 +212,54 @@
 			<string>%lld dia de histórico antigo apagado</string>
 			<key>other</key>
 			<string>%lld dias de histórico antigo apagados</string>
+		</dict>
+	</dict>
+	<key>%lld screenshots and what they describe.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld captura e o que ela descreve.</string>
+			<key>other</key>
+			<string>%lld capturas e o que elas descrevem.</string>
+		</dict>
+	</dict>
+	<key>Delete the last %lld minutes?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Apagar o último minuto?</string>
+			<key>other</key>
+			<string>Apagar os últimos %lld minutos?</string>
+		</dict>
+	</dict>
+	<key>Delete the last %lld hours?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Apagar a última hora?</string>
+			<key>other</key>
+			<string>Apagar as últimas %lld horas?</string>
 		</dict>
 	</dict>
 </dict>

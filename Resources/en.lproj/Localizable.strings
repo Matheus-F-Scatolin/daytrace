@@ -443,7 +443,6 @@
 "The menu and the gear stop pointing at them." = "The menu and the gear stop pointing at them.";
 "The old one could not be opened and was kept as %@." = "The old one could not be opened and was kept as %@.";
 "The oldest are deleted first when the limit is reached." = "The oldest are deleted first when the limit is reached.";
-"The screenshots, their descriptions and the timeline for that stretch are removed for good. What the model calls cost stays in the ledger, so the budget keeps adding up." = "The screenshots, their descriptions and the timeline for that stretch are removed for good. What the model calls cost stays in the ledger, so the budget keeps adding up.";
 "The spend on Usage uses these prices." = "The spend on Usage uses these prices.";
 "The value of a password field." = "The value of a password field.";
 "The window's text and a screenshot, each time Daytrace looks." = "The window's text and a screenshot, each time Daytrace looks.";
@@ -818,3 +817,6 @@
 "Raise to %@" = "Raise to %@";
 "Raise today's budget" = "Raise today's budget";
 "Pause 15 more minutes" = "Pause 15 more minutes";
+"Delete the last hour?" = "Delete the last hour?";
+"What describing them cost stays in today's spend." = "What describing them cost stays in today's spend.";
+"Delete %@?" = "Delete %@?";
