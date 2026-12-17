@@ -406,7 +406,7 @@ private struct ProvenanceTable: View {
             }
             if !provenance.appSupportOverrides.isEmpty {
                 Text(L10n.format(
-                    "The Application Support .env outranks this checkout's and disagrees with it about %@. Run worklens install-env from the checkout this app should read.",
+                    "The Application Support .env outranks this checkout's and disagrees with it about %@. Run daytrace install-env from the checkout this app should read.",
                     provenance.appSupportOverrides.joined(separator: ", ")
                 ))
                 .font(ReaderTheme.Size.rowDetail)

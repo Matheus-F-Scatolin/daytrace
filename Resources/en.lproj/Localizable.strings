@@ -861,7 +861,7 @@
 "That project is gone. The list now shows what is left." = "That project is gone. The list now shows what is left.";
 "The API key was rejected, so nothing is summarized until it is fixed." = "The API key was rejected, so nothing is summarized until it is fixed.";
 "The API key was rejected: check it under Settings → Connections." = "The API key was rejected: check it under Settings → Connections.";
-"The Application Support .env outranks this checkout's and disagrees with it about %@. Run worklens install-env from the checkout this app should read." = "The Application Support .env outranks this checkout's and disagrees with it about %@. Run worklens install-env from the checkout this app should read.";
+"The Application Support .env outranks this checkout's and disagrees with it about %@. Run daytrace install-env from the checkout this app should read." = "The Application Support .env outranks this checkout's and disagrees with it about %@. Run daytrace install-env from the checkout this app should read.";
 "The Google Calendar sign-in" = "The Google Calendar sign-in";
 "The JSON to paste into any other app that speaks MCP." = "The JSON to paste into any other app that speaks MCP.";
 "The database was busy" = "The database was busy";
