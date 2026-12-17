@@ -441,6 +441,7 @@
 "Forget your Gemini key? Daytrace stops using it." = "Esquecer sua chave do Gemini? O Daytrace para de usá-la.";
 "Forget your Granola key? Daytrace stops syncing it." = "Esquecer sua chave do Granola? O Daytrace para de sincronizá-lo.";
 "Meeting notes on your timeline" = "Notas de reunião na sua linha do tempo";
+"Not synced yet" = "Ainda não sincronizado";
 "Pay per screenshot, about $3 a month" = "Pague por captura, cerca de US$ 3 por mês";
 "Show its settings file" = "Mostrar o arquivo de ajustes";
 "Sign in to %@ in Terminal, then come back" = "Entre no %@ pelo Terminal e depois volte";

@@ -297,7 +297,9 @@ struct IntegrationCardStateTests {
         #expect(granola.state == .connected)
         #expect(granola.level == .ok)
         #expect(granola.setUpTitle == "Change\u{2026}")
-        #expect(granola.rowDetail == granola.detail)
+        // The pill says Connected, so the Settings row does not say it again (B4).
+        #expect(granola.detail == IntegrationCards.neverSyncedLine)
+        #expect(granola.rowDetail == "Not synced yet")
     }
 
     @Test("a refused credential is its own state, and Granola's names the plan")

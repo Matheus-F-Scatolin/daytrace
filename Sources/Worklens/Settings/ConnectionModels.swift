@@ -879,6 +879,9 @@ final class MCPClientModel: ObservableObject {
                 guard let self else { return }
                 if launched { self.offersOpen = false }
                 self.refresh()
+                // The notification is the fact; the running-apps list can lag it by a beat, and
+                // a Connect left greyed after the quit is the very thing B6 removes.
+                self.claudeRunning = launched
             }
         }
     }

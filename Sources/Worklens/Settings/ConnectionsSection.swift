@@ -172,16 +172,18 @@ private struct SubscriptionRow: View {
                 note: summaryRowNote(model, connection),
                 leading: { ConnectionGlyph(brand: provider == .claude ? .claude : .openAI) }
             ) {
-                if connecting { ProgressView().controlSize(.small) }
                 switch connection.state {
                 case .connected:
                     SettingsPill(.connected)
                     more(connection)
                 case .ready:
                     SettingsPill(.notConnected)
-                    Button(String(localized: "Connect", comment: "Button"), action: connect)
-                        .buttonStyle(.settingsPrimary)
-                        .disabled(connecting)
+                    // The spinner sits inside Connect, at its size, like every other Connect (B8).
+                    Button(action: connect) {
+                        BusyButtonLabel(title: String(localized: "Connect", comment: "Button"), busy: connecting)
+                    }
+                    .buttonStyle(.settingsPrimary)
+                    .disabled(connecting)
                 case .signedOut, .notSubscription:
                     // A provider Daytrace is still trying has lapsed and needs you; one it is not
                     // is simply not connected yet.
@@ -252,6 +254,8 @@ private struct ProviderRow: View {
     @State private var caption: AccountCaption?
     @State private var verifying = false
     @State private var verified = false
+    /// So a second key verified inside the flash keeps its own full moment of green.
+    @State private var verifiedReset: Task<Void, Never>?
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -451,8 +455,10 @@ private struct ProviderRow: View {
             element: NSApp as Any, notification: .announcementRequested,
             userInfo: [.announcement: String(localized: "Verified just now", comment: "Setting detail")]
         )
-        Task {
+        verifiedReset?.cancel()
+        verifiedReset = Task {
             try? await Task.sleep(for: .seconds(1.9))
+            guard !Task.isCancelled else { return }
             verified = false
         }
     }
@@ -526,8 +532,10 @@ private struct AssistantRow: View {
                     more
                 } else {
                     SettingsPill(.notConnected)
+                    // While Claude Desktop is open the hover says why Connect waits (B6), and
+                    // only that: two tooltips on one button would race.
                     connectButton(String(localized: "Connect", comment: "Button"))
-                        .help(String(localized: "Daytrace copies that app's settings file aside, then adds only its own entry. Nothing else in it changes.", comment: "Alert body"))
+                        .help(waitsForQuit ? "" : String(localized: "Daytrace copies that app's settings file aside, then adds only its own entry. Nothing else in it changes.", comment: "Alert body"))
                 }
             }
         } tail: {
@@ -884,6 +892,8 @@ private struct SourcesGroup: View {
                     leading: { ConnectionGlyph(systemName: "person.crop.circle") }
                 ) {
                     if integrations.googleNeedsReconnect || email == nil {
+                        // Every row carries its one pill, this one too (B4).
+                        SettingsPill(.needsReconnecting)
                         Button(String(localized: "Reconnect", comment: "Button")) { Task { await integrations.connectGoogle() } }
                             .buttonStyle(.settingsPrimary)
                     } else {
@@ -903,7 +913,7 @@ private struct SourcesGroup: View {
                             withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { confirmingGoogle = false }
                         },
                         confirm: {
-                            confirmingGoogle = false
+                            withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { confirmingGoogle = false }
                             Task { await integrations.disconnectGoogle() }
                         }
                     )

@@ -479,7 +479,14 @@ public struct IntegrationCard: Sendable, Equatable, Identifiable {
 
     /// The Settings row's one fact (B4): what it adds before it is set up, and the sync line or
     /// what went wrong after.
-    public var rowDetail: String { isConfigured ? detail : shortValue }
+    /// A connected source that has not synced yet says only that: its pill already says Connected.
+    public var rowDetail: String {
+        guard isConfigured else { return shortValue }
+        if state == .connected, detail == IntegrationCards.neverSyncedLine {
+            return L10n.string("Not synced yet")
+        }
+        return detail
+    }
 
     /// What the card's own button offers. The sheet is also where a token is replaced, so a
     /// source that is already set up still has one.
@@ -489,6 +496,10 @@ public struct IntegrationCard: Sendable, Equatable, Identifiable {
 /// Builds the cards. One per known source, always — a pane that shows nothing because no source
 /// is configured is a pane that cannot be used to configure one.
 public enum IntegrationCards {
+    /// The sync line of a source that is set up and has never synced, the same words
+    /// `SourceStatus.line` gives.
+    public static let neverSyncedLine = "Connected \u{b7} never synced"
+
     public static func build(config: Config, statuses: [SourceStatus]) -> [IntegrationCard] {
         ContextSources.all(config: config).map { source in
             card(
@@ -538,7 +549,7 @@ public enum IntegrationCards {
             source: source,
             displayName: displayName,
             state: .connected,
-            detail: status?.line() ?? "Connected \u{b7} never synced",
+            detail: status?.line() ?? neverSyncedLine,
             warnings: status?.lastWarnings ?? []
         )
     }
