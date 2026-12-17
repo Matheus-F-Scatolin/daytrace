@@ -334,11 +334,11 @@ private struct ProviderRow: View {
                 .accessibilityLabel(L10n.format("%@ key", name))
             let hint = caption ?? Accounts.liveHint(typed, for: row.provider)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Image(systemName: hintSymbol(hint.level)).imageScale(.small)
+                Image(systemName: hint.level.hintSymbol).imageScale(.small)
                 Text(hint.text).fixedSize(horizontal: false, vertical: true)
             }
             .font(ReaderTheme.Size.small)
-            .foregroundStyle(hintColor(hint.level))
+            .foregroundStyle(hint.level.hintColor)
             .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: hint)
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
@@ -354,22 +354,6 @@ private struct ProviderRow: View {
         }
         .padding(.leading, 42)
         .padding(.bottom, 14)
-    }
-
-    private func hintSymbol(_ level: StatusLevel) -> String {
-        switch level {
-        case .ok: return "checkmark"
-        case .attention, .problem: return "exclamationmark.triangle"
-        case .neutral, .muted: return "info.circle"
-        }
-    }
-
-    private func hintColor(_ level: StatusLevel) -> Color {
-        switch level {
-        case .ok: return ReaderTheme.ok
-        case .attention, .problem: return ReaderTheme.warn
-        case .neutral, .muted: return ReaderTheme.muted
-        }
     }
 
     private func more(_ connection: SummaryConnection) -> some View {
@@ -701,6 +685,12 @@ private struct SourcesGroup: View {
     /// The source whose Disconnect is asking, inline, under its row (B4).
     @State private var confirming: ContextSource?
     @State private var confirmingGoogle = false
+    /// The source whose key field is open under its row (B3).
+    @State private var keyEntry: ContextSource?
+    /// A saved key being asked again from ⋯ → Test key (B3), and what the source said.
+    @State private var testingKey: ContextSource?
+    @State private var keyCheck: KeyCheck?
+    @State private var keyCheckReset: Task<Void, Never>?
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -740,16 +730,30 @@ private struct SourcesGroup: View {
         ConnectionRowStack {
             SettingsRow(
                 card.displayName,
-                detail: card.rowDetail,
-                note: card.warnings.first.map { SettingsRowNote(text: $0, tone: .attention) },
-                detailTone: integrations.justSynced == card.source ? .ok : .muted,
+                detail: detail(card),
+                note: note(card),
+                detailTone: integrations.justSynced == card.source || keyCheck?.worked(card.source) == true ? .ok : .muted,
                 leading: { ConnectionGlyph(systemName: glyph(card.source)) }
             ) {
                 switch card.state {
                 case .notSetUp:
                     SettingsPill(.notConnected)
-                    Button(String(localized: "Connect…", comment: "Button")) { setupSource = card.source }
-                        .buttonStyle(.settingsPrimary)
+                    if inlineField(card) != nil {
+                        // The key goes in right here, under the row; no window follows, so no
+                        // ellipsis (B3). The button steps aside while the field is open.
+                        let open = keyEntry == card.source
+                        Button(String(localized: "Connect", comment: "Button")) { setKeyEntry(card.source) }
+                            .buttonStyle(.settingsPrimary)
+                            .opacity(open ? 0 : 1)
+                            .scaleEffect(open && !reduceMotion ? 0.96 : 1)
+                            .disabled(open)
+                            .accessibilityHidden(open)
+                            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: open)
+                    } else {
+                        // A key set outside Daytrace: the sheet says where it comes from.
+                        Button(String(localized: "Connect…", comment: "Button")) { setupSource = card.source }
+                            .buttonStyle(.settingsPrimary)
+                    }
                 case .connected:
                     SettingsPill(.connected)
                     syncButton(card)
@@ -761,6 +765,13 @@ private struct SourcesGroup: View {
                 }
             }
         } tail: {
+            if keyEntry == card.source, let field = inlineField(card) {
+                SourceKeyField(
+                    model: model, integrations: integrations, source: card.source, field: field,
+                    replacing: card.isConfigured, close: { setKeyEntry(nil) }
+                )
+                .transition(.connectionReveal(reduceMotion: reduceMotion))
+            }
             if confirming == card.source {
                 ConnectionConfirmStrip(
                     question: disconnectQuestion(card),
@@ -775,7 +786,83 @@ private struct SourcesGroup: View {
     }
 
     private func setConfirming(_ source: ContextSource?) {
-        withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { confirming = source }
+        withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) {
+            confirming = source
+            if source != nil { keyEntry = nil }
+        }
+    }
+
+    // MARK: A key typed into the row (B3)
+
+    /// The field a row takes its key in, when it has one and Daytrace may write it.
+    private func inlineField(_ card: IntegrationCard) -> IntegrationField? {
+        guard let field = IntegrationKeyEntry.field(for: card.source),
+              model.configProvenance.source(of: field.key).isWritableInApp
+        else { return nil }
+        return field
+    }
+
+    private func setKeyEntry(_ source: ContextSource?) {
+        if source != nil { clearKeyCheck() }
+        withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) {
+            keyEntry = source
+            if source != nil { confirming = nil }
+        }
+    }
+
+    /// What the source said the last time its saved key was asked, for a moment when it worked
+    /// and until the next thing you do when it did not.
+    struct KeyCheck {
+        let source: ContextSource
+        let outcome: IntegrationTester.Outcome
+
+        func worked(_ other: ContextSource) -> Bool {
+            guard other == source, case .ok = outcome else { return false }
+            return true
+        }
+    }
+
+    private func detail(_ card: IntegrationCard) -> String {
+        if testingKey == card.source { return String(localized: "Checking\u{2026}", comment: "Setting detail") }
+        if keyCheck?.worked(card.source) == true {
+            return String(localized: "Key works · checked just now", comment: "Setting detail")
+        }
+        return card.rowDetail
+    }
+
+    private func note(_ card: IntegrationCard) -> SettingsRowNote? {
+        if let keyCheck, keyCheck.source == card.source, !keyCheck.worked(card.source) {
+            return SettingsRowNote(text: keyCheck.outcome.line, tone: .attention)
+        }
+        return card.warnings.first.map { SettingsRowNote(text: $0, tone: .attention) }
+    }
+
+    private func clearKeyCheck() {
+        keyCheckReset?.cancel()
+        keyCheck = nil
+    }
+
+    /// ⋯ → Test key: asks the source with the key already saved, so a key that stopped working
+    /// can be checked without pasting it again. Nothing is written.
+    private func testKey(_ card: IntegrationCard) async {
+        guard let field = IntegrationSetup.fields(for: card.source).first,
+              let stored = IntegrationSetup.storedValue(field, in: model.config)
+        else { return }
+        clearKeyCheck()
+        testingKey = card.source
+        let outcome = await model.testIntegration(card.source, credential: stored)
+        testingKey = nil
+        keyCheck = KeyCheck(source: card.source, outcome: outcome)
+        let said = keyCheck?.worked(card.source) == true
+            ? String(localized: "Key works · checked just now", comment: "Setting detail")
+            : outcome.line
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: said])
+        guard case .ok = outcome else { return }
+        keyCheckReset = Task {
+            try? await Task.sleep(for: .seconds(1.8))
+            guard !Task.isCancelled else { return }
+            keyCheck = nil
+        }
     }
 
     /// Both forget something Daytrace cannot put back: Granola's key, Calendar's Google sign-in.
@@ -826,7 +913,15 @@ private struct SourcesGroup: View {
 
     private func more(_ card: IntegrationCard) -> some View {
         ConnectionMoreMenu(name: card.displayName) {
-            Button(card.setUpTitle) { setupSource = card.source }
+            if IntegrationSetup.isTestable(card.source), card.isConfigured {
+                Button(String(localized: "Test key", comment: "Menu item")) { Task { await testKey(card) } }
+                    .disabled(testingKey != nil)
+            }
+            if inlineField(card) != nil {
+                Button(String(localized: "Change key", comment: "Menu item")) { setKeyEntry(card.source) }
+            } else {
+                Button(card.setUpTitle) { setupSource = card.source }
+            }
             Button(String(localized: "Delete synced data…", comment: "Button")) {
                 Task { await offerDelete(card) }
             }

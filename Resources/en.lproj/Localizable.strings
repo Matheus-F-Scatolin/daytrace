@@ -230,6 +230,7 @@
 "How much Daytrace writes to its log file." = "How much Daytrace writes to its log file.";
 "How often" = "How often";
 "Idle · nothing to record" = "Idle · nothing to record";
+"In Granola, open Settings → API keys and create a personal key." = "In Granola, open Settings → API keys and create a personal key.";
 "In a meeting, every" = "In a meeting, every";
 "It always stays in the menu bar." = "It always stays in the menu bar.";
 "It launches %@." = "It launches %@.";
@@ -242,6 +243,7 @@
 "Keep the Google sign-in in" = "Keep the Google sign-in in";
 "Keeps a long read or a video on the timeline." = "Keeps a long read or a video on the timeline.";
 "Key" = "Key";
+"Key works · checked just now" = "Key works · checked just now";
 "Keys from a billing-enabled %1$@ project start with %2$@." = "Keys from a billing-enabled %1$@ project start with %2$@.";
 "Keystrokes. The only thing it asks the input system is how long ago you last touched the keyboard or mouse, so it can tell whether you are there. Not what you pressed." = "Keystrokes. The only thing it asks the input system is how long ago you last touched the keyboard or mouse, so it can tell whether you are there. Not what you pressed.";
 "Language" = "Language";
@@ -343,6 +345,7 @@
 "Otherwise it opens paused until you press Capture." = "Otherwise it opens paused until you press Capture.";
 "PRIVACY.md in the repository says all of this again, naming the file that implements each line. Settings → Privacy is where you change it." = "PRIVACY.md in the repository says all of this again, naming the file that implements each line. Settings → Privacy is where you change it.";
 "Paste this prompt into Claude Code or Codex; it sets up Google Cloud and tells you what to paste." = "Paste this prompt into Claude Code or Codex; it sets up Google Cloud and tells you what to paste.";
+"Paste your %@ key first." = "Paste your %@ key first.";
 "Paste your key" = "Paste your key";
 "Pause" = "Pause";
 "Pause or resume" = "Pause or resume";
@@ -461,10 +464,12 @@
 "Syncing…" = "Syncing…";
 "System" = "System";
 "System follows your Mac's light or dark mode." = "System follows your Mac's light or dark mode.";
+"Test key" = "Test key";
 "Text and a picture" = "Text and a picture";
 "Text only" = "Text only";
 "Text, then the rest" = "Text, then the rest";
 "That does not look like a %1$@ key: they start with %2$@. It has been saved; check you pasted the whole thing." = "That does not look like a %1$@ key: they start with %2$@. It has been saved; check you pasted the whole thing.";
+"That is not a %1$@ key: they start with %2$@." = "That is not a %1$@ key: they start with %2$@.";
 "The API key was rejected: check it under Settings → Connections." = "The API key was rejected: check it under Settings → Connections.";
 "The Application Support .env outranks this checkout's and disagrees with it about %@. Run worklens install-env from the checkout this app should read." = "The Application Support .env outranks this checkout's and disagrees with it about %@. Run worklens install-env from the checkout this app should read.";
 "The JSON to paste into any other app that speaks MCP." = "The JSON to paste into any other app that speaks MCP.";

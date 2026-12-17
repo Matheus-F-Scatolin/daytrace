@@ -221,3 +221,26 @@ struct ConnectionCopyButton: View {
         }
     }
 }
+
+// MARK: - A field that says no
+
+/// A short side-to-side shake for a field whose value was refused (B3): one and a half swings
+/// that end where they began. Animate `travel` up by 1 per refusal; leave it alone under Reduce
+/// Motion, where the sentence under the field is the whole answer.
+struct ShakeEffect: GeometryEffect {
+    var travel: CGFloat
+
+    /// How far each swing goes, in points.
+    static let reach: CGFloat = 6
+    /// How long one shake lasts, in seconds.
+    static let duration = 0.36
+
+    var animatableData: CGFloat {
+        get { travel }
+        set { travel = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: Self.reach * sin(travel * .pi * 3), y: 0))
+    }
+}

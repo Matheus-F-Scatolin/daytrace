@@ -437,6 +437,11 @@
 "%@ uses an API key, not your plan" = "%@ usa uma chave de API, não o seu plano";
 "%@ · last summary %@" = "%@ · último resumo %@";
 "Change key" = "Trocar a chave";
+"In Granola, open Settings → API keys and create a personal key." = "No Granola, abra Settings → API keys e crie uma chave pessoal.";
+"Key works · checked just now" = "A chave funciona · conferida agora";
+"Paste your %@ key first." = "Cole primeiro a sua chave do %@.";
+"Test key" = "Testar a chave";
+"That is not a %1$@ key: they start with %2$@." = "Isso não é uma chave do %1$@: elas começam com %2$@.";
 "Disconnect Calendar? Daytrace stops reading your Google calendars." = "Desconectar o Calendar? O Daytrace para de ler suas agendas do Google.";
 "Disconnect your Google account? Calendar stops syncing." = "Desconectar sua conta Google? O Calendar para de sincronizar.";
 "Forget your Gemini key? Daytrace stops using it." = "Esquecer sua chave do Gemini? O Daytrace para de usá-la.";
