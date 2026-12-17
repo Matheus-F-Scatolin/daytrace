@@ -1710,12 +1710,12 @@ which records the handoff, fades the reader back, posts `Notifier.sampleWeekHand
 Since #357 the tour reads the sample too. `SampleWeek.tourWeek(now:)` is the week the Weeks stop
 opens on (this week once it has `tourWeekWholeDays` whole days, last week before that), and
 `AppModel.tourWeekMonday` hands it to `show(.weeks)` while the tour runs over the sample.
-`SampleWeek.miniature` is the welcome window's static drawing of the week. The tour's
+`SampleWeek.miniature` is the welcome window's drawing of the week, on its first page since G1. The tour's
 `.openWeeks` stop has `waitsFor: .weeks`: it cuts out the rail button, `TourState.canGoNext`
 hides Next while the anchor is measured, and `show(_:)` calls `tourSawPlace`, which advances it.
-`TourRun.welcome` has no Skip and ignores Esc; `TourRun.again` (Settings) keeps both.
+Since G1 every tour can be skipped, with Skip or Esc: `TourRun.welcome` (the last page's **Show me around**, run after setup is finished) only differs from `TourRun.again` (Settings) in always taking the sample down when it ends.
 `Waterfall.summaries(of:)` gives each app bar the summary of its longest block, which the pinned
-tooltip on the `.moment` stop and every hover show. `WeekCalendar.placement` keeps a short
+tooltip on the `.timeline` stop (the chart and that tooltip are one stop since G1) and every hover show. `WeekCalendar.placement` keeps a short
 meeting chip's title and the block label beside it apart on the Weeks grid.
 
 **Search is the MCP `search` tool and `worklens search` only:** the reader's search field went with the core cut (#297). The query and the
@@ -1728,19 +1728,19 @@ line — `Tests/Fixtures/timeline-golden.md` is the guard. `TimelineWriter.markd
 `worklens timeline --rebuild` only rebuilds the blocks. The drawn Timeline tab, `TimelineLayout` and
 `Theme.Colors.timelineBlock` went with the core cut.
 
-**The welcome window is the second such scene (#131, four pages since #232, five since #352 added the tour's).**
+**The welcome window is the second such scene (#131; four pages since G1: Welcome, Screen Recording, How Daytrace summarizes, Ready).**
 `Window(SetupCopy.windowTitle, id: AppModel.setupWindowID)` in `WorklensApp.body`, fixed at
 `Theme.SetupWindow`'s width and height (`.windowResizability(.contentSize)`), with
-`Sources/Worklens/Setup/` behind it: `SetupWindowView` (the header, the five-page switch, the
+`Sources/Worklens/Setup/` behind it: `SetupWindowView` (the header with the capture pill, the four-page switch, the
 step dots and the Back / skip / primary footer) and `SetupPages` (one view per `SetupPage` —
-what Daytrace does, Screen Recording, your keys, ready). `AppModel+Setup.swift` is everything
+welcome, Screen Recording (`ScreenRecordingFlow`, G2), how Daytrace summarizes, ready). `AppModel+Setup.swift` is everything
 those pages ask the model, so `AppModel.swift` keeps one line of this.
 `AppModel.startSetupIfNeeded()` is the launch gate and `SetupGate.decide` (WorklensCore) is the
 whole rule, unchanged by #232: `onboarded_at` present means nothing happens; absent with either a
 non-empty `captures` table or an existing `start_capturing_on_launch` row means the install
 predates the window, so the key is written silently and capture is never deferred; absent on a
 Mac with neither means the window is shown and `setupPending` holds the scheduler until the last
-page's **Done** writes the key and calls `startOrResume()`. A configuration error leaves `db` nil, so the window is shown anyway and
+page's **Show me around** or **Skip tour** writes the key and calls `startOrResume()`. A configuration error leaves `db` nil, so the window is shown anyway and
 `persistDeferredSetupKeys` writes the two dates when a reload finally opens a database — the same
 `start()` the reload re-enters, which is why the gate is idempotent.
 

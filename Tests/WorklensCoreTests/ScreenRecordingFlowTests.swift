@@ -93,6 +93,19 @@ struct ScreenRecordingFlowTests {
         #expect(!relaunches4, "a paused flow never relaunches on its own")
     }
 
+    /// The page asks for `notNow()` when the relaunch it fired did not take this process away.
+    @Test("a countdown that ran out without a relaunch lands on Relaunch to finish")
+    func relaunchDidNotHappen() {
+        var flow = fresh()
+        flow.allow()
+        flow.cameBack(granted: false)
+        while !flow.tick() {}
+        #expect(flow.phase == .countdown(1))
+        flow.notNow()
+        #expect(flow.phase == .paused)
+        #expect(flow.buttonEnabled && flow.buttonRelaunches)
+    }
+
     /// `swift run Worklens` has no bundle to reopen.
     @Test("a copy that cannot relaunch itself says to quit and reopen instead of counting down")
     func cannotRelaunch() {

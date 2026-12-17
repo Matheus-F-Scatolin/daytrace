@@ -55,9 +55,9 @@ button reads **Waiting for you in System Settings…**.
 The grant reaches a copy of Daytrace that starts afterwards, so when you come back to Daytrace
 the button counts down, **Relaunching in 3…**, and Daytrace relaunches itself; press it to go at
 once, or **Not now** to leave it on **Relaunch to finish**. The welcome window comes back to the
-page you were on, with one line at the top saying what happened — *Screen Recording is on —
-carry on.*, or *Screen Recording is still off.* if the answer did not take — and a check that
-draws itself. **Trouble?** under the button has **Open System Settings** and **Check again**.
+page you were on: with the grant, the button has become **Screen Recording is on.** beside a
+check that draws itself, and **Continue** lights up; if the answer did not take, one line at the
+top says *Screen Recording is still off.* and the button starts over. **Trouble?** under the button has **Open System Settings** and **Check again**.
 Anything you had already typed, a key included, is still there. Settings → Advanced → **Show
 welcome again** is the other way in, and that one starts from the first page.
 

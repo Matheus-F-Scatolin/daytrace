@@ -245,9 +245,11 @@ public enum SetupGate {
     /// Said on the way back from the relaunch macOS forces, which is the only way this window
     /// ever reopens mid-sequence — so the thing the user was waiting to hear is whether the
     /// grant arrived.
-    public static func resumeLine(screenRecording: Bool) -> String {
-        screenRecording
-            ? L10n.string("Screen Recording is on. Carry on.")
-            : L10n.string("Screen Recording is still off.")
+    ///
+    /// Nil once the grant is on (G2): the Screen Recording page's own banner, whose check draws
+    /// itself, says that, and a second "Screen Recording is on" above the heading would say it
+    /// twice (G6). Only the answer the page cannot show by itself is a line.
+    public static func resumeLine(screenRecording: Bool) -> String? {
+        screenRecording ? nil : L10n.string("Screen Recording is still off.")
     }
 }

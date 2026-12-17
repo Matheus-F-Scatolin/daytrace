@@ -145,6 +145,13 @@
 "Connect one. You can add others later in Settings." = "Conecte uma. Você pode adicionar outras depois em Ajustes.";
 "macOS has to allow this before Daytrace can see your screen." = "O macOS precisa permitir isto antes que o Daytrace possa ver a sua tela.";
 "Not capturing yet" = "Ainda sem capturar";
+"Capturing" = "Capturando";
+"Appearance" = "Aparência";
+"Light" = "Claro";
+"Dark" = "Escuro";
+"System" = "Sistema";
+"Connect…" = "Conectar…";
+"Screen Recording is still off." = "A Gravação de Tela ainda está desligada.";
 "Daytrace is capturing. Finishing this window keeps it running." = "O Daytrace está capturando. Concluir esta janela mantém a captura ligada.";
 "You’re set. Here is where your days show up." = "Tudo pronto. Aqui é onde os seus dias aparecem.";
 "One thing is still off. Daytrace keeps offering it in the menu." = "Uma coisa ainda está desligada. O Daytrace continua oferecendo no menu.";

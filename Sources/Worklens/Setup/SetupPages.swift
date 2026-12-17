@@ -348,12 +348,19 @@ struct SetupScreenRecordingPage: View {
     }
 
     /// Fades the page out, then relaunches. The window comes back on this page (#246).
+    ///
+    /// A relaunch that did not happen (the helper could not start, and `relaunch()` has put its
+    /// error in the menu) leaves this process running: the page comes back, paused on
+    /// **Relaunch to finish**, rather than staying invisible on "Relaunching in 1…".
     private func relaunchNow() {
         guard model.canRelaunch, !leaving else { return }
         withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { leaving = true }
         Task {
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 280))
             model.relaunch()
+            try? await Task.sleep(for: .seconds(2))
+            move { flow.notNow() }
+            withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { leaving = false }
         }
     }
 

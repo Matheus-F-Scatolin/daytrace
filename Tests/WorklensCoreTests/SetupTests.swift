@@ -105,10 +105,14 @@ struct SetupResumeTests {
                         databaseOpen: true
                     )
                     #expect(decision == (onboarded ? .nothing : .resume(page: page)))
-                    // The line is a pure function of the grant and says the fact first.
+                    // The line is a pure function of the grant and says the fact first. A
+                    // grant that arrived is the page's banner, not a second line (G2, G6).
                     let line = SetupGate.resumeLine(screenRecording: screenRecording)
-                    #expect(line.hasPrefix("Screen Recording is"))
-                    #expect(line.contains("Carry on") == screenRecording)
+                    if screenRecording {
+                        #expect(line == nil)
+                    } else {
+                        #expect(line == "Screen Recording is still off.")
+                    }
                 }
             }
         }
