@@ -40,6 +40,10 @@ and opening a fresh empty one above it.
   5-hour and weekly meters snaps through 50 to 100% and moves the tick and the striped share left
   for your own work on both windows as you drag; it saves when you let go, and the arrow keys move
   it too. Settings → Advanced keeps the same setting as a menu.
+- **The Usage page moves with its numbers.** Its meters fill as the page opens and slide to a
+  new value, the screenshots-on-disk meter turns warn past 90% of its limit, changed figures roll,
+  and the 30-day bars rise left to right like Today's. Under Reduce Motion everything is simply
+  drawn at its value.
 - **The Usage page is plain about your ChatGPT plan.** ChatGPT does not tell Daytrace how full
   your plan is, so its card shows today's screenshots and tokens with an empty dashed track and a
   sentence saying so, never a percentage or an estimate. When ChatGPT says the plan is at its

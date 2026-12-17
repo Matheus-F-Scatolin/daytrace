@@ -769,18 +769,37 @@ struct SettingsChip: View {
 }
 
 /// A thin meter: today's spend against the budget, the disk against its limit.
+///
+/// D5: it fills from empty on a spring as the page opens and springs again to a new value; past
+/// `warnAbove` its fill cross-fades to warn. Under Reduce Motion it is drawn at its value, and a
+/// change of colour is the plain crossfade.
 struct SettingsMeter: View {
     let fraction: Double
+    /// Above this share the fill turns warn: the disk past 90 % of its limit. Nil never warns.
+    var warnAbove: Double?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// False for the first frame, so there is an empty track to fill from.
+    @State private var shown = false
+
+    private var clamped: Double { min(1, max(0, fraction)) }
+    private var warns: Bool { warnAbove.map { fraction > $0 } ?? false }
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(ReaderTheme.line)
-                Capsule().fill(ReaderTheme.accent)
-                    .frame(width: proxy.size.width * min(1, max(0, fraction)))
+                Capsule().fill(warns ? ReaderTheme.warn : ReaderTheme.accent)
+                    .frame(width: proxy.size.width * (shown ? clamped : 0))
+                    .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: warns)
             }
         }
         .frame(height: 5)
+        .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.entrance), value: shown)
+        .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout), value: clamped)
+        .onAppear {
+            if reduceMotion { shown = true } else { DispatchQueue.main.async { shown = true } }
+        }
         .accessibilityHidden(true)
     }
 }

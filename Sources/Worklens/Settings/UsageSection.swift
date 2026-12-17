@@ -136,10 +136,14 @@ struct UsageSection: View {
             .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: value)
     }
 
+    /// D5: `$0.18 left` and the like roll with the hero figure when today's spend changes.
     private func heroLine(_ text: String) -> some View {
         Text(text)
             .font(ReaderTheme.Size.rowTitle)
             .foregroundStyle(ReaderTheme.muted)
+            .monospacedDigit()
+            .contentTransition(reduceMotion ? .opacity : .numericText())
+            .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: text)
     }
 
     private func heroSubline(_ text: String) -> some View {
@@ -224,6 +228,8 @@ struct UsageSection: View {
                 VStack(alignment: .trailing, spacing: 6) {
                     HStack(spacing: 6) {
                         SettingsValueText(L10n.format("%@ of", DiskBudget.humanBytes(model.screenshotBytes)))
+                            .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(model.screenshotBytes)))
+                            .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: model.screenshotBytes)
                         SettingsMenu(
                             label: String(localized: "Disk limit", comment: "Setting"),
                             options: diskChoices.map { ($0, L10n.format("%@ GB", Format.decimal($0, places: $0.rounded() == $0 ? 0 : 1, locale: .autoupdatingCurrent))) },
@@ -233,8 +239,11 @@ struct UsageSection: View {
                         }
                         .disabled(model.isSettingLocked("SCREENSHOT_DISK_BUDGET_GB"))
                     }
-                    SettingsMeter(fraction: budgetBytes > 0 ? Double(model.screenshotBytes) / Double(budgetBytes) : 0)
-                        .frame(width: 180)
+                    SettingsMeter(
+                        fraction: budgetBytes > 0 ? Double(model.screenshotBytes) / Double(budgetBytes) : 0,
+                        warnAbove: Self.diskWarnAbove
+                    )
+                    .frame(width: 180)
                 }
             }
             SettingsRow(
@@ -252,6 +261,10 @@ struct UsageSection: View {
             .help(model.config.dataDir.path)
         }
     }
+
+    /// D5: the disk meter turns warn past this share of its limit, where the oldest screenshots
+    /// are about to go.
+    private static let diskWarnAbove = 0.9
 
     private var diskChoices: [Double] {
         let offered: [Double] = [5, 10, 20, 50]
@@ -437,6 +450,8 @@ private struct SpendChart: View {
     @State private var tipIndex = 0
     /// False until the first frame, so the bars grow in once when the page opens.
     @State private var grown = false
+    /// True once the opening sweep has finished; later changes use the layout spring.
+    @State private var swept = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var today: String { DayBoundaries.dayString(Date()) }
@@ -477,9 +492,11 @@ private struct SpendChart: View {
             guard !grown else { return }
             if reduceMotion {
                 grown = true
+                swept = true
             } else {
                 // After the first frame, so there is a zero height to grow from.
                 DispatchQueue.main.async { grown = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.sweepLength) { swept = true }
             }
         }
     }
@@ -601,11 +618,23 @@ private struct SpendChart: View {
         let segments: [UsageSummary.Segment]
     }
 
-    /// The layout spring, each bar a few milliseconds after the one to its left; no movement
+    /// D5: as the page opens the bars rise left to right in one sweep, on the curve Today's
+    /// waterfall rises on (a named exception to the tokens, like it), each 14 ms after the one to
+    /// its left. After that, the layout spring with a few milliseconds between bars. No movement
     /// under Reduce Motion.
     private func barAnimation(_ index: Int) -> Animation? {
-        reduceMotion ? nil : Theme.Motion.layout.delay(Double(index) * 0.007)
+        if reduceMotion { return nil }
+        guard swept else {
+            return Self.rise.delay(Self.sweepDelay + Double(index) * Self.sweepStagger)
+        }
+        return Theme.Motion.layout.delay(Double(index) * 0.007)
     }
+
+    private static let rise: Animation = .timingCurve(0.2, 0.7, 0.2, 1, duration: 0.5)
+    private static let sweepDelay = 0.12
+    private static let sweepStagger = 0.014
+    /// The whole sweep: the last bar's delay and its rise, and a little to spare.
+    private static let sweepLength = sweepDelay + 30 * sweepStagger + 0.6
 
     /// A tooltip arriving appears where it is; one already showing glides to the next bar.
     private func hover(_ index: Int?) {
