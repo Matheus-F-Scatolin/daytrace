@@ -26,6 +26,28 @@ extension AppModel {
         )
     }
 
+    /// I7: the sample is on its way but not built yet, so the ribbon says it is opening.
+    var sampleWeekOpening: Bool { isShowingSampleWeek && sampleWeekDB == nil }
+
+    /// The waiting page's line when something keeps your first summary from arriving (G4).
+    var firstSummaryInTheWay: String? {
+        SampleWeekHandoff.inTheWay(setup: setupProgress, scheduler: state.scheduler, locale: .autoupdatingCurrent)
+    }
+
+    /// The ribbon's **Continue setting up** (I1): a step of the welcome is still off and the
+    /// window is not already open.
+    var sampleWeekSetupLeft: Bool {
+        setupProgress.firstPageStillOff != nil && !setupWindowVisible
+    }
+
+    /// **Continue setting up**: the welcome window, on the first step still off. The sample
+    /// stays where it is behind it.
+    func continueSetup() {
+        guard let page = setupProgress.firstPageStillOff else { return }
+        setupPage = page
+        openWindow(id: AppModel.setupWindowID)
+    }
+
     // MARK: The seam (#349): other issues call these three by name
 
     /// Builds the sample database if needed, points the reader at it and lands on Today.
@@ -144,6 +166,7 @@ extension AppModel {
         guard let db else {
             isShowingSampleWeek = false
             sampleWeekDB = nil
+            sampleWeekOffer = nil
             clearReaderForSwap()
             return
         }
@@ -161,6 +184,8 @@ extension AppModel {
             readerLoad?.cancel()
             isShowingSampleWeek = false
             sampleWeekDB = nil
+            sampleWeekOffer = nil
+            sampleWeekOfferKept = false
             readerPaging = ReaderPaging()
             applyReaderIndex(loaded)
             readerPlace = .today
@@ -221,18 +246,59 @@ extension AppModel {
     /// Synchronous up to the flag, so two summaries landing together cannot both hand over.
     func sampleWeekSummaryArrived(provider: String) {
         guard !sampleWeekHandedOff, let db else { return }
+        // Someone is looking at the reader right now: nothing is swapped under them (I1).
+        let watching = readerIsVisible && NSApp.isActive
         let decision = SampleWeekHandoff.onSummary(
-            provider: provider, isShowingSample: isShowingSampleWeek, handedOff: false
+            provider: provider, isShowingSample: isShowingSampleWeek, handedOff: false,
+            watching: watching
         )
         guard decision != .none else { return }
         if decision.record {
-            sampleWeekHandedOff = true
+            Theme.Motion.run(.lift) {
+                sampleWeekHandedOff = true
+                // Said once on your Today, the next time it is on screen (G4).
+                firstSummaryJustArrived = true
+            }
             try? AppStateStore(db).setDate(SampleWeekHandoff.Key.handedOffAt, Date())
             Log.ui.info("sample week: your first summary arrived; handing over")
+        }
+        if decision.offer {
+            // The quote is shown on the ribbon, never logged.
+            let line = SampleWeekCopy.arrivedLine(quoting: SampleWeekHandoff.firstSummary(db))
+            Theme.Motion.run(.select) { sampleWeekOffer = line }
+        } else if watching, !isShowingSampleWeek {
+            // G4: your own Today is on screen, waiting: it fills in now rather than at the next
+            // reader tick, and the first bar rises into it.
+            Task { [weak self] in await self?.showFirstSummary() }
         }
         if decision.leave { exitSampleWeek() }
         if decision.notify { postSampleWeekBanner() }
         // Not on screen: the folder goes now. On screen, the fade removes it once it has swapped.
         removeSampleFolderIfHandedOff()
+    }
+
+    /// The ribbon's **Show my day** (I1): your Today, with the line that says it has started.
+    func acceptSampleWeekOffer() {
+        exitSampleWeek()
+    }
+
+    /// The ribbon's **Stay here** (I1): the offer stays, as one button.
+    func keepSampleWeekOpen() {
+        Theme.Motion.run(.select) { sampleWeekOfferKept = true }
+    }
+
+    /// The live waiting page's **Look at the sample week again** (I7).
+    func lookAtSampleWeekAgain() {
+        showSampleWeek()
+    }
+
+    /// Your first summary, on your own Today as it arrives (G4): the timeline's debounced rebuild
+    /// is run now, the index read again, and the page lands on today, so the waiting line gives
+    /// way to the first bar rising.
+    private func showFirstSummary() async {
+        await timeline?.flush()
+        await refreshReaderIndex()
+        guard !isShowingSampleWeek else { return }
+        showToday()
     }
 }

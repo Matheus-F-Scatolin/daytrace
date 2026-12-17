@@ -96,13 +96,17 @@ public enum SampleWeekHandoff {
     public struct Decision: Sendable, Equatable {
         /// Point the reader back at the real ledger.
         public var leave: Bool
+        /// Keep the sample on screen and offer your day on its ribbon (I1): someone is reading
+        /// the sample right now, and the page is not swapped under their pointer.
+        public var offer: Bool
         /// Post "Your day has started."
         public var notify: Bool
         /// Persist the handoff, so none of this happens again.
         public var record: Bool
 
-        public init(leave: Bool = false, notify: Bool = false, record: Bool = false) {
+        public init(leave: Bool = false, offer: Bool = false, notify: Bool = false, record: Bool = false) {
             self.leave = leave
+            self.offer = offer
             self.notify = notify
             self.record = record
         }
@@ -112,14 +116,25 @@ public enum SampleWeekHandoff {
 
     /// A screenshot was summarized into the real ledger by `provider`.
     ///
-    /// - The first one from a real provider hands over: leave the sample if it is showing,
-    ///   notify once, and record it, whether or not you had already left the sample yourself.
+    /// - The first one from a real provider hands over and records it, whether or not you had
+    ///   already left the sample yourself.
+    /// - `watching` (the reader is on screen and Daytrace is in front): the sample stays and its
+    ///   ribbon offers your day (I1), and an open page of your own fills in by itself, so there
+    ///   is no banner. Not watching: a sample still up is left quietly, so the next open is your
+    ///   own day, and the one banner says so.
     /// - Every one after that (or any at all once the handoff is recorded) does nothing, which
     ///   is what keeps a sample you re-open from Settings from being closed under you.
     /// - The offline fake never counts: it is not your day.
-    public static func onSummary(provider: String, isShowingSample: Bool, handedOff: Bool) -> Decision {
+    public static func onSummary(
+        provider: String, isShowingSample: Bool, handedOff: Bool, watching: Bool = false
+    ) -> Decision {
         guard !handedOff, provider != FakeProvider.name else { return .none }
-        return Decision(leave: isShowingSample, notify: true, record: true)
+        return Decision(
+            leave: isShowingSample && !watching,
+            offer: isShowingSample && watching,
+            notify: !watching,
+            record: true
+        )
     }
 
     /// The summary the one notification quotes, so its banner says what Daytrace saw rather
@@ -144,6 +159,9 @@ public enum SampleWeekHandoff {
     /// stopping it, in the menu's own words. It covers the gap between pressing Done and your
     /// first real summary, so it is nil while the welcome is still open and nil once the handoff
     /// is behind you (a sample re-opened from Settings has nothing to promise).
+    ///
+    /// `SampleWeekCopy.waiting` is the one line here that is a wait rather than a stop: the
+    /// ribbon puts a breathing dot beside it (`isWaiting`).
     public static func statusLine(
         setup: SetupProgress,
         handedOff: Bool,
@@ -154,8 +172,11 @@ public enum SampleWeekHandoff {
     ) -> String? {
         guard setup.onboarded, !handedOff else { return nil }
         return inTheWay(setup: setup, scheduler: scheduler, now: now, timeZone: timeZone, locale: locale)
-            ?? SampleWeekCopy.firstMoments
+            ?? SampleWeekCopy.waiting
     }
+
+    /// Whether `line` is the plain wait, which the ribbon draws with a breathing dot.
+    public static func isWaiting(_ line: String?) -> Bool { line == SampleWeekCopy.waiting }
 
     /// The one thing keeping your moments from arriving, in the menu's words, or nil when there
     /// is none and they are on their way. The ribbon and the reader's empty pages both say it.

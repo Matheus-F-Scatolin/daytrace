@@ -75,6 +75,14 @@ struct SetupReadyTests {
         #expect(on[1].detail == "Your Claude plan")
     }
 
+    @Test("Continue setting up opens the first step still off (I1)")
+    func firstPageStillOff() {
+        #expect(SetupProgress(screenRecording: false, summaries: false).firstPageStillOff == .screenRecording)
+        #expect(SetupProgress(screenRecording: false, summaries: true).firstPageStillOff == .screenRecording)
+        #expect(SetupProgress(screenRecording: true, summaries: false).firstPageStillOff == .keys)
+        #expect(SetupProgress(screenRecording: true, summaries: true).firstPageStillOff == nil)
+    }
+
     @Test("the summaries row names the way Daytrace tries first")
     func summariesDetail() {
         #expect(SetupCopy.summariesDetail([.codex]) == "Your ChatGPT plan")

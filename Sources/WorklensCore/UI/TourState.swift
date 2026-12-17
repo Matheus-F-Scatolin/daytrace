@@ -178,7 +178,8 @@ public enum TourOutcome: String, Sendable, Equatable {
 /// page and Screen Recording. Since G1 it is offered on the last page, **Show me around**, beside
 /// **Skip tour**, after setup is done — so both runs can be skipped, and Esc ends either.
 public enum TourRun: String, Sendable, Equatable {
-    /// From the welcome window's **Show me around**: always takes the sample week down after.
+    /// From the welcome window's **Show me around**: leaves the sample week up after, to look
+    /// around in (I1).
     case welcome
     /// From Settings → Advanced's **Take the tour again**: takes the sample down only if it put
     /// it up.

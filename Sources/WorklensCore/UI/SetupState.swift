@@ -159,6 +159,14 @@ public struct SetupProgress: Equatable, Sendable {
     /// already been asked once, and a permanent counter would be a nag for a decision made.
     public var onboarded: Bool { onboardedAt != nil }
 
+    /// The welcome page the sample ribbon's **Continue setting up** opens (I1): the first step
+    /// still off, or nil when both are on.
+    public var firstPageStillOff: SetupPage? {
+        if !screenRecording { return .screenRecording }
+        if !summaries { return .keys }
+        return nil
+    }
+
     /// `Finish setting up Daytrace (2 of 3)`, or nil once the window has been finished.
     ///
     /// Stands without its glyph and carries no emoji, like every other menu row (#132).
