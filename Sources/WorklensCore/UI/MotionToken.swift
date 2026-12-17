@@ -55,6 +55,11 @@ public enum MotionToken: String, CaseIterable, Sendable {
     /// How far the rail's hover label slides in from its icon, in points (D3).
     public static let railLabelSlide = 5.0
 
+    /// A status pill changing state (F6): its fill and words cross-fade this long, in seconds…
+    public static let statusCrossfade = 0.22
+    /// …and its new glyph scales in from this fraction of its size, on the `lift` spring.
+    public static let statusGlyphFrom = 0.6
+
     /// The wash's fade for a pointer arriving (`true`) or leaving (`false`).
     public static func washDuration(entering: Bool) -> Double {
         entering ? washIn : washOut

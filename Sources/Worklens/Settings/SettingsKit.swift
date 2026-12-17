@@ -542,20 +542,85 @@ extension ButtonStyle where Self == SettingsLinkStyle {
     static var settingsMutedLink: SettingsLinkStyle { SettingsLinkStyle(muted: true) }
 }
 
-/// A status pill: allowed, not connected, or wanting a yes.
+/// The one status token (F6): a pill with a glyph in front of its words, ✓ ok, ○ off, ● needs
+/// you in the accent. Every status in the app draws this, the welcome window and the setup sheets
+/// included (`StatusBadge` now draws it too), so the same fact never looks two ways.
+///
+/// Prefer `SettingsPill(.allowed, subject:)`: `StatusWord` holds the one set of words per kind of
+/// fact. `subject` is spoken before the words ("Screen Recording: Allowed") and never shown.
+///
+/// When the state changes the fill and the words cross-fade over 220 ms and the new glyph scales
+/// in from 0.6 on `Theme.Motion.lift`; under Reduce Motion only the crossfade is left.
 struct SettingsPill: View {
-    enum Kind { case ok, off, need }
+    typealias Kind = StatusTone
     let text: String
     var kind: Kind = .ok
+    var subject: String?
+    /// For a sentence-long status (a key's verdict, an email) that has to wrap instead of being
+    /// cut: the capsule becomes a rounded rectangle with the same ends on one line.
+    var wraps = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(text: String, kind: Kind = .ok, subject: String? = nil, wraps: Bool = false) {
+        self.text = text
+        self.kind = kind
+        self.subject = subject
+        self.wraps = wraps
+    }
+
+    init(_ word: StatusWord, subject: String? = nil) {
+        self.init(text: word.text, kind: word.tone, subject: subject)
+    }
+
+    private var words: String { StatusTone.displayText(text) }
 
     var body: some View {
-        Text(text)
-            .font(ReaderTheme.Size.small.weight(.medium))
-            .lineLimit(1)
-            .foregroundStyle(foreground)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(background))
+        HStack(alignment: wraps ? .firstTextBaseline : .center, spacing: 4) {
+            glyph
+                .id(kind)
+                .transition(Theme.Motion.transition(
+                    .scale(scale: MotionToken.statusGlyphFrom).combined(with: .opacity),
+                    reduceMotion: reduceMotion
+                ))
+                .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: kind)
+            Text(words)
+                .lineLimit(wraps ? nil : 1)
+                .fixedSize(horizontal: false, vertical: wraps)
+                .contentTransition(.opacity)
+        }
+        .font(ReaderTheme.Size.small.weight(.medium))
+        .foregroundStyle(foreground)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 2)
+        .background {
+            if wraps {
+                RoundedRectangle(cornerRadius: ReaderTheme.Radius.pill, style: .continuous).fill(background)
+            } else {
+                Capsule().fill(background)
+            }
+        }
+        .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: kind)
+        .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: words)
+        // StatusBadge's spoken subject lives here now (F6), so VoiceOver keeps saying
+        // "Screen Recording: Allowed"; the glyph is the colour's stand-in, not something to read.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(StatusTone.spokenLabel(subject: subject, text: text))
+    }
+
+    @ViewBuilder
+    private var glyph: some View {
+        switch kind {
+        case .ok:
+            Image(systemName: "checkmark")
+                .imageScale(.small)
+                .fontWeight(.bold)
+        case .off:
+            Circle().strokeBorder(foreground, lineWidth: 1.2)
+                .frame(width: 6, height: 6)
+        case .need:
+            Circle().fill(ReaderTheme.accent)
+                .frame(width: 6, height: 6)
+        }
     }
 
     private var foreground: Color {

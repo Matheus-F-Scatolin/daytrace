@@ -256,6 +256,7 @@
 "Mostly %1$@, %2$@ on screen" = "Mostly %1$@, %2$@ on screen";
 "Needed to take screenshots." = "Needed to take screenshots.";
 "Needed to take screenshots. macOS applies a yes after Daytrace relaunches." = "Needed to take screenshots. macOS applies a yes after Daytrace relaunches.";
+"Needs a yes" = "Needs a yes";
 "Needs reconnecting" = "Needs reconnecting";
 "Never" = "Never";
 "Never look at" = "Never look at";

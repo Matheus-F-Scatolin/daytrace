@@ -69,6 +69,8 @@ enum ReaderTheme {
         static let segment: CGFloat = 7
         static let field: CGFloat = 8
         static let railItem: CGFloat = 9
+        /// A status pill that wraps (F6): on one line it matches the capsule's ends.
+        static let pill: CGFloat = 9
         static let panel: CGFloat = 10
         static let card: CGFloat = 12
     }

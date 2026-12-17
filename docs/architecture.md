@@ -1443,7 +1443,10 @@ maps to `neutral`. `StatusBadge` takes either a `StatusLevel` or its own three-c
 (#135): a view whose state already carries a level decided and tested in WorklensCore passes it
 straight through, and only a row that has to decide the level in the view uses the three cases —
 re-deriving one that already existed is how an Integrations card came to draw a grey icon and an
-orange badge for the same fact. `Layout` and `Typography` are plain `CGFloat` so the `NSView`-backed hotkey
+orange badge for the same fact. Since F6 `StatusBadge` draws `SettingsPill`, the one status
+token (`StatusTone(level)`: `ok` is ✓, `attention` and `problem` are ● needs you, `neutral` and
+`muted` are ○ off), and `StatusWord` (`WorklensCore/UI/StatusVocabulary.swift`) holds the words:
+`SettingsPill(.allowed, subject: "Screen Recording")`. `Layout` and `Typography` are plain `CGFloat` so the `NSView`-backed hotkey
 recorder can use the same numbers as the SwiftUI views. New UI reads a token instead of writing
 `.orange` or `frame(width: 220)`; a token belongs here only once something calls it.
 

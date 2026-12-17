@@ -156,6 +156,12 @@ enum Theme {
             reduceMotion ? crossfade : .easeOut(duration: MotionToken.washDuration(entering: entering))
         }
 
+        /// A status pill's fill and words changing (F6): a 220 ms crossfade, or the shorter one
+        /// under Reduce Motion.
+        static func status(reduceMotion: Bool) -> Animation {
+            reduceMotion ? crossfade : .easeInOut(duration: MotionToken.statusCrossfade)
+        }
+
         /// How far a held control shrinks, or 1 under Reduce Motion.
         static func pressScale(_ pressed: Bool, reduceMotion: Bool, to scale: Double = MotionToken.pressScale) -> CGFloat {
             pressed && !reduceMotion ? CGFloat(scale) : 1
