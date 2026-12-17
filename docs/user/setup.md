@@ -183,7 +183,7 @@ it. Four pages:
    off), and a checklist shows which: **Screen Recording**, **Summaries** (with the way Daytrace
    tries first) and, optionally, **Claude Desktop**, which **Connect…** adds Daytrace to in one
    click. **Show me around** closes the window and runs the tour over a week of made-up days;
-   **Skip tour** only closes it. Either one is what starts capture: until you press one, nothing
+   **Skip tour** opens your own Today instead. Either one is what starts capture: until you press one, nothing
    is recorded. Accessibility and browser access are optional and live in
    Settings → Capture → Access.
 
@@ -197,9 +197,13 @@ window itself is outstanding — three things. Settings
 → Advanced → **Show welcome again** re-opens the window whenever you like. An install that was
 already running is never shown it.
 
-After **Show me around** or **Skip tour**, the first screenshot Daytrace summarizes is the proof that capture, Screen
-Recording and the way you summarize all work, and one notification says so in its own words: "Your
-day has started." with that first summary quoted underneath, for example *Daytrace summarized
+**Skip tour** fades the window out over the Daytrace window, open on your Today, which waits for
+your first summary with a breathing dot. The first screenshot of a new install is summarized as
+soon as it is taken rather than in a batch, so that takes about a minute. That first summary is
+the proof that capture, Screen Recording and the way you summarize all work: on screen, your
+first bar rises and "Your day has started." shows above it. With the window closed, one
+notification says so in its own words: "Your day has started." with that first summary quoted
+underneath, for example *Daytrace summarized
 your first screenshot: "Edits setup.sh in VS Code." Click to open the Today page.* Clicking it
 opens the Today page. It is posted once per install and only if notifications are on. The
 quote is the summary stored on your timeline, never read from the window's title or address,

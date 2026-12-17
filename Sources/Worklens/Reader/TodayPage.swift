@@ -15,6 +15,10 @@ struct TodayPage: View {
                 header
                 if let chart = model.readerDocument?.waterfall {
                     VStack(spacing: 12) {
+                        // G4: said once, on the first Today you see after your first summary.
+                        if model.firstSummaryJustArrived, !model.isShowingSampleWeek, isToday {
+                            FirstSummaryArrivedLine()
+                        }
                         facts(chart)
                         WaterfallChart(chart: chart, dayKey: dayKey)
                             .tourAnchor(.timeline)
@@ -24,6 +28,8 @@ struct TodayPage: View {
                     .animation(Theme.Motion.crossfade, value: model.readerIsTurning)
                 } else if model.readerLoading {
                     ProgressView().padding(.top, 80)
+                } else if model.waitingForFirstSummary, isToday {
+                    FirstSummaryWaitingPage(model: model, showsHeading: false)
                 } else {
                     EmptyPageLines(
                         title: ReaderShellCopy.todayNothing,
@@ -49,6 +55,8 @@ struct TodayPage: View {
 
     private var dayKey: String { day ?? "" }
 
+    private var isToday: Bool { day == nil || day == DayBoundaries.dayString(Date()) }
+
     private var header: some View {
         HStack(spacing: 6) {
             // ⌘← is "previous day", which is one step further down a newest-first list.
@@ -63,6 +71,8 @@ struct TodayPage: View {
                 .multilineTextAlignment(.center)
                 .readerNudge(nudge.wrappedValue)
                 .accessibilityAddTraits(.isHeader)
+            // I7: the sample says so beside its date, not only in the ribbon above.
+            if model.isShowingSampleWeek { SamplePill() }
             ReaderChevron(
                 systemName: "chevron.right", label: ReaderShellCopy.nextDay,
                 enabled: model.canStepReader(by: -1), atEnd: { nudge.wrappedValue.bump(step: -1) }

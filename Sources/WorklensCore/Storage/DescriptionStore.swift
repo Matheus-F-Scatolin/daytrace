@@ -16,6 +16,13 @@ public struct DescriptionStore: Sendable {
         }
     }
 
+    /// Whether anything was ever summarized here, the offline fake included: one indexed row.
+    public func hasAny() throws -> Bool {
+        try db.writer.read { db in
+            try Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM descriptions WHERE is_inherited = 0)") ?? false
+        }
+    }
+
     public func fetch(captureId: String) throws -> Description? {
         try db.writer.read { db in
             try Description.filter(Column("capture_id") == captureId).fetchOne(db)

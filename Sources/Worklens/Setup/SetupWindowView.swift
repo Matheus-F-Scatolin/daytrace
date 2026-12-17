@@ -24,8 +24,11 @@ import WorklensCore
 struct SetupWindowView: View {
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// G3: the keys page's open tile, which the footer's primary button names.
     @StateObject private var keysChoice = SetupKeysChoice()
+    /// G4: the window this view is in, so finishing can fade it out over the reader.
+    @State private var window: NSWindow?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -46,6 +49,25 @@ struct SetupWindowView: View {
             model.recheckPermissions()
         }
         .onDisappear { model.setupWindow(isVisible: false) }
+        .background(SetupWindowFinder(window: $window))
+    }
+
+    /// G4: the last page's two buttons fade the window out over the reader they open, rather than
+    /// it vanishing. The fade is opacity only, so Reduce Motion keeps it, shorter. The window's
+    /// alpha is put back once it is gone, so **Show welcome again** opens it whole.
+    private func finish(_ action: () -> Void) {
+        action()
+        guard let window else { return dismiss() }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = reduceMotion ? MotionToken.reducedDuration : 0.28
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            window.animator().alphaValue = 0
+        } completionHandler: {
+            Task { @MainActor in
+                dismiss()
+                window.alphaValue = 1
+            }
+        }
     }
 
     // MARK: Chrome
@@ -121,15 +143,10 @@ struct SetupWindowView: View {
                 if model.setupPage == .ready {
                     // G1: the tour is offered here, after setup, and leads; finishing without
                     // it is the plain button. Either one finishes the window and starts capture.
-                    Button(SetupCopy.skipTour) {
-                        model.finishSetup()
-                        dismiss()
-                    }
-                    .buttonStyle(.settings)
-                    Button(SetupCopy.showMeAround) {
-                        model.showMeAround()
-                        dismiss()
-                    }
+                    // G4: Skip tour opens your own Today, waiting for your first summary.
+                    Button(SetupCopy.skipTour) { finish(model.skipTourToToday) }
+                        .buttonStyle(.settings)
+                    Button(SetupCopy.showMeAround) { finish(model.showMeAround) }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.settingsPrimary)
                 } else if model.setupPage == .keys, let next = model.setupPage.next {
@@ -275,5 +292,21 @@ struct SetupCapturePill: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(badge.label)
         .accessibilityValue(badge.help)
+    }
+}
+
+/// G4: hands the hosting `NSWindow` to `SetupWindowView`, which SwiftUI's `Window` scene does not
+/// expose, so finishing can fade it.
+private struct SetupWindowFinder: NSViewRepresentable {
+    @Binding var window: NSWindow?
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async { window = view.window }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        if nsView.window !== window { DispatchQueue.main.async { window = nsView.window } }
     }
 }

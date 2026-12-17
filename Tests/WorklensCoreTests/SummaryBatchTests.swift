@@ -214,6 +214,23 @@ struct BatchPlannerTests {
         #expect(closed.nextDue == nil)
     }
 
+    @Test("an install's first batch goes at once; the ones behind it keep their timers (G4)")
+    func firstOfInstall() {
+        let frames = [frame("1", 0), frame("2", 1), frame("3", 2, app: "b"), frame("4", 3, app: "b")]
+        let now = batchNoon.addingTimeInterval(4 * 60)
+        let waiting = BatchPlanner.plan(frames, mode: .appSwitch, minutes: 5, maxSize: 10, now: now)
+        #expect(waiting.due == [["1", "2"]])
+        let first = BatchPlanner.plan(frames, mode: .appSwitch, minutes: 5, maxSize: 10, now: now, firstOfInstall: true)
+        #expect(first.due == [["1", "2"]])
+        #expect(first.nextDue == batchNoon.addingTimeInterval(2 * 60 + 300))
+        // One screenshot in, a minute after Done: it goes on its own rather than waiting five.
+        let lone = BatchPlanner.plan([frame("1", 0)], mode: .appSwitch, minutes: 5, maxSize: 10, now: batchNoon.addingTimeInterval(30), firstOfInstall: true)
+        #expect(lone.due == [["1"]])
+        #expect(lone.nextDue == nil)
+        let every = BatchPlanner.plan([frame("1", 0), frame("2", 1)], mode: .every, minutes: 5, maxSize: 10, now: batchNoon.addingTimeInterval(90), firstOfInstall: true)
+        #expect(every.due == [["1", "2"]])
+    }
+
     @Test("a frame sent before goes alone, and splits the batch around it")
     func retryAlone() {
         let frames = [frame("1", 0), frame("2", 1, retryAlone: true), frame("3", 2)]
@@ -455,15 +472,39 @@ struct DescribeWorkerBatchTests {
     func waitsThenFlushes() async throws {
         let harness = try BatchHarness(mode: .every)
         defer { harness.cleanUp() }
+        // An install with a summary behind it: the first-batch rule below is not in play.
+        try harness.addCapture(at: batchNoon.addingTimeInterval(-3600))
+        harness.describer.enqueue(fields())
+        _ = try await harness.worker.runCycle(limit: 10)
+        #expect(harness.describer.requests.count == 1)
+
         let a = try harness.addCapture(at: batchNoon.addingTimeInterval(-60))
         let b = try harness.addCapture(at: batchNoon.addingTimeInterval(-30))
         harness.describer.enqueue(batchAnswer([a.id, b.id]))
 
         #expect(try await harness.worker.runCycle(limit: 10).isEmpty)
-        #expect(harness.describer.requests.isEmpty)
+        #expect(harness.describer.requests.count == 1)
         let flushed = try await harness.worker.runCycle(limit: 10, flush: true)
         #expect(flushed.count == 2)
+        #expect(harness.describer.requests.count == 2)
+    }
+
+    @Test("a fresh install's first batch goes at once, and the next one waits its turn (G4)")
+    func firstBatchEarly() async throws {
+        let harness = try BatchHarness(mode: .appSwitch)
+        defer { harness.cleanUp() }
+        let a = try harness.addCapture(at: batchNoon.addingTimeInterval(-60))
+        harness.describer.enqueue(fields())
+
+        let first = try await harness.worker.runCycle(limit: 10)
+        #expect(first.count == 1)
         #expect(harness.describer.requests.count == 1)
+        #expect(try harness.captures.fetch(id: a.id)?.describeStatus == .described)
+
+        let b = try harness.addCapture(at: batchNoon.addingTimeInterval(-30))
+        harness.describer.enqueue(fields())
+        #expect(try await harness.worker.runCycle(limit: 10).isEmpty)
+        #expect(try harness.captures.fetch(id: b.id)?.describeStatus == .pending)
     }
 
     @Test("app_switch sends each app's stretch as its own call")

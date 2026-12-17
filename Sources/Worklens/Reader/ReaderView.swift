@@ -30,6 +30,9 @@ struct ReaderView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .id(model.isShowingSampleWeek)
                         .transition(.opacity)
+                        // I7: the sample (or your days) crossfades in once its index is read,
+                        // rather than snapping in after the spinner.
+                        .animation(Theme.Motion.crossfade, value: model.readerIndexLoaded)
                 }
             }
         }
@@ -61,6 +64,10 @@ struct ReaderView: View {
     private var page: some View {
         if !model.readerIndexLoaded {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if !model.readerHasDays, model.waitingForFirstSummary {
+            // G4, I7: after the welcome and before your first summary: a live waiting page that
+            // gives way to the first bar, rather than an empty one.
+            FirstSummaryWaitingPage(model: model)
         } else if !model.readerHasDays {
             // Nothing recorded yet: Today's own plain sentence, nothing invented to fill it, and
             // under it that the page fills in by itself, or the one thing in the way.

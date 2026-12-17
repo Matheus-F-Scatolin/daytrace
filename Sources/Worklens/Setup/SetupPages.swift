@@ -725,6 +725,9 @@ struct SetupReadyPage: View {
     @ObservedObject var model: AppModel
     @StateObject private var claude: ClaudeDesktopModel
     @State private var confirming = false
+    /// G4: how many rows have ticked in, one after another, when the page opens.
+    @State private var revealed = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(model: AppModel) {
         self.model = model
@@ -741,7 +744,7 @@ struct SetupReadyPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         if index > 0 { Divider() }
-                        SetupChecklistRowView(row: row) {
+                        SetupChecklistRowView(row: row, revealed: index < revealed) {
                             if row.item == .claudeDesktop { claudeAction }
                         }
                     }
@@ -758,6 +761,7 @@ struct SetupReadyPage: View {
             .padding(Theme.Space.pane)
         }
         .task { claude.refresh() }
+        .task { await tickIn() }
         .confirmationDialog(
             String(localized: "Add Daytrace to Claude Desktop's configuration?", comment: "Alert"),
             isPresented: $confirming
@@ -766,6 +770,17 @@ struct SetupReadyPage: View {
                 Task { await claude.install() }
             }
             Button(String(localized: "Cancel", comment: "Button"), role: .cancel) {}
+        }
+    }
+
+    /// G4: the checklist's glyphs tick in one after another, so the last page reads as a list of
+    /// what is done. Under Reduce Motion they are simply there.
+    private func tickIn() async {
+        guard !reduceMotion else { return revealed = rows.count }
+        try? await Task.sleep(for: .milliseconds(180))
+        for index in rows.indices {
+            revealed = index + 1
+            try? await Task.sleep(for: .milliseconds(140))
         }
     }
 
@@ -804,6 +819,8 @@ struct SetupReadyPage: View {
 /// which is a fade under Reduce Motion.
 struct SetupChecklistRowView<Accessory: View>: View {
     let row: SetupChecklistRow
+    /// G4: false until the page ticks this row in; its glyph waits small and clear until then.
+    var revealed = true
     @ViewBuilder var accessory: () -> Accessory
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -827,6 +844,9 @@ struct SetupChecklistRowView<Accessory: View>: View {
             Image(systemName: symbol)
                 .imageScale(.large)
                 .foregroundStyle(tint)
+                .scaleEffect(revealed ? 1 : MotionToken.statusGlyphFrom)
+                .opacity(revealed ? 1 : 0)
+                .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: revealed)
                 .id(row.kind)
                 .transition(Theme.Motion.transition(
                     .scale(scale: MotionToken.statusGlyphFrom).combined(with: .opacity),
