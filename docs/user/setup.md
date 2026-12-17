@@ -7,8 +7,8 @@ Recording grant on every rebuild anyway. Building it is one command.
 ## Requirements
 
 - macOS 14 or later (Apple silicon or Intel)
-- A Swift 6.1+ toolchain — Xcode, or the Command Line Tools: `xcode-select --install` (the
-  one-line install below starts that for you)
+- A Swift 6.1+ toolchain: Xcode, or Apple's command line tools. The one-line install below
+  installs the tools when they are missing, which can take up to 20 minutes
 - One way to summarize: a Claude or ChatGPT plan you are signed in to, or a Gemini API key —
   [summaries](#summaries)
 
@@ -29,7 +29,8 @@ entries that belong to your Mac and your provider accounts. None of them can be 
 
 ## Install
 
-One line, on a Mac that has never seen Daytrace:
+One line, on a Mac that has never seen Daytrace. It takes a few minutes, or up to 20 when
+Apple's tools have to download first:
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)"
@@ -47,7 +48,8 @@ Daytrace will:
   • build it (a few minutes the first time, shown as a bar with the time left)
   • install Daytrace to /Applications
   • put a `worklens` command on your PATH
-  • open Daytrace, which starts on its welcome window
+  • open Daytrace, which starts on its welcome window, with a switch there to open it
+    each time you log in
 
 3 things to answer in the first minute, then you can walk away:
   1. your login password, typed here, so builds can use the certificate

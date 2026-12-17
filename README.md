@@ -30,19 +30,20 @@ your day actually went.**
 
 ## Install
 
-Daytrace was called Worklens until December 2026. Its data folder
-(`~/Library/Application Support/Worklens`) and the `worklens` command keep that name, and an
-update replaces an installed `Worklens.app` with `Daytrace.app`.
+<sub>A few minutes · up to 20 without Apple's tools</sub>
 
-You need macOS 14+ and a Swift 6.1+ toolchain (`xcode-select --install` is enough). Daytrace
-builds from source, so its signature, and the permissions macOS ties to it, survive updates.
+macOS 14 or later. The script installs Apple's developer tools if they are missing, which can
+take up to 20 minutes; otherwise it takes a few minutes. Daytrace builds from source, so its
+signature, and the permissions macOS ties to it, survive updates.
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)"
 ```
 
+It opens on a sample week you can look around before connecting anything.
+
 It names every step and asks once, then builds and installs Daytrace into
-`~/Library/Application Support/Worklens/src` and opens it. Safe to re-run. Leave that folder
+`~/Library/Application Support/Worklens/src`¹ and opens it. Safe to re-run. Leave that folder
 where it is, or the app can no longer update itself.
 
 To remove it, the same line with `uninstall.sh` in place of `bootstrap.sh` lists what it found,
@@ -63,6 +64,9 @@ git clone https://github.com/Matheus-F-Scatolin/daytrace.git
 cd daytrace
 make setup
 ```
+
+<sub>¹ Daytrace was called Worklens until December 2026; its data folder and the `worklens`
+command keep that name, and an update replaces an installed `Worklens.app` with `Daytrace.app`.</sub>
 
 ## First run
 
