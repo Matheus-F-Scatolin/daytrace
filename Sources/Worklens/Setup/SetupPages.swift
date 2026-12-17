@@ -541,6 +541,8 @@ struct SetupSummaryTile: View {
     @State private var copied = false
     /// The pointer is over the tile: it lifts a point with a soft shadow, as the mock's tiles do.
     @State private var hovering = false
+    /// A re-check of the sign-in has run past the quiet delay (D4).
+    @State private var showsRecheck = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var provider: SummaryProvider { connection.provider }
@@ -603,6 +605,19 @@ struct SetupSummaryTile: View {
         .offset(y: hovering && !reduceMotion ? -1 : 0)
         .onHover { hovering = $0 }
         .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovering)
+        .task(id: model.subscriptionStatusTask != nil) { await followRecheck(model.subscriptionStatusTask != nil) }
+    }
+
+    /// Coming back from Terminal re-asks the command (D4), as Settings → Connections does: one
+    /// that ends within the quiet delay says nothing.
+    private func followRecheck(_ running: Bool) async {
+        guard running else {
+            showsRecheck = false
+            return
+        }
+        try? await Task.sleep(for: .seconds(MotionToken.quietDelay))
+        guard !Task.isCancelled else { return }
+        showsRecheck = true
     }
 
     private var brand: BrandMark {
@@ -642,9 +657,13 @@ struct SetupSummaryTile: View {
                     .buttonStyle(.settings)
             }
         case .signedOut, .notSubscription:
-            Text(connection.stateLine)
+            // D4: back from Terminal, a re-check that runs past the quiet delay says it is
+            // looking rather than going on telling you to sign in.
+            Text(showsRecheck ? connection.recheckLine ?? connection.stateLine : connection.stateLine)
                 .foregroundStyle(ReaderTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.opacity)
+                .animation(Theme.Motion.crossfade, value: showsRecheck)
             if let command = connection.loginCommand {
                 HStack(spacing: Theme.Space.row) {
                     Text(command)
