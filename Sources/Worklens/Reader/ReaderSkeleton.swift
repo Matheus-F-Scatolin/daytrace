@@ -21,7 +21,9 @@ struct ReaderSkeleton: View {
             .task {
                 try? await Task.sleep(for: .seconds(ReaderLoading.skeletonDelay))
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: ReaderLoading.skeletonFadeIn)) { shown = true }
+                withAnimation(reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: ReaderLoading.skeletonFadeIn)) {
+                    shown = true
+                }
             }
             .accessibilityElement()
             .accessibilityLabel(String(localized: "Loading", comment: "VoiceOver: a reader page still building"))

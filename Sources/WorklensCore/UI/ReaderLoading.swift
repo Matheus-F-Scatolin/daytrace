@@ -13,6 +13,15 @@ public enum ReaderLoading {
     /// One sweep of the shimmer across the skeleton, in seconds. None under Reduce Motion.
     public static let shimmerPeriod = 1.3
 
+    /// Whether a page shows its skeleton: only while the page being built is not the one on
+    /// screen. The minute's rebuild of the open day keeps what is up (a waiting line, an empty
+    /// day's sentence) rather than blinking it out for a build of the same page.
+    public static func showsSkeleton(
+        loading: Bool, onScreen: ReaderSelection?, selected: ReaderSelection?
+    ) -> Bool {
+        loading && onScreen != selected
+    }
+
     /// Where the shimmer's band is, from 0 (just off the leading edge) to 1 (just off the
     /// trailing edge), `seconds` into the sweep.
     public static func shimmerPhase(at seconds: Double) -> Double {

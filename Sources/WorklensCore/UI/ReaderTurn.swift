@@ -24,7 +24,10 @@ public enum ReaderTurn: Equatable, Sendable {
     }
 
     /// The turn from one `YYYY-MM-DD` key to another.
+    /// An empty key is a title with no page yet (nothing selected), which nothing slides away
+    /// from or into.
     public static func between(_ from: String, _ to: String) -> ReaderTurn {
+        guard !from.isEmpty, !to.isEmpty else { return .none }
         if to < from { return .older }
         if to > from { return .newer }
         return .none

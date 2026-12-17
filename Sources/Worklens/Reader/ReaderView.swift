@@ -39,7 +39,10 @@ struct ReaderView: View {
                         page
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             // E7: a built page crossfades in over its skeleton.
-                            .animation(.easeOut(duration: ReaderLoading.contentFade), value: pagePhase)
+                            .animation(
+                                reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: ReaderLoading.contentFade),
+                                value: pagePhase
+                            )
                     }
                     .id(pageKey)
                     .transition(pageTransition(settings: false))
@@ -114,6 +117,9 @@ struct ReaderView: View {
     /// E1: the page coming in fades and rises 6 pt (Settings, which opens beside the rail, comes
     /// in 12 pt from the right); the page going fades out in 0.12 s. Under Reduce Motion, a fade.
     private func pageTransition(settings: Bool) -> AnyTransition {
+        // A transition carrying its own animation runs even when the swap has none, so during the
+        // tour (see `body`) the page cuts: the outgoing page's anchors never linger under it.
+        guard model.tour.state == nil else { return .identity }
         let arrive: AnyTransition = settings
             ? .offset(x: ReaderMotion.settingsSlide) : .offset(y: ReaderMotion.pageRise)
         return .asymmetric(
@@ -208,7 +214,11 @@ struct ReaderView: View {
 
     private func step(by offset: Int) {
         // E7: the first arrow is the hint understood.
-        if arrowHint { withAnimation(.easeOut(duration: ReaderArrowHint.fadeOut)) { arrowHint = false } }
+        if arrowHint {
+            withAnimation(reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: ReaderArrowHint.fadeOut)) {
+                arrowHint = false
+            }
+        }
         // D2: at the newest or oldest day or week the title nudges, rather than nothing happening.
         // With nothing selected yet a step lands on the newest day, so that is not an end.
         if model.readerSelection != nil, !model.canStepReader(by: offset) { nudge.bump(step: offset) }

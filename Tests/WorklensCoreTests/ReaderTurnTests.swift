@@ -22,6 +22,9 @@ struct ReaderTurnTests {
         #expect(ReaderTurn.between(nil, .day("2026-12-16")) == .none)
         #expect(ReaderTurn.between(.day("2026-12-16"), nil) == .none)
         #expect(ReaderTurn.between(.day("2026-12-16"), .week("2026-12-14")) == .none)
+        // A title with no page yet does not slide its first day in.
+        #expect(ReaderTurn.between("", "2026-12-16") == .none)
+        #expect(ReaderTurn.between("2026-12-16", "") == .none)
         #expect(ReaderTurn.none.sign == 0)
     }
 

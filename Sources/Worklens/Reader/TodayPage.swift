@@ -48,7 +48,7 @@ struct TodayPage: View {
                     .animation(reduceMotion ? Theme.Motion.crossfade : nil, value: dayKey)
                     .readerTurningDim(model.readerIsTurning)
                     .transition(.opacity)
-                } else if model.readerLoading {
+                } else if building {
                     // E7: the page's own shape while it builds, not a spinner.
                     ReaderSkeleton(place: .today, showsTitle: false)
                         .transition(.opacity)
@@ -71,7 +71,10 @@ struct TodayPage: View {
             }
             .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: waiting == nil)
             // E7: the built page crossfades in over its skeleton.
-            .animation(.easeOut(duration: ReaderLoading.contentFade), value: contentPhase)
+            .animation(
+                reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: ReaderLoading.contentFade),
+                value: contentPhase
+            )
             .frame(maxWidth: ReaderTheme.columnWidth)
             .padding(.top, 26)
             .padding(.horizontal, 28)
@@ -98,7 +101,16 @@ struct TodayPage: View {
 
     /// Which of its three states the page is in, so a change between them crossfades.
     private var contentPhase: Int {
-        hasChart ? 0 : model.readerLoading ? 1 : (waiting?.pending ?? 0) > 0 ? 3 : 2
+        hasChart ? 0 : building ? 1 : (waiting?.pending ?? 0) > 0 ? 3 : 2
+    }
+
+    /// E7: another page is being built than the one up, so the skeleton stands in. The minute's
+    /// rebuild of the open day is not that: its waiting line or empty sentence stays put.
+    private var building: Bool {
+        ReaderLoading.showsSkeleton(
+            loading: model.readerLoading, onScreen: model.readerDocument?.selection,
+            selected: model.readerSelection
+        )
     }
 
     /// The first time a day's chart is up, the arrow hint fades in, stays three seconds and
@@ -107,9 +119,13 @@ struct TodayPage: View {
         guard hasChart, model.readerClaimsArrowHint() else { return }
         try? await Task.sleep(for: .seconds(ReaderArrowHint.delay))
         guard !Task.isCancelled else { return }
-        withAnimation(.easeOut(duration: ReaderArrowHint.fadeIn)) { arrowHint.wrappedValue = true }
+        withAnimation(reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: ReaderArrowHint.fadeIn)) {
+            arrowHint.wrappedValue = true
+        }
         try? await Task.sleep(for: .seconds(ReaderArrowHint.visible))
-        withAnimation(.easeOut(duration: ReaderArrowHint.fadeOut)) { arrowHint.wrappedValue = false }
+        withAnimation(reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: ReaderArrowHint.fadeOut)) {
+            arrowHint.wrappedValue = false
+        }
     }
 
     /// The day on screen. E1: the page's own day once it is built, so the title turns together
