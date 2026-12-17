@@ -454,3 +454,20 @@
 "Your key is saved, not in use" = "Sua chave está salva, mas não em uso";
 "Your sign-in ends %@" = "Seu login acaba em %@";
 "More for %@" = "Mais opções para %@";
+
+/* Connections: per-source sync, inline Gemini key, copy (B8) */
+"%1$@ keys start with %2$@" = "Chaves do %1$@ começam com %2$@";
+"Add your Google account in Internet Accounts with Calendars on; no Google Cloud project and no weekly sign-in." = "Adicione sua conta Google em Contas de Internet com Calendários ativado; sem projeto no Google Cloud e sem login toda semana.";
+"Ask macOS for calendar access…" = "Pedir ao macOS acesso aos calendários…";
+"Gemini key" = "Chave do Gemini";
+"Granola gives personal API keys only on a Business plan." = "O Granola só dá chaves de API pessoais no plano Business.";
+"Keys from a billing-enabled %1$@ project start with %2$@." = "Chaves de um projeto do %1$@ com faturamento ativo começam com %2$@.";
+"Looks like a %@ key" = "Parece uma chave do %@";
+"New Gemini key" = "Nova chave do Gemini";
+"Paste this prompt into Claude Code or Codex; it sets up Google Cloud and tells you what to paste." = "Cole este prompt no Claude Code ou no Codex; ele configura o Google Cloud e diz o que colar.";
+"Verified just now" = "Verificada agora";
+"Waiting for you in the browser; on Google's unverified-app screen, choose Advanced, then continue." = "Esperando por você no navegador; na tela de app não verificado do Google, escolha Avançado e continue.";
+"Waits for %@ to finish syncing" = "Espera o %@ terminar de sincronizar";
+"Waits for the sync that is running to finish" = "Espera a sincronização em andamento terminar";
+"Working" = "Trabalhando";
+"Your %@ key is also set outside Daytrace. Remove it there too, or it reconnects at next launch." = "Sua chave do %@ também está definida fora do Daytrace. Remova-a lá também, ou ela se reconecta na próxima abertura.";

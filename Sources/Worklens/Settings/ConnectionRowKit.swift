@@ -117,3 +117,79 @@ extension View {
             .accessibilityHint(disabled ? reason : "")
     }
 }
+
+// MARK: - Buttons that answer in place
+
+/// A button's words with a spinner standing in for them while `busy` (B6, B8): the button keeps
+/// its size, so nothing beside it moves, and the spinner sits where you pressed.
+struct BusyButtonLabel: View {
+    let title: String
+    let busy: Bool
+
+    var body: some View {
+        ZStack {
+            Text(title).opacity(busy ? 0 : 1)
+            if busy {
+                ProgressView()
+                    .controlSize(.small)
+                    .scaleEffect(0.75)
+                    .frame(height: 0)
+                    .transition(.opacity)
+            }
+        }
+        .animation(Theme.Motion.crossfade, value: busy)
+        .accessibilityLabel(title)
+        .accessibilityValue(busy ? String(localized: "Working", comment: "VoiceOver") : "")
+    }
+}
+
+/// Copy: the value goes on the clipboard and the label turns into a check and "Copied", then
+/// settles back after 1.6 s (B8), so a second copy can say so too. The button keeps the width of
+/// its longer label.
+struct ConnectionCopyButton: View {
+    let title: String
+    let value: String
+    var primary = false
+    @State private var copied = false
+    @State private var reset: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// How long "Copied" stays, in seconds.
+    static let dwell = 1.6
+
+    var body: some View {
+        Button(action: copy) {
+            ZStack {
+                Text(title).opacity(copied ? 0 : 1)
+                HStack(spacing: 4) {
+                    Image(systemName: "checkmark")
+                        .imageScale(.small)
+                        .fontWeight(.bold)
+                        .scaleEffect(copied || reduceMotion ? 1 : MotionToken.statusGlyphFrom)
+                    Text(String(localized: "Copied", comment: "Button"))
+                }
+                .opacity(copied ? 1 : 0)
+            }
+            .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: copied)
+        }
+        .buttonStyle(SettingsButtonStyle(kind: primary ? .primary : .plain))
+        .accessibilityLabel(copied ? String(localized: "Copied", comment: "Button") : title)
+    }
+
+    private func copy() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(value, forType: .string)
+        copied = true
+        NSAccessibility.post(
+            element: NSApp as Any,
+            notification: .announcementRequested,
+            userInfo: [.announcement: String(localized: "Copied", comment: "Button")]
+        )
+        reset?.cancel()
+        reset = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.dwell))
+            guard !Task.isCancelled else { return }
+            copied = false
+        }
+    }
+}

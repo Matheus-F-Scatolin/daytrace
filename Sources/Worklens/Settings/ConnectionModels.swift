@@ -26,7 +26,6 @@ struct IntegrationSetupSheet: View {
     @State private var outcome: IntegrationTester.Outcome?
     /// The manual steps, folded under the setup prompt on a source that has one.
     @State private var showsSteps = false
-    @State private var copiedPrompt = false
     @ScaledMetric(relativeTo: .body) private var fieldWidth = Theme.Layout.field
 
     private var fields: [IntegrationField] { IntegrationSetup.fields(for: source) }
@@ -37,7 +36,11 @@ struct IntegrationSetupSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.section) {
                     if let requirement = IntegrationSetup.requirement(for: source) {
-                        SettingsNote(text: requirement, level: .attention)
+                        VStack(alignment: .leading, spacing: 4) {
+                            SettingsNote(text: requirement, level: .attention)
+                            Button(String(localized: "Learn more\u{2026}", comment: "Button")) { model.openHelp(.integrations) }
+                                .buttonStyle(.settingsLink)
+                        }
                     }
                     if isGoogle {
                         MacCalendarControls(model: model, integrations: integrations)
@@ -109,18 +112,12 @@ struct IntegrationSetupSheet: View {
         VStack(alignment: .leading, spacing: Theme.Space.row) {
             Text(String(localized: "Let an agent set it up", comment: "Label"))
                 .font(Theme.Text.sectionHeader).foregroundStyle(.secondary)
-            Text(String(localized: "Paste this prompt into Claude Code or Codex. It sets up Google Cloud in your browser, stops whenever Google needs you, then tells you the two values to paste below.", comment: "Label"))
+            Text(String(localized: "Paste this prompt into Claude Code or Codex; it sets up Google Cloud and tells you what to paste.", comment: "Label"))
                 .font(Theme.Text.rowBody)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(copiedPrompt
-                ? String(localized: "Copied", comment: "Button")
-                : String(localized: "Copy setup prompt", comment: "Button")
-            ) {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(prompt, forType: .string)
-                copiedPrompt = true
-            }
-            .buttonStyle(.settingsPrimary)
+            ConnectionCopyButton(
+                title: String(localized: "Copy setup prompt", comment: "Button"), value: prompt, primary: true
+            )
         }
     }
 
@@ -352,7 +349,7 @@ struct MacCalendarControls: View {
                     Button(String(localized: "Open Internet Accounts", comment: "Button")) {
                         MacCalendarAccess.openInternetAccounts()
                     }
-                    Button(String(localized: "Allow Calendar access\u{2026}", comment: "Button")) {
+                    Button(String(localized: "Ask macOS for calendar access\u{2026}", comment: "Button")) {
                         Task { await integrations.allowMacCalendar() }
                     }
                     .buttonStyle(.settingsPrimary)
@@ -376,9 +373,13 @@ struct MacCalendarControls: View {
     }
 
     private var explanation: some View {
-        Text(String(localized: "Add your Google account in System Settings \u{2192} Internet Accounts with only Calendars on, then allow Daytrace to read calendars. No Google Cloud project, and no sign-in that expires every 7 days.", comment: "Label"))
-            .font(Theme.Text.rowBody)
-            .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(String(localized: "Add your Google account in Internet Accounts with Calendars on; no Google Cloud project and no weekly sign-in.", comment: "Label"))
+                .font(Theme.Text.rowBody)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(String(localized: "Learn more\u{2026}", comment: "Button")) { model.openHelp(.integrations) }
+                .buttonStyle(.settingsLink)
+        }
     }
 }
 
@@ -431,7 +432,7 @@ struct GoogleConnectControls: View {
         VStack(alignment: .leading, spacing: Theme.Space.row) {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(String(localized: "Waiting for you to approve Daytrace in the browser. There are five minutes to do it in: Google shows an \u{201c}unverified app\u{201d} screen first; Advanced, then continue, is the way through it.", comment: "Label"))
+                Text(String(localized: "Waiting for you in the browser; on Google's unverified-app screen, choose Advanced, then continue.", comment: "Label"))
                     .font(Theme.Text.rowBody)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -501,7 +502,14 @@ final class IntegrationsModel: ObservableObject {
     }
 
     @Published private(set) var cards: [IntegrationCard] = []
+    /// One sync at a time, whichever row asked: the scheduler's round is not run twice at once.
     @Published private(set) var isSyncing = false
+    /// Which source that one sync is for (B8), so only its row says "Syncing…". Nil while a
+    /// sync for every source runs.
+    @Published private(set) var syncingSource: ContextSource?
+    /// The source whose sync just worked, for the moment its row reads "Synced just now" in green.
+    @Published private(set) var justSynced: ContextSource?
+    private var justSyncedReset: Task<Void, Never>?
     @Published private(set) var google: GoogleState = .notConfigured
     /// #139: the scheduler saw `invalid_grant`, so Calendar is paused. A typed flag
     /// read off `SourceStatus`, never a match on the sentence beside it.
@@ -778,21 +786,40 @@ final class IntegrationsModel: ObservableObject {
         // A key can also live in a `.env` or in the environment, and neither is Daytrace's to
         // rewrite. Say so, and open the file — the alternative is a card that says "Not set up"
         // and reconnects itself on the next launch.
-        if cards.first(where: { $0.source == source })?.isConfigured == true {
+        // The notice names no key and no file (copy.md): the Open action is where they are.
+        if let card = cards.first(where: { $0.source == source }), card.isConfigured {
             app.note(
-                notice: "\(keys.joined(separator: ", ")) is set in a .env or in the environment: "
-                    + "remove it there too, or this source reconnects on the next launch.",
+                notice: L10n.format(
+                    "Your %@ key is also set outside Daytrace. Remove it there too, or it reconnects at next launch.",
+                    card.displayName
+                ),
                 action: .openEnvFile
             )
         }
     }
 
+    /// Whether `source`'s row is the one syncing: its own sync, or one for every source.
+    func isSyncing(_ source: ContextSource) -> Bool {
+        isSyncing && (syncingSource == nil || syncingSource == source)
+    }
+
     func syncNow(_ source: ContextSource?) async {
         guard let scheduler = app?.contextSync, !isSyncing else { return }
         isSyncing = true
-        defer { isSyncing = false }
+        syncingSource = source
         _ = await scheduler.syncNow(source: source)
         await refresh()
+        isSyncing = false
+        syncingSource = nil
+        // A failure leaves the error on the row; only a sync that worked flashes.
+        guard let source, cards.first(where: { $0.source == source })?.state == .connected else { return }
+        justSynced = source
+        justSyncedReset?.cancel()
+        justSyncedReset = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.7))
+            guard !Task.isCancelled else { return }
+            self?.justSynced = nil
+        }
     }
 }
 

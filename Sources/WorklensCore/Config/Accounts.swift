@@ -113,6 +113,24 @@ public enum Accounts {
         return AccountEntry(key: key, caption: nil, verifies: true)
     }
 
+    /// The line under the key field while you type or paste (B8): what a key looks like, then
+    /// whether this one does. Shape only, never the provider's answer, and never a fragment of
+    /// what was typed.
+    public static func liveHint(_ typed: String, for provider: KeyProvider) -> AccountCaption {
+        let value = normalize(typed)
+        let prefix = provider.expectedPrefix
+        if value.isEmpty || prefix.hasPrefix(value) {
+            return AccountCaption(
+                L10n.format("Keys from a billing-enabled %1$@ project start with %2$@.", provider.shortName, prefix),
+                .muted
+            )
+        }
+        if value.hasPrefix(prefix) {
+            return AccountCaption(L10n.format("Looks like a %@ key", provider.shortName), .ok)
+        }
+        return AccountCaption(L10n.format("%1$@ keys start with %2$@", provider.shortName, prefix), .attention)
+    }
+
     /// The one sentence the field shows once the provider has answered. It names the provider
     /// and the HTTP status the ledger row carries, and never a fragment of the key.
     public static func verdict(_ verification: AccountVerification) -> AccountCaption {
@@ -266,6 +284,13 @@ public extension KeyProvider {
     var displayName: String {
         switch self {
         case .gemini: return "Google Gemini"
+        }
+    }
+
+    /// The name Settings → Connections uses beside the row's own title: "Gemini".
+    var shortName: String {
+        switch self {
+        case .gemini: return "Gemini"
         }
     }
 

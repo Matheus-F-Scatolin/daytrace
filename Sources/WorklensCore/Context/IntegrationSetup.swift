@@ -95,9 +95,8 @@ public enum IntegrationSetup {
     public static func requirement(for source: ContextSource) -> String? {
         switch source {
         case .granola:
-            return "Granola only issues personal API keys on a Business plan. Check your plan "
-                + "first: without one there is no key to paste, and no other way in: current "
-                + "Granola builds encrypt their own on-disk cache."
+            // One sentence (copy.md); why there is no other way in is behind the sheet's Learn more.
+            return L10n.string("Granola gives personal API keys only on a Business plan.")
         case .calendar:
             return nil
         }

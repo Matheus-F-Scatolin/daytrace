@@ -35,6 +35,8 @@ struct IntegrationSetupCardTests {
     func granolaStatesThePlanFirst() {
         let requirement = IntegrationSetup.requirement(for: .granola)
         #expect(requirement?.contains("Business plan") == true)
+        // Settings body copy is one sentence of 20 words or fewer (copy.md, B8).
+        #expect((requirement?.split(separator: " ").count ?? 0) <= 20)
         // Calendar has nothing that has to be bought first, and inventing a note for it would
         // train the reader to skip this one.
         #expect(IntegrationSetup.requirement(for: .calendar) == nil)

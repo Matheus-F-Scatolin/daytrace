@@ -156,7 +156,6 @@ private struct SubscriptionRow: View {
     @ObservedObject var model: AppModel
     let provider: SummaryProvider
     @State private var connecting = false
-    @State private var copied = false
 
     private var connection: SummaryConnection {
         SummaryConnection.make(
@@ -191,13 +190,9 @@ private struct SubscriptionRow: View {
                         pulses: connection.listed
                     )
                     if let command = connection.loginCommand {
-                        Button(copied
-                            ? String(localized: "Copied", comment: "Button")
-                            : String(localized: "Copy sign-in command", comment: "Button")) {
-                            model.copySignInCommand(command)
-                            copied = true
-                        }
-                        .buttonStyle(.settings)
+                        ConnectionCopyButton(
+                            title: String(localized: "Copy sign-in command", comment: "Button"), value: command
+                        )
                         .help(command)
                     }
                     if connection.listed || model.summaryRowProblem(provider)?.help != nil { more(connection) }
@@ -243,9 +238,11 @@ private struct SubscriptionRow: View {
     }
 }
 
-/// Gemini: a pill and a ⋯ menu with Change key and Disconnect. The key itself is never drawn,
-/// masked or not. Saving a key beside a connected plan adds Gemini to the order; Disconnect
-/// forgets the key, so it asks first, inline.
+/// Gemini: a pill and a ⋯ menu with Change key and Disconnect. Change, or Connect with no key yet,
+/// opens a full-width field under the row (B8) that saves and verifies in its own button, then
+/// closes and says "Verified just now". The key itself is never drawn, masked or not. Saving a
+/// key beside a connected plan adds Gemini to the order; Disconnect forgets the key, so it asks
+/// first, inline.
 private struct ProviderRow: View {
     @ObservedObject var model: AppModel
     let row: AccountRow
@@ -254,6 +251,7 @@ private struct ProviderRow: View {
     @State private var typed = ""
     @State private var caption: AccountCaption?
     @State private var verifying = false
+    @State private var verified = false
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -264,26 +262,14 @@ private struct ProviderRow: View {
         ConnectionRowStack {
             SettingsRow(
                 connection.title,
-                detail: summaryRowDetail(model, connection),
+                detail: verified
+                    ? String(localized: "Verified just now", comment: "Setting detail")
+                    : summaryRowDetail(model, connection),
                 note: note ?? summaryRowNote(model, connection),
+                detailTone: verified ? .ok : .muted,
                 leading: { ConnectionGlyph(brand: .gemini) }
             ) {
-                if editing {
-                    SecureField("AIza…", text: $typed)
-                        .textFieldStyle(SettingsFieldStyle(width: 180))
-                        .focused($focused)
-                        .onSubmit(save)
-                        .onExitCommand(perform: cancel)
-                        .accessibilityLabel(L10n.format("%@ key", name))
-                    Button(String(localized: "Save", comment: "Button"), action: save)
-                        .buttonStyle(.settingsPrimary)
-                        .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
-                    Button(String(localized: "Cancel", comment: "Button"), action: cancel)
-                        .buttonStyle(.settings)
-                } else if row.isSet {
-                    if verifying {
-                        ProgressView().controlSize(.small)
-                    }
+                if row.isSet {
                     if connection.isConnected {
                         SettingsPill(.connected)
                     } else {
@@ -300,17 +286,77 @@ private struct ProviderRow: View {
                     if row.isEditable {
                         Button(String(localized: "Connect", comment: "Button"), action: begin)
                             .buttonStyle(.settingsPrimary)
+                            .disabled(editing)
                     }
                 }
             }
         } tail: {
+            if editing {
+                keyField
+                    .transition(.connectionReveal(reduceMotion: reduceMotion))
+            }
             if confirming {
                 ConnectionConfirmStrip(
                     question: String(localized: "Forget your Gemini key? Daytrace stops using it.", comment: "Inline confirm"),
-                    cancel: { withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { confirming = false } },
+                    cancel: { animate { confirming = false } },
                     confirm: disconnect
                 )
             }
+        }
+    }
+
+    /// The field, a line about what a key looks like, and Cancel and Save, the width of the row.
+    private var keyField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(row.isSet
+                ? String(localized: "New Gemini key", comment: "Label")
+                : String(localized: "Gemini key", comment: "Label"))
+                .font(ReaderTheme.Size.small.weight(.medium))
+                .foregroundStyle(ReaderTheme.muted)
+            SecureField("AIza…", text: $typed)
+                .textFieldStyle(SettingsFieldStyle())
+                .focused($focused)
+                .onSubmit(save)
+                .onExitCommand(perform: cancel)
+                .disabled(verifying)
+                .accessibilityLabel(L10n.format("%@ key", name))
+            let hint = caption ?? Accounts.liveHint(typed, for: row.provider)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Image(systemName: hintSymbol(hint.level)).imageScale(.small)
+                Text(hint.text).fixedSize(horizontal: false, vertical: true)
+            }
+            .font(ReaderTheme.Size.small)
+            .foregroundStyle(hintColor(hint.level))
+            .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: hint)
+            HStack(spacing: 10) {
+                Spacer(minLength: 0)
+                Button(String(localized: "Cancel", comment: "Button"), action: cancel)
+                    .buttonStyle(.settings)
+                    .disabled(verifying)
+                Button(action: save) {
+                    BusyButtonLabel(title: String(localized: "Save", comment: "Button"), busy: verifying)
+                }
+                .buttonStyle(.settingsPrimary)
+                .disabled(verifying || typed.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(.leading, 42)
+        .padding(.bottom, 14)
+    }
+
+    private func hintSymbol(_ level: StatusLevel) -> String {
+        switch level {
+        case .ok: return "checkmark"
+        case .attention, .problem: return "exclamationmark.triangle"
+        case .neutral, .muted: return "info.circle"
+        }
+    }
+
+    private func hintColor(_ level: StatusLevel) -> Color {
+        switch level {
+        case .ok: return ReaderTheme.ok
+        case .attention, .problem: return ReaderTheme.warn
+        case .neutral, .muted: return ReaderTheme.muted
         }
     }
 
@@ -323,34 +369,48 @@ private struct ProviderRow: View {
             if row.isStored {
                 Divider()
                 Button(String(localized: "Disconnect", comment: "Button")) {
-                    withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { confirming = true }
+                    animate {
+                        editing = false
+                        confirming = true
+                    }
                 }
             }
         }
     }
 
+    /// Under the row while the field is closed: the lock, or what the provider said.
     private var note: SettingsRowNote? {
         if let lock = model.settingLock(row.provider.envKey) { return SettingsRowNote(text: lock) }
-        guard let caption else { return nil }
+        guard !editing, let caption else { return nil }
         return SettingsRowNote(text: caption.text, tone: caption.level == .ok || caption.level == .muted ? .muted : .attention)
+    }
+
+    private func animate(_ change: () -> Void) {
+        withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), change)
     }
 
     private func begin() {
         typed = ""
         caption = nil
-        confirming = false
-        editing = true
+        animate {
+            confirming = false
+            editing = true
+        }
         focused = true
     }
 
+    /// Cancel and Escape: the field closes the way it opened.
     private func cancel() {
+        guard !verifying else { return }
         typed = ""
-        editing = false
         caption = nil
+        animate { editing = false }
     }
 
-    /// One paste, one step (#246): save, say what the shape looks like, and ask the provider.
+    /// One paste, one step (#246): save, say what the shape looks like, and ask the provider, the
+    /// spinner in Save while it answers.
     private func save() {
+        guard !verifying else { return }
         let entry = Accounts.entry(typed, for: row.provider)
         guard let value = entry.key else {
             caption = entry.caption
@@ -360,33 +420,47 @@ private struct ProviderRow: View {
             try model.setCredential(row.provider, value)
             // The typed value goes as soon as it has been written.
             typed = ""
-            editing = false
             caption = entry.caption
-            if entry.verifies {
-                verifying = true
-                Task {
-                    let answer = await model.verifyCredential(row.provider)
-                    verifying = false
-                    guard let answer else { return }
-                    caption = Accounts.verdict(answer)
-                    if answer.verdict == .accepted {
-                        caption = nil
-                        model.settingsToast(L10n.format("%@ key saved and verified", name))
-                    }
-                }
-            } else {
+            guard entry.verifies else {
+                animate { editing = false }
                 model.settingsToast(SettingsCopy.saved(L10n.format("%@ key", name)))
+                return
+            }
+            verifying = true
+            Task {
+                let answer = await model.verifyCredential(row.provider)
+                verifying = false
+                animate { editing = false }
+                guard let answer else { return }
+                if answer.verdict == .accepted {
+                    caption = nil
+                    flashVerified()
+                } else {
+                    caption = Accounts.verdict(answer)
+                }
             }
         } catch {
             caption = AccountCaption("\(error)", .problem)
         }
     }
 
+    /// "Verified just now" in green for a moment, then the row's own line again.
+    private func flashVerified() {
+        verified = true
+        NSAccessibility.post(
+            element: NSApp as Any, notification: .announcementRequested,
+            userInfo: [.announcement: String(localized: "Verified just now", comment: "Setting detail")]
+        )
+        Task {
+            try? await Task.sleep(for: .seconds(1.9))
+            verified = false
+        }
+    }
+
     private func disconnect() {
         do {
             try model.clearCredential(row.provider)
-            withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { confirming = false }
-            editing = false
+            animate { confirming = false }
             caption = nil
             model.settingsToast(String(localized: "Gemini disconnected", comment: "Toast"))
         } catch {
@@ -575,6 +649,7 @@ private struct SourcesGroup: View {
                 card.displayName,
                 detail: card.rowDetail,
                 note: card.warnings.first.map { SettingsRowNote(text: $0, tone: .attention) },
+                detailTone: integrations.justSynced == card.source ? .ok : .muted,
                 leading: { ConnectionGlyph(systemName: glyph(card.source)) }
             ) {
                 switch card.state {
@@ -626,15 +701,34 @@ private struct SourcesGroup: View {
         card.source == .calendar && integrations.macCalendar == .granted
     }
 
+    /// Only the row that asked says "Syncing…" (B8). The others wait for it, and say so, because
+    /// one sync runs at a time.
+    @ViewBuilder
     private func syncButton(_ card: IntegrationCard) -> some View {
-        Button(integrations.isSyncing
-            ? String(localized: "Syncing…", comment: "Button")
-            : String(localized: "Sync now", comment: "Button")
-        ) {
-            Task { await integrations.syncNow(card.source) }
+        if integrations.isSyncing(card.source) {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small).scaleEffect(0.7).frame(width: 12, height: 12)
+                Text(String(localized: "Syncing…", comment: "Button"))
+            }
+            .font(ReaderTheme.Size.control)
+            .foregroundStyle(ReaderTheme.muted)
+            .transition(.opacity)
+            .accessibilityElement(children: .combine)
+        } else {
+            Button(String(localized: "Sync now", comment: "Button")) {
+                Task { await integrations.syncNow(card.source) }
+            }
+            .buttonStyle(.settingsLink)
+            .disabled(integrations.isSyncing, because: syncWaitReason)
+            .transition(.opacity)
         }
-        .buttonStyle(.settingsLink)
-        .disabled(integrations.isSyncing)
+    }
+
+    private var syncWaitReason: String {
+        guard let source = integrations.syncingSource,
+              let name = integrations.cards.first(where: { $0.source == source })?.displayName
+        else { return String(localized: "Waits for the sync that is running to finish", comment: "Tooltip") }
+        return L10n.format("Waits for %@ to finish syncing", name)
     }
 
     private func more(_ card: IntegrationCard) -> some View {
