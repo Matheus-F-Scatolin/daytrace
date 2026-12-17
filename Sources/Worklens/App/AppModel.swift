@@ -138,7 +138,8 @@ final class AppModel: ObservableObject {
     /// When the status commands were last asked, so a failing sign-in is re-checked every few
     /// minutes rather than on every refresh.
     var subscriptionStatusCheckedAt: Date?
-    var subscriptionStatusTask: Task<Void, Never>?
+    /// Published so a row can say it is looking while a re-check runs (D4).
+    @Published var subscriptionStatusTask: Task<Void, Never>?
     /// Whether anything in the order could summarize at the last notice refresh, so the screenshots
     /// set aside as `unavailable` go back in the queue the moment one can again. Nil until the
     /// first refresh.
@@ -3093,6 +3094,12 @@ final class AppModel: ObservableObject {
     /// The "Saved" toast, or another one-line confirmation, at the foot of the Settings page.
     func settingsToast(_ text: String) {
         settingsToast = SettingsToast(id: (settingsToast?.id ?? 0) + 1, text: text)
+    }
+
+    /// The same toast with Undo on it (B4): `X disconnected · Undo`, for a change cheap enough
+    /// to make at once and put back.
+    func settingsToast(_ text: String, undo: @escaping @MainActor () -> Void) {
+        settingsToast = SettingsToast(id: (settingsToast?.id ?? 0) + 1, text: text, undo: undo)
     }
 
     /// Fronts the auxiliary `Window(id:)` scene with this id — see the scene convention in

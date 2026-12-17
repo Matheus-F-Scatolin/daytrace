@@ -144,7 +144,7 @@ public struct SourceStatus: Sendable, Equatable {
             guard let retryAfter, retryAfter > now else { return "Error: \(lastError)" }
             return "Error: \(lastError) \u{b7} Retrying at \(SourceStatus.clock(retryAfter, timeZone))"
         }
-        guard let lastSyncAt else { return "Connected \u{b7} never synced" }
+        guard let lastSyncAt else { return IntegrationCards.neverSyncedLine }
         return "\(SourceStatus.stamp(lastSyncAt, now: now, timeZone: timeZone)) \u{b7} \(newLine)"
     }
 

@@ -9,6 +9,19 @@ import Testing
 /// this file answers from a dictionary.
 @Suite("Accounts (#124)")
 struct AccountsTests {
+    @Test("the key field's hint says what a key looks like, then whether this one does (B8)")
+    func liveHint() {
+        let empty = Accounts.liveHint("", for: .gemini)
+        #expect(empty.level == .muted)
+        #expect(empty.text.contains("AIza"))
+        #expect(Accounts.liveHint("AI", for: .gemini).level == .muted, "still typing the prefix")
+        #expect(Accounts.liveHint("AIzaSyD-sample", for: .gemini) == AccountCaption("Looks like a Gemini key", .ok))
+        #expect(Accounts.liveHint(" AIzaSyD-sample\n", for: .gemini).level == .ok, "a paste's whitespace is not the key")
+        let wrong = Accounts.liveHint("sk-ant-123", for: .gemini)
+        #expect(wrong.level == .attention)
+        #expect(!wrong.text.contains("sk-ant"), "never a fragment of what was typed")
+    }
+
     private func scratch() throws -> URL {
         let dir = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("worklens-accounts-\(UUID().uuidString)", isDirectory: true)

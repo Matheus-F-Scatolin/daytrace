@@ -23,10 +23,19 @@ struct SettingsPage: View {
     }
 }
 
-/// The toast's text, and a counter so the same sentence twice is two toasts.
+/// The toast's text, and a counter so the same sentence twice is two toasts. `undo` (B4) makes it
+/// a toast you can click: it stays five seconds instead of under two, longer while you point at it.
 struct SettingsToast: Equatable {
     let id: Int
     let text: String
+    var undo: (@MainActor () -> Void)?
+
+    /// How long a toast with Undo stays, in seconds.
+    static let undoDwell = 5.0
+
+    static func == (lhs: SettingsToast, rhs: SettingsToast) -> Bool {
+        lhs.id == rhs.id && lhs.text == rhs.text
+    }
 }
 
 // MARK: - The section list
@@ -228,26 +237,40 @@ struct SettingsSectionView: View {
 private struct SettingsToastView: View {
     @ObservedObject var model: AppModel
     @State private var shown: SettingsToast?
+    @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             if let shown {
-                Text(shown.text)
-                    .font(ReaderTheme.Size.control)
-                    .foregroundStyle(ReaderTheme.canvas)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                    .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem).fill(ReaderTheme.text))
-                    .transition(.opacity.combined(with: .offset(y: 8)))
-                    .accessibilityAddTraits(.updatesFrequently)
+                HStack(spacing: 12) {
+                    Text(shown.text)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    if let undo = shown.undo {
+                        Button(String(localized: "Undo", comment: "Button")) {
+                            self.shown = nil
+                            undo()
+                        }
+                        .buttonStyle(.plain)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(ReaderTheme.accent)
+                        .accessibilityLabel(L10n.format("Undo: %@", shown.text))
+                    }
+                }
+                .font(ReaderTheme.Size.control)
+                .foregroundStyle(ReaderTheme.canvas)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem).fill(ReaderTheme.text))
+                .transition(.opacity.combined(with: .offset(y: 8)))
+                .accessibilityAddTraits(.updatesFrequently)
+                .onHover { hovering = $0 }
             }
         }
         .padding(.bottom, 22)
         .padding(.horizontal, 16)
-        .allowsHitTesting(false)
+        .allowsHitTesting(shown?.undo != nil)
         .animation(Theme.Motion.animation(reduceMotion: reduceMotion, .easeOut(duration: 0.18)), value: shown)
         .onChange(of: model.settingsToast) { _, toast in
             guard let toast else { return }
@@ -258,7 +281,13 @@ private struct SettingsToastView: View {
                 userInfo: [.announcement: toast.text, .priority: NSAccessibilityPriorityLevel.medium.rawValue]
             )
             Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(1800))
+                if toast.undo == nil {
+                    try? await Task.sleep(for: .milliseconds(1800))
+                } else {
+                    try? await Task.sleep(for: .seconds(SettingsToast.undoDwell))
+                    // Pointing at it holds it: the Undo you are reaching for does not go.
+                    while hovering, shown == toast { try? await Task.sleep(for: .milliseconds(300)) }
+                }
                 if shown == toast { shown = nil }
             }
         }

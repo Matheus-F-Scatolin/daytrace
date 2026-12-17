@@ -161,7 +161,7 @@
 "None yet. Settings → Connections has them." = "Nenhuma ainda. Ajustes → Conexões tem todas.";
 "Your Claude plan" = "O seu plano do Claude";
 "Your ChatGPT plan" = "O seu plano do ChatGPT";
-"Your Gemini key" = "A sua chave do Gemini";
+"Your Gemini key" = "Sua chave do Gemini";
 "%@ first, then %@" = "%@ primeiro, depois %@";
 "%@ first, then %@, then %@" = "%@ primeiro, depois %@, depois %@";
 "Claude Desktop" = "Claude Desktop";
@@ -376,8 +376,6 @@
 "I’ll pick one later" = "Escolho depois";
 "Last summary on %@ at %@" = "Último resumo em %@ às %@";
 "Last summary today at %@" = "Último resumo hoje às %@";
-"Move %@ down" = "Mover %@ para baixo";
-"Move %@ up" = "Mover %@ para cima";
 "No bill from Daytrace: summaries count against your plan's usage limits, like your own use does." = "Nenhuma cobrança do Daytrace: os resumos contam nos limites de uso do seu plano, como o seu próprio uso.";
 "Nothing is set up to summarize your screenshots: they are saved but not summarized. Connect Claude, ChatGPT or a Gemini key in Settings → Connections; docs/user/setup.md#summaries explains the three." = "Nada está configurado para resumir as suas capturas: elas ficam salvas, mas sem resumo. Conecte o Claude, o ChatGPT ou uma chave do Gemini em Ajustes → Conexões; docs/user/setup.md#summaries explica as três opções.";
 "Open Connections…" = "Abrir Conexões…";
@@ -388,7 +386,6 @@
 "Screenshots are waiting to be summarized." = "Há capturas esperando resumo.";
 "Signed in with your %@ %@ plan." = "Conectado com o seu plano %@ %@.";
 "Signed in with your %@ plan." = "Conectado com o seu plano %@.";
-"Signed out" = "Sem login";
 "Summary order" = "Ordem dos resumos";
 "The last summary through %@ did not work. Daytrace tries again in a few minutes." = "O último resumo pelo %@ não funcionou. O Daytrace tenta de novo em alguns minutos.";
 "The service you connect summarizes each screenshot: Claude through your Claude plan, ChatGPT through your ChatGPT plan, or Google's Gemini API with your key." = "O serviço que você conectar resume cada captura: o Claude pelo seu plano do Claude, o ChatGPT pelo seu plano do ChatGPT ou a API Gemini do Google com a sua chave.";
@@ -448,6 +445,7 @@
 "Needs a yes" = "Precisa de um sim";
 "Connected" = "Conectado";
 "Not connected" = "Não conectado";
+"Not in the order" = "Fora da ordem";
 "Needs reconnecting" = "Precisa reconectar";
 "Open Daytrace when you log in" = "Abrir o Daytrace quando você iniciar a sessão";
 "So your day is recorded from the moment you sign in." = "Assim o seu dia é registrado desde o momento em que você entra.";
@@ -566,3 +564,99 @@
 "Waiting for your first summary" = "Esperando seu primeiro resumo";
 "Daytrace records on its own from now on. Your first summary shows up here in about a minute." = "O Daytrace grava sozinho a partir de agora. Seu primeiro resumo aparece aqui em cerca de um minuto.";
 "Look at the sample week again" = "Ver a semana de exemplo de novo";
+
+/* Connections: one pill and one fact per row (B4) */
+"%@ %@ plan" = "Plano %@ %@";
+"%@ is not on this Mac" = "%@ não está neste Mac";
+"%@ plan" = "Plano %@";
+"%@ uses an API key, not your plan" = "%@ usa uma chave de API, não o seu plano";
+"%@ · last summary %@" = "%@ · último resumo %@";
+"Change key" = "Trocar a chave";
+"In Granola, open Settings → API keys and create a personal key." = "No Granola, abra Settings → API keys e crie uma chave pessoal.";
+"Key works · checked just now" = "A chave funciona · conferida agora";
+"Paste your %@ key first." = "Cole primeiro a sua chave do %@.";
+"Test key" = "Testar a chave";
+"That is not a %1$@ key: they start with %2$@." = "Isso não é uma chave do %1$@: elas começam com %2$@.";
+"Disconnect Calendar? Daytrace stops reading your Google calendars." = "Desconectar o Calendar? O Daytrace para de ler suas agendas do Google.";
+"Forget your Gemini key? Daytrace stops using it." = "Esquecer sua chave do Gemini? O Daytrace para de usá-la.";
+"Forget your Granola key? Daytrace stops syncing it." = "Esquecer sua chave do Granola? O Daytrace para de sincronizá-lo.";
+"Meeting notes on your timeline" = "Notas de reunião na sua linha do tempo";
+"Not synced yet" = "Ainda não sincronizado";
+"Pay per screenshot, about $3 a month" = "Pague por captura, cerca de US$ 3 por mês";
+"Show its settings file" = "Mostrar o arquivo de ajustes";
+"Sign in to %@ in Terminal, then come back" = "Entre no %@ pelo Terminal e depois volte";
+"Signed in with your %@ %@ plan" = "Conectado com o seu plano %@ %@";
+"Signed in with your %@ plan" = "Conectado com o seu plano %@";
+"Turn off in System Settings…" = "Desligar nos Ajustes do Sistema…";
+"Undo" = "Desfazer";
+"Undo: %@" = "Desfazer: %@";
+"What was scheduled, on your timeline" = "O que estava agendado, na sua linha do tempo";
+"Your key is saved, not in use" = "Sua chave está salva, mas não em uso";
+"Your sign-in ends %@" = "Seu login acaba em %@";
+"More for %@" = "Mais opções para %@";
+
+/* Connections: per-source sync, inline Gemini key, copy (B8) */
+"%1$@ keys start with %2$@" = "Chaves do %1$@ começam com %2$@";
+"Add your Google account in Internet Accounts with Calendars on; no Google Cloud project and no weekly sign-in." = "Adicione sua conta Google em Contas de Internet com Calendários ativado; sem projeto no Google Cloud e sem login toda semana.";
+"Ask macOS for calendar access…" = "Pedir ao macOS acesso aos calendários…";
+"Gemini key" = "Chave do Gemini";
+"Granola gives personal API keys only on a Business plan." = "O Granola só dá chaves de API pessoais no plano Business.";
+"Keys from a billing-enabled %1$@ project start with %2$@." = "Chaves de um projeto do %1$@ com faturamento ativo começam com %2$@.";
+"Looks like a %@ key" = "Parece uma chave do %@";
+"New Gemini key" = "Nova chave do Gemini";
+"Paste this prompt into Claude Code or Codex; it sets up Google Cloud and tells you what to paste." = "Cole este prompt no Claude Code ou no Codex; ele configura o Google Cloud e diz o que colar.";
+"Verified just now" = "Verificada agora";
+"Google Cloud · %@" = "Google Cloud · %@";
+"Google Cloud · not signed in" = "Google Cloud · sem login";
+"Google Cloud · paused until you reconnect" = "Google Cloud · pausado até você reconectar";
+"Connect Google…" = "Conectar o Google…";
+"Google Cloud · signed in" = "Google Cloud · com login";
+"Google shows an unverified-app screen first: choose Advanced, then continue." = "O Google mostra antes uma tela de app não verificado: escolha Avançado e continue.";
+"This Mac's calendars · %@" = "Calendários deste Mac · %@";
+"Waiting for you in the browser" = "Esperando por você no navegador";
+"Open it again" = "Abrir de novo";
+"Waits for %@ to finish syncing" = "Espera o %@ terminar de sincronizar";
+"Waits for the sync that is running to finish" = "Espera a sincronização em andamento terminar";
+"Working" = "Trabalhando";
+"Your %@ key is also set outside Daytrace. Remove it there too, or it reconnects at next launch." = "Sua chave do %@ também está definida fora do Daytrace. Remova-a lá também, ou ela se reconecta na próxima abertura.";
+
+/* Connections: Claude Desktop waits for a quit (B6) */
+"Connected just now" = "Conectado agora";
+"Quit Claude Desktop to connect" = "Feche o Claude Desktop para conectar";
+"Ready to connect" = "Pronto para conectar";
+"Open %@" = "Abrir o %@";
+
+/* Connections: the Calendar sheet shows only the path that applies (B2) */
+"A Google Cloud sign-in is also saved and no longer used" = "Um login do Google Cloud também está salvo e não é mais usado";
+"Already set. Paste a new one to replace it." = "Já definido. Cole um novo para substituir.";
+"Any Google account in Internet Accounts with Calendars on shows up here." = "Qualquer conta Google em Contas de Internet com Calendários ativado aparece aqui.";
+"Calendar access is off for Daytrace. Turn it on in System Settings, then come back here." = "O acesso aos calendários está desligado para o Daytrace. Ligue-o nos Ajustes do Sistema e volte aqui.";
+"Can't use Internet Accounts?" = "Não dá para usar Contas de Internet?";
+"Client saved" = "Cliente salvo";
+"Connect through Google Cloud" = "Conectar pelo Google Cloud";
+"Connect your Google account" = "Conecte sua conta Google";
+"Copy setup prompt" = "Copiar prompt de configuração";
+"Create a Google Cloud client" = "Crie um cliente no Google Cloud";
+"Google disconnected" = "Google desconectado";
+"Looks right" = "Parece certo";
+"Open Calendar privacy settings" = "Abrir a privacidade de Calendários";
+"Open Internet Accounts" = "Abrir Contas de Internet";
+"Or do it yourself" = "Ou faça você mesmo";
+"Paste the client" = "Cole o cliente";
+"Reading this Mac's calendars" = "Lendo os calendários deste Mac";
+"Reconnect" = "Reconectar";
+"Set up %@" = "Configurar o %@";
+"This Mac does not allow apps to read calendars. Use Google Cloud below instead." = "Este Mac não deixa apps lerem calendários. Use o Google Cloud abaixo.";
+"Use this Mac's calendars instead" = "Usar os calendários deste Mac";
+"While your project is in Testing, Google asks you to sign in again every 7 days." = "Enquanto seu projeto estiver em Teste, o Google pede um novo login a cada 7 dias.";
+
+/* Connections: the setup sheet in the Settings style (B7) */
+"Close" = "Fechar";
+"Learn more…" = "Saiba mais…";
+"Save" = "Salvar";
+"Test" = "Testar";
+
+/* Connections: state changes get an acknowledgement (D4) */
+"Connect did not go through." = "A conexão não deu certo.";
+"Copied" = "Copiado";
+"Looking for your %@ sign-in…" = "Procurando seu login do %@…";
