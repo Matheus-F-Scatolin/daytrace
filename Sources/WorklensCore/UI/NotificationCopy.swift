@@ -44,6 +44,19 @@ public enum NotificationCopy {
         paused ? L10n.string("Paused") : L10n.string("Capturing")
     }
 
+    /// E9: what the hotkey's HUD shows — the lens with its badge, and one word. A press that
+    /// turned capture on while Screen Recording is not allowed does not say "Capturing": nothing
+    /// will be recorded, so it shows the attention lens and says so, and the banner explains.
+    public static func hotkeyHUD(
+        paused: Bool, screenRecording: PermissionState
+    ) -> (icon: MenuIcon, word: String) {
+        if paused { return (.paused, hotkeyWord(paused: true)) }
+        if hotkeyPostsBanner(resumed: true, screenRecording: screenRecording) {
+            return (.attention, L10n.string("Not capturing"))
+        }
+        return (.capturing, hotkeyWord(paused: false))
+    }
+
     /// E9: whether the hotkey still posts a banner. Only when Screen Recording is not allowed and
     /// the press turned capture on: then "Capturing" would be untrue, and the banner, whose click
     /// opens the Screen Recording pane, says why nothing will be recorded.

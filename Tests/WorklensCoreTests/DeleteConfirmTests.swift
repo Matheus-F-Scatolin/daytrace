@@ -25,6 +25,10 @@ struct DeleteConfirmTests {
 
         let gemini = DeleteConfirm(minutes: 60, frames: 42, spent: 0.03)
         #expect(gemini.body == "42 screenshots and what they describe. " + DeleteConfirm.ledgerSentence)
+        // Not "today's": a range of past days asks with the same sentence. And the user's word
+        // for what the model did is "summarize" (docs/copy.md), never "describe".
+        #expect(DeleteConfirm.ledgerSentence == "What summarizing them cost stays in Usage.")
+        #expect(!DeleteConfirm.ledgerSentence.contains("today"))
 
         #expect(DeleteConfirm(minutes: 10, frames: 1, spent: 0).body == "1 screenshot and what it describes.")
 

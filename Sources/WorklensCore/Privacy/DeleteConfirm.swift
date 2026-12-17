@@ -43,10 +43,15 @@ public struct DeleteConfirm: Equatable, Sendable {
     }
 
     /// Said only when the stretch cost something: deleting a screenshot does not refund the call
-    /// that described it, and today's budget still counts it.
+    /// that summarized it, and Usage still counts it. Not "today's": a range of days from
+    /// Settings → Privacy asks with the same sentence, and its money was spent on those days.
     public static var ledgerSentence: String {
-        L10n.string("What describing them cost stays in today's spend.")
+        L10n.string("What summarizing them cost stays in Usage.")
     }
+
+    /// What the HUD and the menu say when the stretch held nothing, so a Delete from the menu
+    /// never ends with nothing on screen.
+    public static var nothingToDelete: String { L10n.string("Nothing to delete") }
 
     /// What the HUD and the menu say afterwards: "Deleted 42 screenshots".
     public static func done(frames: Int) -> String {

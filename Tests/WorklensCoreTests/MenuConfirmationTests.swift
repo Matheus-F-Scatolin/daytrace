@@ -19,7 +19,8 @@ struct MenuConfirmationTests {
 
     @Test("a skipped capture is an info row, in the menu's two lines")
     func infoIsInfo() throws {
-        let notice = Notice(kind: .info, message: "Not captured: the screen is locked.", at: now)
+        let skipped = "Not captured: the screen is locked."
+        let notice = Notice(kind: .info, message: skipped, at: now, menu: MenuLine.splitting(skipped))
         let row = try #require(MenuConfirmation.pick([notice], now: now))
         #expect(row.glyph == .info)
         #expect(row.line.title == "Not captured \u{00B7} just now")
@@ -39,14 +40,33 @@ struct MenuConfirmationTests {
     @Test("problems, dismissed notices and old news are never confirmations; the newest wins")
     func picksTheNewest() throws {
         let problem = Notice(kind: .problem, message: "Couldn't delete the last hour: busy", at: now)
-        var dismissed = Notice(kind: .done, message: "Freed 1 GB", at: now)
+        var dismissed = Notice(kind: .done, message: "Freed 1 GB", at: now, menu: MenuLine(title: "Freed 1 GB"))
         dismissed.dismissedAt = now
-        let older = Notice(kind: .done, message: "Budget raised", at: now.addingTimeInterval(-30))
-        let newer = Notice(kind: .info, message: "Nothing new: same screen", at: now.addingTimeInterval(-5))
-        let stale = Notice(kind: .info, message: "Long ago", at: now.addingTimeInterval(-300))
+        let older = Notice(
+            kind: .done, message: "Budget raised", at: now.addingTimeInterval(-30),
+            menu: MenuLine(title: "Budget raised"))
+        let newer = Notice(
+            kind: .info, message: "Nothing new: same screen", at: now.addingTimeInterval(-5),
+            menu: MenuLine(title: "Nothing new"))
+        let stale = Notice(
+            kind: .info, message: "Long ago", at: now.addingTimeInterval(-300), menu: MenuLine(title: "Long ago"))
         #expect(MenuConfirmation.pick([problem, dismissed, stale], now: now) == nil)
         let row = try #require(MenuConfirmation.pick([older, newer, problem], now: now))
         #expect(row.noticeID == newer.id)
+    }
+
+    @Test("a notice with no menu words of its own is never said on the menu")
+    func onlyMenuWordings() throws {
+        // The hotkey's record, a reload the file watcher did, an English-only Activity sentence:
+        // none was written for a menu row, so none is split at its colon and put at the top.
+        let hotkey = Notice(kind: .info, message: "Paused: Nothing is being captured until you resume.", at: now)
+        let reload = Notice(kind: .info, message: "Configuration reloaded: capturing every 30 s", at: now)
+        #expect(MenuConfirmation.pick([hotkey, reload], now: now) == nil)
+        let older = Notice(
+            kind: .done, message: "Captured this screen.", at: now.addingTimeInterval(-20),
+            menu: MenuLine(title: "Captured this screen"))
+        let row = try #require(MenuConfirmation.pick([older, hotkey], now: now))
+        #expect(row.noticeID == older.id)
     }
 
     @Test("every written menu wording fits the forty-character title")

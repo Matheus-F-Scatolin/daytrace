@@ -4,9 +4,8 @@ import WorklensCore
 
 /// A10: the menu's Delete confirm, in Daytrace's own ivory rather than a stock caution alert.
 ///
-/// A small panel drops from the top of the screen under the pointer — which, a moment after a
-/// menu-bar menu closed, is under the Daytrace icon — reading "Delete the last hour?" over "42
-/// screenshots and what they describe.", with Cancel and a red Delete. Return deletes and Escape
+/// A small panel drops from the top of the screen under the Daytrace icon, reading "Delete the
+/// last hour?" over "42 screenshots and what they describe.", with Cancel and a red Delete. Return deletes and Escape
 /// cancels, as in every Mac sheet; the old ⌘Return guard was there because a stock alert's
 /// default button could be fired by a stray Return before anyone read it, and this panel names
 /// the stretch and the count in the title Return answers.
@@ -56,13 +55,19 @@ enum DeleteConfirmPanel {
         return answer
     }
 
-    /// Under the menu bar, centred on the pointer's x and kept on its screen.
+    /// Under the Daytrace icon, kept on its screen. `MenuBarExtra` hands out no `NSStatusItem`,
+    /// but the icon still lives in a window of this app — the status bar's — so its frame says
+    /// where the icon is, even when the menu was driven from the keyboard and the pointer is
+    /// somewhere else. The pointer is the fallback for a macOS that stops showing that window.
     private static func place(_ panel: NSPanel, size: NSSize) {
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        let icon = NSApp.windows.first { window in
+            window.isVisible && String(describing: type(of: window)).contains("StatusBarWindow")
+        }?.frame
+        let anchor = icon.map { NSPoint(x: $0.midX, y: $0.midY) } ?? NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(anchor, $0.frame, false) } ?? NSScreen.main
         guard let frame = screen?.visibleFrame else { return panel.center() }
         let margin: CGFloat = 8
-        let x = min(max(mouse.x - size.width / 2, frame.minX + margin), frame.maxX - size.width - margin)
+        let x = min(max(anchor.x - size.width / 2, frame.minX + margin), frame.maxX - size.width - margin)
         panel.setFrameOrigin(NSPoint(x: x, y: frame.maxY - size.height - margin))
     }
 }

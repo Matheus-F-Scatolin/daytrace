@@ -246,13 +246,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let content = response.notification.request.content
         guard let route = NotificationRoute(category: content.categoryIdentifier) else { return }
         let action = BannerAction(identifier: response.actionIdentifier)
-        let amount = (content.userInfo[BannerAction.amountKey] as? String).flatMap(Double.init)
+        let amount = BannerAction.raise(
+            amount: content.userInfo[BannerAction.amountKey] as? String,
+            postedOn: content.userInfo[BannerAction.dayKey] as? String,
+            today: DayBoundaries.dayString(Date(), timeZone: .current))
         let path = content.userInfo[Notifier.Key.path] as? String
         // AppKit and `AppModel` live on the main actor; the centre calls this on its own thread.
         await MainActor.run {
             switch (route, action) {
             case (_, .raiseBudget?):
-                if let amount { AppModel.shared.raiseBudgetToday(to: amount, confirmWithHUD: true) }
+                // A banner from another day raises nothing: it opens Usage, where today's
+                // figures and today's raise are.
+                if let amount {
+                    AppModel.shared.raiseBudgetToday(to: amount, confirmWithHUD: true)
+                } else if let target = route.target {
+                    AppModel.shared.openSettings(target)
+                }
             case (_, .pauseMore?):
                 AppModel.shared.pauseFromBanner(.fifteenMinutes)
             case (.screenRecording, _):

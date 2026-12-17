@@ -10,6 +10,13 @@ struct HotkeyAnswerTests {
         #expect(NotificationCopy.hotkeyWord(paused: false) == "Capturing")
     }
 
+    @Test("the HUD never says Capturing when Screen Recording is missing")
+    func hudIsTrue() {
+        #expect(NotificationCopy.hotkeyHUD(paused: true, screenRecording: .denied) == (.paused, "Paused"))
+        #expect(NotificationCopy.hotkeyHUD(paused: false, screenRecording: .granted) == (.capturing, "Capturing"))
+        #expect(NotificationCopy.hotkeyHUD(paused: false, screenRecording: .denied) == (.attention, "Not capturing"))
+    }
+
     @Test("a banner only when the press resumed capture with Screen Recording missing")
     func bannerOnlyWhenItNeedsExplaining() {
         #expect(NotificationCopy.hotkeyPostsBanner(resumed: true, screenRecording: .denied))

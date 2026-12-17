@@ -64,4 +64,14 @@ struct NotificationRouteTests {
             #expect(BannerAction(identifier: action.identifier) == action)
         }
     }
+
+    @Test("a budget banner raises only on the day it was posted")
+    func raiseOnlyToday() {
+        #expect(BannerAction.raise(amount: "2.5", postedOn: "2026-12-17", today: "2026-12-17") == 2.5)
+        // Pressed after midnight it would raise a day that reached nothing: it opens Usage.
+        #expect(BannerAction.raise(amount: "2.5", postedOn: "2026-12-16", today: "2026-12-17") == nil)
+        #expect(BannerAction.raise(amount: "2.5", postedOn: nil, today: "2026-12-17") == nil)
+        #expect(BannerAction.raise(amount: nil, postedOn: "2026-12-17", today: "2026-12-17") == nil)
+        #expect(BannerAction.raise(amount: "0", postedOn: "2026-12-17", today: "2026-12-17") == nil)
+    }
 }

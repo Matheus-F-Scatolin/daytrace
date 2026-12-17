@@ -30,19 +30,26 @@ public struct MenuConfirmation: Equatable, Sendable {
         self.glyph = glyph
     }
 
-    /// The newest `.done` or `.info` notice from the last minute, or nil. Problems are never
-    /// confirmations: they have the rows under the status line.
+    /// The newest `.done` or `.info` notice from the last minute that was written for the menu,
+    /// or nil. Problems are never confirmations: they have the rows under the status line.
+    ///
+    /// Only a notice that carries its own `menu` words is said here. The rest — a reload the
+    /// file watcher did, the hotkey's record (its HUD already answered), a sentence kept in
+    /// English for the Activity list — were never meant for a menu row, and splitting one at its
+    /// colon would put a paragraph, or an untranslated one, at the top of the menu.
     public static func pick(
         _ notices: [Notice], now: Date, locale: Locale = Format.fixed
     ) -> MenuConfirmation? {
         let recent = notices.filter { notice in
-            guard notice.kind != .problem, notice.dismissedAt == nil else { return false }
+            guard notice.kind != .problem, notice.dismissedAt == nil, notice.menu != nil else {
+                return false
+            }
             let age = now.timeIntervalSince(notice.at)
             // A notice stamped a moment in the future (a clock that stepped back) is still new.
             return age < visibility && age > -visibility
         }
         guard let newest = recent.max(by: { $0.at < $1.at }) else { return nil }
-        let words = newest.menuLine
+        guard let words = newest.menu else { return nil }
         let title = words.title + " \u{00B7} " + ago(now.timeIntervalSince(newest.at), locale: locale)
         return MenuConfirmation(
             noticeID: newest.id,

@@ -114,6 +114,7 @@
 "Capture now" = "Capture now";
 "Capture when Daytrace opens" = "Capture when Daytrace opens";
 "Capturing" = "Capturing";
+"Not capturing" = "Not capturing";
 "Capturing again" = "Capturing again";
 "Capturing · %@" = "Capturing · %@";
 "Change" = "Change";
@@ -818,7 +819,8 @@
 "Raise today's budget" = "Raise today's budget";
 "Pause 15 more minutes" = "Pause 15 more minutes";
 "Delete the last hour?" = "Delete the last hour?";
-"What describing them cost stays in today's spend." = "What describing them cost stays in today's spend.";
+"What summarizing them cost stays in Usage." = "What summarizing them cost stays in Usage.";
+"Nothing to delete" = "Nothing to delete";
 "Delete %@?" = "Delete %@?";
 "Paused" = "Paused";
 "The shortcut %@ for opening Daytrace is taken by another app: pick a different one in Settings → General." = "The shortcut %@ for opening Daytrace is taken by another app: pick a different one in Settings → General.";

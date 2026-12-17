@@ -121,4 +121,18 @@ public enum BannerAction: String, CaseIterable, Sendable {
 
     /// The `userInfo` key that carries the raise.
     public static let amountKey = "amount"
+    /// The `userInfo` key that carries the local day the budget banner was posted on.
+    public static let dayKey = "day"
+
+    /// The amount the budget banner's Raise button may set now, or nil. A banner sits in
+    /// Notification Center past midnight, and its button raises *today's* budget: pressed the
+    /// next day it would raise a day that has not reached anything, to a figure worked out from
+    /// another day's spend. Nil then, and the click opens Usage instead. A banner with no day
+    /// (posted before the day was stored) is treated the same way.
+    public static func raise(amount: String?, postedOn day: String?, today: String) -> Double? {
+        guard let day, day == today, let amount = amount.flatMap(Double.init), amount > 0 else {
+            return nil
+        }
+        return amount
+    }
 }

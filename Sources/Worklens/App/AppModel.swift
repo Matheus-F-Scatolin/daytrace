@@ -770,7 +770,7 @@ final class AppModel: ObservableObject {
             body: NotificationCopy.budgetReachedBody,
             identifier: "budget-reached",
             route: .budget,
-            userInfo: [BannerAction.amountKey: String(raise)]
+            userInfo: [BannerAction.amountKey: String(raise), BannerAction.dayKey: today]
         )
     }
 
@@ -1332,7 +1332,9 @@ final class AppModel: ObservableObject {
             guard let self, mirrorAsNotice,
                 !Notifier.isAvailable || !Notifier.delivers(self.notifications)
             else { return }
-            self.note(notice: "\(title): \(body)")
+            // A1: the menu's confirmation row says the banner's title for a minute; the body
+            // stays with the notice, where Settings' Activity list has room for it.
+            self.note(notice: "\(title): \(body)", menu: MenuLine(title: title))
         }
         // #246: the one place the app asks macOS for Notifications on its own — at the first
         // moment a banner earns the question, and never at launch, during the welcome, or twice.
@@ -1743,7 +1745,7 @@ final class AppModel: ObservableObject {
                 // row with no frame. Saying "captured" there would claim the one thing this app
                 // must never claim falsely. A1: and it is not a check either — the menu draws it
                 // with the info glyph, as something that did not happen.
-                self.note(notice: skipped)
+                self.note(notice: skipped, menu: MenuLine.splitting(skipped))
             } else {
                 // #136: it said nothing when it worked, so "Capture now" was a button with no
                 // answer. One passing line, the same one the menu uses for everything else that
@@ -2533,14 +2535,16 @@ final class AppModel: ObservableObject {
     /// screen, and with them on the banners piled up in Notification Center.
     ///
     /// Now a HUD like the volume overlay answers: the lens and one word, "Paused" or
-    /// "Capturing", which VoiceOver hears too. The menu's notice line keeps the record. A banner
-    /// is posted only when the press resumed capture with Screen Recording missing, because
-    /// "Capturing" would then be untrue and the reason needs explaining; its click opens the pane.
+    /// "Capturing", which VoiceOver hears too. The notice keeps the record for Settings' Activity
+    /// list. A banner is posted only when the press resumed capture with Screen Recording
+    /// missing: the HUD then says "Not capturing", the reason needs explaining, and the banner's
+    /// click opens the pane.
     private func announce(paused: Bool) {
         let word = NotificationCopy.hotkeyWord(paused: paused)
         let body = paused ? NotificationCopy.pausedBody : NotificationCopy.capturingBody
         note(notice: "\(word): \(body)")
-        HUD.shared.show(.state(paused ? .paused : .capturing, word))
+        let hud = NotificationCopy.hotkeyHUD(paused: paused, screenRecording: screenRecording)
+        HUD.shared.show(.state(hud.icon, hud.word))
         if NotificationCopy.hotkeyPostsBanner(resumed: !paused, screenRecording: screenRecording) {
             Notifier.post(
                 title: ScreenRecordingCopy.notificationTitle(everGranted: screenRecordingEverGranted),
@@ -2569,7 +2573,12 @@ final class AppModel: ObservableObject {
         // the ledger only when Gemini was paid for something in that stretch.
         let frames = (try? eraser.count(from: range.from, to: range.to)) ?? 0
         guard frames > 0 else {
-            return note(notice: "Nothing recorded in \(label): nothing to delete.")
+            // The menu has closed and no window is open: without the HUD, picking Delete on an
+            // empty stretch ends with nothing on screen at all.
+            let nothing = DeleteConfirm.nothingToDelete
+            note(notice: "Nothing recorded in \(label): nothing to delete.", menu: MenuLine(title: nothing))
+            HUD.shared.show(.line(symbol: StatusGlyph.info.symbol, text: nothing))
+            return
         }
         let spent = (try? eraser.spent(from: range.from, to: range.to)) ?? 0
         guard DeleteConfirmPanel.run(DeleteConfirm(minutes: minutes, frames: frames, spent: spent)) else {
