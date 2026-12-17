@@ -5,9 +5,9 @@ import WorklensCore
 /// Settings gear at its foot.
 struct ReaderRail: View {
     /// E8: the rail runs up under the window's own buttons, which span about 70 pt from the
-    /// window's edge (a little more on recent macOS), so it grows to the 76 pt the spec asked
+    /// window's edge (a little more on recent macOS), so the token is the 76 pt the spec asked
     /// for: the third button never straddles the page's edge.
-    static let width: CGFloat = ReaderTheme.railWidth + 16
+    static let width: CGFloat = ReaderTheme.railWidth
     /// E8: how far down the lens sits, clear of the window buttons above it.
     static let topInset: CGFloat = 40
 

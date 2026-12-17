@@ -46,7 +46,8 @@ enum ReaderTheme {
     /// Text fields and pickers.
     static let field = dynamic(light: 0xFFFFFF, dark: 0x1F1E1D)
 
-    static let railWidth: CGFloat = 60
+    /// E8: wide enough that the window's three buttons sit inside the rail on recent macOS.
+    static let railWidth: CGFloat = 76
     /// The Today column.
     static let columnWidth: CGFloat = 760
     /// #286: the Settings section list, and the column a Settings page is set in.
