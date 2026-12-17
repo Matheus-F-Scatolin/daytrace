@@ -164,39 +164,118 @@ public enum UsageSummary {
         return formatter.string(from: date)
     }
 
-    // MARK: Per provider
+    // MARK: Per provider (C3)
 
-    /// One summarizer's line under "Summaries today": `Claude` and `48 calls · 192 screenshots`,
-    /// with dollars only for a summarizer that costs money, since a plan call is always $0.
-    public struct ProviderRow: Sendable, Equatable, Identifiable {
+    /// The span the provider cards add up: today, or the last seven local days with today.
+    public enum Range: String, CaseIterable, Sendable {
+        case today
+        case week
+
+        public var days: Int { self == .today ? 1 : 7 }
+
+        public var title: String {
+            self == .today ? L10n.string("Today") : L10n.string("7 days")
+        }
+    }
+
+    /// One summarizer's card under "Summaries": its screenshots, the tokens it sent and got back,
+    /// the average per screenshot, dollars only where a call costs money, and a bar of the tokens
+    /// split into fresh, cached and returned.
+    public struct ProviderCard: Sendable, Equatable, Identifiable {
+        /// A sentence with one figure in it, split so the figure can be set apart: `392k` `sent`.
+        public struct Figure: Sendable, Equatable {
+            public let before: String
+            public let value: String
+            public let after: String
+        }
+
+        public struct TooltipRow: Sendable, Equatable {
+            public let label: String
+            public let value: String
+            /// A part of the row above it (`from cache`, under `Sent`).
+            public let indented: Bool
+        }
+
         /// The ledger's `provider`.
         public let provider: String
-        public let name: String
-        public let detail: String
+        public let title: String
+        public let screenshots: Int
+        /// `screenshot` or `screenshots`, beside the big figure.
+        public let screenshotsWord: String
+        public let figures: [Figure]
+        /// `$0.0008` for a summarizer that costs money, nil on a plan.
+        public let money: String?
+        /// `Nothing summarized today` when there is nothing to show, nil otherwise.
+        public let empty: String?
+        /// The bar's three parts, as shares of the busiest card's total, so the cards compare.
+        public let freshFraction: Double
+        public let cachedFraction: Double
+        public let returnedFraction: Double
+        public let tooltip: [TooltipRow]
         public var id: String { provider }
     }
 
-    /// One row per summarizer in `order`, then any other that summarized today (one taken out of
-    /// the order since), in the ledger's order.
-    public static func providerRows(
-        order: [SummaryProvider], usage: [String: ProviderUsage], locale: Locale = .autoupdatingCurrent
-    ) -> [ProviderRow] {
+    /// The card title: `Claude plan`, `ChatGPT plan`, `Gemini API key`.
+    public static func providerTitle(_ key: String) -> String {
+        switch SummaryProvider(rawValue: key) {
+        case .claude: L10n.string("Claude plan")
+        case .codex: L10n.string("ChatGPT plan")
+        case .gemini: L10n.string("Gemini API key")
+        case nil: DescribeHealth.providerName(key)
+        }
+    }
+
+    /// One card per summarizer in `order`, then any other that summarized in the range (one
+    /// taken out of the order since), in the ledger's order.
+    public static func providerCards(
+        order: [SummaryProvider], usage: [String: ProviderUsage], range: Range,
+        locale: Locale = .autoupdatingCurrent
+    ) -> [ProviderCard] {
         let known = order.map(\.rawValue)
         let extra = usage.filter { !known.contains($0.key) && $0.value.calls > 0 }.keys.sorted()
-        return (known + extra).map { key in
-            let provider = SummaryProvider(rawValue: key)
-            let name = provider.map(SummaryConnection.name) ?? DescribeHealth.providerName(key)
-            let paid = provider?.tool == nil
+        let keys = known + extra
+        let busiest = keys.map { key in usage[key].map { $0.promptTokens + $0.outputTokens } ?? 0 }.max() ?? 0
+        let share = { (tokens: Int) in busiest > 0 ? min(1, Double(max(0, tokens)) / Double(busiest)) : 0 }
+        let tokens = { Format.tokens($0, locale: locale) }
+        return keys.map { key in
             let line = usage[key] ?? ProviderUsage()
-            guard line.calls > 0 else {
-                return ProviderRow(provider: key, name: name, detail: L10n.string("Nothing summarized today"))
+            let paid = SummaryProvider(rawValue: key)?.tool == nil
+            let has = line.calls > 0 && line.screenshots > 0
+            var figures: [ProviderCard.Figure] = []
+            if has {
+                figures = [
+                    figure(L10n.string("%@ sent"), tokens(line.promptTokens)),
+                    figure(L10n.string("%@ returned"), tokens(line.outputTokens)),
+                    figure(L10n.string("about %@ per screenshot"), tokens(line.promptTokens / max(1, line.screenshots))),
+                ]
             }
-            var parts = [
-                L10n.plural(count: line.calls, one: "%lld call", other: "%lld calls"),
-                L10n.plural(count: line.screenshots, one: "%lld screenshot", other: "%lld screenshots"),
-            ]
-            if paid { parts.append(Format.money(line.costUSD, locale: locale)) }
-            return ProviderRow(provider: key, name: name, detail: parts.joined(separator: " · "))
+            return ProviderCard(
+                provider: key,
+                title: providerTitle(key),
+                screenshots: line.screenshots,
+                screenshotsWord: line.screenshots == 1 ? L10n.string("screenshot") : L10n.string("screenshots"),
+                figures: figures,
+                money: paid ? Format.money(line.costUSD, locale: locale) : nil,
+                empty: has ? nil : (range == .today
+                    ? L10n.string("Nothing summarized today")
+                    : L10n.string("Nothing summarized in the last 7 days")),
+                freshFraction: has ? share(line.promptTokens - line.cachedTokens) : 0,
+                cachedFraction: has ? share(line.cachedTokens) : 0,
+                returnedFraction: has ? share(line.outputTokens) : 0,
+                tooltip: has ? [
+                    .init(label: L10n.string("Sent"), value: tokens(line.promptTokens), indented: false),
+                    .init(label: L10n.string("from cache"), value: tokens(line.cachedTokens), indented: true),
+                    .init(label: L10n.string("Returned"), value: tokens(line.outputTokens), indented: false),
+                    .init(label: L10n.string("Calls"), value: Format.count(line.calls, locale: locale), indented: false),
+                ] : []
+            )
         }
+    }
+
+    /// Splits a translated `%@ sent` around its hole, so the view can set the figure apart.
+    static func figure(_ format: String, _ value: String) -> ProviderCard.Figure {
+        let parts = format.components(separatedBy: "%@")
+        return ProviderCard.Figure(
+            before: parts.first ?? "", value: value, after: parts.dropFirst().joined(separator: "%@"))
     }
 }

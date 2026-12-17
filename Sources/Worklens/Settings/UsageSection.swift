@@ -27,7 +27,7 @@ struct UsageSection: View {
             if UsageSummary.showsBudget(order: order, spent: spent) {
                 gemini
             }
-            summariesToday
+            ProviderCards(model: model)
             SpendChart(model: model)
             storage
         }
@@ -211,26 +211,6 @@ struct UsageSection: View {
         }
     }
 
-    // MARK: Summaries per provider
-
-    /// Calls and screenshots for each way of summarizing; dollars only where a call costs money.
-    @ViewBuilder private var summariesToday: some View {
-        let rows = UsageSummary.providerRows(
-            order: SummaryProviders.effective(model.config), usage: model.summaryUsageToday
-        )
-        if !rows.isEmpty {
-            SettingsGroup(String(localized: "Summaries today", comment: "Settings group")) {
-                ForEach(rows) { row in
-                    SettingsRow(row.name) {
-                        SettingsValueText(row.detail)
-                            .contentTransition(reduceMotion ? .opacity : .numericText())
-                            .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: row.detail)
-                    }
-                }
-            }
-        }
-    }
-
     // MARK: Storage
 
     private var storage: some View {
@@ -277,6 +257,170 @@ struct UsageSection: View {
         let offered: [Double] = [5, 10, 20, 50]
         let current = model.config.screenshotDiskBudgetGB
         return offered.contains(current) ? offered : (offered + [current]).sorted()
+    }
+}
+
+// MARK: - Summaries per provider
+
+/// C3: one card per way of summarizing — screenshots, tokens sent and returned, the average per
+/// screenshot, dollars only where a call costs money — for today or the last 7 days. Switching
+/// the range slides the segment and rolls the figures; the bar's hover splits the tokens.
+private struct ProviderCards: View {
+    @ObservedObject var model: AppModel
+    @State private var range: UsageSummary.Range = .today
+
+    var body: some View {
+        let cards = UsageSummary.providerCards(
+            order: SummaryProviders.effective(model.config),
+            usage: range == .today ? model.summaryUsageToday : model.summaryUsageWeek,
+            range: range
+        )
+        if !cards.isEmpty {
+            SettingsGroup(
+                String(localized: "Summaries", comment: "Settings group"),
+                trailing: {
+                    SettingsSegmented(
+                        label: String(localized: "Range", comment: "VoiceOver"),
+                        options: UsageSummary.Range.allCases.map { ($0, $0.title) },
+                        selection: range
+                    ) { range = $0 }
+                }
+            ) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(cards) { ProviderCardView(card: $0, range: range) }
+                }
+                .padding(.top, 10)
+            }
+        }
+    }
+}
+
+private struct ProviderCardView: View {
+    let card: UsageSummary.ProviderCard
+    let range: UsageSummary.Range
+    @State private var tipX: CGFloat?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let barHeight: CGFloat = 8
+
+    var body: some View {
+        PlanCardFrame(brand: brand, title: card.title, accessory: {
+            if let money = card.money {
+                Text(money)
+                    .font(ReaderTheme.Size.rowDetail)
+                    .foregroundStyle(ReaderTheme.muted)
+                    .monospacedDigit()
+                    .contentTransition(reduceMotion ? .opacity : .numericText())
+                    .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: money)
+            }
+        }) {
+            if let empty = card.empty {
+                Text(empty)
+                    .font(ReaderTheme.Size.rowDetail)
+                    .foregroundStyle(ReaderTheme.faint)
+                    .padding(.top, 6)
+                    .transition(.opacity)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    (Text(Format.count(card.screenshots, locale: .autoupdatingCurrent))
+                        .font(ReaderTheme.Size.listTitle)
+                        .foregroundColor(ReaderTheme.text)
+                        + Text(" " + card.screenshotsWord)
+                        .font(ReaderTheme.Size.control)
+                        .foregroundColor(ReaderTheme.muted))
+                        .monospacedDigit()
+                        .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(card.screenshots)))
+                    HStack(spacing: 12) {
+                        ForEach(Array(card.figures.enumerated()), id: \.offset) { _, figure in
+                            (Text(figure.before) + Text(figure.value).foregroundColor(ReaderTheme.text).fontWeight(.medium)
+                                + Text(figure.after))
+                                .monospacedDigit()
+                                .contentTransition(reduceMotion ? .opacity : .numericText())
+                        }
+                    }
+                    .font(ReaderTheme.Size.rowDetail)
+                    .foregroundStyle(ReaderTheme.muted)
+                    bar.padding(.top, 4)
+                }
+                .padding(.top, 6)
+                .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: card)
+                .transition(.opacity)
+            }
+        }
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: card.empty == nil)
+        .zIndex(tipX == nil ? 0 : 1)
+    }
+
+    private var brand: BrandMark? {
+        switch SummaryProvider(rawValue: card.provider) {
+        case .claude: .claude
+        case .codex: .openAI
+        case .gemini: .gemini
+        case nil: nil
+        }
+    }
+
+    /// The provider's own shade: terracotta for Claude, the dark total bar for ChatGPT, and the
+    /// palette's blue for Gemini.
+    private var tint: Color {
+        switch SummaryProvider(rawValue: card.provider) {
+        case .claude: ReaderTheme.accent
+        case .codex: ReaderTheme.totalBar
+        // AppPalette's fifth family colour, the Gemini card's in the approved mock.
+        case .gemini: Color(hex: 0x7E9CC0)
+        case nil: ReaderTheme.muted
+        }
+    }
+
+    /// Sent fresh, sent from cache, returned: three lengths on one track, as shares of the
+    /// busiest card, so the cards read against each other.
+    private var bar: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let length = { (fraction: Double) -> CGFloat in fraction > 0 ? max(3, CGFloat(fraction) * width) : 0 }
+            HStack(spacing: 0) {
+                Rectangle().fill(tint).frame(width: length(card.freshFraction))
+                Rectangle().fill(tint.opacity(0.42)).frame(width: length(card.cachedFraction))
+                Rectangle().fill(tint).overlay(ReaderTheme.text.opacity(0.45)).frame(width: length(card.returnedFraction))
+                Spacer(minLength: 0)
+            }
+            .frame(height: Self.barHeight)
+            .background(ReaderTheme.line)
+            .clipShape(Capsule())
+            .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout), value: card)
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case let .active(location): tipX = location.x
+                case .ended: tipX = nil
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if let tipX {
+                    tooltip
+                        .fixedSize()
+                        .alignmentGuide(.top) { $0[.bottom] + 8 }
+                        .alignmentGuide(.leading) { size in
+                            -min(max(0, tipX - size.width / 2), max(0, width - size.width))
+                        }
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
+            }
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: tipX == nil)
+        }
+        .frame(height: Self.barHeight)
+        .accessibilityElement()
+        .accessibilityLabel(String(localized: "Tokens sent and returned", comment: "VoiceOver"))
+        .accessibilityValue(card.tooltip.map { "\($0.label) \($0.value)" }.joined(separator: ", "))
+    }
+
+    private var tooltip: some View {
+        ReaderTooltip(
+            title: card.title,
+            value: range.title,
+            rows: card.tooltip.map { (label: $0.indented ? "   " + $0.label : $0.label, value: $0.value) }
+        )
     }
 }
 

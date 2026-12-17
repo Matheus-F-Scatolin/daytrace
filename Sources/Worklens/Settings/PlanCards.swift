@@ -199,13 +199,14 @@ struct CodexPlanCard: View {
 
 /// The boxed card a plan sits in: its brand mark and name, then whatever it shows.
 struct PlanCardFrame<Content: View, Accessory: View>: View {
-    let brand: BrandMark
+    /// None for a summarizer Daytrace has no mark for (C3's provider cards).
+    let brand: BrandMark?
     let title: String
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
 
     init(
-        brand: BrandMark, title: String,
+        brand: BrandMark?, title: String,
         @ViewBuilder accessory: () -> Accessory, @ViewBuilder content: () -> Content
     ) {
         self.brand = brand
@@ -217,14 +218,16 @@ struct PlanCardFrame<Content: View, Accessory: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image(nsImage: brand.image)
-                    .resizable()
-                    .renderingMode(brand.isTemplate ? .template : .original)
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: 16, height: 16)
-                    .foregroundStyle(ReaderTheme.ink)
-                    .accessibilityHidden(true)
+                if let brand {
+                    Image(nsImage: brand.image)
+                        .resizable()
+                        .renderingMode(brand.isTemplate ? .template : .original)
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 16, height: 16)
+                        .foregroundStyle(ReaderTheme.ink)
+                        .accessibilityHidden(true)
+                }
                 Text(title)
                     .font(ReaderTheme.Size.rowTitle.weight(.semibold))
                     .foregroundStyle(ReaderTheme.text)
@@ -245,7 +248,7 @@ struct PlanCardFrame<Content: View, Accessory: View>: View {
 }
 
 extension PlanCardFrame where Accessory == EmptyView {
-    init(brand: BrandMark, title: String, @ViewBuilder content: () -> Content) {
+    init(brand: BrandMark?, title: String, @ViewBuilder content: () -> Content) {
         self.init(brand: brand, title: title, accessory: { EmptyView() }, content: content)
     }
 }

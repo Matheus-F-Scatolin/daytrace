@@ -740,7 +740,6 @@
 "%@ sign-in ending" = "%@ sign-in ending";
 "%@ sign-in ended" = "%@ sign-in ended";
 "Screenshots waiting" = "Screenshots waiting";
-"Summaries today" = "Summaries today";
 "Nothing summarized today" = "Nothing summarized today";
 "Use a Claude plan up to" = "Use a Claude plan up to";
 "Past this share of a usage window, Daytrace leaves the rest for your own work until it resets." = "Past this share of a usage window, Daytrace leaves the rest for your own work until it resets.";
@@ -772,3 +771,16 @@
 "and %@ on your plans" = "and %@ on your plans";
 "screenshot summarized today" = "screenshot summarized today";
 "screenshots summarized today" = "screenshots summarized today";
+"7 days" = "7 days";
+"Calls" = "Calls";
+"ChatGPT plan" = "ChatGPT plan";
+"Claude plan" = "Claude plan";
+"Nothing summarized in the last 7 days" = "Nothing summarized in the last 7 days";
+"Range" = "Range";
+"Returned" = "Returned";
+"Sent" = "Sent";
+"Tokens sent and returned" = "Tokens sent and returned";
+"about %@ per screenshot" = "about %@ per screenshot";
+"from cache" = "from cache";
+"screenshot" = "screenshot";
+"screenshots" = "screenshots";

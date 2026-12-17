@@ -202,37 +202,72 @@ struct PlanUsageLedgerTests {
         #expect(usage["gemini"]?.calls == 1)
     }
 
-    @Test("tokens sent and returned per provider, thinking counted as returned (C7)")
+    @Test("tokens per provider: ChatGPT's reasoning is inside its output, Gemini's thinking is not (C3)")
     func summaryUsageTokens() throws {
         let db = try Database.inMemory()
         let store = LLMCallStore(db)
         try store.insert(LLMCall(
             provider: "codex", model: "m", purpose: .describe,
-            promptTokens: 20_000, outputTokens: 1_000, thoughtTokens: 400, frames: 7, createdAt: t0))
+            promptTokens: 20_000, outputTokens: 1_000, thoughtTokens: 400, cachedTokens: 9_000, frames: 7, createdAt: t0))
         try store.insert(LLMCall(
             provider: "codex", model: "m", purpose: .describe,
             promptTokens: 19_000, outputTokens: 1_500, frames: 7, createdAt: t0))
         try store.insert(LLMCall(
             provider: "codex", model: "m", purpose: .describe,
             promptTokens: 5_000, outputTokens: 10, error: "usage limit", frames: 7, createdAt: t0))
+        try store.insert(LLMCall(
+            provider: "gemini", model: "m", purpose: .describe,
+            promptTokens: 1_600, outputTokens: 90, thoughtTokens: 6, frames: 1, createdAt: t0))
         let usage = try store.summaryUsage(from: t0.addingTimeInterval(-60), to: t0.addingTimeInterval(60))
         #expect(usage["codex"] == ProviderUsage(
-            calls: 2, screenshots: 14, costUSD: 0, promptTokens: 39_000, outputTokens: 2_900))
+            calls: 2, screenshots: 14, costUSD: 0, promptTokens: 39_000, outputTokens: 2_500, cachedTokens: 9_000))
+        #expect(usage["gemini"]?.outputTokens == 96)
     }
 
-    @Test("Usage shows dollars for Gemini only, and every way in the order")
-    func providerRows() {
-        let rows = UsageSummary.providerRows(
+    @Test("the 7-day range covers today and the six local days before it (C3)")
+    func summaryUsageWeek() throws {
+        let db = try Database.inMemory()
+        let store = LLMCallStore(db)
+        for back in [0, 6, 7] {
+            try store.insert(LLMCall(
+                provider: "claude", model: "m", purpose: .describe, promptTokens: 100,
+                frames: 1, createdAt: t0.addingTimeInterval(-Double(back) * 86_400)))
+        }
+        let week = try store.summaryUsage(days: 7, timeZone: utc, now: t0)
+        #expect(week["claude"]?.screenshots == 2)
+        #expect(try store.summaryUsage(days: 1, timeZone: utc, now: t0)["claude"]?.screenshots == 1)
+    }
+
+    @Test("Usage has a card per way in the order, dollars for Gemini only (C3)")
+    func providerCards() {
+        let cards = UsageSummary.providerCards(
             order: [.claude, .codex, .gemini],
             usage: [
-                "claude": ProviderUsage(calls: 2, screenshots: 8, costUSD: 0),
-                "gemini": ProviderUsage(calls: 1, screenshots: 1, costUSD: 0.01),
+                "claude": ProviderUsage(
+                    calls: 71, screenshots: 150, promptTokens: 391_983, outputTokens: 31_390, cachedTokens: 27_974),
+                "gemini": ProviderUsage(calls: 1, screenshots: 1, costUSD: 0.0008, promptTokens: 1_612, outputTokens: 96),
             ],
+            range: .today,
             locale: Format.fixed)
-        #expect(rows.map(\.provider) == ["claude", "codex", "gemini"])
-        #expect(rows[0].detail == "2 calls · 8 screenshots")
-        #expect(rows[1].detail == "Nothing summarized today")
-        #expect(rows[2].detail.hasPrefix("1 call · 1 screenshot · $"))
+        #expect(cards.map(\.provider) == ["claude", "codex", "gemini"])
+        #expect(cards.map(\.title) == ["Claude plan", "ChatGPT plan", "Gemini API key"])
+        let claude = cards[0]
+        #expect(claude.screenshots == 150)
+        #expect(claude.screenshotsWord == "screenshots")
+        #expect(claude.figures.map { $0.before + $0.value + $0.after }
+            == ["392k sent", "31k returned", "about 2.6k per screenshot"])
+        #expect(claude.figures[0].value == "392k")
+        #expect(claude.money == nil)
+        #expect(claude.empty == nil)
+        #expect(abs(claude.freshFraction + claude.cachedFraction + claude.returnedFraction - 1) < 1e-9)
+        #expect(claude.tooltip.map(\.label) == ["Sent", "from cache", "Returned", "Calls"])
+        #expect(claude.tooltip[1].value == "28k")
+        #expect(cards[1].empty == "Nothing summarized today")
+        #expect(cards[1].money == nil)
+        #expect(cards[2].money == "$0.0008")
+        #expect(cards[2].screenshotsWord == "screenshot")
+        let week = UsageSummary.providerCards(order: [.codex], usage: [:], range: .week, locale: Format.fixed)
+        #expect(week.first?.empty == "Nothing summarized in the last 7 days")
     }
 }
 

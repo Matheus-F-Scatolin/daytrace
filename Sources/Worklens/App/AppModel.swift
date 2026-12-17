@@ -32,6 +32,8 @@ final class AppModel: ObservableObject {
     /// Today's summaries per summarizer, for Settings → Usage (Part 4: calls and screenshots for
     /// every one, dollars only for Gemini).
     @Published private(set) var summaryUsageToday: [String: ProviderUsage] = [:]
+    /// The same over the last 7 local days, for Usage's "7 days" cards (C3).
+    @Published private(set) var summaryUsageWeek: [String: ProviderUsage] = [:]
     /// C1: the last Claude plan reading, from `app_state` at launch and from every Claude call
     /// after, for Settings → Usage's plan card.
     @Published var claudePlan: ClaudePlanReading?
@@ -875,6 +877,7 @@ final class AppModel: ObservableObject {
         if let today = DayBoundaries.range(day: DayBoundaries.dayString(Date())) {
             summaryUsageToday = (try? LLMCallStore(db).summaryUsage(from: today.start, to: today.end)) ?? [:]
         }
+        summaryUsageWeek = (try? LLMCallStore(db).summaryUsage(days: 7)) ?? [:]
     }
 
     /// What `DATA_DIR/screenshots` weighs. A directory walk, so it is called at launch, after a

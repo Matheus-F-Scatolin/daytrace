@@ -410,7 +410,6 @@
 "%@ sign-in ending" = "Login do %@ acabando";
 "%@ sign-in ended" = "Login do %@ acabou";
 "Screenshots waiting" = "Capturas esperando";
-"Summaries today" = "Resumos de hoje";
 "Nothing summarized today" = "Nada resumido hoje";
 "Use a Claude plan up to" = "Usar um plano Claude até";
 "Past this share of a usage window, Daytrace leaves the rest for your own work until it resets." = "Passando dessa parte de uma janela de uso, o Daytrace deixa o resto para o seu próprio trabalho até ela renovar.";
@@ -462,3 +461,16 @@
 "and %@ on your plans" = "e %@ nos seus planos";
 "screenshot summarized today" = "captura de tela resumida hoje";
 "screenshots summarized today" = "capturas de tela resumidas hoje";
+"7 days" = "7 dias";
+"Calls" = "Chamadas";
+"ChatGPT plan" = "Plano ChatGPT";
+"Claude plan" = "Plano Claude";
+"Nothing summarized in the last 7 days" = "Nada resumido nos últimos 7 dias";
+"Range" = "Período";
+"Returned" = "Recebidos";
+"Sent" = "Enviados";
+"Tokens sent and returned" = "Tokens enviados e recebidos";
+"about %@ per screenshot" = "cerca de %@ por captura de tela";
+"from cache" = "do cache";
+"screenshot" = "captura de tela";
+"screenshots" = "capturas de tela";
