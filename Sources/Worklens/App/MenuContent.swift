@@ -139,24 +139,12 @@ struct MenuContent: View {
             // #117: the one grant that stops capture, and the click that asks for it.
             MenuLineButton(line: need.line) { model.requestScreenRecording() }
         case let .notice(problem):
-            if problem.action == .tryAgain {
-                // A2: the failure is the row, and the retry is its own row under it, so the
-                // words say what went wrong and the click below says what it will do. The
-                // row itself opens Settings → General, where the whole sentence is.
-                MenuLineButton(line: need.line) { model.openSettings(SettingsTarget(.status)) }
-                if model.canRetry(problem.id) {
-                    Button(NoticeAction.tryAgain.label) { model.retryNotice(problem.id) }
-                }
-            } else {
-                // The notice's own remedy where it has one; Settings → General, whose status
-                // line lists every open notice (#286), where it does not.
-                MenuLineButton(line: need.line) {
-                    if let action = problem.action {
-                        model.perform(action)
-                    } else {
-                        model.openSettings(SettingsTarget(.status))
-                    }
-                }
+            // A5: a problem is a submenu — its fix, Learn more… where there is a page for it,
+            // and Dismiss — so it can be put away from the menu itself, not only from Settings.
+            Menu {
+                noticeActions(problem)
+            } label: {
+                menuLineLabel(need.line)
             }
         case .integrations:
             // #141: a source whose token was refused or whose grant was revoked.
@@ -171,6 +159,28 @@ struct MenuContent: View {
                 }
             }
         }
+    }
+
+    /// A5: what a problem's submenu offers, in order: the fix, Learn more…, Dismiss. A problem
+    /// with no fix of its own offers the log, never a "Review" that opens the page it came from.
+    @ViewBuilder
+    private func noticeActions(_ problem: Notice) -> some View {
+        switch problem.action {
+        case .tryAgain?:
+            if model.canRetry(problem.id) {
+                Button(NoticeAction.tryAgain.label) { model.retryNotice(problem.id) }
+            }
+        case let action?:
+            Button(action.label) { model.perform(action) }
+        case nil:
+            Button(NoticeAction.openLogFile.label) { model.perform(.openLogFile) }
+        }
+        if let help = problem.issue?.helpLink {
+            Button(String(localized: "Learn more\u{2026}", comment: "Button")) {
+                model.openTroubleshooting(help)
+            }
+        }
+        Button(String(localized: "Dismiss", comment: "Button")) { model.dismissNotice(problem.id) }
     }
 
     // MARK: Capture
@@ -254,13 +264,19 @@ struct MenuLineButton: View {
     let action: () -> Void
 
     var body: some View {
-        if #available(macOS 14.4, *), let subtitle = line.subtitle {
-            Button(action: action) {
-                Text(line.title)
-                Text(subtitle)
-            }
-        } else {
-            Button(line.title, action: action)
-        }
+        Button(action: action) { menuLineLabel(line) }
+    }
+}
+
+/// The two lines of a `MenuLine` as a menu item's label, a `Button`'s or a submenu's (A5). A
+/// view-builder function rather than a `View` type, so the menu sees the two `Text`s themselves,
+/// exactly as if they were written inline.
+@ViewBuilder
+func menuLineLabel(_ line: MenuLine) -> some View {
+    if #available(macOS 14.4, *), let subtitle = line.subtitle {
+        Text(line.title)
+        Text(subtitle)
+    } else {
+        Text(line.title)
     }
 }

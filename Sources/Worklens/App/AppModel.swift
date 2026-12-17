@@ -574,7 +574,8 @@ final class AppModel: ObservableObject {
                     Notice(
                         id: notice.id, kind: notice.kind, message: NoEmDash.replaced(notice.message),
                         at: notice.at, action: notice.action == .tryAgain ? nil : notice.action,
-                        issue: notice.issue, dismissedAt: notice.dismissedAt, menu: notice.menu
+                        issue: notice.issue, dismissedAt: notice.dismissedAt, menu: notice.menu,
+                        covered: notice.covered, origin: notice.origin, repeats: notice.repeats
                     )
                 }
 
@@ -1264,6 +1265,7 @@ final class AppModel: ObservableObject {
             do {
                 let requeued = try await cost.raiseBudgetToday(to: amount)
                 Log.ui.info("budget raised for today; \(requeued) frames requeued")
+                self.resolve(.budgetRaise)
                 self.note(done: requeued == 0
                     ? "Budget raised for today."
                     : "Budget raised for today: \(requeued) screenshot"
@@ -1272,6 +1274,7 @@ final class AppModel: ObservableObject {
             } catch {
                 self.note(
                     failed: L10n.string("Couldn't raise today's budget"), error: error,
+                    origin: .budgetRaise,
                     retry: { [weak self] in self?.raiseBudgetToday(to: amount) })
             }
         }
@@ -1349,9 +1352,25 @@ final class AppModel: ObservableObject {
     /// still a failure at 09:00, so a problem goes when the user dismisses it, not when a timer
     /// runs out. The default kind is what makes every existing `note(error:)` call still mean
     /// what it meant.
-    func note(error message: String, action: NoticeAction? = nil) {
-        add(Notice(kind: .problem, message: message, action: action))
+    ///
+    /// `origin` (A5), when given, names the place that failed: the same place failing again is
+    /// one row with a count, and `resolve(_:)` from it clears the row.
+    func note(error message: String, action: NoticeAction? = nil, origin: NoticeOrigin? = nil) {
+        add(Notice(kind: .problem, message: message, action: action, origin: origin))
         Log.ui.warn(message)
+    }
+
+    /// A5: the place that raised a problem worked this time, so the problem is over: the row
+    /// leaves the menu and Settings, with the layout spring (a crossfade under Reduce Motion)
+    /// where a view draws it. The Activity list keeps it, marked as no longer open.
+    func resolve(_ origin: NoticeOrigin) {
+        guard let cleared = NoticeStore.resolving(origin, in: state.notices) else { return }
+        for notice in state.notices where notice.origin == origin && notice.isOpen {
+            noticeRetries[notice.id] = nil
+        }
+        Theme.Motion.run(.layout) { state.notices = cleared }
+        persistNotices()
+        render()
     }
 
     /// A2: something you asked for failed. `title` names the action as its subject
@@ -1362,15 +1381,21 @@ final class AppModel: ObservableObject {
     /// `retry`, when given, is what "Try again" under the row runs. It lives for this run only
     /// (`noticeRetries`); a notice read back after a relaunch has nothing to repeat.
     func note(
-        failed title: String, error: Error, folder: URL? = nil,
+        failed title: String, error: Error, folder: URL? = nil, origin: NoticeOrigin? = nil,
         retry: (@MainActor () -> Void)? = nil
     ) {
         let cause = ErrorSentence.cause(of: error, folder: folder)
         let message = title + ": " + cause.clause
         let notice = Notice(
             kind: .problem, message: message, action: retry == nil ? nil : .tryAgain,
-            menu: MenuLine(title: title, subtitle: cause.standalone)
+            menu: MenuLine(title: title, subtitle: cause.standalone), origin: origin
         )
+        // A repeat replaces the row it repeats, so its retry goes with it.
+        if let origin {
+            for old in state.notices where old.origin == origin && old.isOpen {
+                noticeRetries[old.id] = nil
+            }
+        }
         if let retry { noticeRetries[notice.id] = retry }
         add(notice)
         Log.ui.warn(message)
@@ -1381,14 +1406,19 @@ final class AppModel: ObservableObject {
     func canRetry(_ id: UUID) -> Bool { noticeRetries[id] != nil }
 
     /// Runs a notice's "Try again": the old row is dismissed first, so a second failure raises a
-    /// fresh one and a success leaves only its done line. With nothing to repeat (a notice from
+    /// fresh one and a success leaves only its done line. A row with an origin (A5) is left to
+    /// `resolve` and to the repeat count instead. With nothing to repeat (a notice from
     /// before a relaunch) it opens Settings, where the notice can be read and dismissed.
     func retryNotice(_ id: UUID) {
         guard let retry = noticeRetries.removeValue(forKey: id) else {
             openSettings(SettingsTarget(.status))
             return
         }
-        dismissNotice(id)
+        // A5: a problem that knows where it came from stays up while the retry runs: working
+        // clears it (`resolve`), and failing again counts on the same row.
+        if state.notices.first(where: { $0.id == id })?.origin == nil {
+            dismissNotice(id)
+        }
         retry()
     }
 
@@ -1572,7 +1602,7 @@ final class AppModel: ObservableObject {
     }
 
     private func add(_ notice: Notice) {
-        state.notices = NoticeStore.trimmed([notice] + state.notices)
+        state.notices = NoticeStore.adding(notice, to: state.notices)
         persistNotices()
         render()
     }
@@ -1664,9 +1694,10 @@ final class AppModel: ObservableObject {
             if result.decision == .error {
                 self.note(
                     error: "Capture failed: check Screen Recording permission.",
-                    action: .grantScreenRecording
+                    action: .grantScreenRecording, origin: .captureNow
                 )
             } else if let skipped = MenuModel.captureNowSkippedLine(result.decision) {
+                self.resolve(.captureNow)
                 // A forced tick still collects nothing for its own reasons — a blocklisted app
                 // in front, a locked screen, a window with no text — and each of those wrote a
                 // row with no frame. Saying "captured" there would claim the one thing this app
@@ -1676,6 +1707,7 @@ final class AppModel: ObservableObject {
                 // #136: it said nothing when it worked, so "Capture now" was a button with no
                 // answer. One passing line, the same one the menu uses for everything else that
                 // finished.
+                self.resolve(.captureNow)
                 self.note(done: "Captured this screen.")
             }
             await self.refreshCounters()
@@ -1724,6 +1756,7 @@ final class AppModel: ObservableObject {
                     all.append(contentsOf: sync.warnings)
                 }
                 let synced = "Synced · \(inserted) new event\(inserted == 1 ? "" : "s")"
+                self?.resolve(.sync)
                 if warnings.isEmpty {
                     self?.note(done: synced)
                 } else {
@@ -1732,7 +1765,7 @@ final class AppModel: ObservableObject {
             } else {
                 self?.note(
                     error: "Sync failed: " + failures.joined(separator: "; "),
-                    action: .syncIntegrations
+                    action: .syncIntegrations, origin: .sync
                 )
             }
             await self?.refreshCounters()
@@ -2043,7 +2076,7 @@ final class AppModel: ObservableObject {
             switch ConfigReload.outcome(of: { try Config.loadWithProvenance() }) {
             case let .keepRunning(message, _):
                 // Nothing above this line touched a service, and nothing below it will.
-                self.note(error: message, action: .openEnvFile)
+                self.note(error: message, action: .openEnvFile, origin: .configReload)
                 self.render()
             case let .rebuild(config, provenance):
                 // #135: a change confined to the context keys rebuilds only the context sync
@@ -2053,6 +2086,7 @@ final class AppModel: ObservableObject {
                 } else {
                     await self.applyReloaded((config, provenance))
                 }
+                self.resolve(.configReload)
                 self.note(done: "Configuration reloaded · capturing every "
                     + MenuModel.cadence(self.config.captureIntervalSeconds))
             }
@@ -2070,10 +2104,11 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             switch ConfigReload.outcome(of: { try Config.loadWithProvenance(lenient: true) }) {
             case let .keepRunning(message, _):
-                self.note(error: message, action: .openEnvFile)
+                self.note(error: message, action: .openEnvFile, origin: .configReload)
                 self.render()
             case let .rebuild(config, provenance):
                 await self.applyReloaded((config, provenance), announcing: false)
+                self.resolve(.configReload)
                 guard self.state.configError == nil, self.state.storageError == nil else { return }
                 self.note(notice: ConfigReload.startedOnDefaultsMessage(droppedKeys: provenance.keysUsingDefaults))
                 self.render()
@@ -2314,6 +2349,7 @@ final class AppModel: ObservableObject {
         guard let retention else { return }
         do {
             let sweep = try retention.sweep()
+            resolve(.retention)
             guard sweep.didAnything else { return }
             await refreshCounters()
             let days = sweep.days.count
@@ -2326,7 +2362,7 @@ final class AppModel: ObservableObject {
             note(done: sentence)
         } catch {
             note(
-                failed: L10n.string("Couldn't delete old history"), error: error,
+                failed: L10n.string("Couldn't delete old history"), error: error, origin: .retention,
                 retry: { [weak self] in Task { await self?.ageOutHistory() } })
         }
     }
@@ -2337,6 +2373,7 @@ final class AppModel: ObservableObject {
         do {
             let sweep = try disk.sweep()
             screenshotBytes = sweep.bytesAfter
+            resolve(.sweep)
             guard sweep.didAnything else { return }
             note(done: "Freed \(DiskBudget.humanBytes(sweep.freedBytes)) of screenshots "
                 + "(\(sweep.daysDeleted.count) day\(sweep.daysDeleted.count == 1 ? "" : "s")) "
@@ -2345,7 +2382,7 @@ final class AppModel: ObservableObject {
         } catch {
             note(
                 failed: L10n.string("Couldn't free disk space"), error: error,
-                folder: config.dataDir.appendingPathComponent("screenshots"),
+                folder: config.dataDir.appendingPathComponent("screenshots"), origin: .sweep,
                 retry: { [weak self] in Task { await self?.sweepScreenshots() } })
         }
     }
@@ -2391,7 +2428,9 @@ final class AppModel: ObservableObject {
         pauseHotkey = ok ? spec : nil
         if !ok {
             note(error: "The pause hotkey \(spec.display) is taken by another app: "
-                + "pick a different one in Settings → Privacy.")
+                + "pick a different one in Settings → Privacy.", origin: .pauseHotkey)
+        } else {
+            resolve(.pauseHotkey)
         }
     }
 
@@ -2524,13 +2563,14 @@ final class AppModel: ObservableObject {
             defer { self.endActivity(id) }
             do {
                 let summary = try await eraser.erase(from: range.from, to: range.to)
+                self.resolve(.erase(label))
                 self.note(done: "Deleted \(summary.sentence). "
                     + "What those calls cost stays in the ledger.")
                 await self.refreshCounters()
                 await self.refreshScreenshotBytes()
             } catch {
                 self.note(
-                    failed: failed, error: error,
+                    failed: failed, error: error, origin: .erase(label),
                     retry: { [weak self] in
                         self?.runErase(range: range, label: label, failed: failed, eraser: eraser)
                     })

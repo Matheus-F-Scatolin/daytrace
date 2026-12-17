@@ -567,7 +567,7 @@ public struct MenuModel: Equatable, Sendable {
         // Trimmed here, so a provider's error dump cannot stretch the menu to the width of the
         // screen.
         problemLine = problems.first.map { MenuRow.quoted($0.message) }
-        problemMenu = problems.first?.menuLine
+        problemMenu = problems.first?.menuLine(now: now, timeZone: timeZone, locale: state.locale)
 
         // The health sentence, unless a problem row is already saying it: `AppModel` raises a
         // rejected key as a `SetupIssue` so it survives a relaunch and reaches the Activity log,
@@ -631,7 +631,7 @@ public struct MenuModel: Equatable, Sendable {
         )
 
         needs = MenuModel.needs(
-            state: state, problems: problems, permissionFixLine: permissionFixLine,
+            state: state, now: now, timeZone: timeZone, problems: problems, permissionFixLine: permissionFixLine,
             summaries: describeHealthMenu, integrations: integrationAttentionMenu
         )
         calm = problems.filter(\.isCovered).map(\.menuLine)
@@ -681,6 +681,8 @@ public struct MenuModel: Equatable, Sendable {
     /// work, so the reason for the "!" on the icon is always the first row.
     static func needs(
         state: MenuState,
+        now: Date,
+        timeZone: TimeZone,
         problems: [Notice],
         permissionFixLine: String?,
         summaries: MenuLine?,
@@ -699,7 +701,7 @@ public struct MenuModel: Equatable, Sendable {
             // The grant row above already is this one, in the menu's words.
             if permissionFixLine != nil, notice.issue == .screenRecordingDenied { continue }
             list.append(MenuNeed(
-                source: .notice(notice), line: notice.menuLine,
+                source: .notice(notice), line: notice.menuLine(now: now, timeZone: timeZone, locale: state.locale),
                 blocksWork: notice.issue?.blocksWork == true))
         }
         if let integrations {

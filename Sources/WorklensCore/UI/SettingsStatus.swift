@@ -110,8 +110,14 @@ extension SettingsStatus {
             } else {
                 remedy = .review(SettingsTarget(.status))
             }
+            // A5: a problem that keeps happening is one row that says how often.
+            var sentence = SettingsStatus.clause(notice.message)
+            let times = notice.timesToday(now: now, timeZone: timeZone)
+            if times > 1 {
+                sentence += ", " + L10n.format("%@ times today", Format.count(times, locale: state.locale))
+            }
             needs.append(SettingsNeed(
-                sentence: SettingsStatus.clause(notice.message), remedy: remedy,
+                sentence: sentence, remedy: remedy,
                 noticeID: notice.id, at: notice.at, help: notice.issue?.helpLink
             ))
         }
