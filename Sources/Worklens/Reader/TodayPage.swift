@@ -5,8 +5,9 @@ import WorklensCore
 /// active time went (reader redesign).
 struct TodayPage: View {
     @ObservedObject var model: AppModel
-    /// D2: a chevron pressed on the newest or oldest day nudges the title.
-    @State private var nudge = ReaderNudge()
+    /// D2: ‹ › or ← → pressed on the newest or oldest day nudges the title. The reader window
+    /// owns it, because its keyboard shortcuts bump it too.
+    var nudge: Binding<ReaderNudge> = .constant(ReaderNudge())
 
     var body: some View {
         ScrollView {
@@ -53,18 +54,18 @@ struct TodayPage: View {
             // ⌘← is "previous day", which is one step further down a newest-first list.
             ReaderChevron(
                 systemName: "chevron.left", label: ReaderShellCopy.previousDay,
-                enabled: model.canStepReader(by: 1), atEnd: { nudge.bump(-1) }
+                enabled: model.canStepReader(by: 1), atEnd: { nudge.wrappedValue.bump(step: 1) }
             ) { model.stepReader(by: 1) }
             Text(day.map { ReaderShellCopy.dayTitle($0, locale: .autoupdatingCurrent) } ?? "")
                 .font(ReaderTheme.serif(34))
                 .kerning(-0.5)
                 .foregroundStyle(ReaderTheme.text)
                 .multilineTextAlignment(.center)
-                .readerNudge(nudge)
+                .readerNudge(nudge.wrappedValue)
                 .accessibilityAddTraits(.isHeader)
             ReaderChevron(
                 systemName: "chevron.right", label: ReaderShellCopy.nextDay,
-                enabled: model.canStepReader(by: -1), atEnd: { nudge.bump(1) }
+                enabled: model.canStepReader(by: -1), atEnd: { nudge.wrappedValue.bump(step: -1) }
             ) { model.stepReader(by: -1) }
         }
     }

@@ -11,6 +11,8 @@ import WorklensCore
 /// week's grid. Search, the timeline and the stats are Claude's to read over MCP.
 struct ReaderView: View {
     @ObservedObject var model: AppModel
+    /// D2: the title nudge, bumped by the pages' chevrons and by the arrow keys below.
+    @State private var nudge = ReaderNudge()
 
     var body: some View {
         HStack(spacing: 0) {
@@ -69,10 +71,10 @@ struct ReaderView: View {
         } else {
             switch model.readerPlace {
             case .today:
-                TodayPage(model: model)
+                TodayPage(model: model, nudge: $nudge)
             case .weeks:
                 if let document = model.readerDocument, document.kind == .weekly {
-                    WeekPage(model: model, document: document)
+                    WeekPage(model: model, document: document, nudge: $nudge)
                 } else if model.readerLoading {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -116,6 +118,9 @@ struct ReaderView: View {
     }
 
     private func step(by offset: Int) {
+        // D2: at the newest or oldest day or week the title nudges, rather than nothing happening.
+        // With nothing selected yet a step lands on the newest day, so that is not an end.
+        if model.readerSelection != nil, !model.canStepReader(by: offset) { nudge.bump(step: offset) }
         if model.readerPlace == .weeks { model.stepWeek(by: offset) } else { model.stepReader(by: offset) }
     }
 }

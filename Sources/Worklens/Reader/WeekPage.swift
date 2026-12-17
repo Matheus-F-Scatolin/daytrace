@@ -7,8 +7,9 @@ import WorklensCore
 struct WeekPage: View {
     @ObservedObject var model: AppModel
     let document: ReaderDocument
-    /// D2: a chevron pressed on the newest or oldest week nudges the title.
-    @State private var nudge = ReaderNudge()
+    /// D2: ‹ › or ← → pressed on the newest or oldest week nudges the title. The reader window
+    /// owns it, because its keyboard shortcuts bump it too.
+    var nudge: Binding<ReaderNudge> = .constant(ReaderNudge())
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -45,18 +46,18 @@ struct WeekPage: View {
                 HStack(spacing: 6) {
                     ReaderChevron(
                         systemName: "chevron.left", label: ReaderShellCopy.previousWeek,
-                        enabled: model.canStepReader(by: 1), atEnd: { nudge.bump(-1) }
+                        enabled: model.canStepReader(by: 1), atEnd: { nudge.wrappedValue.bump(step: 1) }
                     ) { model.stepWeek(by: 1) }
                     Text(document.calendar?.title ?? document.title)
                         .font(ReaderTheme.serif(30))
                         .kerning(-0.45)
                         .foregroundStyle(ReaderTheme.text)
                         .opacity(model.readerIsTurning ? ReaderTheme.turningOpacity : 1)
-                        .readerNudge(nudge)
+                        .readerNudge(nudge.wrappedValue)
                         .accessibilityAddTraits(.isHeader)
                     ReaderChevron(
                         systemName: "chevron.right", label: ReaderShellCopy.nextWeek,
-                        enabled: model.canStepReader(by: -1), atEnd: { nudge.bump(1) }
+                        enabled: model.canStepReader(by: -1), atEnd: { nudge.wrappedValue.bump(step: -1) }
                     ) { model.stepWeek(by: -1) }
                 }
                 if let line = document.calendar?.line {

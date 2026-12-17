@@ -53,3 +53,39 @@ struct MotionTokenTests {
         #expect(abs(half - 0.163) < 0.001)
     }
 }
+
+/// The title nudge at the end of the reader's list (D2).
+@Suite("Reader nudge (D2)")
+struct ReaderNudgeTests {
+    @Test("an older step that cannot be taken nudges toward the leading ‹")
+    func olderLeads() {
+        var nudge = ReaderNudge()
+        nudge.bump(step: 1)
+        #expect(nudge.direction == -1)
+        #expect(nudge.count == 1)
+    }
+
+    @Test("a newer step that cannot be taken nudges toward the trailing ›")
+    func newerTrails() {
+        var nudge = ReaderNudge()
+        nudge.bump(step: -1)
+        #expect(nudge.direction == 1)
+    }
+
+    @Test("every bump plays the nudge again, even the same way twice")
+    func everyBumpCounts() {
+        var nudge = ReaderNudge()
+        nudge.bump(step: -1)
+        let once = nudge
+        nudge.bump(step: -1)
+        #expect(nudge.count == 2)
+        #expect(nudge != once)
+    }
+
+    @Test("a zero step is not a step")
+    func zeroIsNothing() {
+        var nudge = ReaderNudge()
+        nudge.bump(step: 0)
+        #expect(nudge == ReaderNudge())
+    }
+}

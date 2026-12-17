@@ -257,22 +257,10 @@ private struct ReaderPressBody<Label: View>: View {
     }
 }
 
-/// A count of presses at the end of a list, and which way the last one pointed.
-struct ReaderNudge: Equatable {
-    private(set) var count = 0
-    private(set) var direction: CGFloat = 0
-
-    /// `direction` is -1 for the leading chevron, 1 for the trailing one.
-    mutating func bump(_ direction: CGFloat) {
-        self.direction = direction
-        count += 1
-    }
-}
-
 extension View {
     /// Slides the view a few points toward `nudge.direction` and springs it back each time the
-    /// nudge is bumped (D2): a title saying there is nothing further that way. Still under
-    /// Reduce Motion.
+    /// nudge is bumped (D2): a title saying there is nothing further that way. Under Reduce
+    /// Motion it dims and comes back instead, in the 0.15 s crossfade.
     func readerNudge(_ nudge: ReaderNudge) -> some View {
         modifier(ReaderNudgeModifier(nudge: nudge))
     }
@@ -284,12 +272,17 @@ private struct ReaderNudgeModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         if reduceMotion {
-            content
+            content.keyframeAnimator(initialValue: 1.0, trigger: nudge.count) { view, opacity in
+                view.opacity(opacity)
+            } keyframes: { _ in
+                LinearKeyframe(ReaderTheme.turningOpacity, duration: MotionToken.reducedDuration / 2)
+                LinearKeyframe(1.0, duration: MotionToken.reducedDuration / 2)
+            }
         } else {
             content.keyframeAnimator(initialValue: CGFloat(0), trigger: nudge.count) { view, x in
                 view.offset(x: x)
             } keyframes: { _ in
-                CubicKeyframe(nudge.direction * MotionToken.boundaryNudge, duration: 0.11)
+                CubicKeyframe(CGFloat(nudge.direction * MotionToken.boundaryNudge), duration: 0.11)
                 SpringKeyframe(0, duration: 0.27, spring: Theme.Motion.spring(.press))
             }
         }
