@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import WorklensCore
 
@@ -11,6 +12,9 @@ struct TodayPage: View {
     /// E7: the once-only "← → to change day" hint. The window owns it, because its arrow keys
     /// put it away.
     var arrowHint: Binding<Bool> = .constant(false)
+    /// E2: the chart has the keyboard, and ← → are moving between its bars. The window owns it,
+    /// because its own ← → step days and must stand aside meanwhile.
+    var chartHasKeys: Binding<Bool> = .constant(false)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -20,7 +24,7 @@ struct TodayPage: View {
                 if let chart = model.readerDocument?.waterfall {
                     VStack(spacing: 12) {
                         facts(chart)
-                        WaterfallChart(chart: chart, dayKey: dayKey)
+                        WaterfallChart(chart: chart, dayKey: dayKey, keysTaken: chartHasKeys)
                             // E1: the bars morph from one day to the next; under Reduce Motion
                             // the chart is a new one each day, crossfading in place.
                             .id(reduceMotion ? dayKey : "")
@@ -177,17 +181,37 @@ struct TodayPage: View {
 /// The waterfall, drawn by hand: five (or six) floating bars, dotted connectors between their
 /// tops, faint two-hour gridlines, and a tooltip on hover or keyboard focus. Swift Charts could
 /// place the bars, but not the dotted connectors or a tooltip that sits beside its bar.
+///
+/// E2: the whole column is the target, not the bar, so crossing a gap or a one-point bar never
+/// drops the tooltip. It fades in once, then glides from bar to bar with its figure rolling while
+/// the other bars dim. A click pins it open with the whole summary; Esc or a click anywhere else
+/// closes it. With the chart focused, ← → move between bars and Return pins.
 struct WaterfallChart: View {
     let chart: Waterfall
     /// Changes when the day does: the bars spring to the new day's heights (E1).
     let dayKey: String
+    /// E2: true while the chart has the keyboard, so the window leaves ← → to it rather than
+    /// stepping days.
+    var keysTaken: Binding<Bool> = .constant(false)
 
+    /// The column under the pointer, or the keyboard's.
     @State private var hot: Int?
+    /// The column a click (or Return) pinned open.
+    @State private var pinned: Int?
+    /// The column the tooltip is drawn at. It outlives `opened` so the card fades out where it
+    /// was rather than vanishing, and it is one view throughout so it glides instead of
+    /// reappearing at the next bar.
+    @State private var shown: Int?
+    @State private var tipVisible = false
+    @State private var pointerInPlot = false
+    @State private var pointerOnTip = false
+    /// The keyboard reached the chart (Tab), rather than a click: only then the focus ring.
+    @State private var keyboardFocus = false
     @State private var risen = false
     /// #357: on the tour's "One bar, opened up" stop the first bar's tooltip is pinned open,
     /// so the stop shows what it says without anybody having to find the bar with the pointer.
     @ObservedObject private var tour = AppModel.shared.tour
-    @FocusState private var focused: Int?
+    @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let plotHeight: CGFloat = 300
@@ -208,23 +232,46 @@ struct WaterfallChart: View {
         // E1: the rise plays once, when the chart arrives (the window opening, Today from Weeks);
         // a day turning after that morphs the bars instead.
         .task { await rise() }
-        .onChange(of: dayKey) { _, _ in hot = nil }
-        .onChange(of: focused) { _, value in hot = value }
+        .onChange(of: dayKey) { _, _ in
+            hot = nil
+            pinned = nil
+        }
+        .onChange(of: opened) { old, new in present(new, from: old) }
+        // An unpinned card lets the pointer through, so it never hears the pointer leave it.
+        .onChange(of: pinned) { _, value in if value == nil { pointerOnTip = false } }
+        .onChange(of: focused) { _, isFocused in
+            keysTaken.wrappedValue = isFocused
+            if isFocused {
+                // Focus that did not come with the pointer over the chart came from Tab: it
+                // opens the first bar, so there is something to move from, and shows the ring.
+                keyboardFocus = !pointerInPlot
+                if keyboardFocus, hot == nil, pinned == nil, !steps.isEmpty { hot = 0 }
+            } else {
+                keyboardFocus = false
+                if pinned == nil { hot = nil }
+            }
+        }
+        .onDisappear { keysTaken.wrappedValue = false }
     }
 
     private var steps: [Waterfall.Step] { chart.steps }
 
-    /// The bar whose tooltip is open: `momentIndex` while the tour is on its stop, else the one
-    /// under the pointer or the keyboard focus.
+    private var tourOpens: Bool { tour.state?.stop == .moment }
+
+    /// The bar whose tooltip is open: `momentIndex` while the tour is on its stop, else the
+    /// pinned one, else the one under the pointer or the keyboard.
     private var opened: Int? {
-        tour.state?.stop == .moment ? chart.momentIndex : hot
+        tourOpens ? chart.momentIndex : (pinned ?? hot)
     }
     private var scale: CGFloat { CGFloat(chart.scaleMinutes) }
 
     private func y(_ minutes: Int) -> CGFloat { plotHeight - CGFloat(minutes) / scale * plotHeight }
 
+    /// Whether bar `index` is the one being read; the rest dim while one is.
+    private func dims(_ index: Int) -> Bool { opened != nil && opened != index }
+
     private func plot(width: CGFloat) -> some View {
-        let gap = width / CGFloat(steps.count)
+        let gap = width / CGFloat(max(1, steps.count))
         let barWidth = gap * 0.56
         let inset = (gap - barWidth) / 2
         return ZStack(alignment: .topLeading) {
@@ -241,6 +288,13 @@ struct WaterfallChart: View {
                     .offset(x: -axisWidth, y: y(tick) - 7)
                     .accessibilityHidden(true)
             }
+            // E2: a soft band behind the column being read, sliding with the tooltip.
+            RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
+                .fill(ReaderTheme.active)
+                .frame(width: gap, height: plotHeight + 10)
+                .offset(x: CGFloat(shown ?? 0) * gap, y: -6)
+                .opacity(tipVisible ? 0.55 : 0)
+                .accessibilityHidden(true)
             // E1: by slot, not by app, so slot i springs from yesterday's height to today's.
             ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 if index < steps.count - 1 {
@@ -251,7 +305,7 @@ struct WaterfallChart: View {
                     .stroke(ReaderTheme.faint, style: StrokeStyle(lineWidth: 1.5, dash: [1.5, 3]))
                     .frame(width: gap - barWidth, height: 1)
                     .offset(x: CGFloat(index) * gap + inset + barWidth, y: y(step.to))
-                    .opacity(risen ? 1 : 0)
+                    .opacity(risen ? (opened == nil ? 1 : 0.4) : 0)
                     .accessibilityHidden(true)
                 }
                 bar(step, index: index)
@@ -262,26 +316,123 @@ struct WaterfallChart: View {
         .frame(width: width, height: plotHeight, alignment: .topLeading)
         // E1: bars, connectors and gridlines spring to the new day together.
         .animation(reduceMotion ? nil : ReaderMotion.barMorph.animation, value: dayKey)
+        .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: opened)
+        // E2: the whole column answers the pointer, gaps included.
+        .contentShape(Rectangle())
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            switch phase {
+            case let .active(point):
+                pointerInPlot = true
+                guard pinned == nil else { return }
+                let index = column(at: point.x, gap: gap)
+                if hot != index { hot = index }
+            case .ended:
+                pointerInPlot = false
+                if pinned == nil, !(focused && keyboardFocus) { hot = nil }
+            }
+        }
+        .onTapGesture(coordinateSpace: .local) { point in
+            let index = column(at: point.x, gap: gap)
+            keyboardFocus = false
+            focused = true
+            if pinned == index { unpin() } else { pin(index) }
+        }
         .overlay(alignment: .topLeading) {
-            if let hot = opened, steps.indices.contains(hot) {
-                let step = steps[hot]
-                let flip = hot >= steps.count - 2
+            if let index = shown, steps.indices.contains(index) {
+                let step = steps[index]
+                let flip = index >= steps.count - 2
                 tooltip(step)
                     // #351: the opened bar's tooltip is part of the moment stop, so the cut-out
-                    // takes it in too rather than leaving it under the dim.
-                    .tourAnchor(hot == chart.momentIndex ? .moment : nil)
+                    // takes it in too rather than leaving it under the dim. One view throughout,
+                    // so the anchor the tour measures never comes and goes under it.
+                    .tourAnchor(tourOpens && index == chart.momentIndex ? .moment : nil)
+                    .onHover { pointerOnTip = $0 }
                     .alignmentGuide(.leading) { flip ? $0.width : 0 }
                     .offset(
-                        x: CGFloat(hot) * gap + inset + (flip ? -12 : barWidth + 12),
+                        x: CGFloat(index) * gap + inset + (flip ? -12 : barWidth + 12),
                         y: max(0, min(y(step.to), plotHeight - 120))
                     )
+                    .opacity(tipVisible ? 1 : 0)
             }
+        }
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(.leftArrow) { move(by: -1) }
+        .onKeyPress(.rightArrow) { move(by: 1) }
+        .onKeyPress(.return) { togglePinFromKeyboard() }
+        .onKeyPress(.space) { togglePinFromKeyboard() }
+        // Esc, and a click outside the chart, close a pinned tooltip; the click also hands the
+        // arrows back to the window, so ← → step days again.
+        .background(PinnedTooltipDismissal(isActive: pinned != nil || focused) { escape in
+            if escape {
+                guard pinned != nil || hot != nil else { return false }
+                pinned = nil
+                hot = nil
+                return true
+            }
+            if !(pointerInPlot || pointerOnTip) {
+                pinned = nil
+                hot = nil
+                focused = false
+            }
+            return false
+        })
+        .accessibilityElement(children: .contain)
+        .accessibilityHint(String(
+            localized: "Left and right arrows move between bars; Return pins one open.",
+            comment: "VoiceOver hint on the Today chart"
+        ))
+    }
+
+    private func column(at x: CGFloat, gap: CGFloat) -> Int {
+        chart.column(atX: Double(x), width: Double(gap) * Double(steps.count)) ?? 0
+    }
+
+    /// The tooltip arriving fades in where it lands; one moving between bars glides there with
+    /// the band, and one leaving fades out where it was.
+    private func present(_ new: Int?, from old: Int?) {
+        guard let new else {
+            withAnimation(Theme.Motion.crossfade) { tipVisible = false }
+            return
+        }
+        if old == nil || !tipVisible {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { shown = new }
+            withAnimation(Theme.Motion.crossfade) { tipVisible = true }
+        } else {
+            withAnimation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.select)) { shown = new }
         }
     }
 
+    private func pin(_ index: Int) {
+        hot = index
+        pinned = index
+    }
+
+    private func unpin() {
+        pinned = nil
+        if !pointerInPlot { hot = nil }
+    }
+
+    private func move(by offset: Int) -> KeyPress.Result {
+        guard let next = chart.bar(from: pinned ?? hot, by: offset) else { return .ignored }
+        keyboardFocus = true
+        if pinned != nil { pinned = next }
+        hot = next
+        return .handled
+    }
+
+    private func togglePinFromKeyboard() -> KeyPress.Result {
+        guard !steps.isEmpty else { return .ignored }
+        keyboardFocus = true
+        if pinned != nil { unpin() } else { pin(hot ?? 0) }
+        return .handled
+    }
+
     private func bar(_ step: Waterfall.Step, index: Int) -> some View {
-        let isHot = opened == index
-        return RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip)
+        RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip)
             .fill(fill(step))
             .overlay {
                 if step.kind == .meetings {
@@ -290,22 +441,15 @@ struct WaterfallChart: View {
             }
             // A slot that holds another app today crossfades to its colour.
             .animation(reduceMotion ? nil : .easeOut(duration: ReaderMotion.barColourFade), value: dayKey)
-            .brightness(isHot && step.kind != .meetings ? 0.04 : 0)
             .scaleEffect(x: 1, y: risen ? 1 : 0, anchor: .bottom)
             .animation(
                 reduceMotion ? nil : .timingCurve(0.2, 0.7, 0.2, 1, duration: 0.5)
                     .delay(Double(index) * 0.09),
                 value: risen
             )
-            .contentShape(Rectangle())
-            .onHover { inside in
-                if inside { hot = index } else if hot == index { hot = nil }
-            }
-            .focusable()
-            .focused($focused, equals: index)
-            .focusEffectDisabled()
+            .opacity(dims(index) ? 0.42 : 1)
             .overlay {
-                if focused == index {
+                if focused, keyboardFocus, opened == index {
                     RoundedRectangle(cornerRadius: ReaderTheme.Radius.block).stroke(ReaderTheme.accent, lineWidth: 2).padding(-2)
                 }
             }
@@ -330,13 +474,20 @@ struct WaterfallChart: View {
             value: Waterfall.duration(step.minutes),
             detail: chart.summary(for: step),
             rows: chart.rows(for: step),
-            sentences: chart.sentence(for: step).map { [$0] } ?? []
+            sentences: chart.sentence(for: step).map { [$0] } ?? [],
+            pinned: pinned != nil && !tourOpens,
+            showsWholeDetail: tourOpens,
+            footer: String(
+                localized: "Pinned. Esc or a click elsewhere closes it.",
+                comment: "Foot of a pinned chart tooltip on Today"
+            ),
+            rollsValue: true
         )
     }
 
     private var labels: some View {
         HStack(spacing: 0) {
-            ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 VStack(spacing: 1) {
                     Text(step.name)
                         .font(ReaderTheme.Size.rowDetail)
@@ -350,15 +501,18 @@ struct WaterfallChart: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 4)
                 .frame(maxWidth: .infinity)
+                .opacity(dims(index) ? 0.5 : 1)
                 .accessibilityHidden(true)
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: ReaderMotion.barColourFade), value: dayKey)
+        .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: opened)
     }
 
     /// Bars start flat and rise, one after another, when the chart first appears.
     private func rise() async {
         hot = nil
+        pinned = nil
         guard !reduceMotion else {
             risen = true
             return
@@ -366,6 +520,58 @@ struct WaterfallChart: View {
         risen = false
         try? await Task.sleep(for: .milliseconds(30))
         risen = true
+    }
+}
+
+/// E2: while a tooltip is pinned, a click anywhere in the window or Esc closes it. A local
+/// monitor, as Settings' Esc is, because a click on the page's plain background reaches no
+/// SwiftUI view that could say so; the chart decides whether the click was its own.
+private struct PinnedTooltipDismissal: NSViewRepresentable {
+    let isActive: Bool
+    /// `true` for Esc, `false` for a click (which the chart checks against the pointer). Returns
+    /// whether Esc was used, so an Esc with nothing open goes on to whatever else wants it.
+    let dismiss: (_ escape: Bool) -> Bool
+
+    func makeNSView(context: Context) -> MonitorView {
+        let view = MonitorView()
+        view.update(isActive: isActive, dismiss: dismiss)
+        return view
+    }
+
+    func updateNSView(_ view: MonitorView, context: Context) {
+        view.update(isActive: isActive, dismiss: dismiss)
+    }
+
+    static func dismantleNSView(_ view: MonitorView, coordinator: ()) { view.update(isActive: false, dismiss: nil) }
+
+    final class MonitorView: NSView {
+        private var dismiss: ((Bool) -> Bool)?
+        private var monitor: Any?
+
+        func update(isActive: Bool, dismiss: ((Bool) -> Bool)?) {
+            self.dismiss = dismiss
+            if isActive, monitor == nil {
+                monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { [weak self] event in
+                    guard let self, let window = self.window, event.window === window else { return event }
+                    if event.type == .keyDown {
+                        guard event.keyCode == 53,
+                              event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
+                              !(window.firstResponder is NSText)
+                        else { return event }
+                        return self.dismiss?(true) == true ? nil : event
+                    }
+                    _ = self.dismiss?(false)
+                    return event
+                }
+            } else if !isActive, let monitor {
+                NSEvent.removeMonitor(monitor)
+                self.monitor = nil
+            }
+        }
+
+        deinit {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+        }
     }
 }
 

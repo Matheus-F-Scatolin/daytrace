@@ -15,6 +15,8 @@ struct ReaderView: View {
     @State private var nudge = ReaderNudge()
     /// E7: the once-only arrow hint over Today, put away by the first arrow.
     @State private var arrowHint = false
+    /// E2: the Today chart has the keyboard, so bare ← → are its, not the window's.
+    @State private var chartHasKeys = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -114,7 +116,7 @@ struct ReaderView: View {
         } else {
             switch model.readerPlace {
             case .today:
-                TodayPage(model: model, nudge: $nudge, arrowHint: $arrowHint)
+                TodayPage(model: model, nudge: $nudge, arrowHint: $arrowHint, chartHasKeys: $chartHasKeys)
             case .weeks:
                 if let document = model.readerDocument, document.kind == .weekly {
                     WeekPage(model: model, document: document, nudge: $nudge)
@@ -136,8 +138,12 @@ struct ReaderView: View {
     ///
     /// ⌘← and ⌘→ step through the days, or through the weeks on Weeks — the pair every other
     /// "previous / next" in macOS is bound to — and so do ← and → on their own, which is what a
-    /// hand reaches for first. Nothing on either page takes the arrows for itself: the waterfall's
-    /// bars are reached with Tab, and Settings, which has text fields, turns all four off.
+    /// hand reaches for first. Settings, which has text fields, turns all four off.
+    ///
+    /// E2 changed one thing here, on purpose: while the waterfall has the keyboard (Tab reached
+    /// it, or a click pinned a bar), bare ← → move between its bars instead of stepping days, as
+    /// in any chart you can focus. ⌘← ⌘→ still step days, and a click outside the chart gives
+    /// the bare arrows back.
     private var windowShortcuts: some View {
         Group {
             // #286: ⌘, from inside the window too, for when `DockPresence` has not put a menu
@@ -152,10 +158,10 @@ struct ReaderView: View {
                 .disabled(model.settingsSection != nil)
             Button(ReaderShellCopy.previousDay) { step(by: 1) }
                 .keyboardShortcut(.leftArrow, modifiers: [])
-                .disabled(model.settingsSection != nil)
+                .disabled(model.settingsSection != nil || chartHasKeys)
             Button(ReaderShellCopy.nextDay) { step(by: -1) }
                 .keyboardShortcut(.rightArrow, modifiers: [])
-                .disabled(model.settingsSection != nil)
+                .disabled(model.settingsSection != nil || chartHasKeys)
             // E3: T, back to today (on Weeks, to this week). Off in Settings, which has text
             // fields, and while the tour is walking you through the pages.
             // E7: ⌘1 and ⌘2, the rail's Today and Weeks. Off in Settings, like the arrows.

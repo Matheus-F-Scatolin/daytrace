@@ -174,6 +174,25 @@ public struct Waterfall: Sendable, Equatable {
         return labels.app(slice.key)
     }
 
+    // MARK: Reading the chart (E2)
+
+    /// The bar whose column holds `x`, on a plot `width` wide: the whole column, gaps included,
+    /// so the pointer crossing between two bars, or over a bar one point tall, never finds
+    /// nothing. Nil only for a chart with no bars or no width.
+    public func column(atX x: Double, width: Double) -> Int? {
+        guard !steps.isEmpty, width > 0 else { return nil }
+        let index = Int((x / width * Double(steps.count)).rounded(.down))
+        return min(steps.count - 1, max(0, index))
+    }
+
+    /// The bar ← or → lands on from `index` (nil: none open yet, so the first or last bar),
+    /// stopping at either end rather than wrapping.
+    public func bar(from index: Int?, by offset: Int) -> Int? {
+        guard !steps.isEmpty else { return nil }
+        let start = index ?? (offset > 0 ? -1 : steps.count)
+        return min(steps.count - 1, max(0, start + offset))
+    }
+
     // MARK: The axis
 
     /// The top of the axis: the tallest bar plus a little headroom, rounded up to an hour.

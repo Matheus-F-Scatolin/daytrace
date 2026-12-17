@@ -747,3 +747,5 @@
 "Back to today" = "Back to today";
 "Loading" = "Loading";
 "← → to change day" = "← → to change day";
+"Pinned. Esc or a click elsewhere closes it." = "Pinned. Esc or a click elsewhere closes it.";
+"Left and right arrows move between bars; Return pins one open." = "Left and right arrows move between bars; Return pins one open.";

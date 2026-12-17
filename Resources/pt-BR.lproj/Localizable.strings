@@ -435,3 +435,5 @@
 "Back to today" = "Voltar para hoje";
 "Loading" = "Carregando";
 "← → to change day" = "← → para mudar de dia";
+"Pinned. Esc or a click elsewhere closes it." = "Fixado. Esc ou um clique fora fecha.";
+"Left and right arrows move between bars; Return pins one open." = "As setas para a esquerda e para a direita passam de uma barra a outra; Return fixa uma aberta.";
