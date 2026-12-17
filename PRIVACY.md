@@ -384,10 +384,11 @@ A blocked moment still writes a row — the app name, and the reason (`blocked:b
 `blocked:title`, `blocked:host`, `blocked:host_unknown`) — so your timeline says "1Password, 4 minutes" rather than
 going quietly blank. Nothing else about it is stored. (`Privacy/PrivacyPolicy.swift`)
 
-**Delete what just happened:** the menu's *Delete last 10 minutes…* and *Delete last hour…*.
-Both count what they are about to remove and ask first.
+**Delete what just happened:** the menu's *Delete last 10 minutes…* and *Delete last hour…*, or
+Settings → Privacy → Delete's *Last 10 minutes*, *Last hour* and *Today*. Each counts what it is
+about to remove and asks first.
 
-**Delete a range of days:** Settings → Privacy → *Delete a date range*.
+**Delete a range of days:** Settings → Privacy → Delete → *Choose days…*.
 
 Either way, what goes is: the `captures` rows, their descriptions and their stored window text
 (both by cascade), their JPEGs, the timeline blocks over that stretch, the day's regenerated

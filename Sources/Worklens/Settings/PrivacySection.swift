@@ -13,9 +13,15 @@ struct PrivacySection: View {
     @ObservedObject var model: AppModel
     @State private var eraseFrom = Calendar.current.date(byAdding: .day, value: -6, to: Date()) ?? Date()
     @State private var eraseTo = Date()
-    /// The inline confirm's question and the count it was asked with, while it is up.
-    @State private var confirming: (question: String, from: String, to: String)?
+    /// The inline confirm, while it is up: what it deletes and the count it was asked with.
+    @State private var confirming: PendingDelete?
+    /// Which chip is lit: a quick stretch, or Choose days… with its pickers open.
+    @State private var choice: DeleteChoice?
+    /// The count the confirm shows while it ticks down after Delete.
+    @State private var shownCount: Int?
+    @State private var deleting = false
     @State private var eraseLine: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var lastErase: String?
     @State private var leavesShown = false
 
@@ -78,56 +84,152 @@ struct PrivacySection: View {
         }
     }
 
-    // MARK: Delete a range
+    // MARK: Delete (F4)
 
+    /// One click to the count-first confirm for the stretches deleted most (`QuickDelete`), and
+    /// Choose days… for the date pickers. The confirm slides down from the chips on the accent
+    /// wash; Delete ticks its count down to nothing, then the row's note becomes "Last deleted".
     private var delete: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SettingsGroup(String(localized: "Delete", comment: "Settings group")) {
-                SettingsRow(
-                    String(localized: "Delete a date range", comment: "Setting"),
-                    detail: eraseLine
+        SettingsGroup(String(localized: "Delete", comment: "Settings group")) {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(String(localized: "Delete recent screenshots", comment: "Setting"))
+                        .font(ReaderTheme.Size.rowTitle)
+                        .foregroundStyle(ReaderTheme.text)
+                    Text(eraseLine
                         ?? lastErase.map { L10n.format("Last deleted: %@", $0) }
-                        ?? String(localized: "Screenshots, summaries and timeline for those days.", comment: "Setting detail")
-                ) {
-                    DatePicker(String(localized: "From", comment: "Date range"), selection: $eraseFrom, displayedComponents: .date)
-                        .labelsHidden()
-                        .datePickerStyle(.field)
-                    Text("→").foregroundStyle(ReaderTheme.muted).accessibilityHidden(true)
-                    DatePicker(String(localized: "To", comment: "Date range"), selection: $eraseTo, displayedComponents: .date)
-                        .labelsHidden()
-                        .datePickerStyle(.field)
-                    Button(String(localized: "Delete…", comment: "Button")) { ask() }
-                        .buttonStyle(.settingsDanger)
+                        ?? String(localized: "Screenshots, summaries and timeline for that stretch.", comment: "Setting detail"))
+                        .font(ReaderTheme.Size.rowDetail)
+                        .foregroundStyle(ReaderTheme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .contentTransition(.opacity)
+                        .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: lastErase)
+                }
+                .accessibilityElement(children: .combine)
+                HStack(spacing: 6) {
+                    ForEach(QuickDelete.allCases, id: \.self) { quick in
+                        Button(quick.title) { ask(.quick(quick)) }
+                            .buttonStyle(ChoiceChipStyle(isOn: choice == .quick(quick)))
+                            .accessibilityAddTraits(choice == .quick(quick) ? .isSelected : [])
+                    }
+                    Button(String(localized: "Choose days…", comment: "Button")) { chooseDays() }
+                        .buttonStyle(ChoiceChipStyle(isOn: choice == .days))
+                        .accessibilityAddTraits(choice == .days ? .isSelected : [])
+                }
+                .disabled(deleting)
+                .padding(.top, 10)
+                if choice == .days {
+                    HStack(spacing: 10) {
+                        DatePicker(String(localized: "From", comment: "Date range"), selection: $eraseFrom, displayedComponents: .date)
+                            .labelsHidden()
+                            .datePickerStyle(.field)
+                        Text("→").foregroundStyle(ReaderTheme.muted).accessibilityHidden(true)
+                        DatePicker(String(localized: "To", comment: "Date range"), selection: $eraseTo, displayedComponents: .date)
+                            .labelsHidden()
+                            .datePickerStyle(.field)
+                        Button(String(localized: "Delete…", comment: "Button")) { ask(.days) }
+                            .buttonStyle(.settingsDanger)
+                            .disabled(deleting)
+                    }
+                    .padding(.top, 10)
+                    .transition(reveal)
+                }
+                if let confirming {
+                    SettingsConfirm(
+                        question: confirming.question(shownCount ?? confirming.count),
+                        verb: String(localized: "Delete", comment: "Alert button"),
+                        cancel: { withAnimation(layout) { self.confirming = nil; choice = nil } }
+                    ) {
+                        confirm(confirming)
+                    }
+                    .contentTransition(.numericText(countsDown: true))
+                    .disabled(deleting)
+                    .transition(reveal)
                 }
             }
-            if let confirming {
-                SettingsConfirm(
-                    question: confirming.question,
-                    verb: String(localized: "Delete", comment: "Alert button"),
-                    cancel: { self.confirming = nil }
-                ) {
-                    model.eraseDays(from: confirming.from, to: confirming.to, confirmed: true)
-                    self.confirming = nil
-                    eraseLine = nil
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .animation(layout, value: choice)
+            .animation(layout, value: confirming?.id)
+        }
+    }
+
+    private var layout: Animation { Theme.Motion.animation(.layout, reduceMotion: reduceMotion) }
+
+    /// A height reveal from the row above: slides down and fades in, or only fades under Reduce Motion.
+    private var reveal: AnyTransition {
+        Theme.Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion)
+    }
+
+    private func chooseDays() {
+        withAnimation(layout) {
+            confirming = nil
+            eraseLine = nil
+            choice = choice == .days ? nil : .days
+        }
+    }
+
+    /// The count the eraser will delete, over the same stretch, named before anything goes.
+    private func ask(_ which: DeleteChoice) {
+        switch which {
+        case let .quick(quick):
+            let now = Date()
+            guard let count = model.eraseCount(quick, now: now) else { return }
+            withAnimation(layout) {
+                choice = .quick(quick)
+                guard count > 0 else {
+                    confirming = nil
+                    eraseLine = quick.nothingToDelete
+                    return
                 }
+                eraseLine = nil
+                confirming = PendingDelete(count: count, kind: .quick(quick, now: now))
+            }
+        case .days:
+            let from = min(eraseFrom, eraseTo)
+            let to = max(eraseFrom, eraseTo)
+            let fromDay = DayBoundaries.dayString(from)
+            let toDay = DayBoundaries.dayString(to)
+            guard let count = model.eraseCount(from: fromDay, to: toDay) else { return }
+            withAnimation(layout) {
+                guard count > 0 else {
+                    confirming = nil
+                    eraseLine = NeverLookAt.nothingToDelete(from: from, to: to)
+                    return
+                }
+                eraseLine = nil
+                confirming = PendingDelete(count: count, kind: .days(from: from, to: to, fromDay: fromDay, toDay: toDay))
             }
         }
     }
 
-    /// The count the eraser will delete, over the same range, named before anything goes.
-    private func ask() {
-        let from = min(eraseFrom, eraseTo)
-        let to = max(eraseFrom, eraseTo)
-        let fromDay = DayBoundaries.dayString(from)
-        let toDay = DayBoundaries.dayString(to)
-        guard let count = model.eraseCount(from: fromDay, to: toDay) else { return }
-        guard count > 0 else {
-            confirming = nil
-            eraseLine = NeverLookAt.nothingToDelete(from: from, to: to)
-            return
+    /// Starts the erase, then ticks the confirm's count down to nothing and folds it away. The
+    /// "Last deleted" line follows when the erase's notice lands.
+    private func confirm(_ pending: PendingDelete) {
+        switch pending.kind {
+        case let .quick(quick, now): model.eraseQuick(quick, now: now)
+        case let .days(_, _, fromDay, toDay): model.eraseDays(from: fromDay, to: toDay, confirmed: true)
         }
-        eraseLine = nil
-        confirming = (NeverLookAt.deleteQuestion(count: count, from: from, to: to), fromDay, toDay)
+        deleting = true
+        Task { @MainActor in
+            if !reduceMotion {
+                let steps = 8
+                for step in 1...steps {
+                    try? await Task.sleep(for: .milliseconds(420 / steps))
+                    withAnimation(.easeOut(duration: 0.05)) {
+                        shownCount = pending.count * (steps - step) / steps
+                    }
+                }
+                try? await Task.sleep(for: .milliseconds(140))
+            }
+            withAnimation(layout) {
+                if confirming?.id == pending.id { confirming = nil }
+                choice = nil
+                eraseLine = nil
+            }
+            shownCount = nil
+            deleting = false
+        }
     }
 
     /// `7 Sep 2025 14:05 → 14:15`, in the user's own locale, or nil when nothing was deleted yet.
@@ -175,6 +277,69 @@ struct PrivacySection: View {
     }
 }
 
+// MARK: - Delete's chips and confirm (F4)
+
+private enum DeleteChoice: Equatable {
+    case quick(QuickDelete)
+    case days
+}
+
+/// The stretch the inline confirm is asking about, and the count it was asked with.
+private struct PendingDelete {
+    enum Kind {
+        /// `now` is when it was counted, so what goes is what was counted.
+        case quick(QuickDelete, now: Date)
+        case days(from: Date, to: Date, fromDay: String, toDay: String)
+    }
+
+    let id = UUID()
+    let count: Int
+    let kind: Kind
+
+    func question(_ count: Int) -> String {
+        switch kind {
+        case let .quick(quick, _): return quick.question(count: count)
+        case let .days(from, to, _, _): return NeverLookAt.deleteQuestion(count: count, from: from, to: to)
+        }
+    }
+}
+
+/// A choice chip: a quiet capsule that lifts to rail on hover and holds the accent wash while it
+/// is the one chosen. Presses shrink a little, never under Reduce Motion.
+private struct ChoiceChipStyle: ButtonStyle {
+    let isOn: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        ChoiceChipBody(configuration: configuration, isOn: isOn)
+    }
+}
+
+private struct ChoiceChipBody: View {
+    let configuration: ButtonStyleConfiguration
+    let isOn: Bool
+    @State private var hovered = false
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        configuration.label
+            .font(ReaderTheme.Size.control)
+            .foregroundStyle(isOn ? ReaderTheme.accentInk : ReaderTheme.text)
+            .lineLimit(1)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(isOn ? ReaderTheme.accentSoft : (hovered ? ReaderTheme.rail : ReaderTheme.canvas)))
+            .overlay(Capsule().strokeBorder(isOn ? ReaderTheme.accent.opacity(0.45) : ReaderTheme.line))
+            .contentShape(Capsule())
+            .scaleEffect(Theme.Motion.pressScale(configuration.isPressed, reduceMotion: reduceMotion))
+            .opacity(isEnabled ? 1 : 0.5)
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered)
+            .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: isOn)
+            .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: configuration.isPressed)
+            .onHover { hovered = $0 }
+    }
+}
+
 // MARK: - A switch bound to one key
 
 /// A row whose control is one boolean configuration key, saved at once, locked when a layer above
@@ -201,19 +366,36 @@ struct ConfigSwitchRow: View {
 
 // MARK: - Never look at
 
-/// The three blocklists as one list (#286), each row with a chip saying which it is on, and one
-/// field that guesses as you type (`NeverLookAt.guess`). Removing a row you added drops it;
-/// removing one `.env` or the built-ins supplied leaves a note that you took it off, which is the
-/// only way such an entry can come off without editing that file.
+/// The three blocklists as one list (#286), and one field that guesses as you type
+/// (`NeverLookAt.guess`). Removing a row you added drops it; removing one `.env` or the built-ins
+/// supplied leaves a struck-through row with Restore, which is the only way such an entry can
+/// come off without editing that file.
+///
+/// F4: an app row shows the app's own icon, a site a globe and a window title a text glyph, so
+/// the type reads at a glance. Hovering a row washes it and slides its remove control in. Typing
+/// suggests up to four installed apps, with their icons; Return adds the highlighted one, or
+/// what the field guessed when nothing matches. A new row slides in from the adder and flashes;
+/// a removed one folds away. Reduce Motion keeps the fades and drops the slides.
 struct NeverLookAtList: View {
     @ObservedObject var model: AppModel
     @State private var draft = ""
     @State private var problem: String?
+    @State private var problemShakes = 0
     /// Every app in the Applications folders, by name, for the guess. Read once, off the main
     /// actor: a LaunchServices walk is not something `body` should do.
     @State private var installed: [NeverLookAt.App] = []
     /// Bundle identifier → the app's own name, for the rows.
     @State private var names: [String: String] = [:]
+    /// Bundle identifier → the app's icon, resolved off the main actor like the names.
+    @State private var icons: [String: NSImage] = [:]
+    @State private var highlighted = 0
+    /// Esc hides the suggestions until the field changes again.
+    @State private var suggestionsDismissed = false
+    /// The row just added, lit for a moment.
+    @State private var justAdded: String?
+    @State private var flash = 0
+    @FocusState private var fieldFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct Entry: Identifiable {
         let list: Blocklist
@@ -236,69 +418,102 @@ struct NeverLookAtList: View {
 
     private var guess: NeverLookAt.Guess { NeverLookAt.guess(draft, apps: installed) }
 
+    /// Up to four installed apps whose name has what you typed, those starting with it first,
+    /// leaving out any already on the list.
+    private var suggestions: [NeverLookAt.App] {
+        guard !suggestionsDismissed else { return [] }
+        let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty else { return [] }
+        let blocked = Set(Blocklist.apps.entries(in: model.config).map { $0.lowercased() })
+        return NeverLookAt.suggestions(for: typed, in: installed, excluding: blocked)
+    }
+
     var body: some View {
         let entries = self.entries
+        let layout = Theme.Motion.animation(.layout, reduceMotion: reduceMotion)
         SettingsGroup(
             String(localized: "Never look at", comment: "Settings group"),
             note: String(localized: "Daytrace takes no screenshot and reads no text while any of these is in front.", comment: "Settings note"),
             trailing: {
                 SettingsValueText(L10n.plural(count: entries.count, one: "%lld entry", other: "%lld entries"))
+                    .contentTransition(.numericText())
+                    .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: entries.count)
             }
         ) {
-            ForEach(entries) { entry in
-                row(entry)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(entries) { entry in
+                    NeverLookAtRow(
+                        title: title(entry.list, entry.row.value),
+                        kind: NeverLookAt.chip(entry.list),
+                        glyph: glyph(entry.list, entry.row.value),
+                        help: entry.list == .apps ? entry.row.value : nil,
+                        remove: { remove(entry) }
+                    )
+                    .settingsFlash(justAdded == entry.id ? flash : 0)
+                    .transition(Theme.Motion.transition(
+                        .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity),
+                        reduceMotion: reduceMotion))
+                }
+                ForEach(removed, id: \.value) { item in
+                    removedRow(item.list, item.value)
+                        .transition(.opacity)
+                }
             }
-            ForEach(removed, id: \.value) { item in
-                removedRow(item.list, item.value)
-            }
+            .clipped()
+            .animation(layout, value: entries.map(\.id))
+            .animation(layout, value: removed.map(\.value))
             adder
+            if !suggestions.isEmpty {
+                suggestionList
+                    .transition(Theme.Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
+            }
             if let problem {
                 Text(problem)
                     .font(ReaderTheme.Size.rowDetail)
                     .foregroundStyle(ReaderTheme.warn)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
+                    .transition(.opacity)
             }
         }
+        .animation(layout, value: suggestions.map(\.bundleID))
+        .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: problem)
         .task { await loadApps() }
         .onChange(of: entries.map(\.id)) { _, _ in resolveNames() }
+        .onChange(of: draft) { _, _ in
+            highlighted = 0
+            suggestionsDismissed = false
+            if problem != nil { problem = nil }
+        }
+        .onChange(of: suggestions.map(\.bundleID)) { _, ids in resolveIcons(ids) }
     }
 
-    private func row(_ entry: Entry) -> some View {
-        let name = entry.list == .apps ? (names[entry.row.value] ?? entry.row.value) : entry.row.value
-        return HStack(spacing: 12) {
-            SettingsChip(text: NeverLookAt.chip(entry.list))
-            Text(name)
-                .font(ReaderTheme.Size.rowTitle)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .help(entry.list == .apps ? entry.row.value : "")
-            Spacer(minLength: 0)
-            Button {
-                act {
-                    try model.unblock(entry.row.value, in: entry.list)
-                    model.settingsToast(L10n.format("Removed %@. Daytrace looks at it again.", name))
-                }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(ReaderTheme.Size.small)
-                    .foregroundStyle(ReaderTheme.faint)
-                    .frame(width: 26, height: 26)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L10n.format("Remove %@", name))
-            .help(String(localized: "Look at it again", comment: "Tooltip"))
+    private func title(_ list: Blocklist, _ value: String) -> String {
+        list == .apps ? (names[value] ?? value) : value
+    }
+
+    private func glyph(_ list: Blocklist, _ value: String) -> NeverLookAtGlyph {
+        switch list {
+        case .apps: return icons[value].map(NeverLookAtGlyph.icon) ?? .symbol("app.dashed")
+        case .sites: return .symbol("globe")
+        case .titles: return .symbol("text.alignleft")
         }
-        .padding(.vertical, 8)
-        .frame(minHeight: 44)
-        .overlay(alignment: .bottom) { SettingsHairline() }
+    }
+
+    private func remove(_ entry: Entry) {
+        let name = title(entry.list, entry.row.value)
+        act {
+            try model.unblock(entry.row.value, in: entry.list)
+            model.settingsToast(L10n.format("Removed %@. Daytrace looks at it again.", name))
+        }
     }
 
     /// An entry you took off a list something else supplies, kept so nothing looks lost.
     private func removedRow(_ list: Blocklist, _ value: String) -> some View {
-        HStack(spacing: 12) {
-            SettingsChip(text: NeverLookAt.chip(list))
-            Text(list == .apps ? (names[value] ?? value) : value)
+        HStack(spacing: 10) {
+            NeverLookAtGlyphView(glyph: glyph(list, value))
+                .opacity(0.5)
+            Text(title(list, value))
                 .font(ReaderTheme.Size.rowTitle)
                 .strikethrough()
                 .foregroundStyle(ReaderTheme.muted)
@@ -319,30 +534,125 @@ struct NeverLookAtList: View {
 
     private var adder: some View {
         HStack(spacing: 10) {
-            SettingsChip(text: NeverLookAt.chip(guess.list))
-                .opacity(0.9)
+            Image(systemName: "magnifyingglass")
+                .font(ReaderTheme.Size.small)
+                .foregroundStyle(ReaderTheme.faint)
+                .accessibilityHidden(true)
+            ZStack {
+                SettingsChip(text: NeverLookAt.chip(guessedList))
+                    .id(guessedList)
+                    .transition(Theme.Motion.transition(
+                        .asymmetric(insertion: .push(from: .bottom), removal: .push(from: .bottom)),
+                        reduceMotion: reduceMotion))
+            }
+            .clipped()
+            .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: guessedList)
+            .accessibilityLabel(L10n.format("Adds as: %@", NeverLookAt.chip(guessedList)))
             TextField(String(localized: "Add an app, a site or a window title", comment: "Placeholder"), text: $draft)
                 .textFieldStyle(.plain)
                 .font(ReaderTheme.Size.control)
-                .onSubmit(add)
-            Button(String(localized: "Add", comment: "Button"), action: add)
+                .focused($fieldFocused)
+                .onSubmit(submit)
+                .onKeyPress(.downArrow) { move(1) }
+                .onKeyPress(.upArrow) { move(-1) }
+                .onExitCommand { suggestionsDismissed = true }
+            Button(String(localized: "Add", comment: "Button"), action: submit)
                 .buttonStyle(.settings)
                 .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
             Button(String(localized: "Choose an app…", comment: "Button"), action: chooseApp)
                 .buttonStyle(.settings)
         }
         .padding(.vertical, 10)
+        .settingsShake(problemShakes, reduceMotion: reduceMotion)
         .overlay(alignment: .bottom) { SettingsHairline() }
+    }
+
+    /// What the chip in the field says: App while an installed app is suggested, else the guess.
+    private var guessedList: Blocklist { suggestions.isEmpty ? guess.list : .apps }
+
+    private var suggestionList: some View {
+        let shown = suggestions
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(shown.enumerated()), id: \.element.bundleID) { index, app in
+                Button { add(app) } label: {
+                    HStack(spacing: 10) {
+                        NeverLookAtGlyphView(glyph: icons[app.bundleID].map(NeverLookAtGlyph.icon) ?? .symbol("app.dashed"), size: 16)
+                        Text(app.name)
+                            .font(ReaderTheme.Size.control)
+                            .foregroundStyle(ReaderTheme.text)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        if index == highlighted {
+                            Text("↩")
+                                .font(ReaderTheme.Size.small)
+                                .foregroundStyle(ReaderTheme.faint)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
+                            .fill(index == highlighted ? ReaderTheme.active : Color.clear)
+                    )
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { if $0 { highlighted = index } }
+                .accessibilityAddTraits(index == highlighted ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel).fill(ReaderTheme.list))
+        .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel).strokeBorder(ReaderTheme.line))
+        .padding(.top, 6)
+        .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: highlighted)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(String(localized: "Installed apps", comment: "VoiceOver"))
+    }
+
+    private func move(_ step: Int) -> KeyPress.Result {
+        let count = suggestions.count
+        guard count > 0 else { return .ignored }
+        highlighted = (highlighted + step + count) % count
+        return .handled
+    }
+
+    /// Return: the highlighted suggestion when there is one, else what the field guessed.
+    private func submit() {
+        let shown = suggestions
+        if !shown.isEmpty {
+            add(shown[min(highlighted, shown.count - 1)])
+        } else {
+            add()
+        }
+    }
+
+    private func add(_ app: NeverLookAt.App) {
+        commit(NeverLookAt.Guess(list: .apps, value: app.bundleID, appName: app.name), name: app.name)
     }
 
     private func add() {
         let guess = self.guess
         guard !guess.value.isEmpty else { return }
-        act {
+        commit(guess, name: guess.appName ?? guess.value)
+    }
+
+    private func commit(_ guess: NeverLookAt.Guess, name: String) {
+        let ok = act {
             try model.block(guess.value, in: guess.list)
-            draft = ""
             model.settingsToast(SettingsCopy.saved(String(localized: "Never look at", comment: "Settings group")))
         }
+        if ok {
+            draft = ""
+            light("\(guess.list.rawValue):\(guess.value)")
+            fieldFocused = true
+        }
+    }
+
+    private func light(_ id: String) {
+        justAdded = id
+        flash += 1
     }
 
     /// `/Applications`, one app, and its identifier read straight out of the bundle.
@@ -357,42 +667,69 @@ struct NeverLookAtList: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let identifier = Bundle(url: url)?.bundleIdentifier else {
             problem = L10n.format("%@ has no bundle identifier, so Daytrace has nothing to match on.", url.lastPathComponent)
+            problemShakes += 1
             return
         }
         let name = FileManager.default.displayName(atPath: url.path)
-        act {
+        let ok = act {
             try model.block(identifier, in: .apps)
             model.settingsToast(L10n.format("Chose %@ · Saved", name))
         }
+        if ok { light("\(Blocklist.apps.rawValue):\(identifier)") }
     }
 
-    /// Every edit reports its own failure where it happened: a list that silently refuses an
-    /// entry is worse than no list. Only the list is logged, never the entry (`AppModel.block`).
-    private func act(_ change: () throws -> Void) {
+    /// Every edit reports its own failure where it happened, under the adder: a list that
+    /// silently refuses an entry is worse than no list. Only the list is logged, never the entry
+    /// (`AppModel.block`).
+    @discardableResult
+    private func act(_ change: () throws -> Void) -> Bool {
+        defer { resolveNames() }
         do {
             try change()
             problem = nil
+            return true
         } catch let error as BlocklistError {
             problem = error.description
         } catch {
-            problem = "\(error)"
+            problem = String(localized: "Daytrace could not save that change. Try again, or reload Settings.", comment: "Label")
         }
-        resolveNames()
+        problemShakes += 1
+        return false
     }
 
     private func resolveNames() {
         var found: [String: String] = [:]
-        for entry in entries where entry.list == .apps {
-            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: entry.row.value) {
-                found[entry.row.value] = FileManager.default.displayName(atPath: url.path)
-            }
-        }
-        for (list, value) in removed where list == .apps {
-            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: value) {
-                found[value] = FileManager.default.displayName(atPath: url.path)
+        var ids: [String] = []
+        for entry in entries where entry.list == .apps { ids.append(entry.row.value) }
+        for (list, value) in removed where list == .apps { ids.append(value) }
+        for id in ids {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+                found[id] = FileManager.default.displayName(atPath: url.path)
             }
         }
         names = found
+        resolveIcons(ids)
+    }
+
+    /// The icons not yet cached, looked up off the main actor and added when they arrive.
+    private func resolveIcons(_ ids: [String]) {
+        let wanted = ids.filter { icons[$0] == nil }
+        guard !wanted.isEmpty else { return }
+        Task {
+            let found = await Task.detached(priority: .utility) { NeverLookAtList.lookUpIcons(wanted) }.value
+            for (id, icon) in found.icons { icons[id] = icon }
+        }
+    }
+
+    nonisolated private static func lookUpIcons(_ ids: [String]) -> AppIcons {
+        var icons: [String: NSImage] = [:]
+        for id in ids {
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { continue }
+            let icon = NSWorkspace.shared.icon(forFile: url.path)
+            icon.size = NSSize(width: 36, height: 36)
+            icons[id] = icon
+        }
+        return AppIcons(icons: icons)
     }
 
     private func loadApps() async {
@@ -419,5 +756,95 @@ struct NeverLookAtList: View {
             }
         }
         return apps
+    }
+}
+
+/// Icons handed back from the lookup task. `NSImage` is not `Sendable`; these are fresh copies
+/// nothing else holds, read only on the main actor once they arrive.
+private struct AppIcons: @unchecked Sendable {
+    let icons: [String: NSImage]
+}
+
+private enum NeverLookAtGlyph {
+    case icon(NSImage)
+    case symbol(String)
+}
+
+private struct NeverLookAtGlyphView: View {
+    let glyph: NeverLookAtGlyph
+    var size: CGFloat = 18
+
+    var body: some View {
+        Group {
+            switch glyph {
+            case let .icon(image):
+                Image(nsImage: image).resizable().interpolation(.high)
+            case let .symbol(name):
+                Image(systemName: name)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(size / 7)
+                    .foregroundStyle(ReaderTheme.muted)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One entry: its glyph, its name, what kind it is, and a remove control that slides in on hover
+/// (it is always there for the keyboard and VoiceOver; only the pointer has to find it).
+private struct NeverLookAtRow: View {
+    let title: String
+    let kind: String
+    let glyph: NeverLookAtGlyph
+    let help: String?
+    let remove: () -> Void
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 10) {
+            NeverLookAtGlyphView(glyph: glyph)
+            Text(title)
+                .font(ReaderTheme.Size.rowTitle)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help(help ?? "")
+            Spacer(minLength: 0)
+            Text(kind)
+                .font(ReaderTheme.Size.rowDetail)
+                .foregroundStyle(ReaderTheme.faint)
+                .lineLimit(1)
+            Button(action: remove) {
+                Image(systemName: "xmark")
+                    .font(ReaderTheme.Size.small)
+                    .foregroundStyle(hovered ? ReaderTheme.muted : ReaderTheme.faint)
+                    .frame(width: 26, height: 26)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .opacity(hovered ? 1 : 0.001)
+            .offset(x: hovered || reduceMotion ? 0 : 4)
+            .accessibilityLabel(L10n.format("Remove %@", title))
+            .help(String(localized: "Look at it again", comment: "Tooltip"))
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 6)
+        .frame(minHeight: 44)
+        .background(
+            RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
+                .fill(ReaderTheme.rail)
+                .opacity(hovered ? 1 : 0)
+        )
+        .padding(.horizontal, -6)
+        .overlay(alignment: .bottom) { SettingsHairline() }
+        .contentShape(Rectangle())
+        .onHover { inside in
+            withAnimation(Theme.Motion.wash(entering: inside, reduceMotion: reduceMotion)) { hovered = inside }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(L10n.format("%@, %@", title, kind))
+        .accessibilityAction(named: L10n.format("Remove %@", title), remove)
     }
 }

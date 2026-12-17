@@ -2429,6 +2429,21 @@ final class AppModel: ObservableObject {
         return try? eraser.count(from: range.from, to: range.to)
     }
 
+    /// F4: Privacy → Delete's one-click chips. The count the inline confirm names, over the
+    /// chip's stretch ending now; nil when no data directory is open.
+    func eraseCount(_ quick: QuickDelete, now: Date = Date()) -> Int? {
+        guard let eraser else { return nil }
+        let range = quick.range(now: now)
+        return try? eraser.count(from: range.from, to: range.to)
+    }
+
+    /// F4: deletes the chip's stretch once the inline confirm said yes. `now` is the instant the
+    /// count was taken, so what goes is what was counted.
+    func eraseQuick(_ quick: QuickDelete, now: Date) {
+        guard let eraser else { return note(error: "No data directory is open.") }
+        erase(range: quick.range(now: now), label: quick.eraseLabel, eraser: eraser, confirmed: true)
+    }
+
     private func erase(range: (from: Date, to: Date), label: String, eraser: DataEraser, confirmed: Bool = false) {
         let frames = (try? eraser.count(from: range.from, to: range.to)) ?? 0
         guard frames > 0 else {
