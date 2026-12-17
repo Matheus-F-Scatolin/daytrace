@@ -142,17 +142,8 @@ public enum SetupCopy {
 
     // MARK: - Page 2: Screen Recording
 
-    public static let screenRecordingWhy = L10n.string(
-        "Daytrace captures the frontmost window of your own screen and describes it. Without this grant it records which app you were in and nothing of what was on screen.")
-    /// The catch that costs people their first ten minutes: the answer reaches the *next*
-    /// process, not this one. `ScreenRecordingCopy` owns every other sentence about the grant.
-    /// Since #246 the launch gate brings the window back to the page it was left on, with one
-    /// line saying whether the grant arrived — so this promises the page, which is what somebody
-    /// about to lose their place needs to hear.
-    public static let screenRecordingRelaunch = L10n.string(
-        "macOS hands a new answer only to a copy of Daytrace that starts afterwards, so allow it and then relaunch. This window comes back to this page when Daytrace returns.")
-    public static let screenRecordingGranted = L10n.string(
-        "Granted. Daytrace can capture your screen.")
+    // G2: the page's own sentences are `ScreenRecordingFlow`'s, one per step of the flow.
+
     /// The plain button beside Continue: the grant can be given later, from the menu or from
     /// Settings → Permissions, and a page nobody can leave is a page people force-quit.
     public static let screenRecordingSkip = L10n.string("Skip for now")

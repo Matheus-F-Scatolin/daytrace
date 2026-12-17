@@ -188,10 +188,20 @@
 "the menu deletes the last 10 minutes or the last hour." = "o menu apaga os últimos 10 minutos ou a última hora.";
 "Use a billing-enabled Gemini project. On Google's free tier your prompts and images may be used to improve their models. On a paid project they are not." = "Use um projeto Gemini com cobrança ativada. No nível gratuito do Google, seus prompts e imagens podem ser usados para melhorar os modelos deles. Em um projeto pago, não são.";
 "PRIVACY.md in the repository says all of this again, naming the file that implements each line. Settings → Privacy is where you change it." = "O PRIVACY.md no repositório diz tudo isso de novo, nomeando o arquivo que implementa cada linha. Ajustes → Privacidade é onde você muda isso.";
-"Daytrace captures the frontmost window of your own screen and describes it. Without this grant it records which app you were in and nothing of what was on screen." = "O Daytrace captura a janela em primeiro plano da sua própria tela e a descreve. Sem esta permissão, ele registra em qual app você estava e nada do que havia na tela.";
-"Granted. Daytrace can capture your screen." = "Concedido. O Daytrace pode capturar a sua tela.";
+"Allow Screen Recording" = "Permitir Gravação de Tela";
+"macOS asks you next, then Daytrace relaunches once to pick it up." = "O macOS pergunta em seguida, e o Daytrace reabre uma vez para receber a permissão.";
+"Waiting for you in System Settings…" = "Esperando você nos Ajustes do Sistema…";
+"Turn Daytrace on in the list, then come back here." = "Ative o Daytrace na lista e volte para cá.";
+"Relaunching in %lld…" = "Reabrindo em %lld…";
+"Daytrace comes back on this page." = "O Daytrace volta nesta página.";
+"Not now" = "Agora não";
+"Relaunch to finish" = "Reabrir para concluir";
+"Quit Daytrace and open it again to finish." = "Encerre o Daytrace e abra de novo para concluir.";
+"Screen Recording is on." = "A Gravação de Tela está ligada.";
+"Daytrace can see the window you are in." = "O Daytrace consegue ver a janela em que você está.";
+"The window you are in, about once a minute." = "A janela em que você está, cerca de uma vez por minuto.";
+"Trouble?" = "Problemas?";
 "Finish this window" = "Concluir esta janela";
-"Re-check" = "Verificar de novo";
 "Open System Settings" = "Abrir os Ajustes do Sistema";
 "Open Login Items" = "Abrir Itens de Início de Sessão";
 "Launch at login" = "Abrir no login";
@@ -254,7 +264,6 @@
 "Split the week's tracked time across projects." = "Divida o tempo registrado da semana entre os projetos.";
 
 /* #246: the two sentences this issue replaced, re-keyed onto their new English strings */
-"macOS hands a new answer only to a copy of Daytrace that starts afterwards, so allow it and then relaunch. This window comes back to this page when Daytrace returns." = "O macOS entrega uma nova resposta apenas a uma cópia do Daytrace que começar depois, então permita e reinicie. Esta janela volta para esta página quando o Daytrace voltar.";
 "Ask macOS for notifications…" = "Pedir notificações ao macOS…";
 
 /* #251 */

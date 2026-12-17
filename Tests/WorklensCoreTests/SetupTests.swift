@@ -345,8 +345,7 @@ struct SetupCopyTests {
         sentences.append(contentsOf: [
             SetupCopy.windowTitle, SetupCopy.menuItem, SetupCopy.settingsButton,
             SetupCopy.startLabel, SetupCopy.nothingCapturedYet,
-            SetupCopy.screenRecordingWhy, SetupCopy.screenRecordingRelaunch,
-            SetupCopy.screenRecordingGranted, SetupCopy.screenRecordingSkip,
+            SetupCopy.screenRecordingSkip,
             SetupCopy.keysLater, SetupCopy.keysDetail,
             SetupCopy.signInIsYours, SetupCopy.subscriptionCost,
             SetupCopy.geminiCost, SetupCopy.geminiLinkLabel,
@@ -393,12 +392,15 @@ struct SetupCopyTests {
         #expect(!lowered.contains("nothing is captured"))
     }
 
-    /// #246: the launch gate resumes on the stored page, so page 2's note now promises the
-    /// page — and must not still promise page one, which is what it said while it could not.
-    @Test("the relaunch note promises the page back")
+    /// #246: the launch gate resumes on the stored page, so the flow's relaunch line promises
+    /// the page (G2) — and must not promise page one, which is what it said while it could not.
+    @Test("the relaunch line promises the page back")
     func relaunchCopyMatchesWhatTheGateDoes() {
-        let lowered = SetupCopy.screenRecordingRelaunch.lowercased()
-        #expect(lowered.contains("comes back to this page"))
+        var flow = ScreenRecordingFlow(granted: false, canRelaunch: true)
+        flow.allow()
+        flow.cameBack(granted: false)
+        let lowered = flow.hint.lowercased()
+        #expect(lowered.contains("comes back on this page"))
         #expect(!lowered.contains("first page"))
     }
 }

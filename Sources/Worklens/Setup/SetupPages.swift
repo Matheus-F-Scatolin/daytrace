@@ -177,55 +177,258 @@ struct SampleWeekMiniature: View {
 
 // MARK: - Page 2: Screen Recording
 
-/// The one grant capture cannot work without, with the catch that costs people their first ten
-/// minutes: the answer reaches the next process, not this one (#117).
+/// The one grant capture cannot work without, as one button that walks you through it (G2).
+///
+/// The catch that cost people their first ten minutes is macOS's: the answer reaches the next
+/// process, not this one (#117). So the button does not wait for a grant it may never see. It
+/// asks macOS, waits while you are in System Settings, and when you come back counts three
+/// seconds down to the relaunch that picks the grant up, which you can press to go at once or
+/// put off with Not now. `ScreenRecordingFlow` is that state machine, tested in
+/// `WorklensCore`; this view only draws it and reports what happened. A grant this process
+/// does see (some macOS versions update preflight, and the relaunched copy always does) jumps
+/// straight to the banner, whose check draws itself.
+///
+/// Open System Settings and Check again sit behind **Trouble?**; Skip for now stays in the
+/// footer. Under Reduce Motion every change is an instant swap.
 struct SetupScreenRecordingPage: View {
     @ObservedObject var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var flow: ScreenRecordingFlow
+    @State private var showingTrouble = false
+    /// The page fading out before the relaunch takes the window away.
+    @State private var leaving = false
+
+    init(model: AppModel) {
+        self.model = model
+        _flow = State(initialValue: ScreenRecordingFlow(
+            granted: model.screenRecording == .granted, canRelaunch: model.canRelaunch))
+    }
+
+    private var granted: Bool { flow.phase == .granted }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.section) {
-                VStack(alignment: .leading, spacing: Theme.Space.row) {
-                    switch model.screenRecording {
-                    case .granted:
-                        StatusBadge(level: .good, text: "Granted", subject: "Screen Recording")
-                    case .denied:
-                        StatusBadge(level: .bad, text: "Not granted", subject: "Screen Recording")
-                    case .unknown:
-                        StatusBadge(level: .unknown, text: "Unknown", subject: "Screen Recording")
+                VStack(alignment: .leading, spacing: Theme.Space.section) {
+                    heading
+                    ZStack(alignment: .topLeading) {
+                        if granted {
+                            SetupGrantedBanner(
+                                title: ScreenRecordingFlow.grantedTitle, detail: flow.hint)
+                                .transition(Theme.Motion.transition(
+                                    .scale(scale: MotionToken.statusGlyphFrom, anchor: .leading)
+                                        .combined(with: .opacity),
+                                    reduceMotion: reduceMotion))
+                        } else {
+                            action
+                                .transition(Theme.Motion.transition(
+                                    .opacity.combined(with: .offset(y: 4)),
+                                    reduceMotion: reduceMotion))
+                        }
                     }
-                    if model.screenRecording == .granted {
-                        SettingsNote(text: SetupCopy.screenRecordingGranted, level: .ok)
-                    } else {
-                        SettingsNote(text: SetupCopy.screenRecordingRelaunch, level: .attention)
-                    }
-                    HStack {
-                        if model.screenRecording != .granted {
-                            Button(ScreenRecordingCopy.askLabel) { model.requestScreenRecording() }
-                        }
-                        Button(String(localized: "Open System Settings", comment: "Button")) {
-                            ScreenCaptureService.openScreenRecordingSettings()
-                        }
-                        if model.canRelaunch {
-                            Button(ScreenRecordingCopy.relaunchLabel) { model.relaunch() }
-                        }
-                        Button(String(localized: "Re-check", comment: "Button")) {
-                            model.recheckPermissions()
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.top, Theme.Space.row)
+                    .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: granted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .card()
 
-                Text(SetupCopy.screenRecordingWhy)
+                if !granted {
+                    DisclosureGroup(ScreenRecordingFlow.trouble, isExpanded: $showingTrouble) {
+                        HStack(spacing: Theme.Space.row) {
+                            Button(String(localized: "Open System Settings", comment: "Button")) {
+                                ScreenCaptureService.openScreenRecordingSettings()
+                                move { flow.openedSettings() }
+                            }
+                            Text(verbatim: "\u{00B7}").foregroundStyle(.secondary)
+                            Button(SetupCopy.checkAgainLabel) { model.recheckPermissions() }
+                            Spacer(minLength: 0)
+                        }
+                        .buttonStyle(.link)
+                        .font(Theme.Text.metadata)
+                        .padding(.top, Theme.Space.row)
+                    }
                     .font(Theme.Text.rowBody)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: showingTrouble)
+                }
             }
             .padding(Theme.Space.pane)
         }
+        .opacity(leaving ? 0 : 1)
+        .scaleEffect(leaving && !reduceMotion ? 0.97 : 1)
+        // Coming back from System Settings is what moves the flow on, since the grant itself
+        // mostly cannot reach this process before a relaunch.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.recheckPermissions()
+            move { flow.cameBack(granted: model.screenRecording == .granted) }
+        }
+        .onChange(of: model.screenRecording) { _, state in
+            move { flow.permissionChanged(granted: state == .granted) }
+        }
+        // One second per step of the countdown; while waiting, a cheap re-check each second
+        // for the macOS versions whose preflight does see a new grant.
+        .task(id: flow.phase) {
+            switch flow.phase {
+            case .countdown:
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                if flow.tick() { relaunchNow() }
+            case .waiting:
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    model.recheckPermissions()
+                }
+            case .idle, .paused, .granted:
+                break
+            }
+        }
+    }
+
+    /// The camera, what Screen Recording is for, and the status word.
+    private var heading: some View {
+        HStack(alignment: .center, spacing: Theme.Space.row) {
+            Image(systemName: "camera")
+                .imageScale(.large)
+                .foregroundStyle(.secondary)
+                .frame(width: 32, height: 32)
+                .background(.quaternary, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(localized: "Screen Recording", comment: "Label"))
+                    .font(Theme.Text.statusTitle)
+                Text(ScreenRecordingFlow.whatItSees)
+                    .font(Theme.Text.metadata)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: Theme.Space.row)
+            SettingsPill(
+                StatusWord.permission(granted: granted, required: false),
+                subject: String(localized: "Screen Recording", comment: "Label"))
+        }
+    }
+
+    /// The one button and the line under it.
+    private var action: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.row) {
+            if let title = flow.buttonTitle {
+                Button(action: press) {
+                    HStack(spacing: 6) {
+                        if flow.phase == .waiting {
+                            SetupBreathingDot()
+                        }
+                        Text(title)
+                            .monospacedDigit()
+                            .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
+                    }
+                }
+                .buttonStyle(.settingsPrimary)
+                .disabled(!flow.buttonEnabled)
+                .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: title)
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(flow.hint)
+                    .font(Theme.Text.metadata)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Theme.Space.row)
+                if flow.offersNotNow {
+                    Button(String(localized: "Not now", comment: "Button")) { move { flow.notNow() } }
+                        .buttonStyle(.link)
+                        .font(Theme.Text.metadata)
+                }
+            }
+        }
+    }
+
+    private func press() {
+        if flow.buttonRelaunches {
+            relaunchNow()
+        } else if flow.phase == .idle {
+            move { flow.allow() }
+            model.requestScreenRecording()
+        }
+    }
+
+    /// Fades the page out, then relaunches. The window comes back on this page (#246).
+    private func relaunchNow() {
+        guard model.canRelaunch, !leaving else { return }
+        withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { leaving = true }
+        Task {
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 280))
+            model.relaunch()
+        }
+    }
+
+    /// A flow change, animated on the foundation spring, or at once under Reduce Motion.
+    private func move(_ change: () -> Void) {
+        withAnimation(Theme.Motion.animation(.select, reduceMotion: reduceMotion)) { change() }
+    }
+}
+
+/// The waiting button's dot, breathing while you are in System Settings on the same slow
+/// breath as the tour's click ring (`TourClickRing.pulse`). Still under Reduce Motion.
+struct SetupBreathingDot: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dim = false
+
+    var body: some View {
+        Circle()
+            .fill(.white)
+            .frame(width: 6, height: 6)
+            .opacity(dim ? 0.35 : 1)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(TourClickRing.pulse) { dim = true }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// The banner that replaces the button once the grant is seen, with a check that draws itself.
+struct SetupGrantedBanner: View {
+    let title: String
+    let detail: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drawn = false
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Theme.Space.row) {
+            ZStack {
+                Circle().fill(ReaderTheme.accent)
+                SetupCheckShape()
+                    .trim(from: 0, to: drawn || reduceMotion ? 1 : 0)
+                    .stroke(.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                    .padding(7)
+            }
+            .frame(width: 26, height: 26)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(Theme.Text.statusTitle)
+                Text(detail)
+                    .font(Theme.Text.metadata)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+        }
+        .padding(Theme.Space.row)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ReaderTheme.accentSoft, in: RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius))
+        .task {
+            guard !reduceMotion else { return }
+            try? await Task.sleep(for: .milliseconds(120))
+            withAnimation(Theme.Motion.animation(.entrance, reduceMotion: reduceMotion)) { drawn = true }
+        }
+    }
+}
+
+/// A check mark, drawn left to right so `trim` reveals it the way a pen would.
+struct SetupCheckShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.38, y: rect.maxY - rect.height * 0.1))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + rect.height * 0.1))
+        return path
     }
 }
 

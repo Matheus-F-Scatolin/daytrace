@@ -95,6 +95,7 @@
 "Advanced" = "Advanced";
 "Alias added" = "Alias added";
 "Allow Calendar access…" = "Allow Calendar access…";
+"Allow Screen Recording" = "Allow Screen Recording";
 "Allowed" = "Allowed";
 "Already set. Paste a new one to replace it." = "Already set. Paste a new one to replace it.";
 "An assistant on this Mac can no longer reach Daytrace: reconnect it in Settings → Connections." = "An assistant on this Mac can no longer reach Daytrace: reconnect it in Settings → Connections.";
@@ -195,13 +196,14 @@
 "Daytrace %@" = "Daytrace %@";
 "Daytrace already uses this to open Daytrace. Pick another." = "Daytrace already uses this to open Daytrace. Pick another.";
 "Daytrace already uses this to pause and resume. Pick another." = "Daytrace already uses this to pause and resume. Pick another.";
+"Daytrace can see the window you are in." = "Daytrace can see the window you are in.";
 "Daytrace cannot describe your screenshots until this is set." = "Daytrace cannot describe your screenshots until this is set.";
 "Daytrace cannot see its ring in your menu bar right now: the notch or a full bar can hide it. %@ brings this window back from any app." = "Daytrace cannot see its ring in your menu bar right now: the notch or a full bar can hide it. %@ brings this window back from any app.";
 "Daytrace cannot see its ring in your menu bar right now: the notch or a full bar can hide it. Open Daytrace again from Finder to bring this window back." = "Daytrace cannot see its ring in your menu bar right now: the notch or a full bar can hide it. Open Daytrace again from Finder to bring this window back.";
-"Daytrace captures the frontmost window of your own screen and describes it. Without this grant it records which app you were in and nothing of what was on screen." = "Daytrace captures the frontmost window of your own screen and describes it. Without this grant it records which app you were in and nothing of what was on screen.";
 "Daytrace capturing" = "Daytrace capturing";
 "Daytrace checks only when you press Check now." = "Daytrace checks only when you press Check now.";
 "Daytrace closes and opens again by itself in about a minute." = "Daytrace closes and opens again by itself in about a minute.";
+"Daytrace comes back on this page." = "Daytrace comes back on this page.";
 "Daytrace copies that app's settings file aside, then adds only its own entry. Nothing else in it changes." = "Daytrace copies that app's settings file aside, then adds only its own entry. Nothing else in it changes.";
 "Daytrace copies that app's settings file aside, then takes out only its own entry." = "Daytrace copies that app's settings file aside, then takes out only its own entry.";
 "Daytrace could not sync it." = "Daytrace could not sync it.";
@@ -291,7 +293,6 @@
 "Google did not take the last summary request. Daytrace tries again in a few minutes." = "Google did not take the last summary request. Daytrace tries again in a few minutes.";
 "Google sign-in" = "Google sign-in";
 "Grant Accessibility…" = "Grant Accessibility…";
-"Granted. Daytrace can capture your screen." = "Granted. Daytrace can capture your screen.";
 "Help" = "Help";
 "Hide" = "Hide";
 "How Daytrace summarizes" = "How Daytrace summarizes";
@@ -378,6 +379,7 @@
 "Not capturing yet" = "Not capturing yet";
 "Not connected" = "Not connected";
 "Not installed" = "Not installed";
+"Not now" = "Not now";
 "Nothing else." = "Nothing else.";
 "Nothing goes to the author of this software. No analytics, no crash reporting, no identifier." = "Nothing goes to the author of this software. No analytics, no crash reporting, no identifier.";
 "Nothing is being captured until %@." = "Nothing is being captured until %@.";
@@ -468,9 +470,9 @@
 "Put what you shipped beside the time each project took." = "Put what you shipped beside the time each project took.";
 "Quit Claude Desktop before connecting, then open it again." = "Quit Claude Desktop before connecting, then open it again.";
 "Quit Daytrace" = "Quit Daytrace";
+"Quit Daytrace and open it again to finish." = "Quit Daytrace and open it again to finish.";
 "Raise to %@ and resume" = "Raise to %@ and resume";
 "Raised to %@ for today; back to this tomorrow." = "Raised to %@ for today; back to this tomorrow.";
-"Re-check" = "Re-check";
 "Read the privacy note" = "Read the privacy note";
 "Read this before anything is captured." = "Read this before anything is captured.";
 "Reading text needs Accessibility, which is off, so Daytrace takes pictures only. Allow it under Access." = "Reading text needs Accessibility, which is off, so Daytrace takes pictures only. Allow it under Access.";
@@ -482,6 +484,8 @@
 "Reconnect Claude…" = "Reconnect Claude…";
 "Reconnect Google…" = "Reconnect Google…";
 "Relaunch Daytrace" = "Relaunch Daytrace";
+"Relaunch to finish" = "Relaunch to finish";
+"Relaunching in %lld…" = "Relaunching in %lld…";
 "Reload" = "Reload";
 "Reload configuration" = "Reload configuration";
 "Remove" = "Remove";
@@ -505,6 +509,7 @@
 "Saved · %@" = "Saved · %@";
 "Screen Recording" = "Screen Recording";
 "Screen Recording is off, so nothing is being captured" = "Screen Recording is off, so nothing is being captured";
+"Screen Recording is on." = "Screen Recording is on.";
 "Screen Recording is on. Carry on." = "Screen Recording is on. Carry on.";
 "Screen Recording is still off." = "Screen Recording is still off.";
 "Screen Recording permission is back." = "Screen Recording permission is back.";
@@ -594,6 +599,7 @@
 "The service you connect summarizes each screenshot: Claude through your Claude plan, ChatGPT through your ChatGPT plan, or Google's Gemini API with your key." = "The service you connect summarizes each screenshot: Claude through your Claude plan, ChatGPT through your ChatGPT plan, or Google's Gemini API with your key.";
 "The spend on Usage uses these prices." = "The spend on Usage uses these prices.";
 "The value of a password field." = "The value of a password field.";
+"The window you are in, about once a minute." = "The window you are in, about once a minute.";
 "The window's text and a screenshot, each time Daytrace looks." = "The window's text and a screenshot, each time Daytrace looks.";
 "The window's text only. No picture is ever taken." = "The window's text only. No picture is ever taken.";
 "The window's text, and a picture of what it missed. Set outside the app, for testing." = "The window's text, and a picture of what it missed. Set outside the app, for testing.";
@@ -611,10 +617,12 @@
 "Today's budget" = "Today's budget";
 "Total" = "Total";
 "Tour" = "Tour";
+"Trouble?" = "Trouble?";
 "Troubleshooting…" = "Troubleshooting…";
 "Try again" = "Try again";
 "Try earlier" = "Try earlier";
 "Try later" = "Try later";
+"Turn Daytrace on in the list, then come back here." = "Turn Daytrace on in the list, then come back here.";
 "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars." = "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars.";
 "Two things are still off. Daytrace keeps offering them in the menu." = "Two things are still off. Daytrace keeps offering them in the menu.";
 "Until I resume" = "Until I resume";
@@ -636,6 +644,7 @@
 "Value" = "Value";
 "Wait for the charger" = "Wait for the charger";
 "Waiting for macOS…" = "Waiting for macOS…";
+"Waiting for you in System Settings…" = "Waiting for you in System Settings…";
 "Waiting for you to approve Daytrace in the browser. There are five minutes to do it in: Google shows an “unverified app” screen first; Advanced, then continue, is the way through it." = "Waiting for you to approve Daytrace in the browser. There are five minutes to do it in: Google shows an “unverified app” screen first; Advanced, then continue, is the way through it.";
 "Walk through one day from what was actually on screen." = "Walk through one day from what was actually on screen.";
 "Walks through keys and permissions from the start." = "Walks through keys and permissions from the start.";
@@ -703,7 +712,7 @@
 "in Low Power Mode" = "in Low Power Mode";
 "is asked for the newest version while automatic updates are on." = "is asked for the newest version while automatic updates are on.";
 "is read from its own service, and nothing is sent back to it." = "is read from its own service, and nothing is sent back to it.";
-"macOS hands a new answer only to a copy of Daytrace that starts afterwards, so allow it and then relaunch. This window comes back to this page when Daytrace returns." = "macOS hands a new answer only to a copy of Daytrace that starts afterwards, so allow it and then relaunch. This window comes back to this page when Daytrace returns.";
+"macOS asks you next, then Daytrace relaunches once to pick it up." = "macOS asks you next, then Daytrace relaunches once to pick it up.";
 "macOS has to allow this before Daytrace can see your screen." = "macOS has to allow this before Daytrace can see your screen.";
 "missing" = "missing";
 "no aliases" = "no aliases";

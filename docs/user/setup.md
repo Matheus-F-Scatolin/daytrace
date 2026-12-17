@@ -167,8 +167,10 @@ it. Four pages:
    with the whole of what it records and never records one disclosure away. Settings → General →
    **Appearance** changes the look later.
 2. **Screen Recording**, which macOS only hands to a copy of Daytrace that starts *after* you
-   allow it, so the page offers to relaunch. **Skip for now** leaves it for later; the menu keeps
-   offering the grant.
+   allow it. One button walks you through: **Allow Screen Recording** asks macOS, waits while
+   you are in System Settings, and when you come back counts three seconds down to a relaunch
+   that picks the grant up (**Not now** holds it). **Trouble?** has **Open System Settings** and
+   **Check again**. **Skip for now** leaves it for later; the menu keeps offering the grant.
 3. **How Daytrace summarizes.** Three cards: **Claude subscription**, **ChatGPT subscription**
    and **Gemini API key**. A subscription card says whether the command is installed, whether it
    is signed in and with which plan, and shows the sign-in command with **Copy** and **Open

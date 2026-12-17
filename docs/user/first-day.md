@@ -45,16 +45,21 @@ Settings → Connections → **Summaries** has the same three.
 
 ## Minute 1 — granting Screen Recording
 
-Daytrace never asks for Screen Recording on its own. Press **Ask macOS for Screen Recording…** on
-the welcome window's fourth page (the menu and Settings → Capture → Access have the same button) and
-macOS shows its own dialog. Asking is also what puts Daytrace *into* the System Settings list —
-macOS lists an app there once it has requested the permission, not before.
+Daytrace never asks for Screen Recording on its own. The welcome window's second page has one
+button for it, **Allow Screen Recording**, and it walks you through: macOS shows its own dialog
+and System Settings opens (the menu and Settings → Capture → Access have **Ask macOS for Screen
+Recording…** too). Asking is also what puts Daytrace *into* the System Settings list — macOS
+lists an app there once it has requested the permission, not before. While you are there the
+button reads **Waiting for you in System Settings…**.
 
-The grant reaches a copy of Daytrace that starts afterwards, so press **Relaunch Daytrace** when
-it asks. The welcome window comes back to the page you were on, with one line at the top saying
-what happened — *Screen Recording is on — carry on.*, or *Screen Recording is still off.* if the
-answer did not take. Anything you had already typed, a key included, is still there. Settings →
-Advanced → **Show welcome again** is the other way in, and that one starts from the first page.
+The grant reaches a copy of Daytrace that starts afterwards, so when you come back to Daytrace
+the button counts down, **Relaunching in 3…**, and Daytrace relaunches itself; press it to go at
+once, or **Not now** to leave it on **Relaunch to finish**. The welcome window comes back to the
+page you were on, with one line at the top saying what happened — *Screen Recording is on —
+carry on.*, or *Screen Recording is still off.* if the answer did not take — and a check that
+draws itself. **Trouble?** under the button has **Open System Settings** and **Check again**.
+Anything you had already typed, a key included, is still there. Settings → Advanced → **Show
+welcome again** is the other way in, and that one starts from the first page.
 
 Daytrace never asks for Notifications here. It offers them the first time one would be worth
 reading — the first time Screen Recording goes, say — and Settings
