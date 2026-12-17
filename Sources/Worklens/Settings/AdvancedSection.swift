@@ -268,7 +268,7 @@ struct AdvancedSection: View {
                     Task {
                         await integrations.chooseTokenStore(store)
                         if integrations.storeError == nil {
-                            model.settingsToast(SettingsCopy.saved(String(localized: "Google sign-in", comment: "Toast")))
+                            model.settingsSaved(String(localized: "Keep the Google sign-in in", comment: "Picker"))
                         }
                     }
                 }

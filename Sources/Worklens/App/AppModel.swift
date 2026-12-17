@@ -89,6 +89,8 @@ final class AppModel: ObservableObject {
     /// #286: the "Saved" toast at the foot of the Settings page. A counter in `id`, so saving the
     /// same row twice in a row still shows the toast twice.
     @Published var settingsToast: SettingsToast?
+    /// D7: the setting just saved, for the small check beside its control.
+    @Published var settingsSaved: SettingsSaved?
     /// #286: what the loader said about a value a Settings row tried to save, by key, until that
     /// row saves one it accepts. Kept here rather than in each row, so a row redrawn by a reload
     /// still shows why its last value was refused.
@@ -3112,9 +3114,28 @@ final class AppModel: ObservableObject {
         settingsHighlight = nil
     }
 
-    /// The "Saved" toast, or another one-line confirmation, at the foot of the Settings page.
-    func settingsToast(_ text: String) {
-        settingsToast = SettingsToast(id: (settingsToast?.id ?? 0) + 1, text: text)
+    /// A one-line confirmation at the foot of the Settings page. With `undo`, the toast is the
+    /// interactive one (D7): it holds for five seconds, longer while the pointer is on it, and
+    /// its Undo runs `undo`.
+    func settingsToast(_ text: String, undo: (@MainActor () -> Void)? = nil) {
+        settingsToast = SettingsToast(id: (settingsToast?.id ?? 0) + 1, text: text, undo: undo)
+    }
+
+    /// D7: a change you can see happen — a switch, a segmented control, a menu, a shortcut — gets
+    /// no toast. The row titled `label` shows a small check for a moment instead, and VoiceOver
+    /// hears that it was saved.
+    func settingsSaved(_ label: String?) {
+        settingsSaved = SettingsSaved(id: (settingsSaved?.id ?? 0) + 1, label: label)
+        settingsAnnounce(SettingsCopy.saved(label))
+    }
+
+    /// Says `text` to VoiceOver, for a change that shows no toast.
+    func settingsAnnounce(_ text: String) {
+        NSAccessibility.post(
+            element: NSApp as Any,
+            notification: .announcementRequested,
+            userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue]
+        )
     }
 
     /// Fronts the auxiliary `Window(id:)` scene with this id — see the scene convention in

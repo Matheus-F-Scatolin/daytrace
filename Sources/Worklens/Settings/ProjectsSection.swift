@@ -26,6 +26,9 @@ struct ProjectsSection: View {
 /// says, in a sentence with names (`ProjectsCopy`), what is in the way, with the fix right under
 /// it: Merge into… for a project with stretches filed under it by hand, Show it for a name
 /// another project already has. Aliases are chips; a project with none shows nothing.
+///
+/// D7: Delete and Remove an alias take effect at once and the toast offers Undo for five
+/// seconds. Merge, which cannot be undone cleanly, asks first under the row, with what moves.
 struct ProjectsList: View {
     @ObservedObject var model: AppModel
     @State private var projects: [ProjectEntry] = []
@@ -39,9 +42,17 @@ struct ProjectsList: View {
     @State private var learned: String?
     @State private var shakes: [String: Int] = [:]
     @State private var flashes: [String: Int] = [:]
+    /// The merge waiting on its inline confirm.
+    @State private var merging: PendingMerge?
     @FocusState private var fieldFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.settingsScrollTo) private var scrollTo
+
+    private struct PendingMerge: Equatable {
+        let source: ProjectEntry
+        let target: ProjectEntry
+        let question: String
+    }
 
     private struct Refusal: Equatable {
         let key: String
@@ -88,6 +99,7 @@ struct ProjectsList: View {
         }
         .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: projects.map(\.key))
         .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: refusal)
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: merging)
         .onAppear(perform: reload)
     }
 
@@ -129,6 +141,16 @@ struct ProjectsList: View {
                     .padding(.bottom, 10)
                     .transition(Theme.Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
             }
+            if let merging, merging.source.key == project.key {
+                SettingsConfirm(
+                    question: merging.question,
+                    verb: String(localized: "Merge", comment: "Button"),
+                    cancel: { self.merging = nil }
+                ) {
+                    confirmMerge(merging)
+                }
+                .padding(.bottom, 10)
+            }
         }
         .settingsFlash(flashes[project.key] ?? 0)
         .overlay(alignment: .bottom) { SettingsHairline() }
@@ -141,9 +163,7 @@ struct ProjectsList: View {
             if !aliases.isEmpty {
                 Menu(String(localized: "Remove an alias", comment: "Menu")) {
                     ForEach(aliases, id: \.self) { alias in
-                        Button(alias) {
-                            edit(project.key, L10n.format("Removed %@", alias)) { try $0.removeAlias(alias, from: project.key) }
-                        }
+                        Button(alias) { removeAlias(alias, from: project) }
                     }
                 }
             }
@@ -155,9 +175,7 @@ struct ProjectsList: View {
                 }
             }
             Divider()
-            Button(String(localized: "Delete", comment: "Menu"), role: .destructive) {
-                edit(project.key, L10n.format("Deleted %@", project.name)) { try $0.forget(key: project.key) }
-            }
+            Button(String(localized: "Delete", comment: "Menu"), role: .destructive) { delete(project) }
         } label: {
             Image(systemName: "ellipsis")
                 .foregroundStyle(ReaderTheme.muted)
@@ -241,18 +259,72 @@ struct ProjectsList: View {
         guard !value.isEmpty else { return }
         if editing.isRename {
             guard value != project.name else { return }
-            edit(project.key, String(localized: "Project renamed", comment: "Toast")) { try $0.rename(key: project.key, to: value) }
+            edit(project.key, toast: String(localized: "Project renamed", comment: "Toast")) { try $0.rename(key: project.key, to: value) }
         } else {
-            edit(project.key, String(localized: "Alias added", comment: "Toast")) { try $0.addAlias(value, to: project.key) }
+            edit(project.key, toast: String(localized: "Alias added", comment: "Toast")) { try $0.addAlias(value, to: project.key) }
         }
     }
 
+    /// D7: Merge into asks first, under the row, with what moves.
     private func merge(_ project: ProjectEntry, into other: ProjectEntry) {
-        edit(project.key, L10n.format("Merged %@ into %@", project.name, other.name)) {
-            try $0.merge(key: project.key, into: other.key)
+        let stretches = (try? model.projectCatalog?.stretchesFiled(under: project.key)) ?? 0
+        refusal = nil
+        merging = PendingMerge(
+            source: project, target: other,
+            question: ProjectsCopy.mergeQuestion(
+                source: project.name, target: other.name, stretches: stretches, aliases: project.aliases?.count ?? 0)
+        )
+    }
+
+    private func confirmMerge(_ pending: PendingMerge) {
+        merging = nil
+        let done = edit(pending.source.key, toast: nil) { try $0.merge(key: pending.source.key, into: pending.target.key) }
+        if done {
+            flashes[pending.target.key, default: 0] += 1
+            model.settingsAnnounce(L10n.format("Merged %@ into %@", pending.source.name, pending.target.name))
         }
-        if refusal == nil {
-            flashes[other.key, default: 0] += 1
+    }
+
+    /// D7: the row folds away; Undo puts the project back where it stood.
+    private func delete(_ project: ProjectEntry) {
+        var forgotten: ProjectCatalog.Forgotten?
+        guard edit(project.key, toast: nil, { forgotten = try $0.forget(key: project.key) }), let forgotten else { return }
+        model.settingsToast(L10n.format("Deleted %@", project.name)) {
+            undo(project.key) { try $0.restore(forgotten) }
+        }
+    }
+
+    /// D7: Undo adds the alias back.
+    private func removeAlias(_ alias: String, from project: ProjectEntry) {
+        guard edit(project.key, toast: nil, { try $0.removeAlias(alias, from: project.key) }) else { return }
+        model.settingsToast(L10n.format("Removed alias %@", alias)) {
+            undo(project.key) { try $0.addAlias(alias, to: project.key) }
+        }
+    }
+
+    /// Runs an Undo, then lights the row it brought back. A refusal (a name taken meanwhile)
+    /// lands on the row like any other, when the row is there to land on, or under the list.
+    private func undo(_ key: String, _ change: (ProjectCatalog) throws -> Void) {
+        guard let catalog = model.projectCatalog else { return }
+        do {
+            try change(catalog)
+            reload()
+            // A row that comes back is drawn first, then lit, or its flash would have nothing to
+            // change from.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(60))
+                flashes[key, default: 0] += 1
+            }
+        } catch {
+            reload()
+            let names = Dictionary(projects.map { ($0.key, $0.name) }, uniquingKeysWith: { first, _ in first })
+            let sentence = ProjectsCopy.sentence(for: error, names: names)
+            if projects.contains(where: { $0.key == key }) {
+                refusal = Refusal(key: key, sentence: sentence, fix: ProjectsCopy.fix(for: error))
+                shakes[key, default: 0] += 1
+            } else {
+                problem = sentence
+            }
         }
     }
 
@@ -268,19 +340,23 @@ struct ProjectsList: View {
     }
 
     /// Runs one edit; a refusal lands on `key`'s row, shaking it, in the sentence Settings uses.
-    private func edit(_ key: String, _ toast: String, _ change: (ProjectCatalog) throws -> Void) {
-        guard let catalog = model.projectCatalog else { return }
+    /// Returns whether it went through.
+    @discardableResult
+    private func edit(_ key: String, toast: String?, _ change: (ProjectCatalog) throws -> Void) -> Bool {
+        guard let catalog = model.projectCatalog else { return false }
         problem = nil
+        defer { reload() }
         do {
             try change(catalog)
             refusal = nil
-            model.settingsToast(toast)
+            if let toast { model.settingsToast(toast) }
+            return true
         } catch {
             let names = Dictionary(projects.map { ($0.key, $0.name) }, uniquingKeysWith: { first, _ in first })
             refusal = Refusal(key: key, sentence: ProjectsCopy.sentence(for: error, names: names), fix: ProjectsCopy.fix(for: error))
             shakes[key, default: 0] += 1
+            return false
         }
-        reload()
     }
 
     private func learn() {

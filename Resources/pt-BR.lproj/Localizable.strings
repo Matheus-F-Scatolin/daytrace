@@ -460,7 +460,6 @@
 "Press Space to record a new combination; Escape cancels." = "Pressione Espaço para gravar uma nova combinação; Esc cancela.";
 "Press keys…" = "Pressione as teclas…";
 "not set" = "não definido";
-"Shortcut" = "Atalho";
 "Reset" = "Redefinir";
 "Daytrace could not save that change. Try again, or reload Settings." = "O Daytrace não conseguiu salvar essa mudança. Tente de novo ou recarregue os Ajustes.";
 "That project is gone. The list now shows what is left." = "Esse projeto não existe mais. A lista agora mostra o que restou.";
@@ -527,3 +526,19 @@
 "Hide details" = "Ocultar detalhes";
 "Use this folder" = "Usar esta pasta";
 "That folder is in %@, which can hand Daytrace a half-written database. Choose one on this Mac's own disk." = "Essa pasta está em %@, que pode entregar ao Daytrace um banco de dados gravado pela metade. Escolha uma no disco deste Mac.";
+
+/* D7 */
+"Undo" = "Desfazer";
+"Undone" = "Desfeito";
+"Took %@ off Never look at" = "Você tirou %@ de Never look at";
+"Daytrace could not put it back. Add it again below." = "O Daytrace não conseguiu colocar de volta. Adicione de novo abaixo.";
+"Removed alias %@" = "Apelido %@ removido";
+"Merge" = "Mesclar";
+"1 stretch" = "1 trecho";
+"%@ stretches" = "%@ trechos";
+"1 alias" = "1 apelido";
+"%@ aliases" = "%@ apelidos";
+"Merge %@ into %@? Its %@ and %@ move to %@." = "Mesclar %@ em %@? %@ e %@ passam para %@.";
+"Merge %@ into %@? Its %@ moves to %@." = "Mesclar %@ em %@? %@ passa para %@.";
+"Merge %@ into %@? Its %@ move to %@." = "Mesclar %@ em %@? %@ passam para %@.";
+"Merge %@ into %@? %@ becomes another name for %@." = "Mesclar %@ em %@? %@ passa a ser outro nome de %@.";

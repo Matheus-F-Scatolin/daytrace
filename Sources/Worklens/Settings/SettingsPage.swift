@@ -7,7 +7,8 @@ import WorklensCore
 /// controls, leaked key names, and fought the reader for the front (#279).
 ///
 /// Nothing on it has a Save button: every control writes through `AppModel.saveSetting`, which is
-/// the `applySetting` path the old panes used, and a toast at the foot says it was saved.
+/// the `applySetting` path the old panes used, and a small check beside the control says it was
+/// saved (D7). A removal gets a toast at the foot with Undo.
 struct SettingsPage: View {
     @ObservedObject var model: AppModel
     let section: SettingsSection
@@ -28,6 +29,7 @@ struct SettingsPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(Theme.Motion.crossfade, value: section)
         }
+        .environment(\.settingsSaved, model.settingsSaved)
         .overlay(alignment: .bottom) { SettingsToastView(model: model) }
         .background(SettingsEscape { model.closeSettings() })
     }
@@ -43,10 +45,34 @@ extension SettingsPage {
     }
 }
 
-/// The toast's text, and a counter so the same sentence twice is two toasts.
+/// The toast's text, and a counter so the same sentence twice is two toasts. With `undo` it is
+/// the interactive one (D7).
 struct SettingsToast: Equatable {
     let id: Int
     let text: String
+    var undo: (@MainActor () -> Void)?
+
+    static func == (lhs: SettingsToast, rhs: SettingsToast) -> Bool {
+        lhs.id == rhs.id && lhs.text == rhs.text
+    }
+}
+
+/// D7: the setting just saved, by the title of its row, and a counter so saving it twice shows the
+/// check twice.
+struct SettingsSaved: Equatable {
+    let id: Int
+    let label: String?
+}
+
+private struct SettingsSavedKey: EnvironmentKey {
+    static let defaultValue: SettingsSaved? = nil
+}
+
+extension EnvironmentValues {
+    var settingsSaved: SettingsSaved? {
+        get { self[SettingsSavedKey.self] }
+        set { self[SettingsSavedKey.self] = newValue }
+    }
 }
 
 // MARK: - The section list
@@ -271,44 +297,153 @@ struct SettingsSectionView: View {
 
 // MARK: - The toast
 
-/// "Saved · Launch at login" at the foot of the page for a moment, then gone.
+/// A one-line confirmation at the foot of the page for a moment, then gone: "Copied JSON",
+/// "Claude connected". D7: after a removal it is the interactive one — "Took Slack off Never look
+/// at · Undo" — held five seconds, paused while the pointer is on it, with a thin line under it
+/// draining as the time runs out.
 private struct SettingsToastView: View {
     @ObservedObject var model: AppModel
     @State private var shown: SettingsToast?
+    /// Seconds left on the clock, counted from `runningSince`; nil while it is paused.
+    @State private var remaining: Double = 0
+    @State private var runningSince: Date?
+    @State private var generation = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let plainHold = 1.8
+    private static let undoHold = 5.0
 
     var body: some View {
         ZStack {
             if let shown {
-                Text(shown.text)
-                    .font(ReaderTheme.Size.control)
-                    .foregroundStyle(ReaderTheme.canvas)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                    .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem).fill(ReaderTheme.text))
-                    .transition(.opacity.combined(with: .offset(y: 8)))
-                    .accessibilityAddTraits(.updatesFrequently)
+                toast(shown)
+                    .transition(Theme.Motion.transition(
+                        .asymmetric(insertion: .opacity.combined(with: .offset(y: 12)), removal: .opacity.combined(with: .offset(y: 8))),
+                        reduceMotion: reduceMotion))
             }
         }
         .padding(.bottom, 22)
         .padding(.horizontal, 16)
-        .allowsHitTesting(false)
-        .animation(Theme.Motion.animation(reduceMotion: reduceMotion, .easeOut(duration: 0.18)), value: shown)
+        .allowsHitTesting(shown?.undo != nil)
+        .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: shown)
         .onChange(of: model.settingsToast) { _, toast in
             guard let toast else { return }
-            shown = toast
-            NSAccessibility.post(
-                element: NSApp as Any,
-                notification: .announcementRequested,
-                userInfo: [.announcement: toast.text, .priority: NSAccessibilityPriorityLevel.medium.rawValue]
-            )
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(1800))
-                if shown == toast { shown = nil }
+            show(toast)
+        }
+    }
+
+    private func toast(_ toast: SettingsToast) -> some View {
+        HStack(spacing: 10) {
+            Text(toast.text)
+                .font(ReaderTheme.Size.control)
+                .foregroundStyle(ReaderTheme.canvas)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            if toast.undo != nil {
+                Button(String(localized: "Undo", comment: "Button")) { undo(toast) }
+                    .buttonStyle(UndoButtonStyle())
             }
         }
+        .padding(.leading, 14)
+        .padding(.trailing, toast.undo == nil ? 14 : 7)
+        .padding(.vertical, toast.undo == nil ? 7 : 6)
+        .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem).fill(ReaderTheme.text))
+        .overlay(alignment: .bottom) {
+            if toast.undo != nil { drain }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem))
+        .shadow(color: ReaderTheme.tooltipShadow, radius: 9, y: 6)
+        .onHover { inside in inside ? pause() : resume() }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    /// The thin accent line under an Undo toast, as long as the time left.
+    private var drain: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: runningSince == nil)) { context in
+            let left = runningSince.map { max(0, remaining - context.date.timeIntervalSince($0)) } ?? remaining
+            GeometryReader { proxy in
+                Rectangle()
+                    .fill(ReaderTheme.accent)
+                    .frame(width: proxy.size.width * left / Self.undoHold)
+            }
+        }
+        .frame(height: 2)
+        .accessibilityHidden(true)
+    }
+
+    private func show(_ toast: SettingsToast) {
+        shown = toast
+        remaining = toast.undo == nil ? Self.plainHold : Self.undoHold
+        model.settingsAnnounce(toast.text)
+        run()
+    }
+
+    /// Starts the clock on what is left; the toast goes when it runs out.
+    private func run() {
+        guard let toast = shown else { return }
+        generation += 1
+        let mine = generation
+        runningSince = Date()
+        let left = remaining
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(left))
+            guard mine == generation, shown == toast else { return }
+            shown = nil
+            runningSince = nil
+        }
+    }
+
+    /// The pointer is on an Undo toast: the clock and the line stop where they are.
+    private func pause() {
+        guard shown?.undo != nil, let since = runningSince else { return }
+        generation += 1
+        remaining = max(0, remaining - Date().timeIntervalSince(since))
+        runningSince = nil
+    }
+
+    private func resume() {
+        guard shown?.undo != nil, runningSince == nil else { return }
+        run()
+    }
+
+    private func undo(_ toast: SettingsToast) {
+        generation += 1
+        shown = nil
+        runningSince = nil
+        toast.undo?()
+        model.settingsAnnounce(String(localized: "Undone", comment: "VoiceOver"))
+    }
+}
+
+/// Undo on the dark toast: canvas-coloured semibold text on a faint canvas wash that deepens on
+/// hover and shrinks a little when pressed.
+private struct UndoButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        UndoButtonBody(configuration: configuration)
+    }
+}
+
+private struct UndoButtonBody: View {
+    let configuration: ButtonStyle.Configuration
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        configuration.label
+            .font(ReaderTheme.Size.control.weight(.semibold))
+            .foregroundStyle(ReaderTheme.canvas)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 3)
+            .background(
+                RoundedRectangle(cornerRadius: ReaderTheme.Radius.tooltip)
+                    .fill(ReaderTheme.canvas.opacity(hovered || configuration.isPressed ? 0.28 : 0.16))
+            )
+            .scaleEffect(Theme.Motion.pressScale(configuration.isPressed, reduceMotion: reduceMotion, to: 0.94))
+            .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: configuration.isPressed)
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered)
+            .contentShape(Rectangle())
+            .onHover { hovered = $0 }
     }
 }
 

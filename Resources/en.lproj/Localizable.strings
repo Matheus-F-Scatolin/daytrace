@@ -201,7 +201,6 @@
 "GitHub" = "GitHub";
 "Google (Gemini) describes each frame." = "Google (Gemini) describes each frame.";
 "Google account" = "Google account";
-"Google sign-in" = "Google sign-in";
 "Grant Accessibility…" = "Grant Accessibility…";
 "Granted. Daytrace can capture your screen." = "Granted. Daytrace can capture your screen.";
 "Help" = "Help";
@@ -353,8 +352,6 @@
 "Remove" = "Remove";
 "Remove %@" = "Remove %@";
 "Remove an alias" = "Remove an alias";
-"Removed %@" = "Removed %@";
-"Removed %@. Daytrace looks at it again." = "Removed %@. Daytrace looks at it again.";
 "Rename…" = "Rename…";
 "Reports" = "Reports";
 "Reports are off: add a Claude key in Settings to turn them on." = "Reports are off: add a Claude key in Settings to turn them on.";
@@ -390,7 +387,6 @@
 "Settings, something needs you" = "Settings, something needs you";
 "Settings…" = "Settings…";
 "Sharper" = "Sharper";
-"Shortcut" = "Shortcut";
 "Shortcuts" = "Shortcuts";
 "Show" = "Show";
 "Show in Finder" = "Show in Finder";
@@ -814,3 +810,19 @@
 "Hide details" = "Hide details";
 "Use this folder" = "Use this folder";
 "That folder is in %@, which can hand Daytrace a half-written database. Choose one on this Mac's own disk." = "That folder is in %@, which can hand Daytrace a half-written database. Choose one on this Mac's own disk.";
+
+/* D7 */
+"Undo" = "Undo";
+"Undone" = "Undone";
+"Took %@ off Never look at" = "Took %@ off Never look at";
+"Daytrace could not put it back. Add it again below." = "Daytrace could not put it back. Add it again below.";
+"Removed alias %@" = "Removed alias %@";
+"Merge" = "Merge";
+"1 stretch" = "1 stretch";
+"%@ stretches" = "%@ stretches";
+"1 alias" = "1 alias";
+"%@ aliases" = "%@ aliases";
+"Merge %@ into %@? Its %@ and %@ move to %@." = "Merge %@ into %@? Its %@ and %@ move to %@.";
+"Merge %@ into %@? Its %@ moves to %@." = "Merge %@ into %@? Its %@ moves to %@.";
+"Merge %@ into %@? Its %@ move to %@." = "Merge %@ into %@? Its %@ move to %@.";
+"Merge %@ into %@? %@ becomes another name for %@." = "Merge %@ into %@? %@ becomes another name for %@.";

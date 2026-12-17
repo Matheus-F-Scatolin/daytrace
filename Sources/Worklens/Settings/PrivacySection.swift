@@ -551,11 +551,25 @@ struct NeverLookAtList: View {
         }
     }
 
+    /// D7: the row folds away and the toast offers Undo for five seconds, which puts the entry
+    /// back: an entry of yours is added again, one `.env` or the built-ins supplied is restored.
     private func remove(_ entry: Entry) {
         let name = title(entry.list, entry.row.value)
+        let list = entry.list
+        let value = entry.row.value
         act {
-            try model.unblock(entry.row.value, in: entry.list)
-            model.settingsToast(L10n.format("Removed %@. Daytrace looks at it again.", name))
+            try model.unblock(value, in: list)
+            model.settingsToast(L10n.format("Took %@ off Never look at", name)) { [model] in
+                do {
+                    if model.blocklistOverlay.removals(from: list).contains(value) {
+                        try model.restoreBlock(value, in: list)
+                    } else {
+                        try model.block(value, in: list)
+                    }
+                } catch {
+                    model.settingsToast(String(localized: "Daytrace could not put it back. Add it again below.", comment: "Toast"))
+                }
+            }
         }
     }
 

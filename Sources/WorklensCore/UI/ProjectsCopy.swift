@@ -59,6 +59,34 @@ public enum ProjectsCopy {
         }
     }
 
+    /// The question the inline confirm asks before a merge (D7), which cannot be undone: what
+    /// moves from `source` to `target`. "Merge Acme Web into Acme? Its 14 stretches and 2 aliases
+    /// move to Acme." With nothing filed by hand and no aliases, the name alone moves.
+    public static func mergeQuestion(
+        source: String, target: String, stretches: Int, aliases: Int, locale: Locale = .autoupdatingCurrent
+    ) -> String {
+        let stretchPart: String? = switch stretches {
+        case ...0: nil
+        case 1: L10n.string("1 stretch")
+        default: L10n.format("%@ stretches", Format.count(stretches, locale: locale))
+        }
+        let aliasPart: String? = switch aliases {
+        case ...0: nil
+        case 1: L10n.string("1 alias")
+        default: L10n.format("%@ aliases", Format.count(aliases, locale: locale))
+        }
+        switch (stretchPart, aliasPart) {
+        case let (stretch?, alias?):
+            return L10n.format("Merge %@ into %@? Its %@ and %@ move to %@.", source, target, stretch, alias, target)
+        case let (part?, nil), let (nil, part?):
+            return (stretches + aliases) == 1
+                ? L10n.format("Merge %@ into %@? Its %@ moves to %@.", source, target, part, target)
+                : L10n.format("Merge %@ into %@? Its %@ move to %@.", source, target, part, target)
+        case (nil, nil):
+            return L10n.format("Merge %@ into %@? %@ becomes another name for %@.", source, target, source, target)
+        }
+    }
+
     /// The fix the refused row offers, or nil when the sentence is the whole answer.
     public static func fix(for error: Error) -> Fix? {
         switch error as? ProjectCatalogError {

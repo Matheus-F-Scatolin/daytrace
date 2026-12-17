@@ -1514,7 +1514,8 @@ replacing `.appSettings` on the reader scene, plus a key inside the window for w
 up), the menu's "Settings…", the CLI, `SettingsReveal` and every remedy button that used to name a
 pane — and it ends in `frontHomeWindow()`, which opens the reader if it was closed. Every row
 writes through `AppModel.saveSetting` (`AppModel+Settings.swift`), the old `applySetting` path
-plus a "Saved" toast; a key the process environment or `WORKLENS_ENV_FILE` supplies stays locked
+plus a small check beside the row that was saved (D7; a removal gets a toast with Undo instead,
+`AppModel.settingsToast(_:undo:)`); a key the process environment or `WORKLENS_ENV_FILE` supplies stays locked
 with `SettingsCopy.lockNote`, which names neither. The logic the page only lays out is in
 `WorklensCore` with tests: the status line's priority (`SettingsStatus`: a missing grant or an
 open notice, then everything is working — the same condition lights the dot on

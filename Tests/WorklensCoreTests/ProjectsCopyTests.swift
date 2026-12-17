@@ -63,4 +63,18 @@ struct ProjectsCopyTests {
         // A key the list no longer has reads as itself rather than vanishing.
         #expect(ProjectsCopy.sentence(for: ProjectCatalogError.spellingTaken("x", "gone"), names: names).contains("gone"))
     }
+
+    @Test("D7: the merge question says what moves, with the counts, and the name alone when nothing else does")
+    func mergeQuestion() {
+        #expect(ProjectsCopy.mergeQuestion(source: "Acme Web", target: "Acme", stretches: 14, aliases: 2, locale: gb)
+            == "Merge Acme Web into Acme? Its 14 stretches and 2 aliases move to Acme.")
+        #expect(ProjectsCopy.mergeQuestion(source: "Acme Web", target: "Acme", stretches: 1, aliases: 1, locale: gb)
+            == "Merge Acme Web into Acme? Its 1 stretch and 1 alias move to Acme.")
+        #expect(ProjectsCopy.mergeQuestion(source: "Acme Web", target: "Acme", stretches: 0, aliases: 1, locale: gb)
+            == "Merge Acme Web into Acme? Its 1 alias moves to Acme.")
+        #expect(ProjectsCopy.mergeQuestion(source: "Acme Web", target: "Acme", stretches: 1_200, aliases: 0, locale: gb)
+            == "Merge Acme Web into Acme? Its 1,200 stretches move to Acme.")
+        #expect(ProjectsCopy.mergeQuestion(source: "Acme Web", target: "Acme", stretches: 0, aliases: 0, locale: gb)
+            == "Merge Acme Web into Acme? Acme Web becomes another name for Acme.")
+    }
 }

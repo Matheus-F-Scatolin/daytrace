@@ -85,7 +85,7 @@ struct GeneralSection: View {
                         get: { model.launchAtLogin.isOn },
                         set: {
                             model.setLaunchAtLogin($0)
-                            model.settingsToast(SettingsCopy.saved(String(localized: "Launch at login", comment: "Setting")))
+                            model.settingsSaved(String(localized: "Launch at login", comment: "Setting"))
                         }
                     )
                 )
@@ -102,7 +102,7 @@ struct GeneralSection: View {
                         set: {
                             startOnLaunch = $0
                             model.setStartCapturingOnLaunch($0)
-                            model.settingsToast(SettingsCopy.saved(String(localized: "Capture when Daytrace opens", comment: "Setting")))
+                            model.settingsSaved(String(localized: "Capture when Daytrace opens", comment: "Setting"))
                         }
                     )
                 )
@@ -118,7 +118,7 @@ struct GeneralSection: View {
                         get: { model.showInDock },
                         set: {
                             model.setShowInDock($0)
-                            model.settingsToast(SettingsCopy.saved(String(localized: "Keep Daytrace in the Dock", comment: "Setting")))
+                            model.settingsSaved(String(localized: "Keep Daytrace in the Dock", comment: "Setting"))
                         }
                     )
                 )
@@ -142,7 +142,7 @@ struct GeneralSection: View {
                     selection: model.appearance
                 ) {
                     model.setAppearance($0)
-                    model.settingsToast(SettingsCopy.saved(String(localized: "Theme", comment: "Picker")))
+                    model.settingsSaved(String(localized: "Theme", comment: "Picker"))
                 }
             }
         }
@@ -225,7 +225,7 @@ struct GeneralSection: View {
             }
         }
         setRefusal(nil, slot)
-        model.settingsToast(SettingsCopy.saved(String(localized: "Shortcut", comment: "Toast")))
+        model.settingsSaved(Self.rowTitle(slot))
         return true
     }
 
@@ -242,7 +242,14 @@ struct GeneralSection: View {
             if slot == .pause { storedPauseHotkey = nil } else { storedOpenHotkey = nil }
         }
         setRefusal(nil, slot)
-        model.settingsToast(SettingsCopy.saved(String(localized: "Shortcut", comment: "Toast")))
+        model.settingsSaved(Self.rowTitle(slot))
+    }
+
+    /// The title of a shortcut's row, which its saved check answers to (D7).
+    private static func rowTitle(_ slot: HotkeyRecording.Shortcut) -> String {
+        slot == .pause
+            ? String(localized: "Pause or resume", comment: "Setting")
+            : String(localized: "Open Daytrace", comment: "Label")
     }
 
     private func setRefusal(_ text: String?, _ slot: HotkeyRecording.Shortcut) {

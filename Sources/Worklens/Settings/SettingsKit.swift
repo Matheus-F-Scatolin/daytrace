@@ -146,6 +146,12 @@ struct SettingsRow<Control: View, Leading: View>: View {
             Spacer(minLength: 0)
             HStack(spacing: 10) { control }
                 .fixedSize()
+                // D7: the check that says this row's control was saved, just left of it, taking
+                // no room of its own.
+                .overlay(alignment: .leading) {
+                    SettingsSavedCheck(title: title)
+                        .alignmentGuide(.leading) { $0[.trailing] + 8 }
+                }
         }
         .padding(.vertical, 12)
         .frame(minHeight: minHeight)
@@ -819,8 +825,9 @@ struct SettingsAnchorModifier: ViewModifier {
             .background(
                 RoundedRectangle(cornerRadius: cornerRadius)
                     .fill(ReaderTheme.accentSoft)
-                    .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(ReaderTheme.accent.opacity(0.55), lineWidth: 1.5))
-                    .padding(-4)
+                    .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(ReaderTheme.accent.opacity(0.7), lineWidth: 1.5))
+                    .padding(.horizontal, -8)
+                    .padding(.vertical, -2)
                     .opacity(lit ? 1 : 0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -860,11 +867,11 @@ extension View {
     /// away. Under Reduce Motion it only fades. Animate the change that inserts it: a
     /// `SettingsDisclosureButton` already does.
     func settingsReveal(from offset: CGFloat = 6) -> some View {
-        modifier(SettingsReveal(offset: offset))
+        modifier(SettingsRevealTransition(offset: offset))
     }
 }
 
-private struct SettingsReveal: ViewModifier {
+private struct SettingsRevealTransition: ViewModifier {
     let offset: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -931,6 +938,56 @@ private struct SettingsRise: ViewModifier {
                     return
                 }
                 withAnimation(Theme.Motion.entrance.delay(entrance.nextDelay())) { risen = true }
+            }
+    }
+}
+
+// MARK: - Saved (D7)
+
+/// A small ok-green check in a soft circle: springs in from 60 %, holds, and fades, each time
+/// the row titled `title` is saved. Under Reduce Motion it only fades in and out. VoiceOver
+/// hears "Saved" from `AppModel.settingsSaved` instead.
+private struct SettingsSavedCheck: View {
+    let title: String
+    @Environment(\.settingsSaved) private var saved
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    /// Full size; back to 60 % only once it has faded, so it fades out without shrinking.
+    @State private var grown = false
+    @State private var generation = 0
+
+    /// A named exception to the tokens: the one spring here that is meant to bounce a little.
+    private static let pop: Animation = .spring(response: 0.25, dampingFraction: 0.6)
+    private static let hold: Duration = .milliseconds(1150)
+    private static let fade: Animation = .easeOut(duration: 0.25)
+
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(ReaderTheme.Size.chip.weight(.bold))
+            .foregroundStyle(ReaderTheme.ok)
+            .frame(width: 18, height: 18)
+            .background(Circle().fill(ReaderTheme.okSoft))
+            .scaleEffect(grown || reduceMotion ? 1 : 0.6)
+            .opacity(shown ? 1 : 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: saved) { _, saved in
+                guard let saved, saved.label == title else { return }
+                generation += 1
+                let mine = generation
+                withAnimation(reduceMotion ? Theme.Motion.crossfade : Self.pop) {
+                    shown = true
+                    grown = true
+                }
+                Task { @MainActor in
+                    try? await Task.sleep(for: Self.hold)
+                    guard mine == generation else { return }
+                    withAnimation(reduceMotion ? Theme.Motion.crossfade : Self.fade) {
+                        shown = false
+                    } completion: {
+                        if mine == generation { grown = false }
+                    }
+                }
             }
     }
 }

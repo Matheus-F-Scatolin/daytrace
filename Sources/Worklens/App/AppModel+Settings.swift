@@ -28,15 +28,15 @@ extension AppModel {
         Config.key(named: key)?.read?(config) ?? ""
     }
 
-    /// Writes `key`, reloads around it, and says "Saved · `label`". A refused value is kept under
-    /// the row that sent it — the same sentence `worklens config set` prints — and nothing is
-    /// toasted.
+    /// Writes `key`, reloads around it, and shows the check beside the row titled `label` (D7),
+    /// or with `toast` says "Saved · `label`" at the foot. A refused value is kept under the row
+    /// that sent it — the same sentence `worklens config set` prints — and nothing is shown.
     @discardableResult
-    func saveSetting(_ key: String, _ value: String, as label: String?) -> Bool {
+    func saveSetting(_ key: String, _ value: String, as label: String?, toast: Bool = false) -> Bool {
         do {
             try applySetting(key, value)
             settingsFailures[key] = nil
-            settingsToast(SettingsCopy.saved(label))
+            savedFeedback(label, toast: toast)
             return true
         } catch {
             settingsFailures[key] = ConfigError.note(error)
@@ -52,11 +52,23 @@ extension AppModel {
             Log.ui.info("settings: \(pairs.map(\.key).joined(separator: ", ")) changed")
             reloadConfig()
             for pair in pairs { settingsFailures[pair.key] = nil }
-            settingsToast(SettingsCopy.saved(label))
+            savedFeedback(label, toast: false)
             return true
         } catch {
             if let first = pairs.first { settingsFailures[first.key] = ConfigError.note(error) }
             return false
+        }
+    }
+}
+
+extension AppModel {
+    /// D7: the check beside the row titled `label`, or — for a change nothing on the page shows,
+    /// such as connecting a way to summarize — the old "Saved · …" toast.
+    private func savedFeedback(_ label: String?, toast: Bool) {
+        if toast {
+            settingsToast(SettingsCopy.saved(label))
+        } else {
+            settingsSaved(label)
         }
     }
 }
