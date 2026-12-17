@@ -1992,6 +1992,13 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// `reloadConfig()`, returning once that reload (and any queued before it) has finished, for
+    /// a caller that has to read the outcome: the data-folder change (A11).
+    func reloadConfigAndWait() async {
+        reloadConfig()
+        await reloadTask?.value
+    }
+
     /// "Use defaults for these keys and start" — the degraded menu's and the banner's way out.
     ///
     /// A lenient load: only the keys whose values do not parse are dropped, every other value in

@@ -1,7 +1,8 @@
 # Where your data lives
 
 Everything is under `DATA_DIR` — `~/Library/Application Support/Worklens/data` for an installed
-app, `./data` beside a checkout (git-ignored), wherever you point it if you set the key:
+app, `./data` beside a checkout (git-ignored), wherever you point it if you set the key
+(Settings → Usage → Data folder → **Change…** sets it for you):
 
 ```
 data/

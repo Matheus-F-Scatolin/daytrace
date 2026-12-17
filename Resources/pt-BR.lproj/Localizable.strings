@@ -515,3 +515,15 @@
 "hidden" = "oculto";
 "if needed" = "se preciso";
 "shown" = "visível";
+"Change…" = "Mudar…";
+"Choose a folder" = "Escolher uma pasta";
+"Choose the folder Daytrace keeps your days in. A new history starts there; the days you have stay in the old folder." = "Escolha a pasta onde o Daytrace guarda seus dias. Um histórico novo começa lá; os dias que você já tem ficam na pasta antiga.";
+"Daytrace already keeps your days there." = "O Daytrace já guarda seus dias aí.";
+"Daytrace can't write to its data folder." = "O Daytrace não consegue gravar na pasta de dados.";
+"Daytrace can't write to that folder. Choose another." = "O Daytrace não consegue gravar nessa pasta. Escolha outra.";
+"Daytrace could not write %@." = "O Daytrace não conseguiu gravar %@.";
+"Daytrace now keeps your days in %@." = "O Daytrace agora guarda seus dias em %@.";
+"Details" = "Detalhes";
+"Hide details" = "Ocultar detalhes";
+"Use this folder" = "Usar esta pasta";
+"That folder is in %@, which can hand Daytrace a half-written database. Choose one on this Mac's own disk." = "Essa pasta está em %@, que pode entregar ao Daytrace um banco de dados gravado pela metade. Escolha uma no disco deste Mac.";

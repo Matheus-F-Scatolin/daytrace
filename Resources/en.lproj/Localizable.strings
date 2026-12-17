@@ -803,3 +803,15 @@
 "hidden" = "hidden";
 "if needed" = "if needed";
 "shown" = "shown";
+"Change…" = "Change…";
+"Choose a folder" = "Choose a folder";
+"Choose the folder Daytrace keeps your days in. A new history starts there; the days you have stay in the old folder." = "Choose the folder Daytrace keeps your days in. A new history starts there; the days you have stay in the old folder.";
+"Daytrace already keeps your days there." = "Daytrace already keeps your days there.";
+"Daytrace can't write to its data folder." = "Daytrace can't write to its data folder.";
+"Daytrace can't write to that folder. Choose another." = "Daytrace can't write to that folder. Choose another.";
+"Daytrace could not write %@." = "Daytrace could not write %@.";
+"Daytrace now keeps your days in %@." = "Daytrace now keeps your days in %@.";
+"Details" = "Details";
+"Hide details" = "Hide details";
+"Use this folder" = "Use this folder";
+"That folder is in %@, which can hand Daytrace a half-written database. Choose one on this Mac's own disk." = "That folder is in %@, which can hand Daytrace a half-written database. Choose one on this Mac's own disk.";

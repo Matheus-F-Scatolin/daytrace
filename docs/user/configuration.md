@@ -29,8 +29,13 @@ change nothing.
 `worklens config get|set|unset|path` reads and writes the settings file from a terminal. A running
 app keeps the old value until Settings → Advanced → Settings file → **Reload**.
 
-`DATA_DIR` is the one key Daytrace never writes for itself: `WORKLENS_ENV_FILE` is how a worktree,
-a test or a script pins the data directory, and a file the app can rewrite must not outrank it.
+`DATA_DIR` is the one key Daytrace never writes to the settings file: `WORKLENS_ENV_FILE` is how a
+worktree, a test or a script pins the data directory, and a file the app can rewrite must not
+outrank it. Settings → Usage → Data folder → **Change…** picks a folder and writes `DATA_DIR` into
+the `.env` that supplies it now (the Application Support one unless only a checkout's `.env` set
+it), then reloads. A new history starts there; the days you have stay in the old folder. While
+`DATA_DIR` comes from the environment or from `WORKLENS_ENV_FILE`, the button is off and the row
+says why.
 
 `.env` is git-ignored and must never be committed.
 

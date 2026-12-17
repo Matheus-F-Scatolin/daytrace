@@ -152,6 +152,8 @@ private struct SettingsContent: View {
                     header
                     SettingsSectionView(model: model, section: section)
                 }
+                // A11: the notice slides down into place and folds away once the fault clears.
+                .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: ConfigBanner.isShown(model.state))
                 .frame(maxWidth: ReaderTheme.settingsColumnWidth, alignment: .leading)
                 .padding(.horizontal, 32)
                 .padding(.top, 26)

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import WorklensCore
 
@@ -94,5 +95,52 @@ extension AppModel {
         case let .review(target): openSettings(target)
         case let .perform(action): perform(action)
         }
+    }
+}
+
+// MARK: - The data folder (A11)
+
+extension AppModel {
+    /// Why the data folder cannot be changed from Settings, or nil when it can.
+    var dataFolderLock: String? {
+        if case let .locked(note) = DataFolderChange.target(provenance: configProvenance, appSupportEnv: Config.appSupportEnvURL()) {
+            return note
+        }
+        return nil
+    }
+
+    /// Usage's **Change…** and the storage fault's **Choose a folder**: a folder picker, then
+    /// `DATA_DIR` written into the `.env` the app reads it from (`DataFolderChange`; it never goes
+    /// to `settings.json`), then a reload, which reopens the database there. Returns what went
+    /// wrong, for the caller to show where you clicked; nil when it worked or you cancelled.
+    /// The path is never logged: only that the key changed.
+    func chooseDataFolder() async -> String? {
+        let target = DataFolderChange.target(provenance: configProvenance, appSupportEnv: Config.appSupportEnvURL())
+        guard case let .file(file) = target else {
+            if case let .locked(note) = target { return note }
+            return nil
+        }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = config.dataDir.deletingLastPathComponent()
+        panel.message = DataFolderChange.panelMessage
+        panel.prompt = DataFolderChange.panelPrompt
+        guard panel.runModal() == .OK, let folder = panel.url else { return nil }
+        if let problem = DataFolderChange.problem(
+            with: folder, current: config.dataDir, allowNonLocal: config.allowNonLocalDataDir
+        ) { return problem }
+        do {
+            try DataFolderChange.write(path: folder.standardizedFileURL.path, to: file)
+        } catch {
+            return L10n.format("Daytrace could not write %@.", DataFolderChange.displayPath(file))
+        }
+        Log.ui.info("settings: DATA_DIR changed")
+        await reloadConfigAndWait()
+        if state.storageError != nil { return DataFolderChange.faultTitle }
+        settingsToast(DataFolderChange.changed(folder))
+        return nil
     }
 }
