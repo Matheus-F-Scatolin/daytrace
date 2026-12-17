@@ -93,6 +93,8 @@ final class AutoUpdater {
         let inFlight = updateStartedAt.map {
             Date().timeIntervalSince($0) < AutoUpdater.updateGrace
         } ?? false
+        // H5: somebody reading a Daytrace window is offered the update instead of losing the page.
+        let windowInUse = model?.updateFlow.windowInUse == true
 
         let facts = await Task.detached(priority: .utility) {
             AutoUpdater.gatherFacts(
@@ -101,7 +103,8 @@ final class AutoUpdater {
                 activityRunning: activityRunning,
                 capturePaused: capturePaused,
                 lastAttempted: attempted,
-                updateInFlight: inFlight
+                updateInFlight: inFlight,
+                windowInUse: windowInUse
             )
         }.value
 
@@ -109,16 +112,27 @@ final class AutoUpdater {
         case .upToDate:
             lastBlocked = nil
             model?.updateAvailableLine = nil
+            model?.updateFlow.setBlock(nil)
+            model?.updateFlow.clearOffer()
         case let .wait(reason):
             Log.ui.debug("auto-update: waiting, \(reason)")
         case let .blocked(reason):
             let short = String(facts.remoteCommit?.prefix(7) ?? "main")
-            model?.updateAvailableLine = AutoUpdatePolicy.blockedLine
+            // H5: the cause and its fix, not "this copy can't install it".
+            let block = AutoUpdatePolicy.blocker(facts)
+            model?.updateAvailableLine = block?.line ?? AutoUpdatePolicy.blockedLine
+            model?.updateFlow.setBlock(block)
             if lastBlocked != reason {
                 lastBlocked = reason
                 Log.ui.info("auto-update: not updating to \(short), \(reason)")
             }
+        case .ready:
+            lastBlocked = nil
+            model?.updateOffered = true
+            model?.updateFlow.offer()
         case let .update(commit):
+            // You chose Tonight: the screen locking or sleeping runs it, not the next poll.
+            if model?.updateFlow.phase == .tonight { return }
             lastAttempted = commit
             lastBlocked = nil
             update(to: commit)
@@ -172,7 +186,8 @@ final class AutoUpdater {
         activityRunning: Bool,
         capturePaused: Bool,
         lastAttempted: String?,
-        updateInFlight: Bool
+        updateInFlight: Bool,
+        windowInUse: Bool = false
     ) -> AutoUpdateFacts {
         let head = git(["rev-parse", "HEAD"], in: repo)?.output
         let branch = git(["branch", "--show-current"], in: repo)?.output
@@ -192,7 +207,8 @@ final class AutoUpdater {
             activityRunning: activityRunning,
             capturePaused: capturePaused,
             lastAttempted: lastAttempted,
-            updateInFlight: updateInFlight
+            updateInFlight: updateInFlight,
+            windowInUse: windowInUse
         )
     }
 

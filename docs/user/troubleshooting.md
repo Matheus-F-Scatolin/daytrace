@@ -341,9 +341,11 @@ The first build downloads two Swift packages from GitHub. Check that you are onl
 
 ## The update failed
 
-The menu's **Update and restart…** runs `scripts/update.sh --gui`, which logs every step to
-`build/update.log` in the checkout and opens that log when a step fails. Read it first — the last
-lines name the step. Running `make update` in the checkout re-runs the same steps in a terminal,
+Daytrace says so in a sheet titled **The update didn't build**: the version you had is still
+running and capture carries on. **Show log** there has the last errors; the whole run is in
+`build/update.log` in the checkout (the build itself in `build/update-build.log`), and **Try
+again** builds it again. When the update ran while no Daytrace window was open, the menu says
+**The update didn't build…** instead, and clicking it opens the same sheet. Running `make update` in the checkout re-runs the same steps in a terminal,
 where the output is easier to follow, and
 [the contributor notes](../contributing/updating.md#doing-that-by-itself) break the update into
 the individual make targets so you can restart from the one that failed.

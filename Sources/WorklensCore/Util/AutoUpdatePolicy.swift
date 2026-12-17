@@ -31,6 +31,10 @@ public struct AutoUpdateFacts: Equatable, Sendable {
     /// main can move again inside that window. Two of them against one `.build` directory would
     /// be a mess neither could finish.
     public var updateInFlight: Bool
+    /// A Daytrace window is in front, or was a moment ago (H5). Quitting then would take the page
+    /// out from under somebody reading it, so an update that could run is offered instead: the
+    /// "Update ready" pill on the rail, and a row in the menu.
+    public var windowInUse: Bool
 
     public init(
         remoteCommit: String? = nil,
@@ -42,7 +46,8 @@ public struct AutoUpdateFacts: Equatable, Sendable {
         activityRunning: Bool = false,
         capturePaused: Bool = false,
         lastAttempted: String? = nil,
-        updateInFlight: Bool = false
+        updateInFlight: Bool = false,
+        windowInUse: Bool = false
     ) {
         self.remoteCommit = remoteCommit
         self.runningCommit = runningCommit
@@ -54,6 +59,7 @@ public struct AutoUpdateFacts: Equatable, Sendable {
         self.capturePaused = capturePaused
         self.lastAttempted = lastAttempted
         self.updateInFlight = updateInFlight
+        self.windowInUse = windowInUse
     }
 }
 
@@ -65,6 +71,9 @@ public enum AutoUpdateDecision: Equatable, Sendable {
     case wait(String)
     /// Main has moved but this checkout cannot follow it without a person. Worth saying once.
     case blocked(String)
+    /// An update this copy can take, held back because somebody is using a Daytrace window (H5).
+    /// Offered, not run: the person picks Restart now or Tonight.
+    case ready(commit: String)
 }
 
 /// Whether an unattended pull-build-sign-relaunch is the right thing to do this minute.
@@ -87,19 +96,33 @@ public enum AutoUpdatePolicy {
         if facts.capturePaused { return .wait("capture is paused") }
 
         // Everything from here is a reason main moved and this Mac cannot follow it on its own.
-        if let branch = facts.branch, branch != mainBranch {
-            return .blocked("the checkout is on \(branch), not \(mainBranch)")
-        }
-        if facts.branch == nil { return .blocked("the checkout has no branch checked out") }
-        if facts.isDirty { return .blocked("the checkout has uncommitted changes") }
-        if !facts.hasUpstream { return .blocked("the checkout's branch has no upstream") }
+        if let block = blocker(facts, mainBranch: mainBranch) { return .blocked(block.logReason) }
+        // H5: last, so the pill only ever offers an update that would actually run.
+        if facts.windowInUse { return .ready(commit: remote) }
+        return .update(commit: remote)
+    }
+
+    /// The one reason this checkout cannot follow `main` by itself, first match wins, or nil.
+    public static func blocker(_ facts: AutoUpdateFacts, mainBranch: String = "main") -> UpdateBlock? {
+        if let branch = facts.branch, branch != mainBranch { return .otherBranch(branch) }
+        if facts.branch == nil { return .noBranch }
+        if facts.isDirty { return .localChanges }
+        if !facts.hasUpstream { return .noUpstream }
         // Auto-updating into an ad-hoc signature would silently stop capture: the grant is tied
         // to the signature, and nothing would say so until a day came back empty.
-        if facts.signsAdHoc {
-            return .blocked("no \"Worklens Dev\" certificate: run `make dev-cert` once; "
-                + "an update would reset Screen Recording")
-        }
-        return .update(commit: remote)
+        if facts.signsAdHoc { return .notSigned }
+        return nil
+    }
+
+    /// How long after a Daytrace window was last in front it still counts as in use (H5).
+    public static let recentUseSeconds: TimeInterval = 120
+
+    /// Whether somebody is using a Daytrace window: one is in front, or was in the last two
+    /// minutes.
+    public static func windowInUse(windowIsKey: Bool, lastUsed: Date?, now: Date = Date()) -> Bool {
+        if windowIsKey { return true }
+        guard let lastUsed else { return false }
+        return now.timeIntervalSince(lastUsed) < recentUseSeconds
     }
 }
 
@@ -111,8 +134,9 @@ public enum AutoUpdatePolicy {
 /// too — the poller stays silent about it because nobody asked, and here somebody did.
 ///
 /// The sentence is for someone who wants to know whether there is a new version, not how the
-/// updater works: no branch, no commit, no checkout. The reason an update cannot be taken goes to
-/// the log (`AutoUpdater`), where somebody debugging it will look.
+/// updater works: no commit and no checkout path. When an update cannot be taken, H5 names the
+/// one cause and Settings puts the one fix beside it (`UpdateBlock`); the updater's own wording
+/// still goes to the log (`AutoUpdater`).
 extension AutoUpdatePolicy {
     public static func manualCheckLine(
         _ facts: AutoUpdateFacts, mainBranch: String = "main"
@@ -123,10 +147,10 @@ extension AutoUpdatePolicy {
         switch decide(facts, mainBranch: mainBranch) {
         case .upToDate:
             return "Daytrace is up to date."
-        case .update, .wait:
+        case .update, .wait, .ready:
             return "A new version is available."
         case .blocked:
-            return blockedLine
+            return blocker(facts, mainBranch: mainBranch)?.line ?? blockedLine
         }
     }
 
@@ -141,13 +165,21 @@ extension AutoUpdatePolicy {
         return "Daytrace can't find the folder it was built from. Run make update from where it is now."
     }
 
-    /// What a new version this copy cannot install by itself reads as, in Settings.
+    /// What a new version this copy cannot install by itself read as before H5 named the cause;
+    /// kept for a block `blocker` has no case for.
     public static let blockedLine = "A new version is available, but this copy can't install it."
+
+    /// The cause to name in Settings, only when the decision is that this copy cannot follow a
+    /// `main` that has moved: up to date, offline or waiting name nothing (H5).
+    public static func block(_ facts: AutoUpdateFacts, mainBranch: String = "main") -> UpdateBlock? {
+        guard case .blocked = decide(facts, mainBranch: mainBranch) else { return nil }
+        return blocker(facts, mainBranch: mainBranch)
+    }
 
     /// Whether the answer is a new version the **Update and restart…** button can take.
     public static func offersUpdate(_ facts: AutoUpdateFacts, mainBranch: String = "main") -> Bool {
         switch decide(facts, mainBranch: mainBranch) {
-        case .update: return true
+        case .update, .ready: return true
         case .wait: return facts.remoteCommit != nil
         case .upToDate, .blocked: return false
         }

@@ -150,6 +150,22 @@ run_plain bash -c "$doctor; echo 'error: the build failed'; exit 1" _
   || fail "a failed build does not show the toolchain warnings"$'\n'"$err"
 pass "toolchain warnings: kept in the log on success, shown on failure"
 
+# ---------------------------------------------------------------- the state file (H5)
+
+# update.sh runs this into a log, and the app reads --state for its progress: `packages` first,
+# then `compiling N` once a second, with nothing drawn and no carriage return in plain mode.
+"$HELPER" --plain --log "$TMP/state.log" --state "$TMP/state" -- \
+  bash -c 'echo "Fetching https://example.invalid/pkg"; sleep 1.3; echo "Building for production..."; sleep 2.3; echo "[2/2] Linking"' \
+  > "$TMP/out" 2> "$TMP/err"
+status=$?
+(( status == 0 )) || fail "state: exit $status"$'\n'"$(cat "$TMP/err")"
+[[ "$(cat "$TMP/out" "$TMP/err")" != *"$CR"* ]] || fail "state: plain output has a carriage return"
+[[ "$(cat "$TMP/state")" =~ ^compiling\ [0-9]+$ ]] || fail "state: last line is '$(cat "$TMP/state")'"
+[[ ! -e "$TMP/state.tmp" ]] || fail "state: the temporary file was left behind"
+"$HELPER" --plain --log "$TMP/state.log" --state "$TMP/state2" -- true > /dev/null 2>&1
+[[ "$(cat "$TMP/state2")" == "packages" ]] || fail "state: a build with no compile line says '$(cat "$TMP/state2")'"
+pass "state: packages, then compiling N, written in plain mode"
+
 # ---------------------------------------------------------------- a terminal
 
 if command -v script >/dev/null 2>&1; then

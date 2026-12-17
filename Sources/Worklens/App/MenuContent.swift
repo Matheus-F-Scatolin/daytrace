@@ -35,6 +35,8 @@ struct MenuContent: View {
             statusRow(menu)
             tallyRow(menu)
             attentionRow(menu)
+            // H5: an update waiting, running or failed.
+            UpdateMenuRow(flow: model.updateFlow)
         }
         // The separator hangs off the rows, not the other way round: `captureRows` draws nothing
         // while Screen Recording is missing, and a Divider on its own is two separators in a row.

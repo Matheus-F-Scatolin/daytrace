@@ -212,6 +212,8 @@ struct GeneralSection: View {
                 }
                 .buttonStyle(.settings)
                 .disabled(model.checkingForUpdates || !AppIdentity.current.updatesInPlace)
+                // H5: the one fix for the cause the line names.
+                UpdateBlockButton(model: model, flow: model.updateFlow)
                 if AppModel.updateRepoRoot != nil, model.updateOffered {
                     Button(String(localized: "Update and restart…", comment: "Button")) { model.updateAndRestart() }
                         .buttonStyle(.settings)

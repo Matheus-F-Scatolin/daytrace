@@ -20,17 +20,23 @@
 # --step N/T numbers the two stages for an install that counts its steps: packages are N, the
 # compile N+1, so setup.sh's "[5/9] Fetching packages" is followed by "[6/9] Building Daytrace".
 #
+# --state FILE keeps one line in FILE for an app to read: `packages` while they are fetched, then
+# `compiling 62` once a second through the compile, the same percentage the bar shows. It is
+# written in plain mode too, where nothing is drawn: Settings' "Update and restart…" runs
+# scripts/update.sh into a log, and the app reads this file for its progress (H5).
+#
 # When the command fails, this prints any warnings from scripts/doctor.sh, the last error lines
 # from the log (paths made relative to --repo), the log's path, and the section of docs/user/troubleshooting.md that matches what
 # went wrong, then exits with the command's status. The command's own exit status is always
 # what this exits with.
 #
-# usage: scripts/build-progress.sh --log FILE [--repo DIR] [--plain] [--step N/T] [--estimate FILE] -- COMMAND [ARG...]
+# usage: scripts/build-progress.sh --log FILE [--repo DIR] [--plain] [--step N/T] [--estimate FILE] [--state FILE] -- COMMAND [ARG...]
 #   --log FILE       where the whole output goes; replaced on every run, its folder created
 #   --repo DIR       shorten paths under DIR in the error lines (the checkout being built)
 #   --plain          plain lines even on a terminal
 #   --step N/T       number the stages: packages are step N of T, the compile N+1
 #   --estimate FILE  the compile's seconds last time, read for the bar and rewritten on success
+#   --state FILE     one line for an app to read: `packages`, then `compiling N` (percent)
 #
 # scripts/build-progress-test.sh checks it against captured output of real builds.
 set -uo pipefail
@@ -50,6 +56,7 @@ REPO=""
 PLAIN=0
 STEP=""
 ESTIMATE_FILE=""
+STATE_FILE=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --log) [[ $# -ge 2 ]] || { echo "error: --log needs a file" >&2; exit 2; }; LOG="$2"; shift 2 ;;
@@ -57,7 +64,8 @@ while [[ $# -gt 0 ]]; do
     --plain) PLAIN=1; shift ;;
     --step) [[ $# -ge 2 && "$2" =~ ^[0-9]+/[0-9]+$ ]] || { echo "error: --step needs N/T" >&2; exit 2; }; STEP="$2"; shift 2 ;;
     --estimate) [[ $# -ge 2 ]] || { echo "error: --estimate needs a file" >&2; exit 2; }; ESTIMATE_FILE="$2"; shift 2 ;;
-    -h|--help) sed -n '/^# usage:/,/^#   --estimate/p' "$0"; exit 0 ;;
+    --state) [[ $# -ge 2 ]] || { echo "error: --state needs a file" >&2; exit 2; }; STATE_FILE="$2"; shift 2 ;;
+    -h|--help) sed -n '/^# usage:/,/^#   --state/p' "$0"; exit 0 ;;
     --) shift; break ;;
     *) echo "error: unknown argument $1" >&2; exit 2 ;;
   esac
@@ -100,13 +108,25 @@ format_clock() {
   printf -v clock '%d:%02d' $(( $1 / 60 )) $(( $1 % 60 ))
 }
 
+# Sets `pct` to how far the compile is after $1 seconds of it, against the estimate: it stops at 99
+# until the build says it is done.
+compile_pct() {
+  pct=$(( $1 * 100 / EXPECTED ))
+  (( pct > 99 )) && pct=99
+}
+
+# Replaces --state's one line. Written beside it and moved, so a reader never sees half a line.
+write_state() {
+  [[ -n "$STATE_FILE" ]] || return 0
+  { printf '%s\n' "$1" > "$STATE_FILE.tmp" && mv -f "$STATE_FILE.tmp" "$STATE_FILE"; } 2>/dev/null || true
+}
+
 # Sets `bar` to the compile's line after $1 seconds of it: a ten-cell bar, a percentage that stops
 # at 99 until the build says it is done, and what is left in words. Past the estimate the words
 # give way to the clock rather than promise a time that has already gone.
 format_bar() {
   local e=$1 pct cells="" i left
-  pct=$(( e * 100 / EXPECTED ))
-  (( pct > 99 )) && pct=99
+  compile_pct "$e"
   for (( i = 0; i < 10; i++ )); do
     if (( i < pct / 10 )); then cells+="█"; else cells+="░"; fi
   done
@@ -129,9 +149,10 @@ ANNOUNCED="$STATE_DIR/announced"
 TICKER=""
 
 # The terminal's line, drawn once a second from what the reader last wrote. The reader never
-# draws itself, so two writers never interleave on the terminal.
+# draws itself, so two writers never interleave on the terminal. In plain mode it draws nothing
+# and runs only to keep --state's line moving.
 ticker() {
-  local owner=$$ started
+  local owner=$$ started pct
   while :; do
     # The helper is gone (killed outright, so no trap ran): stop drawing and clean up after it.
     if ! kill -0 "$owner" 2>/dev/null; then
@@ -139,16 +160,23 @@ ticker() {
       exit 0
     fi
     if IFS= read -r started < "$PHASE" 2>/dev/null && [[ -n "$started" ]]; then
-      if [[ ! -e "$ANNOUNCED" ]]; then
-        format_clock "$started"
-        printf '\r\033[K✓ %s · %s\n' "$PACKAGES_DONE" "$clock"
-        : > "$ANNOUNCED"
+      compile_pct $(( SECONDS - started ))
+      write_state "compiling $pct"
+      if (( ! PLAIN )); then
+        if [[ ! -e "$ANNOUNCED" ]]; then
+          format_clock "$started"
+          printf '\r\033[K✓ %s · %s\n' "$PACKAGES_DONE" "$clock"
+          : > "$ANNOUNCED"
+        fi
+        format_bar $(( SECONDS - started ))
+        printf '\r%s\033[K' "$BUILD_PREFIX$LABEL $bar"
       fi
-      format_bar $(( SECONDS - started ))
-      printf '\r%s\033[K' "$BUILD_PREFIX$LABEL $bar"
     else
-      format_clock "$SECONDS"
-      printf '\r%s\033[K' "$PKG_PREFIX$PACKAGES_LABEL · $clock"
+      write_state "packages"
+      if (( ! PLAIN )); then
+        format_clock "$SECONDS"
+        printf '\r%s\033[K' "$PKG_PREFIX$PACKAGES_LABEL · $clock"
+      fi
     fi
     sleep 1
   done
@@ -159,7 +187,7 @@ stop_ticker() {
     kill "$TICKER" 2>/dev/null
     wait "$TICKER" 2>/dev/null
     TICKER=""
-    printf '\r\033[K'
+    if (( ! PLAIN )); then printf '\r\033[K'; fi
   fi
 }
 # Re-raised rather than `exit 130`, so setup.sh sees a signal death and stops quietly instead of
@@ -246,9 +274,11 @@ troubleshooting_anchor() {
 }
 
 SECONDS=0
+write_state "packages"
 if (( PLAIN )); then
   echo "$PKG_PREFIX$PACKAGES_LABEL"
-else
+fi
+if (( ! PLAIN )) || [[ -n "$STATE_FILE" ]]; then
   ticker &
   TICKER=$!
 fi
