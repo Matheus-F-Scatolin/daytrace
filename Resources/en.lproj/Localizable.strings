@@ -395,7 +395,6 @@
 "Disconnect" = "Disconnect";
 "Disconnect Calendar? Daytrace stops reading your Google calendars." = "Disconnect Calendar? Daytrace stops reading your Google calendars.";
 "Disconnect Daytrace from %@?" = "Disconnect Daytrace from %@?";
-"Disk limit" = "Disk limit";
 "Dismiss" = "Dismiss";
 "Dollars" = "Dollars";
 "Done" = "Done";
@@ -918,7 +917,6 @@
 "Today" = "Today";
 "Today draws where your active time went, one bar per app. Point at a bar and it opens up like this one: how long, and what you were doing." = "Today draws where your active time went, one bar per app. Point at a bar and it opens up like this one: how long, and what you were doing.";
 "Today on your %@ plan" = "Today on your %@ plan";
-"Today's budget" = "Today's budget";
 "Today's budget is spent: they are summarized after midnight, or once you raise it." = "Today's budget is spent: they are summarized after midnight, or once you raise it.";
 "Tokens" = "Tokens";
 "Tokens sent and returned" = "Tokens sent and returned";

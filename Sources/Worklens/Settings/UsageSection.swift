@@ -76,7 +76,7 @@ struct UsageSection: View {
                     ) {
                         Button(L10n.format("Raise to %@ and resume", Format.money(target, locale: .autoupdatingCurrent))) {
                             model.raiseBudgetToday(to: target)
-                            model.settingsToast(SettingsCopy.saved(String(localized: "Today's budget", comment: "Toast")))
+                            model.settingsSaved(String(localized: "Daily budget", comment: "Setting"))
                         }
                         .buttonStyle(.settingsPrimary)
                     }
@@ -235,11 +235,11 @@ struct UsageSection: View {
                             .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(model.screenshotBytes)))
                             .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: model.screenshotBytes)
                         SettingsMenu(
-                            label: String(localized: "Disk limit", comment: "Setting"),
+                            label: String(localized: "Screenshots on disk", comment: "Setting"),
                             options: diskChoices.map { ($0, L10n.format("%@ GB", Format.decimal($0, places: $0.rounded() == $0 ? 0 : 1, locale: .autoupdatingCurrent))) },
                             selection: model.config.screenshotDiskBudgetGB
                         ) {
-                            model.saveSetting("SCREENSHOT_DISK_BUDGET_GB", String($0), as: String(localized: "Disk limit", comment: "Setting"))
+                            model.saveSetting("SCREENSHOT_DISK_BUDGET_GB", String($0), as: String(localized: "Screenshots on disk", comment: "Setting"))
                         }
                         .disabled(model.isSettingLocked("SCREENSHOT_DISK_BUDGET_GB"))
                     }
