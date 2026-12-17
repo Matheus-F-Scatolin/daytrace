@@ -491,3 +491,27 @@
 "Quit Claude Desktop to connect" = "Feche o Claude Desktop para conectar";
 "Ready to connect" = "Pronto para conectar";
 "Open %@" = "Abrir o %@";
+
+/* Connections: the Calendar sheet shows only the path that applies (B2) */
+"A Google Cloud sign-in is also saved and no longer used" = "Um login do Google Cloud também está salvo e não é mais usado";
+"Already set. Paste a new one to replace it." = "Já definido. Cole um novo para substituir.";
+"Any Google account in Internet Accounts with Calendars on shows up here." = "Qualquer conta Google em Contas de Internet com Calendários ativado aparece aqui.";
+"Calendar access is off for Daytrace. Turn it on in System Settings, then come back here." = "O acesso aos calendários está desligado para o Daytrace. Ligue-o nos Ajustes do Sistema e volte aqui.";
+"Can't use Internet Accounts?" = "Não dá para usar Contas de Internet?";
+"Client saved" = "Cliente salvo";
+"Connect through Google Cloud" = "Conectar pelo Google Cloud";
+"Connect your Google account" = "Conecte sua conta Google";
+"Copy setup prompt" = "Copiar prompt de configuração";
+"Create a Google Cloud client" = "Crie um cliente no Google Cloud";
+"Google disconnected" = "Google desconectado";
+"Looks right" = "Parece certo";
+"Open Calendar privacy settings" = "Abrir a privacidade de Calendários";
+"Open Internet Accounts" = "Abrir Contas de Internet";
+"Or do it yourself" = "Ou faça você mesmo";
+"Paste the client" = "Cole o cliente";
+"Reading this Mac's calendars" = "Lendo os calendários deste Mac";
+"Reconnect" = "Reconectar";
+"Set up %@" = "Configurar o %@";
+"This Mac does not allow apps to read calendars. Use Google Cloud below instead." = "Este Mac não deixa apps lerem calendários. Use o Google Cloud abaixo.";
+"Use this Mac's calendars instead" = "Usar os calendários deste Mac";
+"While your project is in Testing, Google asks you to sign in again every 7 days." = "Enquanto seu projeto estiver em Teste, o Google pede um novo login a cada 7 dias.";

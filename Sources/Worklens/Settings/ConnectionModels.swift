@@ -24,13 +24,19 @@ struct IntegrationSetupSheet: View {
     @State private var captionLevel: StatusLevel = .neutral
     @State private var testing = false
     @State private var outcome: IntegrationTester.Outcome?
-    /// The manual steps, folded under the setup prompt on a source that has one.
-    @State private var showsSteps = false
     @ScaledMetric(relativeTo: .body) private var fieldWidth = Theme.Layout.field
 
     private var fields: [IntegrationField] { IntegrationSetup.fields(for: source) }
 
     var body: some View {
+        if source == .calendar {
+            CalendarSetupSheet(model: model, integrations: integrations)
+        } else {
+            walkthrough
+        }
+    }
+
+    private var walkthrough: some View {
         VStack(alignment: .leading, spacing: Theme.Space.section) {
             header
             ScrollView {
@@ -42,26 +48,8 @@ struct IntegrationSetupSheet: View {
                                 .buttonStyle(.settingsLink)
                         }
                     }
-                    if isGoogle {
-                        MacCalendarControls(model: model, integrations: integrations)
-                        Divider()
-                        Text(String(localized: "Or connect through Google Cloud", comment: "Label"))
-                            .font(Theme.Text.sectionHeader).foregroundStyle(.secondary)
-                    }
-                    if let prompt = IntegrationSetup.agentPrompt(for: source) {
-                        agentSetup(prompt)
-                        DisclosureGroup(
-                            String(localized: "Or do it yourself", comment: "Disclosure"),
-                            isExpanded: $showsSteps
-                        ) {
-                            steps.padding(.top, Theme.Space.row)
-                        }
-                        .font(Theme.Text.rowBody)
-                    } else {
-                        steps
-                    }
+                    steps
                     credentials
-                    if isGoogle { google }
                     if let caption {
                         SettingsNote(text: caption, level: captionLevel)
                     }
@@ -74,24 +62,10 @@ struct IntegrationSetupSheet: View {
             footer
         }
         .padding(Theme.Space.pane)
-        .frame(width: 520, height: isGoogle ? 760 : 560)
+        .frame(width: 520, height: 560)
     }
 
     // MARK: Pieces
-
-    private var isGoogle: Bool { source == .calendar }
-
-    /// Connect in the same sheet as the steps that create the client id — the pane's Google
-    /// section used to be the only place it could be done, three scrolls away from step 5 (#139).
-    private var google: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            Divider()
-            Text(String(localized: "Connect your Google account", comment: "Label"))
-                .font(Theme.Text.sectionHeader).foregroundStyle(.secondary)
-            SettingsNote(text: IntegrationSetup.googleTestingNote, level: .attention)
-            GoogleConnectControls(model: model, integrations: integrations)
-        }
-    }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -102,22 +76,6 @@ struct IntegrationSetupSheet: View {
                 .font(Theme.Text.rowBody)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    /// The default way through the Google Cloud half: a prompt for Claude Code or Codex, which
-    /// does it in your browser and ends by telling you what to paste below. The steps it stands
-    /// in for are one click away under it.
-    private func agentSetup(_ prompt: String) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            Text(String(localized: "Let an agent set it up", comment: "Label"))
-                .font(Theme.Text.sectionHeader).foregroundStyle(.secondary)
-            Text(String(localized: "Paste this prompt into Claude Code or Codex; it sets up Google Cloud and tells you what to paste.", comment: "Label"))
-                .font(Theme.Text.rowBody)
-                .fixedSize(horizontal: false, vertical: true)
-            ConnectionCopyButton(
-                title: String(localized: "Copy setup prompt", comment: "Button"), value: prompt, primary: true
-            )
         }
     }
 
@@ -313,170 +271,6 @@ struct IntegrationSetupSheet: View {
             outcome = await model.testIntegration(source, credential: credential)
             testing = false
         }
-    }
-}
-
-
-// MARK: - This Mac's calendars
-
-/// The way in that needs no Google Cloud at all: the Google account added in System Settings →
-/// Internet Accounts with Calendars on, then one macOS Calendar permission. Shown first on the
-/// Calendar sheet, above the OAuth client steps, which stay as the way in for an account whose
-/// admin blocks Internet Accounts.
-struct MacCalendarControls: View {
-    @ObservedObject var model: AppModel
-    @ObservedObject var integrations: IntegrationsModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            Text(String(localized: "Use this Mac's calendars", comment: "Label"))
-                .font(Theme.Text.sectionHeader).foregroundStyle(.secondary)
-            switch integrations.macCalendar {
-            case .granted:
-                HStack {
-                    StatusBadge(level: .ok, text: String(localized: "Reading this Mac's calendars", comment: "Status"), subject: "Calendar")
-                    Button(String(localized: "Open Internet Accounts", comment: "Button")) {
-                        MacCalendarAccess.openInternetAccounts()
-                    }
-                }
-                Text(String(localized: "Any Google account in Internet Accounts with Calendars on is read from here. No sign-in to renew.", comment: "Label"))
-                    .font(Theme.Text.rowBody)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            case .notDetermined:
-                explanation
-                HStack {
-                    Button(String(localized: "Open Internet Accounts", comment: "Button")) {
-                        MacCalendarAccess.openInternetAccounts()
-                    }
-                    Button(String(localized: "Ask macOS for calendar access\u{2026}", comment: "Button")) {
-                        Task { await integrations.allowMacCalendar() }
-                    }
-                    .buttonStyle(.settingsPrimary)
-                }
-            case .denied, .writeOnly:
-                explanation
-                SettingsNote(
-                    text: String(localized: "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here.", comment: "Label"),
-                    level: .attention
-                )
-                Button(String(localized: "Open Calendar privacy settings", comment: "Button")) {
-                    MacCalendarAccess.openPrivacySettings()
-                }
-            case .restricted:
-                SettingsNote(
-                    text: String(localized: "This Mac does not allow apps to read calendars. Use Google Cloud below instead.", comment: "Label"),
-                    level: .attention
-                )
-            }
-        }
-    }
-
-    private var explanation: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(String(localized: "Add your Google account in Internet Accounts with Calendars on; no Google Cloud project and no weekly sign-in.", comment: "Label"))
-                .font(Theme.Text.rowBody)
-                .fixedSize(horizontal: false, vertical: true)
-            Button(String(localized: "Learn more\u{2026}", comment: "Button")) { model.openHelp(.integrations) }
-                .buttonStyle(.settingsLink)
-        }
-    }
-}
-
-// MARK: - The Google connect flow (#139)
-
-/// Connect, cancel, reconnect and disconnect. Where the sign-in is kept is not asked here: the
-/// pre-selected store is the one that works on this binary, and Settings → Advanced is where it
-/// can be changed, so connecting is one button.
-///
-/// Drawn in two places — the Google account section of the pane, and the Calendar setup
-/// sheet, where the steps that create the client id sit right above it. Both read the same
-/// `IntegrationsModel`, so a flow started in the sheet is still cancellable from the pane after
-/// the sheet is closed.
-struct GoogleConnectControls: View {
-    @ObservedObject var model: AppModel
-    @ObservedObject var integrations: IntegrationsModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            switch integrations.google {
-            case .notConfigured:
-                SettingsNote(text: "Save the OAuth client id and secret first.")
-            case .disconnected:
-                if let problem = integrations.storeError {
-                    SettingsNote(text: problem, level: .problem)
-                }
-                HStack {
-                    Button(String(localized: "Connect Google\u{2026}", comment: "Button")) { Task { await integrations.connectGoogle() } }
-                    Text(String(localized: "Opens your browser. Scope: calendar.readonly.", comment: "Label"))
-                        .font(Theme.Text.rowBody)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            case .connecting:
-                connecting
-            case let .connected(email):
-                connected(email)
-            case let .failed(message):
-                SettingsNote(text: message, level: .problem)
-                Button(String(localized: "Try again", comment: "Button")) { Task { await integrations.connectGoogle() } }
-            }
-        }
-    }
-
-    // MARK: States
-
-    /// The listener is alive for five minutes, so this is where the two things a stuck user needs
-    /// live: a way out, and a way back to the page they lost.
-    private var connecting: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            // The same two lines the Calendar row's strip shows (B5).
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text(CalendarRow.waitingLine)
-                    .font(Theme.Text.rowBody)
-                    .foregroundStyle(.secondary)
-            }
-            Text(CalendarRow.unverifiedHint)
-                .font(Theme.Text.rowBody)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Button(String(localized: "Cancel", comment: "Button")) { Task { await integrations.cancelGoogleConnect() } }
-                Button(String(localized: "Open the consent page again", comment: "Button")) {
-                    Task { await integrations.reopenGoogleConsent() }
-                }
-            }
-        }
-    }
-
-    private func connected(_ email: String?) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            HStack {
-                StatusBadge(level: badgeLevel, text: email ?? "Connected", subject: "Google")
-                if integrations.googleNeedsReconnect || email == nil {
-                    Button(String(localized: "Reconnect", comment: "Button")) { Task { await integrations.connectGoogle() } }
-                }
-                Button(String(localized: "Disconnect", comment: "Button")) { Task { await integrations.disconnectGoogle() } }
-            }
-            if integrations.googleNeedsReconnect {
-                SettingsNote(text: expiredNote, level: .attention)
-            } else if email == nil {
-                // `connect` records the address in app_state; a grant from before it did has
-                // none, and reading it off the item would prompt on a rebuilt binary (#36).
-                Text(GoogleGrantStatus.addressUnknownNote)
-                    .font(Theme.Text.rowBody)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var badgeLevel: StatusLevel { integrations.googleNeedsReconnect ? .attention : .ok }
-
-    private var expiredNote: String {
-        String(
-            localized: "Your Google sign-in expired, so Calendar is paused.",
-            comment: "Label") + " " + IntegrationSetup.googleTestingNote
     }
 }
 

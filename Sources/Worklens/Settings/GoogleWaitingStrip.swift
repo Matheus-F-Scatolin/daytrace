@@ -7,6 +7,8 @@ import WorklensCore
 struct GoogleWaitingStrip: View {
     let reopen: () -> Void
     let cancel: () -> Void
+    /// How far in from the row's leading edge: past the glyph under a row, none in the sheet (B2).
+    var inset: CGFloat = 42
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -30,7 +32,7 @@ struct GoogleWaitingStrip: View {
                 .foregroundStyle(ReaderTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.leading, 42)
+        .padding(.leading, inset)
         .padding(.bottom, 14)
         .accessibilityElement(children: .contain)
         .onAppear {

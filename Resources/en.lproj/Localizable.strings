@@ -62,6 +62,7 @@
 "1 year" = "1 year";
 "15 minutes" = "15 minutes";
 "1Password and Password are blocked by default" = "1Password and Password are blocked by default";
+"A Google Cloud sign-in is also saved and no longer used" = "A Google Cloud sign-in is also saved and no longer used";
 "A new build is available: Daytrace restarts in about a minute, capturing nothing meanwhile." = "A new build is available: Daytrace restarts in about a minute, capturing nothing meanwhile.";
 "A picture only" = "A picture only";
 "A screenshot each time Daytrace looks, and no text." = "A screenshot each time Daytrace looks, and no text.";
@@ -95,6 +96,7 @@
 "Another MCP client" = "Another MCP client";
 "Another app already uses this combination. Pick another." = "Another app already uses this combination. Pick another.";
 "Another name for %@" = "Another name for %@";
+"Any Google account in Internet Accounts with Calendars on shows up here." = "Any Google account in Internet Accounts with Calendars on shows up here.";
 "Anything at all while paused, locked, asleep, idle, or in front of a blocked app." = "Anything at all while paused, locked, asleep, idle, or in front of a blocked app.";
 "App" = "App";
 "Appearance" = "Appearance";
@@ -115,6 +117,7 @@
 "Browsers" = "Browsers";
 "Budget reached: screenshots on hold" = "Budget reached: screenshots on hold";
 "Calendar is paused until you reconnect." = "Calendar is paused until you reconnect.";
+"Can't use Internet Accounts?" = "Can't use Internet Accounts?";
 "Cancel" = "Cancel";
 "Capture" = "Capture";
 "Capture now" = "Capture now";
@@ -133,6 +136,7 @@
 "Chose %@ · Saved" = "Chose %@ · Saved";
 "Claude Code is not set up on this Mac yet. The entry to paste elsewhere is under Another MCP client, below." = "Claude Code is not set up on this Mac yet. The entry to paste elsewhere is under Another MCP client, below.";
 "Claude Desktop is not on this Mac. The entry to paste elsewhere is under Another MCP client, below." = "Claude Desktop is not on this Mac. The entry to paste elsewhere is under Another MCP client, below.";
+"Client saved" = "Client saved";
 "Close" = "Close";
 "Codex is not set up on this Mac yet. The entry to paste elsewhere is under Another MCP client, below." = "Codex is not set up on this Mac yet. The entry to paste elsewhere is under Another MCP client, below.";
 "Collapsed" = "Collapsed";
@@ -142,6 +146,7 @@
 "Connect" = "Connect";
 "Connect Google…" = "Connect Google…";
 "Connect Daytrace to %@?" = "Connect Daytrace to %@?";
+"Connect through Google Cloud" = "Connect through Google Cloud";
 "Connect your Google account" = "Connect your Google account";
 "Connected" = "Connected";
 "Connected just now" = "Connected just now";
@@ -157,6 +162,7 @@
 "Copy JSON" = "Copy JSON";
 "Copy as CSV" = "Copy as CSV";
 "Could not ask %1$@ (%2$@): a network problem, not necessarily the key." = "Could not ask %1$@ (%2$@): a network problem, not necessarily the key.";
+"Create a Google Cloud client" = "Create a Google Cloud client";
 "Custom" = "Custom";
 "DATA_DIR is in a synced folder: capture is off so the database is not risked." = "DATA_DIR is in a synced folder: capture is off so the database is not risked.";
 "Daily budget" = "Daily budget";
@@ -220,6 +226,7 @@
 "Google Cloud · not signed in" = "Google Cloud · not signed in";
 "Google Cloud · paused until you reconnect" = "Google Cloud · paused until you reconnect";
 "Google Cloud · signed in" = "Google Cloud · signed in";
+"Google disconnected" = "Google disconnected";
 "Google shows an unverified-app screen first: choose Advanced, then continue." = "Google shows an unverified-app screen first: choose Advanced, then continue.";
 "Google sign-in" = "Google sign-in";
 "Granola gives personal API keys only on a Business plan." = "Granola gives personal API keys only on a Business plan.";
@@ -264,6 +271,7 @@
 "Look at it again" = "Look at it again";
 "Look at your screen every" = "Look at your screen every";
 "Looks like a %@ key" = "Looks like a %@ key";
+"Looks right" = "Looks right";
 "Low Power Mode" = "Low Power Mode";
 "Meeting" = "Meeting";
 "Meeting notes on your timeline" = "Meeting notes on your timeline";
@@ -334,7 +342,6 @@
 "Open log folder" = "Open log folder";
 "Open the consent page again" = "Open the consent page again";
 "Open the log…" = "Open the log…";
-"Opens your browser. Scope: calendar.readonly." = "Opens your browser. Scope: calendar.readonly.";
 "Optional. %@." = "Optional. %@.";
 "Optional. A banner when a permission has gone." = "Optional. A banner when a permission has gone.";
 "Optional. Lets Daytrace read window text instead of a picture." = "Optional. Lets Daytrace read window text instead of a picture.";
@@ -345,6 +352,7 @@
 "Others" = "Others";
 "Otherwise it opens paused until you press Capture." = "Otherwise it opens paused until you press Capture.";
 "PRIVACY.md in the repository says all of this again, naming the file that implements each line. Settings → Privacy is where you change it." = "PRIVACY.md in the repository says all of this again, naming the file that implements each line. Settings → Privacy is where you change it.";
+"Paste the client" = "Paste the client";
 "Paste this prompt into Claude Code or Codex; it sets up Google Cloud and tells you what to paste." = "Paste this prompt into Claude Code or Codex; it sets up Google Cloud and tells you what to paste.";
 "Paste your %@ key first." = "Paste your %@ key first.";
 "Paste your key" = "Paste your key";
@@ -423,6 +431,7 @@
 "See all (%@)" = "See all (%@)";
 "Set in the environment Daytrace was launched with, which wins. Remove it there to change this here." = "Set in the environment Daytrace was launched with, which wins. Remove it there to change this here.";
 "Set in the settings file this run was pointed at, which wins. Remove it there, then press Reload in Advanced." = "Set in the settings file this run was pointed at, which wins. Remove it there, then press Reload in Advanced.";
+"Set up %@" = "Set up %@";
 "Set up Daytrace…" = "Set up Daytrace…";
 "Settings" = "Settings";
 "Settings file" = "Settings file";
@@ -514,6 +523,7 @@
 "Use a billing-enabled Gemini project. On Google's free tier your prompts and images may be used to improve their models. On a paid project they are not." = "Use a billing-enabled Gemini project. On Google's free tier your prompts and images may be used to improve their models. On a paid project they are not.";
 "Use defaults and start" = "Use defaults and start";
 "Use defaults for these keys" = "Use defaults for these keys";
+"Use this Mac's calendars instead" = "Use this Mac's calendars instead";
 "Value" = "Value";
 "Verified just now" = "Verified just now";
 "Wait for the charger" = "Wait for the charger";
@@ -539,6 +549,7 @@
 "When did I last touch this?" = "When did I last touch this?";
 "Where did my week go, by project?" = "Where did my week go, by project?";
 "While your consent screen stays in Testing, Google expires the sign-in every 7 days. Daytrace then pauses Calendar and shows a Reconnect button: one click, no terminal." = "While your consent screen stays in Testing, Google expires the sign-in every 7 days. Daytrace then pauses Calendar and shows a Reconnect button: one click, no terminal.";
+"While your project is in Testing, Google asks you to sign in again every 7 days." = "While your project is in Testing, Google asks you to sign in again every 7 days.";
 "Window title" = "Window title";
 "Working" = "Working";
 "Working." = "Working.";
@@ -686,7 +697,6 @@
 "Daytrace summarized your first screenshot: “%@” Click to open the Today page." = "Daytrace summarized your first screenshot: “%@” Click to open the Today page.";
 "There is nothing else to do here. Daytrace records on its own from now on, and what you work on shows up in about a minute." = "There is nothing else to do here. Daytrace records on its own from now on, and what you work on shows up in about a minute.";
 "Or do it yourself" = "Or do it yourself";
-"Let an agent set it up" = "Let an agent set it up";
 "Paste this prompt into Claude Code or Codex. It sets up Google Cloud in your browser, stops whenever Google needs you, then tells you the two values to paste below." = "Paste this prompt into Claude Code or Codex. It sets up Google Cloud in your browser, stops whenever Google needs you, then tells you the two values to paste below.";
 "Copy setup prompt" = "Copy setup prompt";
 "Copied" = "Copied";
@@ -784,12 +794,9 @@
 "The rehearsal never updates itself. Run make rehearse again for a newer build." = "The rehearsal never updates itself. Run make rehearse again for a newer build.";
 "Add your Google account in System Settings → Internet Accounts with only Calendars on, then allow Daytrace to read calendars. No Google Cloud project, and no sign-in that expires every 7 days." = "Add your Google account in System Settings → Internet Accounts with only Calendars on, then allow Daytrace to read calendars. No Google Cloud project, and no sign-in that expires every 7 days.";
 "Allow Calendar access…" = "Allow Calendar access…";
-"Any Google account in Internet Accounts with Calendars on is read from here. No sign-in to renew." = "Any Google account in Internet Accounts with Calendars on is read from here. No sign-in to renew.";
 "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here." = "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here.";
 "Open Calendar privacy settings" = "Open Calendar privacy settings";
 "Open Internet Accounts" = "Open Internet Accounts";
-"Or connect through Google Cloud" = "Or connect through Google Cloud";
 "Reading this Mac's calendars" = "Reading this Mac's calendars";
 "This Mac does not allow apps to read calendars. Use Google Cloud below instead." = "This Mac does not allow apps to read calendars. Use Google Cloud below instead.";
 "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars." = "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars.";
-"Use this Mac's calendars" = "Use this Mac's calendars";

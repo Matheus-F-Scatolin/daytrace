@@ -178,6 +178,8 @@ struct ConnectionCopyButton: View {
     let title: String
     let value: String
     var primary = false
+    /// Told after each copy, for a sheet that counts a copied prompt as a step taken (B2).
+    var onCopy: (() -> Void)?
     @State private var copied = false
     @State private var reset: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -208,6 +210,7 @@ struct ConnectionCopyButton: View {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(value, forType: .string)
         copied = true
+        onCopy?()
         NSAccessibility.post(
             element: NSApp as Any,
             notification: .announcementRequested,
