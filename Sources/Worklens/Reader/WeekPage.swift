@@ -10,6 +10,7 @@ struct WeekPage: View {
     /// D2: ‹ › or ← → pressed on the newest or oldest week nudges the title. The reader window
     /// owns it, because its keyboard shortcuts bump it too.
     var nudge: Binding<ReaderNudge> = .constant(ReaderNudge())
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -27,8 +28,7 @@ struct WeekPage: View {
                     .padding(.horizontal, 28)
                     .padding(.bottom, 36)
                 }
-                .opacity(model.readerIsTurning ? ReaderTheme.turningOpacity : 1)
-                .animation(Theme.Motion.crossfade, value: model.readerIsTurning)
+                .readerTurningDim(model.readerIsTurning)
             } else {
                 EmptyPageLines(
                     title: ReaderShellCopy.weekNothing,
@@ -40,6 +40,11 @@ struct WeekPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    private var weekKey: String {
+        if case let .week(monday) = document.selection { return monday }
+        return document.calendar?.monday ?? ""
+    }
+
     private var header: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
@@ -48,11 +53,13 @@ struct WeekPage: View {
                         systemName: "chevron.left", label: ReaderShellCopy.previousWeek,
                         enabled: model.canStepReader(by: 1), atEnd: { nudge.wrappedValue.bump(step: 1) }
                     ) { model.stepWeek(by: 1) }
-                    Text(document.calendar?.title ?? document.title)
-                        .font(ReaderTheme.serif(30))
-                        .kerning(-0.45)
-                        .foregroundStyle(ReaderTheme.text)
-                        .opacity(model.readerIsTurning ? ReaderTheme.turningOpacity : 1)
+                    // E1: pushes the way you travelled, with the grid under it.
+                    ReaderTurningTitle(
+                        key: weekKey,
+                        text: document.calendar?.title ?? document.title,
+                        size: 30, kerning: -0.45
+                    )
+                        .readerTurningDim(model.readerIsTurning)
                         .readerNudge(nudge.wrappedValue)
                         .accessibilityAddTraits(.isHeader)
                     ReaderChevron(
@@ -65,6 +72,8 @@ struct WeekPage: View {
                         .font(ReaderTheme.Size.control)
                         .monospacedDigit()
                         .foregroundStyle(ReaderTheme.muted)
+                        .contentTransition(reduceMotion ? .opacity : .numericText())
+                        .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: line)
                 }
             }
             Spacer(minLength: 12)
@@ -114,6 +123,7 @@ struct WeekGrid: View {
     let week: WeekCalendar.Week
 
     @State private var hot: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let hoursWidth: CGFloat = 50
     private let headerHeight: CGFloat = 44
@@ -132,15 +142,32 @@ struct WeekGrid: View {
             let column = (geometry.size.width - hoursWidth) / CGFloat(max(1, week.days.count))
             ZStack(alignment: .topLeading) {
                 hours
-                ForEach(Array(week.days.enumerated()), id: \.element.id) { index, day in
-                    dayHeader(day)
-                        .frame(width: column, height: headerHeight, alignment: .topLeading)
-                        .offset(x: hoursWidth + CGFloat(index) * column)
-                    dayColumn(day, width: column)
-                        .frame(width: column, height: gridHeight, alignment: .topLeading)
-                        .offset(x: hoursWidth + CGFloat(index) * column, y: headerHeight)
+                // E1: the week's days are one piece that turns with the week. It comes in 8 pt
+                // from the side you travelled from while the last week fades; the hour axis
+                // beside it stays put.
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(week.days.enumerated()), id: \.element.id) { index, day in
+                        dayHeader(day)
+                            .frame(width: column, height: headerHeight, alignment: .topLeading)
+                            .offset(x: hoursWidth + CGFloat(index) * column)
+                        dayColumn(day, width: column)
+                            .frame(width: column, height: gridHeight, alignment: .topLeading)
+                            .offset(x: hoursWidth + CGFloat(index) * column, y: headerHeight)
+                    }
                 }
+                .id(week.monday)
+                .transition(.asymmetric(
+                    insertion: Theme.Motion.transition(
+                        .opacity.combined(with: .offset(x: -model.readerTurn.sign * ReaderMotion.weekSlide)),
+                        reduceMotion: reduceMotion
+                    ),
+                    removal: .opacity
+                ))
             }
+            .animation(
+                reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: ReaderMotion.weekDuration),
+                value: week.monday
+            )
             .overlay(alignment: .topLeading) { tooltip(column: column) }
         }
         .frame(minWidth: hoursWidth + 7 * 84)

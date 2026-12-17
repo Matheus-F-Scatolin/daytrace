@@ -8,6 +8,7 @@ struct TodayPage: View {
     /// D2: ‹ › or ← → pressed on the newest or oldest day nudges the title. The reader window
     /// owns it, because its keyboard shortcuts bump it too.
     var nudge: Binding<ReaderNudge> = .constant(ReaderNudge())
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollView {
@@ -17,11 +18,15 @@ struct TodayPage: View {
                     VStack(spacing: 12) {
                         facts(chart)
                         WaterfallChart(chart: chart, dayKey: dayKey)
+                            // E1: the bars morph from one day to the next; under Reduce Motion
+                            // the chart is a new one each day, crossfading in place.
+                            .id(reduceMotion ? dayKey : "")
+                            .transition(.opacity)
                             .tourAnchor(.timeline)
                             .padding(.top, 30)
                     }
-                    .opacity(model.readerIsTurning ? ReaderTheme.turningOpacity : 1)
-                    .animation(Theme.Motion.crossfade, value: model.readerIsTurning)
+                    .animation(reduceMotion ? Theme.Motion.crossfade : nil, value: dayKey)
+                    .readerTurningDim(model.readerIsTurning)
                 } else if model.readerLoading {
                     ProgressView().padding(.top, 80)
                 } else {
@@ -40,7 +45,10 @@ struct TodayPage: View {
         }
     }
 
+    /// The day on screen. E1: the page's own day once it is built, so the title turns together
+    /// with the chart rather than ahead of it while the next page builds.
     private var day: String? {
+        if case let .day(day)? = model.readerDocument?.selection { return day }
         switch model.readerSelection {
         case let .day(day)?: return day
         default: return model.readerFocusDay
@@ -56,11 +64,11 @@ struct TodayPage: View {
                 systemName: "chevron.left", label: ReaderShellCopy.previousDay,
                 enabled: model.canStepReader(by: 1), atEnd: { nudge.wrappedValue.bump(step: 1) }
             ) { model.stepReader(by: 1) }
-            Text(day.map { ReaderShellCopy.dayTitle($0, locale: .autoupdatingCurrent) } ?? "")
-                .font(ReaderTheme.serif(34))
-                .kerning(-0.5)
-                .foregroundStyle(ReaderTheme.text)
-                .multilineTextAlignment(.center)
+            ReaderTurningTitle(
+                key: dayKey,
+                text: day.map { ReaderShellCopy.dayTitle($0, locale: .autoupdatingCurrent) } ?? "",
+                size: 34, kerning: -0.5
+            )
                 .readerNudge(nudge.wrappedValue)
                 .accessibilityAddTraits(.isHeader)
             ReaderChevron(
@@ -79,6 +87,9 @@ struct TodayPage: View {
                         .fontWeight(.semibold)
                         .monospacedDigit()
                         .foregroundStyle(ReaderTheme.text)
+                        // E1: 5h 12m rolls to 3h 48m as the day turns.
+                        .contentTransition(reduceMotion ? .opacity : .numericText())
+                        .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: fact.value)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -92,7 +103,7 @@ struct TodayPage: View {
 /// place the bars, but not the dotted connectors or a tooltip that sits beside its bar.
 struct WaterfallChart: View {
     let chart: Waterfall
-    /// Changes when the day does, which is what replays the rise.
+    /// Changes when the day does: the bars spring to the new day's heights (E1).
     let dayKey: String
 
     @State private var hot: Int?
@@ -118,7 +129,10 @@ struct WaterfallChart: View {
             labels
                 .padding(.leading, axisWidth)
         }
-        .task(id: dayKey) { await rise() }
+        // E1: the rise plays once, when the chart arrives (the window opening, Today from Weeks);
+        // a day turning after that morphs the bars instead.
+        .task { await rise() }
+        .onChange(of: dayKey) { _, _ in hot = nil }
         .onChange(of: focused) { _, value in hot = value }
     }
 
@@ -151,7 +165,8 @@ struct WaterfallChart: View {
                     .offset(x: -axisWidth, y: y(tick) - 7)
                     .accessibilityHidden(true)
             }
-            ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+            // E1: by slot, not by app, so slot i springs from yesterday's height to today's.
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 if index < steps.count - 1 {
                     Path { path in
                         path.move(to: CGPoint(x: 0, y: 0))
@@ -169,6 +184,8 @@ struct WaterfallChart: View {
             }
         }
         .frame(width: width, height: plotHeight, alignment: .topLeading)
+        // E1: bars, connectors and gridlines spring to the new day together.
+        .animation(reduceMotion ? nil : ReaderMotion.barMorph.animation, value: dayKey)
         .overlay(alignment: .topLeading) {
             if let hot = opened, steps.indices.contains(hot) {
                 let step = steps[hot]
@@ -195,6 +212,8 @@ struct WaterfallChart: View {
                     RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip).strokeBorder(ReaderTheme.line)
                 }
             }
+            // A slot that holds another app today crossfades to its colour.
+            .animation(reduceMotion ? nil : .easeOut(duration: ReaderMotion.barColourFade), value: dayKey)
             .brightness(isHot && step.kind != .meetings ? 0.04 : 0)
             .scaleEffect(x: 1, y: risen ? 1 : 0, anchor: .bottom)
             .animation(
@@ -241,7 +260,7 @@ struct WaterfallChart: View {
 
     private var labels: some View {
         HStack(spacing: 0) {
-            ForEach(steps) { step in
+            ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
                 VStack(spacing: 1) {
                     Text(step.name)
                         .font(ReaderTheme.Size.rowDetail)
@@ -258,9 +277,10 @@ struct WaterfallChart: View {
                 .accessibilityHidden(true)
             }
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: ReaderMotion.barColourFade), value: dayKey)
     }
 
-    /// Bars start flat and rise, one after another, whenever the day changes.
+    /// Bars start flat and rise, one after another, when the chart first appears.
     private func rise() async {
         hot = nil
         guard !reduceMotion else {

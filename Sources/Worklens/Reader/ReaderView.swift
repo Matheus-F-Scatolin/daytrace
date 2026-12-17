@@ -13,25 +13,36 @@ struct ReaderView: View {
     @ObservedObject var model: AppModel
     /// D2: the title nudge, bumped by the pages' chevrons and by the arrow keys below.
     @State private var nudge = ReaderNudge()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {
             ReaderRail(model: model)
                 .zIndex(1)
-            // #286: Settings takes the page's place while the gear is lit; the rail stays.
-            if let section = model.settingsSection {
-                SettingsPage(model: model, section: section)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                VStack(spacing: 0) {
-                    // #349: the invented week says so above both pages, with its way out.
-                    if model.isShowingSampleWeek { SampleWeekRibbon(model: model) }
-                    page
+            // E1: one page at a time, keyed by where the rail is, so a rail click fades and
+            // raises the page in while the rail's square slides to it.
+            ZStack {
+                // #286: Settings takes the page's place while the gear is lit; the rail stays.
+                if let section = model.settingsSection {
+                    SettingsPage(model: model, section: section)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .id(model.isShowingSampleWeek)
-                        .transition(.opacity)
+                        .id(pageKey)
+                        .transition(pageTransition(settings: true))
+                } else {
+                    VStack(spacing: 0) {
+                        // #349: the invented week says so above both pages, with its way out.
+                        if model.isShowingSampleWeek { SampleWeekRibbon(model: model) }
+                        page
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .id(pageKey)
+                    .transition(pageTransition(settings: false))
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // While the tour runs it cuts its stops out of the page: a page fading out under it
+            // would leave two of each anchor for a moment, so the swap is a cut then.
+            .animation(model.tour.state == nil ? Theme.Motion.entrance : nil, value: pageKey)
         }
         .background(ReaderTheme.canvas)
         .foregroundStyle(ReaderTheme.text)
@@ -56,6 +67,25 @@ struct ReaderView: View {
     }
 
     // MARK: The page
+
+    /// Which page is up: Settings (whichever section; Settings moves between its own), or a
+    /// reading place, in your days or the sample week's.
+    private var pageKey: String {
+        if model.settingsSection != nil { return "settings" }
+        return "\(model.isShowingSampleWeek ? "sample" : "yours").\(model.readerPlace.rawValue)"
+    }
+
+    /// E1: the page coming in fades and rises 6 pt (Settings, which opens beside the rail, comes
+    /// in 12 pt from the right); the page going fades out in 0.12 s. Under Reduce Motion, a fade.
+    private func pageTransition(settings: Bool) -> AnyTransition {
+        let arrive: AnyTransition = settings
+            ? .offset(x: ReaderMotion.settingsSlide) : .offset(y: ReaderMotion.pageRise)
+        return .asymmetric(
+            insertion: Theme.Motion.transition(.opacity.combined(with: arrive), reduceMotion: reduceMotion)
+                .animation(reduceMotion ? Theme.Motion.crossfade : Theme.Motion.entrance),
+            removal: .opacity.animation(.easeOut(duration: ReaderMotion.pageOut))
+        )
+    }
 
     @ViewBuilder
     private var page: some View {
