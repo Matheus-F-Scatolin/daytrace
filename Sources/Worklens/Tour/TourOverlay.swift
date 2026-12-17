@@ -7,8 +7,8 @@ import WorklensCore
 /// The cut-out is an even-odd mask, so the stop shows through untouched and stays live under the
 /// pointer: on the step that asks you to open Weeks, the click inside it reaches the rail button
 /// (#357). Everything else is behind a layer that takes the clicks, so the tour cannot be lost
-/// by a stray one. The hole moves between stops with the
-/// card, and jumps under Reduce Motion.
+/// by a stray one. The hole moves between stops with the card on one spring (G7), and jumps
+/// under Reduce Motion.
 struct TourOverlay: View {
     @ObservedObject var tour: TourController
     let anchors: [TourStop: [Anchor<CGRect>]]
@@ -27,9 +27,7 @@ struct TourOverlay: View {
                 // The ring's own stop is explained in the panel under it; the window only dims.
                 let cardHere = stop.isInsideWindow || !tour.menuBarFound
                 let card = CGSize(width: cardWidth, height: cardHeight)
-                let origin = TourLayout.cardOrigin(
-                    card: card, hole: hole, in: container, prefersVertical: stop == .moment
-                )
+                let origin = TourLayout.cardOrigin(card: card, hole: hole, in: container)
                 ZStack(alignment: .topLeading) {
                     TourScrim(hole: hole, container: container)
                     if let ring {
@@ -58,6 +56,12 @@ struct TourOverlay: View {
                     Theme.Motion.animation(reduceMotion: reduceMotion, TourOverlay.move),
                     value: hole
                 )
+                // G7: the card's height arrives a layout pass after its words; on the same spring
+                // its origin glides with it rather than jumping a frame late.
+                .animation(
+                    Theme.Motion.animation(reduceMotion: reduceMotion, TourOverlay.move),
+                    value: cardHeight
+                )
                 // Keyed by the stop too: two stops in a row that both find their view would
                 // otherwise not tell the controller the second one did.
                 .onChange(of: "\(stop.rawValue)|\(hole != nil)", initial: true) { _, _ in
@@ -65,7 +69,9 @@ struct TourOverlay: View {
                 }
             }
             .onPreferenceChange(TourCardHeightKey.self) { cardHeight = $0 }
-            .transition(.opacity)
+            // G7: the scrim fades in over 0.3 s as the tour starts, and out the same way.
+            .transition(.opacity.animation(
+                reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: TourMotion.scrimFade)))
             .onDisappear { tour.hostWentAway() }
         }
     }
@@ -76,8 +82,9 @@ struct TourOverlay: View {
         return anchors.dropFirst().reduce(proxy[first]) { $0.union(proxy[$1]) }
     }
 
-    /// The cut-out sliding from one stop to the next.
-    static let move: Animation = .easeInOut(duration: 0.32)
+    /// The cut-out and the card sliding from one stop to the next, and the card's height with
+    /// them (G7): one spring for all three, so they arrive together.
+    static var move: Animation { Theme.Motion.entrance }
 }
 
 /// The ring around the control a waiting step asks you to click (#357 second pass): a terracotta

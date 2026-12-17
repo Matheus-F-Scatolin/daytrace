@@ -185,44 +185,54 @@ working on Daytrace rather than only running it.
 ## The first launch
 
 The first time Daytrace starts it opens a welcome window and captures nothing until you finish
-it. Six pages:
+it. Four pages:
 
-1. **Light or dark.** Three cards, **Light**, **Dark** and **System** (which follows your Mac),
-   with Light ringed: a new install starts in light. Clicking a card switches Daytrace to it at
-   once and goes on; the arrow keys move the ring and Return picks it. Settings → General →
-   **Appearance** changes it later.
-2. **What Daytrace does** — what it records, where it stays and what you get, in three lines,
-   with the whole of what it records and never records one disclosure away.
-3. **See a sample week.** **Take the tour** opens Daytrace over a week of made-up days and points
-   at each part of it, one card at a time; when it ends, the sample week closes and the window
-   comes back on the next page.
-   The tour is part of setting up, so this page has no **Skip**. Once you have taken it, the page
-   also has **Continue**, so going **Back** to it never means taking the tour twice.
-4. **Screen Recording**, which macOS only hands to a copy of Daytrace that starts *after* you
-   allow it, so the page offers to relaunch. **Skip for now** leaves it for later; the menu keeps
-   offering the grant.
-5. **How Daytrace summarizes.** Three cards: **Claude subscription**, **ChatGPT subscription**
-   and **Gemini API key**. A subscription card says whether the command is installed, whether it
-   is signed in and with which plan, and shows the sign-in command with **Copy** and **Open
-   Terminal**; you sign in there, come back, and the card checks again. **Connect** on any one is
-   enough, and **Continue** waits for one. **I'll pick one later** skips the page.
-6. **Ready.** One click adds Daytrace to Claude Desktop, and **Open Daytrace** opens the window
-   your days are read in. With two or more ways to summarize connected, it says which Daytrace
-   tries first. Accessibility and browser access are optional and live in
+1. **Welcome to Daytrace.** A small drawing of the sample week, a **Light**, **Dark** and
+   **System** control (System follows your Mac; a new install starts in Light, and a pick
+   applies at once), and what Daytrace records, where it stays and what you get, in three lines,
+   with the whole of what it records and never records one disclosure away. Settings → General →
+   **Appearance** changes the look later.
+2. **Screen Recording**, which macOS only hands to a copy of Daytrace that starts *after* you
+   allow it. One button walks you through: **Allow Screen Recording** asks macOS, waits while
+   you are in System Settings, and when you come back counts three seconds down to a relaunch
+   that picks the grant up (**Not now** holds it). **Trouble?** has **Open System Settings** and
+   **Check again**. **Skip for now** leaves it for later; the menu keeps offering the grant.
+3. **How Daytrace summarizes.** Three tiles: **Claude**, **ChatGPT** and **Gemini**, each with
+   one line of price and a pill that says where it stands (**Signed in · Max plan**, **Not signed
+   in**, **Not installed**, **No key**). A plan already signed in on this Mac is ringed and open,
+   and the footer's button says **Use my Claude plan**: one press connects it and moves on. Click
+   another tile to open it: a plan not signed in shows its sign-in command with **Copy** and
+   **Open Terminal** (you sign in there, come back, and the tile checks again), and Gemini opens
+   straight to its key field, so pasting the key is the whole step. **I'll pick one later** skips
+   the page.
+4. **Ready.** Its first line says what is still off ("You're set", or one or two things still
+   off), and a checklist shows which: **Screen Recording**, **Summaries** (with the way Daytrace
+   tries first) and, optionally, **Claude Desktop**, which **Connect…** adds Daytrace to in one
+   click. **Show me around** closes the window and runs the tour over a week of made-up days;
+   **Skip tour** opens your own Today instead. Either one is what starts capture: until you press one, nothing
+   is recorded. Accessibility and browser access are optional and live in
    Settings → Capture → Access. **Open Daytrace when you log in** is on unless you turn it off, so
-   a restart does not quietly stop capture. **Done** applies it; macOS usually lists a self-signed
-   app under Login Items switched off, so a short sheet offers **Open Login Items…**, where you
-   switch Daytrace on yourself. **Done** closes the window, and that is what starts capture: until
-   you press it nothing is recorded.
+   a restart does not quietly stop capture. Either button applies it; macOS usually lists a
+   self-signed app under Login Items switched off, so a short sheet offers **Open Login Items…**,
+   where you switch Daytrace on yourself.
+
+A pill at the top right of every page says whether Daytrace is capturing: **Not capturing yet**
+while it waits for you, and **Capturing** if you press **Start capturing** in the menu while the
+window is open (finishing the window then keeps it running). Point at it for the whole sentence. On the third page each
+tile's ⓘ button has what that way costs, the sign-in note and the training terms.
 
 The menu offers **Finish setting up Daytrace** while Screen Recording, a way to summarize or the
 window itself is outstanding — three things. Settings
 → Advanced → **Show welcome again** re-opens the window whenever you like. An install that was
 already running is never shown it.
 
-After **Done**, the first screenshot Daytrace summarizes is the proof that capture, Screen
-Recording and the way you summarize all work, and one notification says so in its own words: "Your
-day has started." with that first summary quoted underneath, for example *Daytrace summarized
+**Skip tour** fades the window out over the Daytrace window, open on your Today, which waits for
+your first summary with a breathing dot. The first screenshot of a new install is summarized as
+soon as it is taken rather than in a batch, so that takes about a minute. That first summary is
+the proof that capture, Screen Recording and the way you summarize all work: on screen, your
+first bar rises and "Your day has started." shows above it. With the window closed, one
+notification says so in its own words: "Your day has started." with that first summary quoted
+underneath, for example *Daytrace summarized
 your first screenshot: "Edits setup.sh in VS Code." Click to open the Today page.* Clicking it
 opens the Today page. It is posted once per install and only if notifications are on. The
 quote is the summary stored on your timeline, never read from the window's title or address,

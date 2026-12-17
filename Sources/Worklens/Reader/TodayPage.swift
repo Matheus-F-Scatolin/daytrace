@@ -15,6 +15,10 @@ struct TodayPage: View {
                 header
                 if let chart = model.readerDocument?.waterfall {
                     VStack(spacing: 12) {
+                        // G4: said once, on the first Today you see after your first summary.
+                        if model.firstSummaryJustArrived, !model.isShowingSampleWeek, isToday {
+                            FirstSummaryArrivedLine()
+                        }
                         facts(chart)
                         WaterfallChart(chart: chart, dayKey: dayKey)
                             .tourAnchor(.timeline)
@@ -24,6 +28,8 @@ struct TodayPage: View {
                     .animation(Theme.Motion.crossfade, value: model.readerIsTurning)
                 } else if model.readerLoading {
                     ProgressView().padding(.top, 80)
+                } else if model.waitingForFirstSummary, isToday {
+                    FirstSummaryWaitingPage(model: model, showsHeading: false)
                 } else {
                     EmptyPageLines(
                         title: ReaderShellCopy.todayNothing,
@@ -49,6 +55,8 @@ struct TodayPage: View {
 
     private var dayKey: String { day ?? "" }
 
+    private var isToday: Bool { day == nil || day == DayBoundaries.dayString(Date()) }
+
     private var header: some View {
         HStack(spacing: 6) {
             // ⌘← is "previous day", which is one step further down a newest-first list.
@@ -63,6 +71,8 @@ struct TodayPage: View {
                 .multilineTextAlignment(.center)
                 .readerNudge(nudge.wrappedValue)
                 .accessibilityAddTraits(.isHeader)
+            // I7: the sample says so beside its date, not only in the ribbon above.
+            if model.isShowingSampleWeek { SamplePill() }
             ReaderChevron(
                 systemName: "chevron.right", label: ReaderShellCopy.nextDay,
                 enabled: model.canStepReader(by: -1), atEnd: { nudge.wrappedValue.bump(step: -1) }
@@ -126,10 +136,10 @@ struct WaterfallChart: View {
 
     private var steps: [Waterfall.Step] { chart.steps }
 
-    /// The bar whose tooltip is open: `momentIndex` while the tour is on its stop, else the one
-    /// under the pointer or the keyboard focus.
+    /// The bar whose tooltip is open: `momentIndex` while the tour is on the day's stop, else the
+    /// one under the pointer or the keyboard focus.
     private var opened: Int? {
-        tour.state?.stop == .moment ? chart.momentIndex : hot
+        tour.state?.stop == .timeline ? chart.momentIndex : hot
     }
     private var scale: CGFloat { CGFloat(chart.scaleMinutes) }
 
@@ -184,9 +194,9 @@ struct WaterfallChart: View {
                 let step = steps[hot]
                 let flip = hot >= steps.count - 2
                 tooltip(step)
-                    // #351: the opened bar's tooltip is part of the moment stop, so the cut-out
+                    // #351, G1: the opened bar's tooltip is part of the day's stop, so the cut-out
                     // takes it in too rather than leaving it under the dim.
-                    .tourAnchor(hot == chart.momentIndex ? .moment : nil)
+                    .tourAnchor(hot == chart.momentIndex ? .timeline : nil)
                     .alignmentGuide(.leading) { flip ? $0.width : 0 }
                     .offset(
                         x: CGFloat(hot) * gap + inset + (flip ? -12 : barWidth + 12),
@@ -227,7 +237,6 @@ struct WaterfallChart: View {
             .accessibilityElement()
             .accessibilityLabel("\(step.name), \(Waterfall.duration(step.minutes))")
             .accessibilityValue(chart.sentence(for: step) ?? "")
-            .tourAnchor(index == chart.momentIndex ? .moment : nil)
     }
 
     private func fill(_ step: Waterfall.Step) -> Color {

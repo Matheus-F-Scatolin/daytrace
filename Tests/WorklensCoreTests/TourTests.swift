@@ -8,13 +8,12 @@ import Testing
 
 @Suite("Tour stops (#351)")
 struct TourStopTests {
-    @Test("seven stops, in the order the tour walks them, the week behind a click on the rail")
+    /// G1: seven stops became five. The chart and its opened bar are one stop, and the pause
+    /// shortcut rides on the ring's panel rather than a centred card of its own.
+    @Test("five stops, in the order the tour walks them, the week behind a click on the rail")
     func order() {
-        #expect(
-            TourStop.allCases == [
-                .timeline, .moment, .openWeeks, .week, .pauseAndDelete, .askClaude, .menuBar,
-            ])
-        #expect(TourState.stops.count == 7)
+        #expect(TourStop.allCases == [.timeline, .openWeeks, .week, .askClaude, .menuBar])
+        #expect(TourState.stops.count == 5)
     }
 
     /// #357: the tour never changes the page for you going forward. Every change of page is a
@@ -38,12 +37,11 @@ struct TourStopTests {
         #expect(TourStop.allCases.filter { $0.waitsFor != nil } == [.openWeeks])
     }
 
-    @Test("the day's two stops are on Today, the week's on Weeks, the rest stay put")
+    @Test("the day's stop is on Today, the week's on Weeks, the rest stay put")
     func places() {
         #expect(TourStop.timeline.readerPlace == .today)
-        #expect(TourStop.moment.readerPlace == .today)
         #expect(TourStop.week.readerPlace == .weeks)
-        for stop in [TourStop.openWeeks, .pauseAndDelete, .askClaude, .menuBar] {
+        for stop in [TourStop.openWeeks, .askClaude, .menuBar] {
             #expect(stop.readerPlace == nil)
         }
     }
@@ -53,20 +51,26 @@ struct TourStopTests {
         for stop in TourStop.allCases {
             #expect(stop.isInsideWindow == (stop != .menuBar))
         }
-        #expect(!TourStop.pauseAndDelete.hasAnchor)
-        #expect(!TourStop.menuBar.hasAnchor)
+        #expect(TourStop.allCases.filter { !$0.hasAnchor } == [.menuBar])
     }
 
-    /// The pause stop names the shortcut as it is bound on this Mac, not the default.
-    @Test("the pause stop reads the real binding and draws it as caps")
+    /// The ring's panel names the pause shortcut as it is bound on this Mac, not the default,
+    /// and draws it as caps (G1 folded the pause-and-delete card into it).
+    @Test("the ring's stop reads the real pause binding and draws it as caps")
     func pauseBinding() {
         let rebound = TourKeys(pause: "\u{2303}\u{2318}P", open: "\u{2325}\u{21E7}W")
-        #expect(TourStop.pauseAndDelete.body(keys: rebound).hasPrefix("\u{2303}\u{2318}P pauses"))
-        #expect(TourStop.pauseAndDelete.keyCaps(keys: rebound) == ["\u{2303}", "\u{2318}", "P"])
+        let body = TourStop.menuBar.body(keys: rebound)
+        #expect(body.contains("\u{2303}\u{2318}P pauses everything"))
+        #expect(body.contains("delete"))
+        #expect(TourStop.menuBar.keyCaps(keys: rebound) == ["\u{2303}", "\u{2318}", "P"])
         let unbound = TourKeys(pause: nil, open: nil)
-        #expect(!TourStop.pauseAndDelete.body(keys: unbound).contains("\u{2325}"))
-        #expect(TourStop.pauseAndDelete.keyCaps(keys: unbound).isEmpty)
-        #expect(TourStop.pauseAndDelete.body(keys: unbound).contains("last hour"))
+        #expect(!TourStop.menuBar.body(keys: unbound).contains("\u{2325}"))
+        #expect(TourStop.menuBar.keyCaps(keys: unbound).isEmpty)
+        #expect(TourStop.menuBar.body(keys: unbound).contains("delete"))
+        // No other stop draws caps while the ring is on screen.
+        for stop in TourStop.allCases where stop != .menuBar {
+            #expect(stop.keyCaps(keys: rebound).isEmpty)
+        }
     }
 
     @Test("a key name longer than one letter stays one cap")
@@ -87,7 +91,7 @@ struct TourStopTests {
         #expect(found != lost)
         #expect(lost.contains("\u{2325}\u{21E7}W"))
         #expect(TourStop.menuBar.keyCaps(keys: keys, menuBarFound: false) == ["\u{2325}", "\u{21E7}", "W"])
-        #expect(TourStop.menuBar.keyCaps(keys: keys, menuBarFound: true).isEmpty)
+        #expect(TourStop.menuBar.keyCaps(keys: keys, menuBarFound: true) == ["\u{2325}", "\u{21E7}", "P"])
         #expect(TourStop.menuBar.offersMenuBarHelp(menuBarFound: false))
         #expect(!TourStop.menuBar.offersMenuBarHelp(menuBarFound: true))
         #expect(!TourStop.timeline.offersMenuBarHelp(menuBarFound: false))
@@ -143,13 +147,13 @@ struct TourStateTests {
         var state = TourState()
         var seen = [state.stop]
         #expect(state.isFirst)
-        #expect(state.counter == "1 of 7")
+        #expect(state.counter == "1 of 5")
         while !state.isLast {
             state.next()
             seen.append(state.stop)
         }
         #expect(seen == TourStop.allCases)
-        #expect(state.counter == "7 of 7")
+        #expect(state.counter == "5 of 5")
         #expect(state.nextLabel == TourCopy.done)
         #expect(state.isRunning)
         state.next()
@@ -164,15 +168,14 @@ struct TourStateTests {
         #expect(state.index == 0)
         #expect(state.isRunning)
         state.next()
-        state.next()
         #expect(state.stop == .openWeeks)
         state.back()
-        #expect(state.stop == .moment)
+        #expect(state.stop == .timeline)
         // From the week, back is the day's last stop: Weeks is already showing, so the step
         // that waits for it would only go on again by itself.
         var week = TourState(index: TourState.stops.firstIndex(of: .week)!)
         week.back()
-        #expect(week.stop == .moment)
+        #expect(week.stop == .timeline)
         #expect(week.nextLabel == TourCopy.next)
     }
 
@@ -214,36 +217,32 @@ struct TourStateTests {
         }
     }
 
-    /// #357: the welcome window's tour is part of setting up; Settings' can be skipped.
-    @Test("a first-run tour has no Skip and ignores Esc, but Back, Next and closing still work")
-    func firstRunCannotBeSkipped() {
-        #expect(!TourRun.welcome.allowsSkip)
+    /// G1: the welcome window's tour is offered after setup, beside Skip tour, so it can be
+    /// skipped like Settings' — the reverse of #357, which had made it part of setting up.
+    @Test("every tour can be skipped, the welcome window's included, and closing still ends it")
+    func everyTourCanBeSkipped() {
+        #expect(TourRun.welcome.allowsSkip)
         #expect(TourRun.again.allowsSkip)
         #expect(TourState().allowsSkip, "a tour from Settings is the default")
 
-        var state = TourState(run: .welcome)
-        #expect(!state.allowsSkip)
-        state.skip()
+        var state = TourState(index: 1, run: .welcome)
+        #expect(state.allowsSkip)
         state.apply(.skip)
-        #expect(state.isRunning)
-        state.apply(.next)
-        state.apply(.back)
-        #expect(state.stop == .timeline)
+        #expect(state.outcome == .skipped)
+        #expect(state.index == 1)
+
         // Walking to the end still finishes it.
-        while !state.isLast {
-            state.apply(.next, anchorFound: false)
+        var walked = TourState(run: .welcome)
+        while !walked.isLast {
+            walked.apply(.next, anchorFound: false)
         }
-        state.next()
-        #expect(state.outcome == .finished)
+        walked.next()
+        #expect(walked.outcome == .finished)
 
         // The window going away ends any tour.
         var abandoned = TourState(index: 2, run: .welcome)
         abandoned.abandon()
         #expect(abandoned.outcome == .skipped)
-
-        var again = TourState(index: 2, run: .again)
-        again.apply(.skip)
-        #expect(again.outcome == .skipped)
     }
 
     @Test("skip ends the tour where it is, from any stop")
@@ -266,7 +265,7 @@ struct TourStateTests {
         #expect(state.index == 2)
         #expect(state.outcome == .skipped)
 
-        var finished = TourState(index: 6)
+        var finished = TourState(index: 4)
         finished.next()
         finished.skip()
         #expect(finished.outcome == .finished)
@@ -275,7 +274,7 @@ struct TourStateTests {
     @Test("an index out of range is clamped")
     func clamp() {
         #expect(TourState(index: -3).index == 0)
-        #expect(TourState(index: 40).index == 6)
+        #expect(TourState(index: 40).index == 4)
     }
 
     @Test("→ and Return go on, ← goes back, Esc skips, and ⌘ keys are the reader's")
@@ -293,7 +292,7 @@ struct TourStateTests {
         state.apply(.next)
         state.apply(.next)
         state.apply(.back, anchorFound: false)
-        #expect(state.stop == .moment)
+        #expect(state.stop == .timeline)
         state.apply(.skip)
         #expect(state.outcome == .skipped)
     }
@@ -303,8 +302,8 @@ struct TourStateTests {
         let keys = TourKeys(pause: "\u{2325}\u{21E7}P", open: "\u{2325}\u{21E7}W")
         let state = TourState(index: 4)
         let spoken = state.announcement(keys: keys)
-        #expect(spoken.hasPrefix("5 of 7"))
-        #expect(spoken.contains(TourStop.pauseAndDelete.title))
+        #expect(spoken.hasPrefix("5 of 5"))
+        #expect(spoken.contains(TourStop.menuBar.title))
         #expect(spoken.contains("\u{2325}\u{21E7}P"))
     }
 }

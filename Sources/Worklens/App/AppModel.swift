@@ -79,7 +79,7 @@ final class AppModel: ObservableObject {
     /// #131: which page the welcome window is showing. Held here rather than in the view so
     /// that re-opening from Settings always starts at page 1, and so a configuration reload —
     /// which rebuilds the whole stack — cannot lose the place somebody was at.
-    @Published var setupPage: SetupPage = .appearance
+    @Published var setupPage: SetupPage = .privacy
     /// #286: the Settings section the reader window is showing in place of a reading page, or nil
     /// while it shows one. Settings is not a `ReaderPlace`: the rail's two places stay the
     /// reading places, `readerPlace` keeps the one you came from, and setting this back to nil is
@@ -2761,8 +2761,9 @@ final class AppModel: ObservableObject {
     /// there is anything true to say.
     private var setupDecided = false
     /// Whether the welcome window is on screen, reported by `SetupWindowView`. It is what stops
-    /// the launch-time retry below once SwiftUI has finally accepted the request.
-    private(set) var setupWindowVisible = false
+    /// the launch-time retry below once SwiftUI has finally accepted the request. Published since
+    /// I1: the sample ribbon hides **Continue setting up** while the window is open.
+    @Published private(set) var setupWindowVisible = false
 
     /// The required steps and the date behind them, as the menu and the window read
     /// them. Derived every time rather than remembered: a key added in Settings or a grant made
@@ -2871,26 +2872,25 @@ final class AppModel: ObservableObject {
     /// How long to wait before asking for the window again while it has not appeared.
     static let setupOpenRetryDelay: TimeInterval = 0.4
 
-    /// Opens the welcome window on page 1, light or dark — the menu's "Set up Daytrace…", Settings → General's
+    /// Opens the welcome window on page 1 — the menu's "Set up Daytrace…", Settings → General's
     /// "Show welcome again", and a first launch with nothing behind it all come here. Whoever
     /// asked for it asked to be walked through, so the stored page goes with it: "show me the
     /// welcome again" means from the beginning (#246).
     func openSetup() {
         clearSetupPage()
-        setupPage = .appearance
+        setupPage = .privacy
         openWindow(id: AppModel.setupWindowID)
     }
 
     /// Opens it where it was left, with the one line the resumed page carries (#246). Only the
     /// launch gate calls this, and only after `SetupGate.decide` has answered `resume`.
     private func resumeSetup(on page: SetupPage) {
-        // #352: a quit in the middle of the tour asked for no grant, so there is none to report.
-        setupResumedPage = takeInterruptedWelcomeTour() ? nil : page
+        setupResumedPage = page
         setupPage = page
         openWindow(id: AppModel.setupWindowID)
     }
 
-    /// Page 5's "Start capturing": the one thing in the whole sequence that starts the capture
+    /// The last page's **Skip tour** and **Show me around** (G1): the one thing in the whole sequence that starts the capture
     /// loop, and the thing that writes `onboarded_at`.
     func finishSetup() {
         markOnboarded()
@@ -3009,8 +3009,16 @@ final class AppModel: ObservableObject {
     /// anything but the reader.
     var sampleWeekDB: Database?
     /// The handoff to your first real summary has happened (or this install predates the sample).
-    /// Read once at launch, so a summary does not cost an `app_state` read each.
-    var sampleWeekHandedOff = true
+    /// Read once at launch, so a summary does not cost an `app_state` read each. Published since
+    /// G4: your own Today waits for it with a breathing dot and stops waiting when it flips.
+    @Published var sampleWeekHandedOff = true
+    /// I1: your first summary landed while you were reading the sample, so its ribbon offers your
+    /// day instead of the page being swapped. The offer's quoted line; nil when there is none.
+    @Published var sampleWeekOffer: String?
+    /// I1: **Stay here** was pressed: the offer keeps only its **Show my day**.
+    @Published var sampleWeekOfferKept = false
+    /// G4: your first summary arrived with your own Today on screen, which says so once.
+    @Published var firstSummaryJustArrived = false
     /// The one sample build in flight. A second show waits on it rather than rebuilding the same
     /// folder under it.
     var sampleWeekBuild: Task<Database, Error>?

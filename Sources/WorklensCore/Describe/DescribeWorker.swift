@@ -126,6 +126,10 @@ public actor DescribeWorker {
 
     public private(set) var state: State = .idle
 
+    /// Something was summarized on this install already. Until then the first batch is sent as
+    /// soon as it holds a screenshot (`BatchPlanner.plan`'s `firstOfInstall`, G4).
+    private var installHasSummary = false
+
     /// Consecutive cycles that ended in an unreachable provider; paces `holdForOutage` and is
     /// reset by the first call that gets through. In memory on purpose: a relaunch is a good
     /// enough reason to try the network again immediately.
@@ -342,9 +346,12 @@ public actor DescribeWorker {
     private func plan(mode: SummaryBatchMode, limit: Int, flush: Bool) throws -> (plan: BatchPlanner.Plan, byId: [String: Capture]) {
         let maxSize = SummaryBatching.maxSize(config)
         let looked = try plannerFrames(limit: limit, maxSize: maxSize)
+        // G4: asked until the answer is yes, then never again.
+        if !installHasSummary { installHasSummary = try descriptions.hasAny() }
         let plan = BatchPlanner.plan(
             looked.frames, mode: mode, minutes: config.summaryBatchMinutes, maxSize: maxSize,
-            now: now(), closedAfter: looked.closedAfter, flush: flush
+            now: now(), closedAfter: looked.closedAfter, flush: flush,
+            firstOfInstall: !installHasSummary
         )
         return (plan, Dictionary(uniqueKeysWithValues: looked.captures.map { ($0.id, $0) }))
     }

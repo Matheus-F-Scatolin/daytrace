@@ -339,7 +339,11 @@ struct SampleWeekTests {
     @Test("the copy around the sample follows the voice rules too")
     func copy() {
         let copy = [
-            SampleWeekCopy.ribbon, SampleWeekCopy.leave, SampleWeekCopy.firstMoments,
+            SampleWeekCopy.ribbon, SampleWeekCopy.ribbonDetail, SampleWeekCopy.leave,
+            SampleWeekCopy.waiting, SampleWeekCopy.opening, SampleWeekCopy.openingDetail, SampleWeekCopy.pill,
+            SampleWeekCopy.continueSetup, SampleWeekCopy.arrivedTitle, SampleWeekCopy.arrivedPlain,
+            SampleWeekCopy.showMyDay, SampleWeekCopy.stayHere, SampleWeekCopy.waitingTitle,
+            SampleWeekCopy.waitingDetail, SampleWeekCopy.lookAgain,
             SampleWeekCopy.settingTitle, SampleWeekCopy.settingDetail, SampleWeekCopy.show,
             SampleWeekCopy.startedTitle, SampleWeekCopy.startedBody,
         ]
@@ -347,7 +351,12 @@ struct SampleWeekTests {
             #expect(!line.contains("\u{2014}") && !line.contains("\u{2013}"), "\"\(line)\" has a dash")
             for word in ["score", "better", "worse", "productiv"] { #expect(!line.lowercased().contains(word)) }
         }
-        #expect(SampleWeekCopy.ribbon == "Sample week: invented, not yours.")
+        #expect(SampleWeekCopy.ribbon == "You are looking at a sample week.")
+        // No number in the wait: it depends on the capture interval and the provider (G4).
+        for line in [SampleWeekCopy.waiting, SampleWeekCopy.waitingDetail] {
+            let counts = line.unicodeScalars.contains { CharacterSet.decimalDigits.contains($0) }
+            #expect(!counts, "\"\(line)\" counts")
+        }
     }
 
     // MARK: Through the real reading paths
@@ -518,19 +527,35 @@ struct SampleWeekTests {
         #expect(H.atLaunch(done, now: now) == .nothing)
     }
 
-    @Test("the first real summary leaves, notifies and records; nothing after that")
+    @Test("the first real summary records; it offers your day to someone reading the sample, and leaves otherwise")
     func firstSummary() {
         typealias H = SampleWeekHandoff
-        #expect(H.onSummary(provider: "gemini", isShowingSample: true, handedOff: false)
-            == .init(leave: true, notify: true, record: true))
-        // Left early: still the one notification.
+        // I1: reading the sample when it lands: the page stays and the ribbon offers your day;
+        // the one banner is kept, as the handoff always posted it.
+        #expect(H.onSummary(provider: "gemini", isShowingSample: true, handedOff: false, watching: true)
+            == .init(leave: false, offer: true, notify: true, record: true))
+        // The sample is up but nobody is looking: it goes, and the banner says so.
+        #expect(H.onSummary(provider: "gemini", isShowingSample: true, handedOff: false, watching: false)
+            == .init(leave: true, offer: false, notify: true, record: true))
+        // Left early, your own Today on screen: it fills in by itself.
+        #expect(H.onSummary(provider: "gemini", isShowingSample: false, handedOff: false, watching: true)
+            == .init(leave: false, offer: false, notify: false, record: true))
+        // Left early, window closed: still the one notification.
         #expect(H.onSummary(provider: "gemini", isShowingSample: false, handedOff: false)
             == .init(leave: false, notify: true, record: true))
         // Re-opened from Settings after the handoff: never closed under you again.
         #expect(H.onSummary(provider: "gemini", isShowingSample: true, handedOff: true) == .none)
-        #expect(H.onSummary(provider: "gemini", isShowingSample: false, handedOff: true) == .none)
+        #expect(H.onSummary(provider: "gemini", isShowingSample: false, handedOff: true, watching: true) == .none)
         // The offline fake is not your day.
         #expect(H.onSummary(provider: FakeProvider.name, isShowingSample: true, handedOff: false) == .none)
+    }
+
+    @Test("the offer quotes your first summary as the banner would, or says where your day is")
+    func arrivedLine() {
+        #expect(SampleWeekCopy.arrivedLine(quoting: "You edited **setup.sh** in VS Code.")
+            == "\u{201C}You edited setup.sh in VS Code.\u{201D}")
+        #expect(SampleWeekCopy.arrivedLine(quoting: "You read https://example.com") == SampleWeekCopy.arrivedPlain)
+        #expect(SampleWeekCopy.arrivedLine(quoting: nil) == SampleWeekCopy.arrivedPlain)
     }
 
     @Test("the facts are read off the real ledger")
@@ -627,8 +652,10 @@ struct SampleWeekTests {
             )
         }
         #expect(line(SetupProgress(screenRecording: true, summaries: true), .running) == nil)
-        #expect(line(done, .running) == SampleWeekCopy.firstMoments)
-        #expect(line(done, .idle) == SampleWeekCopy.firstMoments)
+        #expect(line(done, .running) == SampleWeekCopy.waiting)
+        #expect(line(done, .idle) == SampleWeekCopy.waiting)
+        #expect(SampleWeekHandoff.isWaiting(line(done, .running)))
+        #expect(!SampleWeekHandoff.isWaiting(line(done, .stopped)))
         var noGrant = done
         noGrant.screenRecording = false
         #expect(line(noGrant, .running) == "Screen Recording permission needed")

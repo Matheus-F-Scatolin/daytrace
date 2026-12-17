@@ -142,12 +142,31 @@
 "Skip for now" = "Pular por enquanto";
 "About $0.10 a day at the defaults. Settings → Usage shows what you have spent and stops at a daily budget you set." = "Cerca de US$ 0,10 por dia nos padrões. Ajustes → Uso mostra o que você gastou e para num orçamento diário que você define.";
 "Get a Gemini key" = "Obter uma chave do Gemini";
-"Daytrace is capturing." = "O Daytrace está capturando.";
-"Daytrace starts capturing when you close this window." = "O Daytrace começa a capturar quando você fechar esta janela.";
-"Read your days in Claude Desktop" = "Leia os seus dias no Claude Desktop";
-"Daytrace can add itself to Claude Desktop in one click, and then you ask Claude what you worked on yesterday. It reads your days; it cannot capture, pause or delete anything." = "O Daytrace pode se adicionar ao Claude Desktop em um clique, e então você pergunta ao Claude no que trabalhou ontem. Ele lê os seus dias; não pode capturar, pausar nem apagar nada.";
-"Your day and your week, drawn from what Daytrace recorded, live in one window. The menu-bar icon opens it whenever you like." = "O seu dia e a sua semana, a partir do que o Daytrace registrou, ficam em uma janela só. O ícone da barra de menus a abre quando você quiser.";
-"Accessibility and browser access are optional and live in Settings → Capture." = "Acessibilidade e acesso ao navegador são opcionais e ficam em Ajustes → Captura.";
+"Connect one. You can add others later in Settings." = "Conecte uma. Você pode adicionar outras depois em Ajustes.";
+"macOS has to allow this before Daytrace can see your screen." = "O macOS precisa permitir isto antes que o Daytrace possa ver a sua tela.";
+"Not capturing yet" = "Ainda sem capturar";
+"Capturing" = "Capturando";
+"Appearance" = "Aparência";
+"Light" = "Claro";
+"Dark" = "Escuro";
+"System" = "Sistema";
+"Connect…" = "Conectar…";
+"Screen Recording is still off." = "A Gravação de Tela ainda está desligada.";
+"Daytrace is capturing. Finishing this window keeps it running." = "O Daytrace está capturando. Concluir esta janela mantém a captura ligada.";
+"You’re set. Here is where your days show up." = "Tudo pronto. Aqui é onde os seus dias aparecem.";
+"One thing is still off. Daytrace keeps offering it in the menu." = "Uma coisa ainda está desligada. O Daytrace continua oferecendo no menu.";
+"Two things are still off. Daytrace keeps offering them in the menu." = "Duas coisas ainda estão desligadas. O Daytrace continua oferecendo no menu.";
+"On" = "Ligado";
+"Off. The menu keeps offering it." = "Desligado. O menu continua oferecendo.";
+"None yet. Settings → Connections has them." = "Nenhuma ainda. Ajustes → Conexões tem todas.";
+"Your Claude plan" = "O seu plano do Claude";
+"Your ChatGPT plan" = "O seu plano do ChatGPT";
+"Your Gemini key" = "A sua chave do Gemini";
+"%@ first, then %@" = "%@ primeiro, depois %@";
+"%@ first, then %@, then %@" = "%@ primeiro, depois %@, depois %@";
+"Claude Desktop" = "Claude Desktop";
+"Optional: ask Claude about your days." = "Opcional: pergunte ao Claude sobre os seus dias.";
+"The reader opens from the ring in your menu bar." = "O leitor abre pelo anel na barra de menus.";
 "Welcome to Daytrace" = "Boas-vindas ao Daytrace";
 "Set up Daytrace…" = "Configurar o Daytrace…";
 "Show welcome again" = "Mostrar as boas-vindas de novo";
@@ -175,11 +194,20 @@
 "the menu deletes the last 10 minutes or the last hour." = "o menu apaga os últimos 10 minutos ou a última hora.";
 "Use a billing-enabled Gemini project. On Google's free tier your prompts and images may be used to improve their models. On a paid project they are not." = "Use um projeto Gemini com cobrança ativada. No nível gratuito do Google, seus prompts e imagens podem ser usados para melhorar os modelos deles. Em um projeto pago, não são.";
 "PRIVACY.md in the repository says all of this again, naming the file that implements each line. Settings → Privacy is where you change it." = "O PRIVACY.md no repositório diz tudo isso de novo, nomeando o arquivo que implementa cada linha. Ajustes → Privacidade é onde você muda isso.";
-"Daytrace captures the frontmost window of your own screen and describes it. Without this grant it records which app you were in and nothing of what was on screen." = "O Daytrace captura a janela em primeiro plano da sua própria tela e a descreve. Sem esta permissão, ele registra em qual app você estava e nada do que havia na tela.";
-"Granted. Daytrace can capture your screen." = "Concedido. O Daytrace pode capturar a sua tela.";
-"Screen Recording is not granted, so nothing will be captured until it is. You can start anyway: the menu keeps offering the grant, and Settings → Capture has it too." = "A Gravação de Tela não foi concedida, então nada será capturado até que seja. Você pode começar mesmo assim: o menu continua oferecendo a permissão, e Ajustes → Captura também a tem.";
+"Allow Screen Recording" = "Permitir Gravação de Tela";
+"macOS asks you next, then Daytrace relaunches once to pick it up." = "O macOS pergunta em seguida, e o Daytrace reabre uma vez para receber a permissão.";
+"Waiting for you in System Settings…" = "Esperando você nos Ajustes do Sistema…";
+"Turn Daytrace on in the list, then come back here." = "Ative o Daytrace na lista e volte para cá.";
+"Relaunching in %lld…" = "Reabrindo em %lld…";
+"Daytrace comes back on this page." = "O Daytrace volta nesta página.";
+"Not now" = "Agora não";
+"Relaunch to finish" = "Reabrir para concluir";
+"Quit Daytrace and open it again to finish." = "Encerre o Daytrace e abra de novo para concluir.";
+"Screen Recording is on." = "A Gravação de Tela está ligada.";
+"Daytrace can see the window you are in." = "O Daytrace consegue ver a janela em que você está.";
+"The window you are in, about once a minute." = "A janela em que você está, cerca de uma vez por minuto.";
+"Trouble?" = "Problemas?";
 "Finish this window" = "Concluir esta janela";
-"Re-check" = "Verificar de novo";
 "Open System Settings" = "Abrir os Ajustes do Sistema";
 "Open Login Items" = "Abrir Itens de Início de Sessão";
 "Launch at login" = "Abrir no login";
@@ -242,7 +270,6 @@
 "Split the week's tracked time across projects." = "Divida o tempo registrado da semana entre os projetos.";
 
 /* #246: the two sentences this issue replaced, re-keyed onto their new English strings */
-"macOS hands a new answer only to a copy of Daytrace that starts afterwards, so allow it and then relaunch. This window comes back to this page when Daytrace returns." = "O macOS entrega uma nova resposta apenas a uma cópia do Daytrace que começar depois, então permita e reinicie. Esta janela volta para esta página quando o Daytrace voltar.";
 "Ask macOS for notifications…" = "Pedir notificações ao macOS…";
 
 /* #251 */
@@ -273,30 +300,25 @@
 "Put what you shipped beside the time each project took." = "Ponha o que você entregou ao lado do tempo de cada projeto.";
 
 /* #349 */
-"Sample week: invented, not yours." = "Semana de exemplo: inventada, não é sua.";
 "Leave sample week" = "Sair da semana de exemplo";
 "Sample week" = "Semana de exemplo";
 "An invented week to look around in. It never leaves this Mac." = "Uma semana inventada para você explorar. Ela nunca sai deste Mac.";
 "Show sample week" = "Mostrar semana de exemplo";
 
 /* #350 */
-"Your first moments show up in about a minute." = "Seus primeiros momentos aparecem em cerca de um minuto.";
 "Your day has started." = "Seu dia começou.";
 "The sample week is gone. Click to open your Today page." = "A semana de exemplo foi removida. Clique para abrir a sua página Hoje.";
 
 /* #351 */
-"%@ pauses everything, from any app. The menu-bar ring's Delete menu deletes the last 10 minutes or the last hour." = "%@ pausa tudo, de qualquer app. O menu Apagar do anel na barra de menus apaga os últimos 10 minutos ou a última hora.";
+"Pause, delete and this window all start from the ring. %@ pauses everything, from any app." = "Pausar, apagar e esta janela começam todos pelo anel. %@ pausa tudo, de qualquer app.";
 "%lld of %lld" = "%lld de %lld";
 "Ask Claude about your day" = "Pergunte ao Claude sobre o seu dia";
 "If you cannot find the menu-bar icon…" = "Se você não encontra o ícone na barra de menus…";
 "Next" = "Próximo";
-"One bar, opened up" = "Uma barra, aberta";
 "Pause, delete and this window all start from the ring. Click it whenever you want Daytrace." = "Pausar, apagar e esta janela começam todos no anel. Clique nele sempre que quiser o Daytrace.";
-"Pause, or delete" = "Pausar, ou apagar";
-"Settings → Connections adds Daytrace to Claude Desktop. Then ask Claude what you worked on yesterday; it reads your days and changes nothing." = "Ajustes → Conexões adiciona o Daytrace ao Claude Desktop. Depois pergunte ao Claude no que você trabalhou ontem; ele lê os seus dias e não muda nada.";
+"Settings → Connections adds Daytrace to Claude Desktop, so you can ask Claude about your days." = "Ajustes → Conexões adiciona o Daytrace ao Claude Desktop, para você perguntar ao Claude sobre os seus dias.";
 "Take the tour" = "Fazer o tour";
 "Take the tour again" = "Fazer o tour de novo";
-"The menu-bar ring pauses everything. Its Delete menu deletes the last 10 minutes or the last hour." = "O anel na barra de menus pausa tudo. O menu Apagar dele apaga os últimos 10 minutos ou a última hora.";
 "The ring in your menu bar" = "O anel na sua barra de menus";
 "Tour" = "Tour";
 "Walks you through Today, Weeks and the menu-bar ring." = "Mostra Hoje, Semanas e o anel na barra de menus.";
@@ -307,20 +329,18 @@
 "Your week" = "A sua semana";
 
 /* #352 */
-"The tour opens Daytrace over a week of made-up days and points at each part of it, one card at a time." = "O tour abre o Daytrace sobre uma semana de dias inventados e aponta cada parte dele, um cartão de cada vez.";
 
 /* #357 live fixes */
 "Open your week" = "Abra a sua semana";
 "Click the calendar button on the left to open Weeks. The tour goes on once your week is showing." = "Clique no botão de calendário à esquerda para abrir Semanas. O tour segue assim que a sua semana aparecer.";
-"Today draws where your active time went, one bar per app, biggest first, with your total at the end." = "Hoje mostra para onde foi o seu tempo ativo, uma barra por app, do maior para o menor, com o seu total no fim.";
-"Point at a bar and it opens up like this one: how long you spent in that app, and what you were doing there." = "Aponte para uma barra e ela se abre como esta: quanto tempo você passou naquele app e o que fazia lá.";
-"It takes about a minute. When it ends, this window comes back on the Screen Recording page." = "Leva cerca de um minuto. Quando termina, esta janela volta na página de Gravação de Tela.";
+"Today draws where your active time went, one bar per app. Point at a bar and it opens up like this one: how long, and what you were doing." = "Hoje desenha para onde foi o seu tempo ativo, uma barra por app. Aponte para uma barra e ela se abre como esta: quanto tempo, e o que você estava fazendo.";
+"Ready" = "Pronto";
 
 /* #357 second pass */
-"Click one to go on. The arrow keys move the ring, and Return picks the ringed one." = "Clique em um para seguir. As setas movem o contorno, e Return escolhe o contornado.";
-"Bright all day" = "Claro o dia todo";
-"Dark all day" = "Escuro o dia todo";
-"Follows your Mac" = "Segue o seu Mac";
+"Read this before anything is captured." = "Leia isto antes de qualquer captura.";
+"Show me around" = "Me mostre o app";
+"Skip tour" = "Pular o tour";
+"How Daytrace summarizes" = "Como o Daytrace resume";
 "A drawing of the sample week: made-up days of real tools, a few meetings and a light weekend." = "Um desenho da semana de exemplo: dias inventados com ferramentas reais, algumas reuniões e um fim de semana leve.";
 
 /* Security: one window per screenshot, host blocklist fails closed */
@@ -338,7 +358,6 @@
 "%@ is not installed on this Mac." = "O %@ não está instalado neste Mac.";
 "%@ is signed in with an API key, not your %@ plan. Sign in with your plan with this command in Terminal." = "O %@ entrou com uma chave de API, não com o seu plano %@. Entre com o seu plano usando este comando no Terminal.";
 "%@ screenshots are waiting to be summarized: Settings → Connections shows what each way of summarizing is doing." = "%@ capturas estão esperando resumo: Ajustes → Conexões mostra o que cada forma de resumir está fazendo.";
-"A key from Google AI Studio, billed to you per screenshot. Without any way to summarize, Daytrace still captures, and summarizes what it kept once you connect one." = "Uma chave do Google AI Studio, cobrada de você por captura. Sem nenhuma forma de resumir, o Daytrace continua capturando e resume o que guardou assim que você conectar uma.";
 "A way to summarize" = "Uma forma de resumir";
 "ChatGPT subscription" = "Assinatura do ChatGPT";
 "Check again" = "Verificar de novo";
@@ -348,7 +367,6 @@
 "Connected. Daytrace summarizes with your Gemini key." = "Conectado. O Daytrace resume com a sua chave do Gemini.";
 "Copy" = "Copiar";
 "Copy sign-in command" = "Copiar comando de login";
-"Each screenshot gets a one-line summary, which is what makes your day searchable. Daytrace has no server and no account: it summarizes through a plan or a key you already have. Connect one; you can add the others later in Settings → Connections." = "Cada captura ganha um resumo de uma linha, e é isso que torna o seu dia pesquisável. O Daytrace não tem servidor nem conta: ele resume por meio de um plano ou de uma chave que você já tem. Conecte um; você pode adicionar os outros depois em Ajustes → Conexões.";
 "Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is deleted afterwards." = "Tudo fica em uma pasta neste Mac. Uma captura vai para o serviço que você conectar (Claude, ChatGPT ou Gemini) para um resumo de uma linha, e é apagada depois.";
 "Gemini API key" = "Chave de API do Gemini";
 "Google did not take the last summary request. Daytrace tries again in a few minutes." = "O Google não aceitou o último pedido de resumo. O Daytrace tenta de novo em alguns minutos.";
@@ -435,7 +453,6 @@
 "So your day is recorded from the moment you sign in." = "Assim o seu dia é registrado desde o momento em que você entra.";
 "One switch in Login Items" = "Um botão em Itens de Início de Sessão";
 "macOS lists Daytrace under Login Items, switched off, because it does not come from the App Store. Switch it on there and Daytrace opens each time you log in." = "O macOS lista o Daytrace em Itens de Início de Sessão, desligado, porque ele não vem da App Store. Ligue-o ali e o Daytrace abre sempre que você iniciar a sessão.";
-"Not now" = "Agora não";
 "Open Login Items…" = "Abrir Itens de Início de Sessão…";
 "%@ · %@ · capture carries on" = "%@ · %@ · a captura continua";
 "A new version of Daytrace is ready" = "Uma nova versão do Daytrace está pronta";
@@ -508,3 +525,44 @@
 "Uninstall Daytrace…" = "Desinstalar o Daytrace…";
 "Your other servers stay." = "Os seus outros servidores ficam.";
 "“%@”, its key and its trust setting" = "“%@”, a chave e o ajuste de confiança";
+
+/* G3: the summaries page as three tiles. */
+"About $3 a month" = "Cerca de US$ 3 por mês";
+"About %@" = "Sobre o %@";
+"Uses your Claude plan" = "Usa o seu plano do Claude";
+"Uses your ChatGPT plan" = "Usa o seu plano do ChatGPT";
+"Checking…" = "Verificando…";
+"Not installed" = "Não instalado";
+"Not signed in" = "Sem login";
+"Signed in" = "Com login";
+"Signed in · %@ plan" = "Com login · plano %@";
+"Signed in with an API key" = "Login com chave de API";
+"Connected · %@ plan" = "Conectado · plano %@";
+"No key" = "Sem chave";
+"Key saved" = "Chave salva";
+"Use my Claude plan" = "Usar meu plano do Claude";
+"Use my ChatGPT plan" = "Usar meu plano do ChatGPT";
+"Use Gemini" = "Usar o Gemini";
+"Connecting…" = "Conectando…";
+"Your Claude plan is signed in on this Mac." = "Seu plano do Claude já tem login neste Mac.";
+"Your ChatGPT plan is signed in on this Mac." = "Seu plano do ChatGPT já tem login neste Mac.";
+"Pick one. You can add others later in Settings." = "Escolha um. Você pode adicionar outros depois nos Ajustes.";
+"Waiting for you in Terminal…" = "Esperando por você no Terminal…";
+"Paste your Gemini key" = "Cole sua chave do Gemini";
+"Key refused" = "Chave recusada";
+
+/* G4, I1, I7: the sample week ribbon, its offer, and your Today while it waits. */
+"You are looking at a sample week." = "Você está vendo uma semana de exemplo.";
+"Every day in it is invented, so nothing here is yours." = "Todos os dias nela são inventados, então nada aqui é seu.";
+"Waiting for your first summary. It shows up in about a minute." = "Esperando seu primeiro resumo. Ele aparece em cerca de um minuto.";
+"Opening the sample week…" = "Abrindo a semana de exemplo…";
+"It is rebuilt for today, on this Mac." = "Ela é refeita para hoje, neste Mac.";
+"Sample" = "Exemplo";
+"Continue setting up" = "Continuar a configuração";
+"Your first summary is in." = "Seu primeiro resumo chegou.";
+"Your own day is on the Today page." = "O seu dia está na página Hoje.";
+"Show my day" = "Mostrar meu dia";
+"Stay here" = "Ficar aqui";
+"Waiting for your first summary" = "Esperando seu primeiro resumo";
+"Daytrace records on its own from now on. Your first summary shows up here in about a minute." = "O Daytrace grava sozinho a partir de agora. Seu primeiro resumo aparece aqui em cerca de um minuto.";
+"Look at the sample week again" = "Ver a semana de exemplo de novo";

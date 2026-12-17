@@ -24,20 +24,15 @@ extension AppModel {
     /// Which tour is running: the welcome window's always takes the sample down when it ends.
     private static var tourRun: TourRun = .again
 
-    /// `app_state` key: a tour from the welcome window is running. A Daytrace that quits in the
-    /// middle of it resumes on Screen Recording without saying the grant is still off, since
-    /// nothing was asked for.
-    static let welcomeTourKey = "setup_tour_running"
-
     /// The one tour. Views observe it directly.
     var tour: TourController { AppModel.tourController }
 
     /// Opens the reader and runs the tour over it: Settings → Advanced's **Take the tour again**,
-    /// and the welcome window's **Take the tour** through `takeTourFromWelcome()`.
+    /// and the welcome window's **Show me around** through `showMeAround()`.
     ///
     /// - Parameters:
-    ///   - run: `.again` from Settings, which can be skipped; `.welcome` from the welcome window,
-    ///     which cannot (#357).
+    ///   - run: `.again` from Settings; `.welcome` from the welcome window, which leaves the
+    ///     sample week up when it ends (I1). Both can be skipped since G1.
     ///   - then: called once when the tour ends, however it ends.
     func startTour(run: TourRun = .again, then: ((TourOutcome) -> Void)? = nil) {
         AppModel.tourRun = run
@@ -52,31 +47,28 @@ extension AppModel {
         )
     }
 
-    /// The welcome window's **Take the tour** (#352): the tour, and then the welcome window
-    /// again on the Screen Recording page. Part of setting up since #357, so it has no Skip;
-    /// closing the reader window under it is the one other way it ends.
+    /// The welcome window's **Show me around** (G1): the window is finished — capture starts,
+    /// `onboarded_at` is written — and the tour runs over the reader.
     ///
-    /// The page is written before the tour starts rather than after it ends, so a Daytrace that
-    /// quits halfway through the tour still comes back to Screen Recording.
-    func takeTourFromWelcome() {
-        guard let next = SetupPage.tour.next else { return }
-        setupMove(to: next)
-        if let db { try? AppStateStore(db).setDate(AppModel.welcomeTourKey, Date()) }
-        startTour(run: .welcome) { [weak self] _ in
-            guard let self else { return }
-            if let db = self.db { try? AppStateStore(db).delete(AppModel.welcomeTourKey) }
-            self.openWindow(id: AppModel.setupWindowID)
-        }
+    /// Before G1 the tour was its own page between the privacy page and Screen Recording, with no
+    /// Skip, and handed back to the welcome window when it ended (#352, #357). Now setup is done
+    /// before it starts, so there is nothing to hand back to and nothing to resume if Daytrace
+    /// quits halfway through it.
+    func showMeAround() {
+        finishSetup()
+        startTour(run: .welcome)
     }
 
-    /// True once after a launch that quit in the middle of a welcome-window tour, and clears it.
-    /// The launch gate asks before it puts the resumed page's line up.
-    func takeInterruptedWelcomeTour() -> Bool {
-        guard let db else { return false }
-        let store = AppStateStore(db)
-        guard ((try? store.getDate(AppModel.welcomeTourKey)) ?? nil) != nil else { return false }
-        try? store.delete(AppModel.welcomeTourKey)
-        return true
+    /// The welcome window's **Skip tour** (G4): the window is finished the same way, and the
+    /// reader opens on your own Today, which waits for your first summary with a breathing dot
+    /// and fills in when it lands. Skipping the tour is skipping the sample too, so it is left
+    /// the way **Leave sample week** leaves it; the waiting page has the way back.
+    func skipTourToToday() {
+        finishSetup()
+        // Recorded even when the sample is not on screen (its build failed, or the reader was
+        // never opened on it), so it does not come back by itself at the next launch.
+        leaveSampleWeek()
+        openToday()
     }
 
     /// Before the first stop: the sample week, landed on Today.
@@ -85,14 +77,15 @@ extension AppModel {
         showSampleWeek()
     }
 
-    /// After the last one, the sample goes, so nobody is left reading made-up days and wondering
-    /// whether they are theirs. The welcome window's tour always takes it down and, like **Leave
-    /// sample week**, keeps it from coming back on its own; a tour from Settings takes it down
-    /// only when it put it up, so a sample you opened yourself stays.
+    /// After the last one. The welcome window's tour leaves the sample up, so you can look
+    /// around it for as long as you like (I1): its ribbon says it is invented, names what you
+    /// are waiting for, and has **Leave sample week**, which is the one thing that keeps it from
+    /// coming back by itself. A tour from Settings takes it down only when it put it up, so a
+    /// sample you opened yourself stays, and one you were not reading does not linger.
     private func sampleWeekAfterTour() {
         defer { AppModel.tourShowedSample = false }
-        guard AppModel.tourShowedSample || AppModel.tourRun == .welcome else { return }
-        leaveSampleWeek()
+        guard AppModel.tourShowedSample, AppModel.tourRun == .again else { return }
+        exitSampleWeek()
     }
 
     /// The shortcuts as they are registered right now, so the card never names a key that is not

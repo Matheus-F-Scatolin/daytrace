@@ -75,8 +75,8 @@ with `Daytrace.app`.</sub>
 
 ## First run
 
-Daytrace opens on a welcome window and captures nothing until you finish it. Take the tour to
-look around the sample week, allow Screen Recording when macOS asks, then connect one way to
+Daytrace opens on a welcome window and captures nothing until you finish it; its last page offers
+a tour of the sample week. Allow Screen Recording when macOS asks, then connect one way to
 summarize screenshots. Any one is enough:
 
 - **Your Claude plan.** Run `claude auth login` in Terminal, then press **Connect**.

@@ -23,6 +23,9 @@ struct AccountRowView: View {
     @ObservedObject var model: AppModel
     let row: AccountRow
     var layout: Layout = .settingsRow
+    /// G3: told each time the key's verdict changes (nil when there is none), so the welcome
+    /// window's Gemini tile and footer can follow a refusal.
+    var onVerdict: ((KeyVerdict?) -> Void)?
 
     @State private var typed = ""
     @State private var editing = false
@@ -30,7 +33,10 @@ struct AccountRowView: View {
     @State private var captionLevel: StatusLevel = .attention
     @State private var verifying = false
     @State private var verdict: AccountVerification?
+    /// G3: bumped by a refusal on the welcome window, which shakes the field once.
+    @State private var refusals = 0
     @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The key field keeps a width — a masked key is not text that can wrap — so it is the one
     /// number here, and it grows with the reader's text size (#133).
     @ScaledMetric(relativeTo: .body) private var fieldWidth = Theme.Layout.field
@@ -55,6 +61,29 @@ struct AccountRowView: View {
         }
         // A key typed in one row must not leave the other row claiming yesterday's answer.
         .onChange(of: row.masked) { _, _ in verdict = nil }
+        .onChange(of: verdict?.verdict) { _, answer in onVerdict?(answer) }
+        // G3: on the welcome window a key not set yet opens straight to the field, so the whole
+        // step is one paste. Settings keeps its Set… button.
+        .onAppear {
+            guard layout == .setupPage, !row.isSet, !editing else { return }
+            editing = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { focused = true }
+        }
+    }
+
+    private var onSetupPage: Bool { layout == .setupPage }
+
+    /// The field's placeholder: the welcome window names the key, since its tile is all around it.
+    private var placeholder: String {
+        onSetupPage && row.provider == .gemini
+            ? SetupSummaryChoice.pasteGeminiKey
+            : String(localized: "Paste your key", comment: "Field")
+    }
+
+    /// A refused key on the welcome window: the field's border turns the warning colour.
+    private var refused: Bool {
+        guard onSetupPage, case .rejected? = verdict?.verdict else { return false }
+        return true
     }
 
     /// What this key is and what it is for. The label column in Settings; the card's own heading
@@ -75,9 +104,29 @@ struct AccountRowView: View {
                     // `SecureField`, never a `TextField` with a reveal toggle: paste works,
                     // the value is never drawn, and the field is cleared the moment it is
                     // submitted.
-                    SecureField(String(localized: "Paste your key", comment: "Field"), text: $typed)
+                    SecureField(placeholder, text: $typed)
                         .labelsHidden()
                         .frame(width: fieldWidth)
+                        .overlay {
+                            if refused {
+                                RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
+                                    .strokeBorder(Theme.Colors.status(.attention), lineWidth: 1.5)
+                                    .allowsHitTesting(false)
+                            }
+                        }
+                        .keyframeAnimator(initialValue: CGFloat(0), trigger: refusals) { field, x in
+                            field.offset(x: x)
+                        } keyframes: { _ in
+                            // Under Reduce Motion the track stays at rest: the border and the
+                            // reason say it without the shake.
+                            let shake: CGFloat = reduceMotion ? 0 : 1
+                            KeyframeTrack {
+                                LinearKeyframe(-4 * shake, duration: 0.08)
+                                LinearKeyframe(4 * shake, duration: 0.08)
+                                LinearKeyframe(-2 * shake, duration: 0.08)
+                                LinearKeyframe(0, duration: 0.08)
+                            }
+                        }
                         .focused($focused)
                         .onSubmit(submit)
                         // #246: one field, one step. A whole key arriving in one change is a
@@ -88,16 +137,35 @@ struct AccountRowView: View {
                             submit()
                         }
                     Button(String(localized: "Save", comment: "Button"), action: submit)
-                    Button(String(localized: "Cancel", comment: "Button"), action: cancel)
+                    // On the welcome window an unset key has nothing to go back to.
+                    if !onSetupPage || row.isSet {
+                        Button(String(localized: "Cancel", comment: "Button"), action: cancel)
+                    }
                 }
             } else {
                 HStack(alignment: .firstTextBaseline) {
+                    if onSetupPage, verdict?.verdict == .accepted {
+                        // G3: the key works: a check that settles in beside it.
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(Theme.Colors.status(.ok))
+                            .transition(Theme.Motion.transition(
+                                .scale(scale: MotionToken.statusGlyphFrom).combined(with: .opacity),
+                                reduceMotion: reduceMotion))
+                            .accessibilityHidden(true)
+                    }
                     Text(row.masked)
                         .font(.system(.body, design: .monospaced))
                         .foregroundStyle(row.isSet ? .primary : .secondary)
+                        // G3: on the welcome window a thin bar runs under the key while the
+                        // provider is asked, in place of the spinner beside it.
+                        .overlay(alignment: .bottom) {
+                            if onSetupPage, verifying {
+                                SetupIndeterminateBar().offset(y: 4)
+                            }
+                        }
                     // #246: the spinner stands where the field was while the provider is being
                     // asked, so the one action the user took is visibly still running.
-                    if verifying { ProgressView().controlSize(.small) }
+                    if verifying, !onSetupPage { ProgressView().controlSize(.small) }
                     StatusBadge(level: badge, text: statusText, subject: row.label)
                     Spacer(minLength: 0)
                     if row.isEditable {
@@ -209,12 +277,50 @@ struct AccountRowView: View {
         show(note)
         Task {
             let answer = await model.verifyCredential(row.provider)
-            verifying = false
-            verdict = answer
+            withAnimation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion)) {
+                verifying = false
+                verdict = answer
+            }
             guard let answer else { return }
             // #246: the sentence per outcome is `Accounts.verdict`, so the four of them are a
             // tested value rather than four branches of a view.
             show(Accounts.verdict(answer))
+            // G3: on the welcome window a refused key opens the field again, shaken once, with
+            // the reason under it, so the next paste is the next step.
+            if onSetupPage, case .rejected = answer.verdict {
+                typed = ""
+                editing = true
+                refusals += 1
+                focused = true
+            }
         }
+    }
+}
+
+/// G3: a thin bar that runs along the bottom of the key while the provider is being asked, in
+/// place of a spinner. Under Reduce Motion it is a still line at half strength.
+struct SetupIndeterminateBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var running = false
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            ZStack(alignment: .leading) {
+                Capsule().fill(.quaternary)
+                Capsule()
+                    .fill(ReaderTheme.accent)
+                    .frame(width: reduceMotion ? width : width * 0.35)
+                    .opacity(reduceMotion ? 0.5 : 1)
+                    .offset(x: reduceMotion ? 0 : (running ? width : -width * 0.35))
+            }
+            .clipShape(Capsule())
+        }
+        .frame(height: 2)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) { running = true }
+        }
+        .accessibilityHidden(true)
     }
 }
