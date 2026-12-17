@@ -417,6 +417,8 @@ struct SetupReadyPage: View {
                         .font(Theme.Text.rowBody)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                // H4: on by default, applied by Done (SetupOpenAtLogin.swift).
+                SetupOpenAtLoginCard(model: model)
                 claudeCard
                 readerCard
                 Text(SetupCopy.readyPermissionsFooter)

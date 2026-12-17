@@ -313,7 +313,8 @@ cat <<EOF
   • build it (a few minutes the first time, shown as a bar with the time left)
   • install Daytrace to /Applications
   • put a \`worklens\` command on your PATH
-  • open Daytrace, which starts on its welcome window
+  • open Daytrace, which starts on its welcome window, with a switch there to open it
+    each time you log in
 EOF
 detail "Nothing here uses sudo, and your keys and database stay in"
 detail "~/Library/Application Support/Worklens, beside that folder and never inside it."

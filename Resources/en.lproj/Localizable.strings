@@ -743,3 +743,9 @@
 "This Mac does not allow apps to read calendars. Use Google Cloud below instead." = "This Mac does not allow apps to read calendars. Use Google Cloud below instead.";
 "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars." = "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars.";
 "Use this Mac's calendars" = "Use this Mac's calendars";
+"Open Daytrace when you log in" = "Open Daytrace when you log in";
+"So your day is recorded from the moment you sign in." = "So your day is recorded from the moment you sign in.";
+"One switch in Login Items" = "One switch in Login Items";
+"macOS lists Daytrace under Login Items, switched off, because it does not come from the App Store. Switch it on there and Daytrace opens each time you log in." = "macOS lists Daytrace under Login Items, switched off, because it does not come from the App Store. Switch it on there and Daytrace opens each time you log in.";
+"Not now" = "Not now";
+"Open Login Items…" = "Open Login Items…";

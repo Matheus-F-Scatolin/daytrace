@@ -431,3 +431,9 @@
 "Connected" = "Conectado";
 "Not connected" = "Não conectado";
 "Needs reconnecting" = "Precisa reconectar";
+"Open Daytrace when you log in" = "Abrir o Daytrace quando você iniciar a sessão";
+"So your day is recorded from the moment you sign in." = "Assim o seu dia é registrado desde o momento em que você entra.";
+"One switch in Login Items" = "Um botão em Itens de Início de Sessão";
+"macOS lists Daytrace under Login Items, switched off, because it does not come from the App Store. Switch it on there and Daytrace opens each time you log in." = "O macOS lista o Daytrace em Itens de Início de Sessão, desligado, porque ele não vem da App Store. Ligue-o ali e o Daytrace abre sempre que você iniciar a sessão.";
+"Not now" = "Agora não";
+"Open Login Items…" = "Abrir Itens de Início de Sessão…";

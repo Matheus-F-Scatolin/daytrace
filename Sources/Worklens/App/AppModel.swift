@@ -43,6 +43,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var lastDescribedAt: Date?
     /// #18's Settings → General toggle, read from `SMAppService` rather than remembered.
     @Published private(set) var launchAtLogin: LaunchAtLogin.State = .disabled
+    /// The welcome window's "Open Daytrace when you log in" switch (H4): on until turned off, and
+    /// applied by the Ready page's Done (`applySetupOpenAtLogin`).
+    @Published var setupOpenAtLogin = true
     /// The pause hotkey in force, or nil when it could not be registered (another app owns it).
     @Published private(set) var pauseHotkey: HotkeySpec?
     /// #252: the hotkey that opens and fronts the home window, on the same terms. Settable

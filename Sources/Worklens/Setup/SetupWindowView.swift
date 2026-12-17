@@ -32,6 +32,8 @@ struct SetupWindowView: View {
     /// The ringed card on the first page. The page sets it from `app_state` when it appears;
     /// it lives here because Continue, down in the footer, picks it.
     @State private var appearancePick: AppearanceChoice = AppearanceChoice.newInstall
+    /// H4: the Login Items sheet after Done, when macOS holds the new login item off.
+    @State private var askingLoginItems = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -138,17 +140,28 @@ struct SetupWindowView: View {
                         .disabled(!model.setupCanContinue(from: model.setupPage))
                 } else {
                     Button(SetupCopy.doneLabel) {
-                        model.finishSetup()
-                        dismiss()
+                        // H4: the Ready page's login switch first; macOS usually holds a new
+                        // login item off, and then the sheet below finishes the window.
+                        if model.applySetupOpenAtLogin() {
+                            askingLoginItems = true
+                        } else {
+                            finishWindow()
+                        }
                     }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.settingsPrimary)
+                    .setupLoginItemsApproval(isPresented: $askingLoginItems, model: model) { finishWindow() }
                 }
             }
         }
         .padding(.horizontal, Theme.Space.pane)
         .padding(.vertical, Theme.Space.section)
         .background(.background)
+    }
+
+    private func finishWindow() {
+        model.finishSetup()
+        dismiss()
     }
 
     /// #352: the tour takes this window's place and brings it back on Screen Recording, so the
