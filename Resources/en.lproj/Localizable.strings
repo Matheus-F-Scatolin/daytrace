@@ -78,6 +78,8 @@
 "A timeline and a spend ledger built from those descriptions." = "A timeline and a spend ledger built from those descriptions.";
 "A way to summarize" = "A way to summarize";
 "About $0.10 a day at the defaults. Settings → Usage shows what you have spent and stops at a daily budget you set." = "About $0.10 a day at the defaults. Settings → Usage shows what you have spent and stops at a daily budget you set.";
+"About $3 a month" = "About $3 a month";
+"About %@" = "About %@";
 "Access" = "Access";
 "Accessibility" = "Accessibility";
 "Accessibility is off, so Daytrace reads no window text" = "Accessibility is off, so Daytrace reads no window text";
@@ -165,10 +167,12 @@
 "Connected" = "Connected";
 "Connected to another build" = "Connected to another build";
 "Connected to this app" = "Connected to this app";
+"Connected · %@ plan" = "Connected · %@ plan";
 "Connected, with other settings" = "Connected, with other settings";
 "Connected. Daytrace summarizes with your %@ %@ plan." = "Connected. Daytrace summarizes with your %@ %@ plan.";
 "Connected. Daytrace summarizes with your %@ plan." = "Connected. Daytrace summarizes with your %@ plan.";
 "Connected. Daytrace summarizes with your Gemini key." = "Connected. Daytrace summarizes with your Gemini key.";
+"Connecting…" = "Connecting…";
 "Connections" = "Connections";
 "Connect…" = "Connect…";
 "Context switches" = "Context switches";
@@ -181,7 +185,6 @@
 "Copy as CSV" = "Copy as CSV";
 "Copy setup prompt" = "Copy setup prompt";
 "Copy sign-in command" = "Copy sign-in command";
-"Cost, sign-in and training terms" = "Cost, sign-in and training terms";
 "Could not ask %1$@ (%2$@): a network problem, not necessarily the key." = "Could not ask %1$@ (%2$@): a network problem, not necessarily the key.";
 "Custom" = "Custom";
 "DATA_DIR is in a synced folder: capture is off so the database is not risked." = "DATA_DIR is in a synced folder: capture is off so the database is not risked.";
@@ -316,6 +319,7 @@
 "Keep the Google sign-in in" = "Keep the Google sign-in in";
 "Keeps a long read or a video on the timeline." = "Keeps a long read or a video on the timeline.";
 "Key" = "Key";
+"Key saved" = "Key saved";
 "Keystrokes. The only thing it asks the input system is how long ago you last touched the keyboard or mouse, so it can tell whether you are there. Not what you pressed." = "Keystrokes. The only thing it asks the input system is how long ago you last touched the keyboard or mouse, so it can tell whether you are there. Not what you pressed.";
 "Language" = "Language";
 "Last 10 minutes…" = "Last 10 minutes…";
@@ -365,6 +369,7 @@
 "No account, no analytics, and every file stays in your data folder." = "No account, no analytics, and every file stays in your data folder.";
 "No activity" = "No activity";
 "No bill from Daytrace: summaries count against your plan's usage limits, like your own use does." = "No bill from Daytrace: summaries count against your plan's usage limits, like your own use does.";
+"No key" = "No key";
 "No keyboard or mouse for this long pauses capture." = "No keyboard or mouse for this long pauses capture.";
 "No projects yet. A name seen on two separate days becomes one." = "No projects yet. A name seen on two separate days becomes one.";
 "None yet. Settings → Connections has them." = "None yet. Settings → Connections has them.";
@@ -380,6 +385,7 @@
 "Not connected" = "Not connected";
 "Not installed" = "Not installed";
 "Not now" = "Not now";
+"Not signed in" = "Not signed in";
 "Nothing else." = "Nothing else.";
 "Nothing goes to the author of this software. No analytics, no crash reporting, no identifier." = "Nothing goes to the author of this software. No analytics, no crash reporting, no identifier.";
 "Nothing is being captured until %@." = "Nothing is being captured until %@.";
@@ -442,6 +448,7 @@
 "Past this share of a usage window, Daytrace leaves the rest for your own work until it resets." = "Past this share of a usage window, Daytrace leaves the rest for your own work until it resets.";
 "Paste a key from a billing-enabled Gemini project." = "Paste a key from a billing-enabled Gemini project.";
 "Paste this prompt into Claude Code or Codex. It sets up Google Cloud in your browser, stops whenever Google needs you, then tells you the two values to paste below." = "Paste this prompt into Claude Code or Codex. It sets up Google Cloud in your browser, stops whenever Google needs you, then tells you the two values to paste below.";
+"Paste your Gemini key" = "Paste your Gemini key";
 "Paste your key" = "Paste your key";
 "Pause" = "Pause";
 "Pause or resume" = "Pause or resume";
@@ -454,6 +461,7 @@
 "Pay Google per screenshot, about $3 a month" = "Pay Google per screenshot, about $3 a month";
 "Pick an app Daytrace should never look at." = "Pick an app Daytrace should never look at.";
 "Pick how Daytrace summarizes to get started" = "Pick how Daytrace summarizes to get started";
+"Pick one. You can add others later in Settings." = "Pick one. You can add others later in Settings.";
 "Picture quality" = "Picture quality";
 "Picture size" = "Picture size";
 "Picture size in pixels" = "Picture size in pixels";
@@ -544,8 +552,11 @@
 "Show sample week" = "Show sample week";
 "Show welcome again" = "Show welcome again";
 "Sign in to Google" = "Sign in to Google";
+"Signed in" = "Signed in";
+"Signed in with an API key" = "Signed in with an API key";
 "Signed in with your %@ %@ plan." = "Signed in with your %@ %@ plan.";
 "Signed in with your %@ plan." = "Signed in with your %@ plan.";
+"Signed in · %@ plan" = "Signed in · %@ plan";
 "Signed out" = "Signed out";
 "Site" = "Site";
 "Skip" = "Skip";
@@ -633,17 +644,23 @@
 "Updates" = "Updates";
 "Usage" = "Usage";
 "Use Daytrace from Claude or Codex" = "Use Daytrace from Claude or Codex";
+"Use Gemini" = "Use Gemini";
 "Use a Claude plan up to" = "Use a Claude plan up to";
 "Use a billing-enabled Gemini project. On Google's free tier your prompts and images may be used to improve their models. On a paid project they are not." = "Use a billing-enabled Gemini project. On Google's free tier your prompts and images may be used to improve their models. On a paid project they are not.";
 "Use defaults and start" = "Use defaults and start";
 "Use defaults for these keys" = "Use defaults for these keys";
+"Use my ChatGPT plan" = "Use my ChatGPT plan";
+"Use my Claude plan" = "Use my Claude plan";
 "Use this Mac's calendars" = "Use this Mac's calendars";
+"Uses your ChatGPT plan" = "Uses your ChatGPT plan";
 "Uses your ChatGPT plan through Codex" = "Uses your ChatGPT plan through Codex";
+"Uses your Claude plan" = "Uses your Claude plan";
 "Uses your Claude plan through Claude Code" = "Uses your Claude plan through Claude Code";
 "Value" = "Value";
 "Wait for the charger" = "Wait for the charger";
 "Waiting for macOS…" = "Waiting for macOS…";
 "Waiting for you in System Settings…" = "Waiting for you in System Settings…";
+"Waiting for you in Terminal…" = "Waiting for you in Terminal…";
 "Waiting for you to approve Daytrace in the browser. There are five minutes to do it in: Google shows an “unverified app” screen first; Advanced, then continue, is the way through it." = "Waiting for you to approve Daytrace in the browser. There are five minutes to do it in: Google shows an “unverified app” screen first; Advanced, then continue, is the way through it.";
 "Walk through one day from what was actually on screen." = "Walk through one day from what was actually on screen.";
 "Walks through keys and permissions from the start." = "Walks through keys and permissions from the start.";
@@ -686,7 +703,9 @@
 "Your %@ sign-in stopped working: run %@ in Terminal. Nothing is summarized until you do." = "Your %@ sign-in stopped working: run %@ in Terminal. Nothing is summarized until you do.";
 "Your ChatGPT data controls" = "Your ChatGPT data controls";
 "Your ChatGPT plan" = "Your ChatGPT plan";
+"Your ChatGPT plan is signed in on this Mac." = "Your ChatGPT plan is signed in on this Mac.";
 "Your Claude plan" = "Your Claude plan";
+"Your Claude plan is signed in on this Mac." = "Your Claude plan is signed in on this Mac.";
 "Your Claude privacy settings" = "Your Claude privacy settings";
 "Your Claude sign-in ends soon: run claude auth login before then to keep your screenshots summarized." = "Your Claude sign-in ends soon: run claude auth login before then to keep your screenshots summarized.";
 "Your Gemini key" = "Your Gemini key";

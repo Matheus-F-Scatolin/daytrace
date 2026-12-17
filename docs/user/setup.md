@@ -171,11 +171,14 @@ it. Four pages:
    you are in System Settings, and when you come back counts three seconds down to a relaunch
    that picks the grant up (**Not now** holds it). **Trouble?** has **Open System Settings** and
    **Check again**. **Skip for now** leaves it for later; the menu keeps offering the grant.
-3. **How Daytrace summarizes.** Three cards: **Claude subscription**, **ChatGPT subscription**
-   and **Gemini API key**. A subscription card says whether the command is installed, whether it
-   is signed in and with which plan, and shows the sign-in command with **Copy** and **Open
-   Terminal**; you sign in there, come back, and the card checks again. **Connect** on any one is
-   enough, and **Continue** waits for one. **I'll pick one later** skips the page.
+3. **How Daytrace summarizes.** Three tiles: **Claude**, **ChatGPT** and **Gemini**, each with
+   one line of price and a pill that says where it stands (**Signed in · Max plan**, **Not signed
+   in**, **Not installed**, **No key**). A plan already signed in on this Mac is ringed and open,
+   and the footer's button says **Use my Claude plan**: one press connects it and moves on. Click
+   another tile to open it: a plan not signed in shows its sign-in command with **Copy** and
+   **Open Terminal** (you sign in there, come back, and the tile checks again), and Gemini opens
+   straight to its key field, so pasting the key is the whole step. **I'll pick one later** skips
+   the page.
 4. **Ready.** Its first line says what is still off ("You're set", or one or two things still
    off), and a checklist shows which: **Screen Recording**, **Summaries** (with the way Daytrace
    tries first) and, optionally, **Claude Desktop**, which **Connect…** adds Daytrace to in one
@@ -186,9 +189,8 @@ it. Four pages:
 
 A pill at the top right of every page says whether Daytrace is capturing: **Not capturing yet**
 while it waits for you, and **Capturing** if you press **Start capturing** in the menu while the
-window is open (finishing the window then keeps it running). Point at it for the whole sentence. The third page keeps
-what each way costs, the sign-in note and the training terms in one disclosure, **Cost, sign-in
-and training terms**.
+window is open (finishing the window then keeps it running). Point at it for the whole sentence. On the third page each
+tile's ⓘ button has what that way costs, the sign-in note and the training terms.
 
 The menu offers **Finish setting up Daytrace** while Screen Recording, a way to summarize or the
 window itself is outstanding — three things. Settings

@@ -153,7 +153,4 @@ extension SetupCopy {
 
     /// The one line under the checklist: where the days are read from once this window is gone.
     public static let readerFromRing = L10n.string("The reader opens from the ring in your menu bar.")
-
-    /// The keys page's one disclosure: what each way costs, who signs in, and the training terms.
-    public static let keysDetail = L10n.string("Cost, sign-in and training terms")
 }

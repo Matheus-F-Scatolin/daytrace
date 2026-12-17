@@ -350,7 +350,7 @@ struct SetupCopyTests {
             SetupCopy.windowTitle, SetupCopy.menuItem, SetupCopy.settingsButton,
             SetupCopy.startLabel, SetupCopy.nothingCapturedYet,
             SetupCopy.screenRecordingSkip,
-            SetupCopy.keysLater, SetupCopy.keysDetail,
+            SetupCopy.keysLater,
             SetupCopy.signInIsYours, SetupCopy.subscriptionCost,
             SetupCopy.geminiCost, SetupCopy.geminiLinkLabel,
             SetupCopy.readerFromRing,

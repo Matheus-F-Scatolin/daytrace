@@ -373,12 +373,14 @@ struct SetupScreenRecordingPage: View {
 /// The waiting button's dot, breathing while you are in System Settings on the same slow
 /// breath as the tour's click ring (`TourClickRing.pulse`). Still under Reduce Motion.
 struct SetupBreathingDot: View {
+    /// White on the waiting button; the accent where it sits on the page itself.
+    var color: Color = .white
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dim = false
 
     var body: some View {
         Circle()
-            .fill(.white)
+            .fill(color)
             .frame(width: 6, height: 6)
             .opacity(dim ? 0.35 : 1)
             .onAppear {
@@ -441,159 +443,272 @@ struct SetupCheckShape: Shape {
 
 // MARK: - Page 3: how Daytrace summarizes
 
+/// Which tile the keys page has open, shared by the page and the window's footer (G3), whose
+/// primary button names the open tile.
+///
+/// Until you pick a tile yourself, the choice follows what this Mac has signed in: the status
+/// checks land after the page appears, and the ring moves to the plan they find. Once you have
+/// picked one, a later check never moves it.
+@MainActor
+final class SetupKeysChoice: ObservableObject {
+    @Published private(set) var selected: SummaryProvider?
+    /// The footer's press is connecting the open tile.
+    @Published var connecting = false
+    private var picked = false
+
+    func follow(_ connections: [SummaryConnection]) {
+        guard !picked else { return }
+        let preselect = SetupSummaryChoice.preselect(connections)
+        guard preselect != selected else { return }
+        Theme.Motion.run(.select) { selected = preselect }
+    }
+
+    /// A tile's header was clicked: open it, or close it when it is the one open.
+    func pick(_ provider: SummaryProvider) {
+        picked = true
+        Theme.Motion.run(.select) { selected = selected == provider ? nil : provider }
+    }
+}
+
 /// Three ways to summarize, any one of them enough: a Claude plan through Claude Code, a ChatGPT
-/// plan through Codex, or a Gemini key.
+/// plan through Codex, or a Gemini key (G3).
 ///
-/// A subscription card walks through its four states (not installed, installed but not signed
-/// in, signed in, connected) by asking the command, never by signing it in: the sign-in command
-/// is shown with Copy and Open Terminal, and the person runs it. The cards ask again whenever
-/// this window comes back to the front, which is when someone returns from Terminal. The Gemini
-/// card is `AccountRowView` in its `.setupPage` layout, the same paste, Save and Verify as
-/// Settings → Connections.
+/// Three compact tiles, each with its mark, one line of price and one status pill. The one already
+/// signed in is ringed and open, and the footer's primary button says **Use my Claude plan**.
+/// Picking another tile springs it open: the sign-in command and Copy for a plan not signed in,
+/// the key field already open for Gemini. Cost, sign-in and the training terms sit behind each
+/// tile's info button, in `PRIVACY.md`'s words verbatim.
 ///
-/// G6: the page's heading line says what to do, so the paragraph that said it again is gone,
-/// and the cost lines, the sign-in note and the training terms that sat on and under every card
-/// are said once, in one disclosure. The training terms are `PRIVACY.md`'s words, verbatim.
+/// Daytrace never signs a command in: a tile asks `claude auth status` or `codex login status`,
+/// and the page asks again whenever this window comes back to the front, which is when someone
+/// returns from Terminal. The Gemini tile is `AccountRowView` in its `.setupPage` layout, the
+/// same paste, save and verify as before.
 struct SetupKeysPage: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var choice: SetupKeysChoice
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var copied: SubscriptionTool?
-    @State private var connecting: SummaryProvider?
-    @State private var showingDetail = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.section) {
+            VStack(alignment: .leading, spacing: Theme.Space.row + 2) {
                 ForEach(model.summaryConnections) { connection in
-                    if connection.provider.tool == nil {
-                        gemini(connection)
-                    } else {
-                        subscription(connection)
-                    }
+                    SetupSummaryTile(
+                        model: model, connection: connection,
+                        open: choice.selected == connection.provider
+                    ) { choice.pick(connection.provider) }
                 }
-                DisclosureGroup(SetupCopy.keysDetail, isExpanded: $showingDetail) {
-                    VStack(alignment: .leading, spacing: Theme.Space.row) {
-                        ForEach(
-                            [SetupCopy.subscriptionCost, SetupCopy.geminiCost, SetupCopy.signInIsYours,
-                             SetupCopy.Privacy.subscriptionTerms],
-                            id: \.self
-                        ) { line in
-                            Text(line)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        HStack(spacing: Theme.Space.section) {
-                            Link(SetupCopy.Privacy.claudeTrainingLink, destination: SetupLinks.claudePrivacy)
-                            Link(SetupCopy.Privacy.chatGPTTrainingLink, destination: SetupLinks.chatGPTPrivacy)
-                            Spacer(minLength: 0)
-                        }
-                    }
-                    .font(Theme.Text.metadata)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, Theme.Space.row)
-                }
-                .font(Theme.Text.rowBody)
-                .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: showingDetail)
             }
             .padding(Theme.Space.pane)
+            .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: choice.selected)
         }
-        .task { model.refreshSubscriptionStatuses() }
+        .task {
+            choice.follow(model.summaryConnections)
+            model.refreshSubscriptionStatuses()
+        }
+        .onChange(of: model.summaryConnections) { _, connections in choice.follow(connections) }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refreshSubscriptionStatuses()
         }
     }
+}
 
-    private func subscription(_ connection: SummaryConnection) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            SetupCardHeading(title: connection.title, tag: nil)
-            Text(connection.subtitle)
-                .font(Theme.Text.rowBody)
-                .fixedSize(horizontal: false, vertical: true)
-            SettingsNote(text: connection.stateLine, level: connection.level)
-            if let expiry = connection.expiryLine(timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent) {
-                Text(expiry)
-                    .font(Theme.Text.metadata)
-                    .foregroundStyle(.secondary)
+/// One way to summarize as a tile: the header is a button that opens it, the pill says where it
+/// stands, the ⓘ opens what it costs and whose terms apply. Open, it is ringed in the accent and
+/// shows the one thing to do next, fading in just after the tile has grown.
+struct SetupSummaryTile: View {
+    @ObservedObject var model: AppModel
+    let connection: SummaryConnection
+    let open: Bool
+    let pick: () -> Void
+
+    @State private var showingInfo = false
+    @State private var copied = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var provider: SummaryProvider { connection.provider }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Theme.Space.row) {
+                Button(action: pick) {
+                    HStack(spacing: 10) {
+                        ConnectionGlyph(brand: brand)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(SummaryConnection.name(provider))
+                                .font(Theme.Text.statusTitle)
+                            Text(SetupSummaryChoice.priceLine(provider))
+                                .font(Theme.Text.metadata)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: Theme.Space.row)
+                        let pill = SetupSummaryChoice.pill(connection)
+                        SettingsPill(text: pill.text, kind: pill.tone)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(open ? .isSelected : [])
+                Button {
+                    showingInfo.toggle()
+                } label: {
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(SetupSummaryChoice.aboutLabel(provider))
+                .accessibilityLabel(SetupSummaryChoice.aboutLabel(provider))
+                .popover(isPresented: $showingInfo, arrowEdge: .trailing) { info }
             }
-            if connection.needsSignIn, let tool = connection.provider.tool {
+            if open {
+                detail
+                    .padding(.top, Theme.Space.section - 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // The tile grows on the select spring and its content fades in after it, as
+                    // the approved mock does; under Reduce Motion it is a plain fade.
+                    .transition(.asymmetric(
+                        insertion: .opacity.animation(
+                            reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: 0.2).delay(0.18)),
+                        removal: .opacity.animation(Theme.Motion.crossfade)
+                    ))
+            }
+        }
+        .padding(12)
+        .background(.background.secondary, in: Theme.Surface.shape)
+        .overlay(
+            Theme.Surface.shape.strokeBorder(
+                open ? AnyShapeStyle(ReaderTheme.accent) : AnyShapeStyle(.separator),
+                lineWidth: open ? 2 : 1)
+        )
+        .clipShape(Theme.Surface.shape)
+    }
+
+    private var brand: BrandMark {
+        switch provider {
+        case .claude: .claude
+        case .codex: .openAI
+        case .gemini: .gemini
+        }
+    }
+
+    // MARK: Open
+
+    @ViewBuilder
+    private var detail: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.row) {
+            if provider.tool == nil {
+                gemini
+            } else {
+                subscription
+            }
+        }
+        .font(Theme.Text.rowBody)
+    }
+
+    @ViewBuilder
+    private var subscription: some View {
+        switch connection.state {
+        case .ready, .connected:
+            Text(SetupCopy.subscriptionCost)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let expiry = connection.expiryLine(timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent) {
+                Text(expiry).font(Theme.Text.metadata).foregroundStyle(.secondary)
+            }
+            if connection.isConnected {
+                Button(SetupCopy.disconnectLabel) { model.disconnectSummaryProvider(provider) }
+                    .buttonStyle(.settings)
+            }
+        case .signedOut, .notSubscription:
+            Text(connection.stateLine)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let command = connection.loginCommand {
                 HStack(spacing: Theme.Space.row) {
-                    Text(tool.loginCommand)
+                    Text(command)
                         .font(.system(.body, design: .monospaced))
                         .textSelection(.enabled)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius).fill(.quaternary))
-                    Button(copied == tool ? SetupCopy.copiedLabel : SetupCopy.copyLabel) {
-                        model.copySignInCommand(tool.loginCommand)
-                        copied = tool
+                    Button(copied ? SetupCopy.copiedLabel : SetupCopy.copyLabel) {
+                        model.copySignInCommand(command)
+                        copied = true
                     }
+                    .buttonStyle(.settings)
                     Button(SetupCopy.openTerminalLabel) { model.openTerminal() }
+                        .buttonStyle(.settings)
                     Spacer(minLength: 0)
                 }
             }
+            if copied {
+                HStack(spacing: Theme.Space.row) {
+                    SetupBreathingDot(color: ReaderTheme.accent)
+                    Text(SetupSummaryChoice.waitingInTerminal)
+                        .font(Theme.Text.metadata)
+                        .foregroundStyle(.secondary)
+                }
+                .transition(.opacity)
+            }
+        case .notInstalled:
+            Text(connection.stateLine)
+                .foregroundStyle(.secondary)
             HStack(spacing: Theme.Space.row) {
-                switch connection.state {
-                case .notInstalled:
-                    if let install = SetupLinks.install(connection.provider) {
-                        Link(
-                            connection.provider == .claude ? SetupCopy.installClaudeLabel : SetupCopy.installCodexLabel,
-                            destination: install
-                        )
-                    }
-                    Button(SetupCopy.checkAgainLabel) { model.refreshSubscriptionStatuses() }
-                case .ready:
-                    Button(SetupCopy.connectLabel) { connect(connection.provider) }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(connecting != nil)
-                case .connected:
-                    Button(SetupCopy.disconnectLabel) { model.disconnectSummaryProvider(connection.provider) }
-                case .signedOut, .notSubscription:
-                    Button(SetupCopy.checkAgainLabel) { model.refreshSubscriptionStatuses() }
-                    if connection.listed {
-                        Button(SetupCopy.disconnectLabel) { model.disconnectSummaryProvider(connection.provider) }
-                    }
-                case .checking, .needsKey:
-                    ProgressView().controlSize(.small)
+                if let install = SetupLinks.install(provider) {
+                    Link(
+                        provider == .claude ? SetupCopy.installClaudeLabel : SetupCopy.installCodexLabel,
+                        destination: install
+                    )
                 }
-                if connecting == connection.provider { ProgressView().controlSize(.small) }
-                Spacer(minLength: 0)
+                Button(SetupCopy.checkAgainLabel) { model.refreshSubscriptionStatuses() }
+                    .buttonStyle(.settings)
+            }
+        case .checking, .needsKey:
+            HStack(spacing: Theme.Space.row) {
+                ProgressView().controlSize(.small)
+                Text(connection.stateLine).foregroundStyle(.secondary)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
-    private func gemini(_ connection: SummaryConnection) -> some View {
+    @ViewBuilder
+    private var gemini: some View {
+        if let row = model.accountRows.first(where: { $0.provider == .gemini }) {
+            AccountRowView(model: model, row: row, layout: .setupPage)
+        }
+        if case .ready = connection.state {
+            SettingsNote(text: connection.stateLine)
+        }
+        Link(SetupCopy.geminiLinkLabel, destination: SetupLinks.geminiKey)
+            .font(Theme.Text.metadata)
+    }
+
+    // MARK: Info
+
+    /// What it costs, who signs in, whose terms apply: the sentences the page used to say on and
+    /// under every card, kept word for word.
+    private var info: some View {
         VStack(alignment: .leading, spacing: Theme.Space.row) {
-            SetupCardHeading(title: connection.title, tag: nil)
-            Text(connection.subtitle)
-                .font(Theme.Text.rowBody)
-                .fixedSize(horizontal: false, vertical: true)
-            if let row = model.accountRows.first(where: { $0.provider == .gemini }) {
-                AccountRowView(model: model, row: row, layout: .setupPage)
-            }
-            if case .ready = connection.state {
-                HStack {
-                    SettingsNote(text: connection.stateLine)
-                    Button(SetupCopy.connectLabel) { connect(.gemini) }
+            switch provider {
+            case .claude, .codex:
+                Text(SetupCopy.subscriptionCost)
+                Text(SetupCopy.signInIsYours)
+                Text(SetupCopy.Privacy.subscriptionTerms)
+                if provider == .claude {
+                    Link(SetupCopy.Privacy.claudeTrainingLink, destination: SetupLinks.claudePrivacy)
+                } else {
+                    Link(SetupCopy.Privacy.chatGPTTrainingLink, destination: SetupLinks.chatGPTPrivacy)
                 }
+            case .gemini:
+                Text(SetupCopy.geminiCost)
+                Text(SetupCopy.Privacy.billingCaveat)
             }
-            SettingsNote(text: SetupCopy.Privacy.billingCaveat, level: .attention)
-            Link(SetupCopy.geminiLinkLabel, destination: SetupLinks.geminiKey)
-                .font(Theme.Text.metadata)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
-    }
-
-    /// Asks the command once more and connects it only if it is signed in with a plan.
-    private func connect(_ provider: SummaryProvider) {
-        connecting = provider
-        Task {
-            // A refusal needs no line of its own: the check behind it has already redrawn the
-            // card with what the command said.
-            await model.connectSummaryProvider(provider)
-            connecting = nil
-        }
+        .font(Theme.Text.metadata)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: 300, alignment: .leading)
+        .padding(Theme.Space.section)
     }
 }
 

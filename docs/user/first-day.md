@@ -34,13 +34,14 @@ re-opens it; afterwards, Settings → Advanced → **Show welcome again** does. 
 Recording, a way to summarize and finishing the window. An install that was already running
 before this version was never shown the window and kept capturing as it was.
 
-The fifth page, **How Daytrace summarizes**, has three cards: **Claude subscription** (your
-Claude plan through Claude Code), **ChatGPT subscription** (your ChatGPT plan through Codex) and
-**Gemini API key** (Google bills you per screenshot, about $3 a month). A subscription card says
-whether the command is installed and signed in, and shows the sign-in command with **Copy** and
-**Open Terminal**: you sign in there yourself, and the card checks again when you come back to the
-window. Any one connected is enough; [setup.md](setup.md#summaries) compares them. If you skip the
-page, the menu says **Pick how Daytrace summarizes to get started** once setup is finished, and
+The third page, **How Daytrace summarizes**, has three tiles: **Claude** (your Claude plan
+through Claude Code), **ChatGPT** (your ChatGPT plan through Codex) and **Gemini** (Google bills
+you per screenshot, about $3 a month). A plan already signed in on this Mac is ringed, and the
+footer's **Use my Claude plan** connects it and moves on in one press. A plan not signed in shows
+its sign-in command with **Copy** and **Open Terminal**: you sign in there yourself, and the tile
+checks again when you come back to the window. Gemini opens straight to its key field. Any one
+connected is enough; [setup.md](setup.md#summaries) compares them. If you skip the page, the menu
+says **Pick how Daytrace summarizes to get started** once setup is finished, and
 Settings → Connections → **Summaries** has the same three.
 
 ## Minute 1 — granting Screen Recording

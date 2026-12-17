@@ -167,7 +167,6 @@
 "Claude Desktop" = "Claude Desktop";
 "Optional: ask Claude about your days." = "Opcional: pergunte ao Claude sobre os seus dias.";
 "The reader opens from the ring in your menu bar." = "O leitor abre pelo anel na barra de menus.";
-"Cost, sign-in and training terms" = "Custo, login e termos de treinamento";
 "Welcome to Daytrace" = "Boas-vindas ao Daytrace";
 "Set up Daytrace…" = "Configurar o Daytrace…";
 "Show welcome again" = "Mostrar as boas-vindas de novo";
@@ -452,3 +451,27 @@
 "Connected" = "Conectado";
 "Not connected" = "Não conectado";
 "Needs reconnecting" = "Precisa reconectar";
+
+/* G3: the summaries page as three tiles. */
+"About $3 a month" = "Cerca de US$ 3 por mês";
+"About %@" = "Sobre o %@";
+"Uses your Claude plan" = "Usa o seu plano do Claude";
+"Uses your ChatGPT plan" = "Usa o seu plano do ChatGPT";
+"Checking…" = "Verificando…";
+"Not installed" = "Não instalado";
+"Not signed in" = "Sem login";
+"Signed in" = "Com login";
+"Signed in · %@ plan" = "Com login · plano %@";
+"Signed in with an API key" = "Login com chave de API";
+"Connected · %@ plan" = "Conectado · plano %@";
+"No key" = "Sem chave";
+"Key saved" = "Chave salva";
+"Use my Claude plan" = "Usar meu plano do Claude";
+"Use my ChatGPT plan" = "Usar meu plano do ChatGPT";
+"Use Gemini" = "Usar o Gemini";
+"Connecting…" = "Conectando…";
+"Your Claude plan is signed in on this Mac." = "Seu plano do Claude já tem login neste Mac.";
+"Your ChatGPT plan is signed in on this Mac." = "Seu plano do ChatGPT já tem login neste Mac.";
+"Pick one. You can add others later in Settings." = "Escolha um. Você pode adicionar outros depois nos Ajustes.";
+"Waiting for you in Terminal…" = "Esperando por você no Terminal…";
+"Paste your Gemini key" = "Cole sua chave do Gemini";

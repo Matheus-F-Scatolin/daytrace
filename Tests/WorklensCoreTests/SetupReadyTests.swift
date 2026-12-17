@@ -93,7 +93,7 @@ struct SetupReadyTests {
     func copy() {
         var lines = [
             SetupCaptureBadge.notYet.label, SetupCaptureBadge.capturing.label,
-            SetupCaptureBadge.capturing.help, SetupCopy.readerFromRing, SetupCopy.keysDetail,
+            SetupCaptureBadge.capturing.help, SetupCopy.readerFromRing,
         ]
         for progress in [
             SetupProgress(screenRecording: true, summaries: true),

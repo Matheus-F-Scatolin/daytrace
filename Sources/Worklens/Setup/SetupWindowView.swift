@@ -24,6 +24,8 @@ import WorklensCore
 struct SetupWindowView: View {
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    /// G3: the keys page's open tile, which the footer's primary button names.
+    @StateObject private var keysChoice = SetupKeysChoice()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -71,7 +73,7 @@ struct SetupWindowView: View {
             Text(model.setupPage.title)
                 .font(.title2.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
-            Text(model.setupPage.summary(for: model.setupProgress))
+            Text(summary)
                 .font(Theme.Text.rowBody)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -82,12 +84,19 @@ struct SetupWindowView: View {
         .background(.background)
     }
 
+    /// The line under the heading. The keys page's says which plan it found signed in (G3).
+    private var summary: String {
+        model.setupPage == .keys
+            ? SetupSummaryChoice.summary(model.summaryConnections)
+            : model.setupPage.summary(for: model.setupProgress)
+    }
+
     @ViewBuilder
     private var page: some View {
         switch model.setupPage {
         case .privacy: SetupWelcomePage(model: model)
         case .screenRecording: SetupScreenRecordingPage(model: model)
-        case .keys: SetupKeysPage(model: model)
+        case .keys: SetupKeysPage(model: model, choice: keysChoice)
         case .ready: SetupReadyPage(model: model)
         }
     }
@@ -123,6 +132,8 @@ struct SetupWindowView: View {
                     }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.settingsPrimary)
+                } else if model.setupPage == .keys, let next = model.setupPage.next {
+                    keysPrimary(then: next)
                 } else if let next = model.setupPage.next {
                     Button(SetupCopy.continueLabel) { step(to: next) }
                         .keyboardShortcut(.defaultAction)
@@ -134,6 +145,31 @@ struct SetupWindowView: View {
         .padding(.horizontal, Theme.Space.pane)
         .padding(.vertical, Theme.Space.section)
         .background(.background)
+    }
+
+    /// G3: **Use my Claude plan** connects the open tile and moves on, in one press; the label
+    /// follows the open tile. Connecting stays this explicit press because it starts sending
+    /// screenshots to that company. A refusal stays on the page, where the tile now says why.
+    private func keysPrimary(then next: SetupPage) -> some View {
+        let selected = model.summaryConnections.first { $0.provider == keysChoice.selected }
+        let primary = SetupSummaryChoice.primary(
+            selected: selected, anyConnected: model.setupProgress.summaries)
+        return Button {
+            guard let provider = primary.connects else { return step(to: next) }
+            keysChoice.connecting = true
+            Task {
+                let connected = await model.connectSummaryProvider(provider)
+                keysChoice.connecting = false
+                if connected { step(to: next) }
+            }
+        } label: {
+            Text(keysChoice.connecting ? SetupSummaryChoice.connecting : primary.label)
+                .contentTransition(.opacity)
+        }
+        .keyboardShortcut(.defaultAction)
+        .buttonStyle(.settingsPrimary)
+        .disabled(!primary.enabled || keysChoice.connecting)
+        .animation(Theme.Motion.crossfade, value: primary.label)
     }
 
     private func step(to page: SetupPage?) {
