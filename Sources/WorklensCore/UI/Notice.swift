@@ -42,6 +42,11 @@ public enum NoticeAction: String, Codable, Sendable, Equatable, CaseIterable {
     /// #156: the last run ended without shutting down, and the log for the day it stopped is the
     /// only place that says what it was doing.
     case openLogFile
+    /// A2: something you asked for failed for a reason that may pass (a busy database), so the
+    /// row under it offers to run it again. What to run is a closure `AppModel` keeps beside the
+    /// notice for this run only; after a relaunch the button has nothing to repeat, and the
+    /// notice falls back to opening Settings.
+    case tryAgain
 
     /// What the button says. Second person, like everything else the user reads.
     public var label: String {
@@ -58,6 +63,7 @@ public enum NoticeAction: String, Codable, Sendable, Equatable, CaseIterable {
         case .reconnectGoogle: return L10n.string("Reconnect Google\u{2026}")
         case .reconnectClaude: return L10n.string("Reconnect Claude\u{2026}")
         case .openLogFile: return L10n.string("Open the log\u{2026}")
+        case .tryAgain: return L10n.string("Try again")
         }
     }
 }
@@ -165,6 +171,54 @@ public enum SetupIssue: String, Codable, Sendable, CaseIterable, Equatable {
         }
     }
 
+    /// A3: what the menu says, in place of `message`, which is written for Settings and is too
+    /// long for a menu row. A fact of about 40 characters that stands alone (macOS before 14.4
+    /// draws no subtitle), and under it the consequence or the fix, ending in `…` only when the
+    /// click opens a window. No configuration key, filename or HTTP code. These are the words
+    /// for a condition alone; a caller that knows more (who took over, until when) raises the
+    /// notice with its own `MenuLine`.
+    public var menuLine: MenuLine {
+        let connections = NoticeAction.openAccountSettings.label
+        switch self {
+        case .screenRecordingDenied:
+            return MenuLine(title: L10n.string("Screen Recording is off"), subtitle: ScreenRecordingCopy.askLabel)
+        case .dataDirNotLocal:
+            return MenuLine(
+                title: L10n.string("Data folder is in a synced folder"),
+                subtitle: L10n.string("Capture is off to protect it"))
+        case .dataDirAnotherMac:
+            return MenuLine(
+                title: L10n.string("Data folder came from another Mac"),
+                subtitle: L10n.string("Details in Settings\u{2026}"))
+        case .keyRejected:
+            return MenuLine(title: L10n.string("Your key was rejected"), subtitle: connections)
+        case .noSummarizer:
+            return MenuLine(
+                title: L10n.string("Nothing is summarizing"),
+                subtitle: L10n.string("Connect Claude, ChatGPT or Gemini\u{2026}"))
+        case .noAnthropicKey:
+            return MenuLine(title: L10n.string("Reports are off"))
+        case .googleReconnect:
+            return MenuLine(
+                title: L10n.string("Google sign-in expired"),
+                subtitle: NoticeAction.reconnectGoogle.label)
+        case .mcpDisconnected:
+            return MenuLine(
+                title: L10n.string("An assistant lost its link"),
+                subtitle: L10n.string("Reconnect\u{2026}"))
+        case .claudeSignedOut:
+            return SummaryNotices.signedOutMenu(.claude, summarizing: nil)
+        case .codexSignedOut:
+            return SummaryNotices.signedOutMenu(.codex, summarizing: nil)
+        case .claudeSignInEnding:
+            return MenuLine(title: L10n.string("Claude sign-in ends soon"), subtitle: connections)
+        case .subscriptionLimit:
+            return MenuLine(title: L10n.string("Your plan is at its limit"), subtitle: connections)
+        case .summariesWaiting:
+            return MenuLine(title: L10n.string("Screenshots are waiting"), subtitle: connections)
+        }
+    }
+
     public var action: NoticeAction? {
         switch self {
         case .screenRecordingDenied: return .grantScreenRecording
@@ -209,6 +263,36 @@ public enum SetupIssue: String, Codable, Sendable, CaseIterable, Equatable {
     }
 }
 
+/// A5: where an ad-hoc problem came from, so the same place failing again is one row with a
+/// count and the same place working again clears it. A string rather than an enum so a log an
+/// older or newer build wrote always decodes.
+public struct NoticeOrigin: RawRepresentable, Codable, Hashable, Sendable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+
+    /// The quarter-hourly screenshot disk-budget sweep.
+    public static let sweep = NoticeOrigin(rawValue: "sweep")
+    /// The `RETENTION_DAYS` pass.
+    public static let retention = NoticeOrigin(rawValue: "retention")
+    /// A delete you asked for, one per range (`the last hour`): a later delete of another range
+    /// working says nothing about this one, whose screenshots are still there.
+    public static func erase(_ range: String) -> NoticeOrigin {
+        NoticeOrigin(rawValue: "erase:" + range)
+    }
+    /// The menu's Capture now.
+    public static let captureNow = NoticeOrigin(rawValue: "capture-now")
+    /// Registering the pause hotkey.
+    public static let pauseHotkey = NoticeOrigin(rawValue: "hotkey-pause")
+    /// Registering the hotkey that opens Daytrace.
+    public static let openHotkey = NoticeOrigin(rawValue: "hotkey-open")
+    /// Raising today's budget from the menu.
+    public static let budgetRaise = NoticeOrigin(rawValue: "budget-raise")
+    /// Syncing the context sources now.
+    public static let sync = NoticeOrigin(rawValue: "sync")
+    /// Reloading the configuration.
+    public static let configReload = NoticeOrigin(rawValue: "config-reload")
+}
+
 /// One thing worth telling the user, with when it happened and what to do about it.
 public struct Notice: Codable, Sendable, Equatable, Identifiable {
     /// How long a `.done` notice stays on the menu.
@@ -229,6 +313,21 @@ public struct Notice: Codable, Sendable, Equatable, Identifiable {
     public let issue: SetupIssue?
     /// When the user dismissed it, if they did.
     public var dismissedAt: Date?
+    /// A2, A3: what the menu says instead of `message`, when the caller wrote it. Optional so a
+    /// log stored before it existed still decodes; `menuLine` fills the gap.
+    public let menu: MenuLine?
+    /// A4: true when another way is doing the work while this condition lasts — a plan at its
+    /// limit while ChatGPT summarizes. The menu says it as a calm line rather than as something
+    /// that needs you. Optional for the reason `menu` is.
+    public let covered: Bool?
+    /// A5: what raised an ad-hoc problem — the sweep, a delete, Capture now. A repeat from the
+    /// same place replaces the row and counts it (`repeats`), and a later success from it clears
+    /// the row. Nil for a problem nothing will ever clear but you; optional so an older log
+    /// still decodes.
+    public let origin: NoticeOrigin?
+    /// A5: how many times this has happened in a row, counting this one, while it stays open.
+    /// Nil means once.
+    public let repeats: Int?
 
     public init(
         id: UUID = UUID(),
@@ -237,7 +336,11 @@ public struct Notice: Codable, Sendable, Equatable, Identifiable {
         at: Date = Date(),
         action: NoticeAction? = nil,
         issue: SetupIssue? = nil,
-        dismissedAt: Date? = nil
+        dismissedAt: Date? = nil,
+        menu: MenuLine? = nil,
+        covered: Bool? = nil,
+        origin: NoticeOrigin? = nil,
+        repeats: Int? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -246,6 +349,53 @@ public struct Notice: Codable, Sendable, Equatable, Identifiable {
         self.action = action
         self.issue = issue
         self.dismissedAt = dismissedAt
+        self.menu = menu
+        self.covered = covered
+        self.origin = origin
+        self.repeats = repeats
+    }
+
+    /// A5: this notice, raised again after `previous` from the same place: it takes the count
+    /// on, or starts again at one on a new day so "3 times today" never counts yesterday.
+    public func repeating(_ previous: Notice, timeZone: TimeZone = .current) -> Notice {
+        let count = Notice.sameDay(previous.at, at, timeZone: timeZone) ? (previous.repeats ?? 1) + 1 : 1
+        return Notice(
+            id: id, kind: kind, message: message, at: at, action: action, issue: issue,
+            dismissedAt: dismissedAt, menu: menu, covered: covered, origin: origin,
+            repeats: count > 1 ? count : nil)
+    }
+
+    /// How many times it has happened today: `repeats`, or 1 once the day it last happened is
+    /// over.
+    public func timesToday(now: Date, timeZone: TimeZone = .current) -> Int {
+        guard let repeats, repeats > 1, Notice.sameDay(at, now, timeZone: timeZone) else { return 1 }
+        return repeats
+    }
+
+    /// `menuLine`, with `· 3 times today` after the title when it has happened more than once
+    /// today (A5).
+    public func menuLine(now: Date, timeZone: TimeZone = .current, locale: Locale = Format.fixed) -> MenuLine {
+        let line = menuLine
+        let times = timesToday(now: now, timeZone: timeZone)
+        guard times > 1 else { return line }
+        return MenuLine(
+            title: line.title + " \u{00B7} " + L10n.format("%@ times today", Format.count(times, locale: locale)),
+            subtitle: line.subtitle)
+    }
+
+    static func sameDay(_ lhs: Date, _ rhs: Date, timeZone: TimeZone) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.isDate(lhs, inSameDayAs: rhs)
+    }
+
+    /// Whether `covered` is set.
+    public var isCovered: Bool { covered == true }
+
+    /// The two lines the menu draws for this notice: the caller's own, the condition's (A3), or
+    /// the sentence split at its first colon. Never the whole sentence trimmed in the middle.
+    public var menuLine: MenuLine {
+        menu ?? issue?.menuLine ?? MenuLine.splitting(message)
     }
 
     /// `message` overrides `issue.message` where the condition alone cannot say everything: the
@@ -253,10 +403,13 @@ public struct Notice: Codable, Sendable, Equatable, Identifiable {
     /// or a detail only the caller knows — which folder, which other Mac (#122). The issue is
     /// unchanged, so `raise`/`clear` still pair up and a persisted notice still knows what
     /// raised it.
-    public init(_ issue: SetupIssue, message: String? = nil, at: Date = Date()) {
+    public init(
+        _ issue: SetupIssue, message: String? = nil, menu: MenuLine? = nil, covered: Bool = false,
+        at: Date = Date()
+    ) {
         self.init(
             id: UUID(), kind: .problem, message: message ?? issue.message, at: at,
-            action: issue.action, issue: issue
+            action: issue.action, issue: issue, menu: menu, covered: covered ? true : nil
         )
     }
 

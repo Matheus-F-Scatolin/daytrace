@@ -31,6 +31,12 @@ extension AppModel {
         return line
     }
 
+    /// A1: the confirmation row, picked now rather than at the last render, so `just now` is
+    /// true and a row older than a minute is already gone when the menu opens.
+    var menuConfirmation: MenuConfirmation? {
+        MenuConfirmation.pick(state.notices, now: Date(), locale: state.locale)
+    }
+
     // MARK: - The shortcut that opens Daytrace (#252)
 
     /// The second global hotkey. A menu-bar app that feels native answers a key press, and until
@@ -47,8 +53,9 @@ extension AppModel {
         }
         openHotkey = ok ? spec : nil
         if !ok {
-            note(error: "The shortcut \(spec.display) for opening Daytrace is taken by another "
-                + "app: pick a different one in Settings → Privacy.")
+            note(error: NotificationCopy.hotkeyTaken(spec.display, opening: true), origin: .openHotkey)
+        } else {
+            resolve(.openHotkey)
         }
     }
 

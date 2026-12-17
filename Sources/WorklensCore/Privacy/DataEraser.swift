@@ -136,6 +136,13 @@ public struct DataEraser: Sendable {
         }
     }
 
+    /// What summarizing that stretch cost, in USD (A10). The delete confirm mentions the ledger
+    /// only when this is above zero: a plan subscriber, or anybody whose stretch was never sent
+    /// to Gemini, has no money there to be told about.
+    public func spent(from: Date, to: Date) throws -> Double {
+        try LLMCallStore(db).spend(from: from, to: to.addingTimeInterval(0.001))
+    }
+
     /// The range covering the last `minutes` minutes, ending now.
     public func recentRange(minutes: Int) -> (from: Date, to: Date) {
         let end = now()

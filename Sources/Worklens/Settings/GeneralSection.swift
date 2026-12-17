@@ -287,6 +287,15 @@ struct SettingsStatusLine: View {
             }
         }
         .onDisappear { model.markNoticesSeen(seen) }
+        // A4: the menu's "2 more need you…" opens this list already expanded.
+        .onAppear { takeShowsAll() }
+        .onChange(of: model.settingsShowsAllNeeds) { _, _ in takeShowsAll() }
+    }
+
+    private func takeShowsAll() {
+        guard model.settingsShowsAllNeeds else { return }
+        model.settingsShowsAllNeeds = false
+        showsAll = true
     }
 
     private func dot(_ kind: SettingsStatus.Kind) -> Color {

@@ -199,5 +199,101 @@
 			<string>Apagar %lld dias de dados também?</string>
 		</dict>
 	</dict>
+	<key>Deleted %lld screenshots</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld captura apagada</string>
+			<key>other</key>
+			<string>%lld capturas apagadas</string>
+		</dict>
+	</dict>
+	<key>%lld screenshots back in the queue</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld captura de volta na fila</string>
+			<key>other</key>
+			<string>%lld capturas de volta na fila</string>
+		</dict>
+	</dict>
+	<key>Deleted %lld days of old history</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld dia de histórico antigo apagado</string>
+			<key>other</key>
+			<string>%lld dias de histórico antigo apagados</string>
+		</dict>
+	</dict>
+	<key>%lld screenshots and what they describe.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld captura e o que ela descreve.</string>
+			<key>other</key>
+			<string>%lld capturas e o que elas descrevem.</string>
+		</dict>
+	</dict>
+	<key>Delete the last %lld minutes?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Apagar o último minuto?</string>
+			<key>other</key>
+			<string>Apagar os últimos %lld minutos?</string>
+		</dict>
+	</dict>
+	<key>Delete the last %lld hours?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Apagar a última hora?</string>
+			<key>other</key>
+			<string>Apagar as últimas %lld horas?</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

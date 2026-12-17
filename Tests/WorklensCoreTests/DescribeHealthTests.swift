@@ -78,7 +78,7 @@ struct DescribeHealthTests {
 
         let rejected = DescribeHealth.failing(message: "Gemini rejected the key", httpStatus: 403)
         #expect(rejected.line(now: now, timeZone: utc)
-            == "Not summarizing: Gemini rejected the key (HTTP 403)")
+            == "Not summarizing: Gemini rejected the key")
         #expect(rejected.isFailing)
         #expect(rejected.isKeyRejection)
 

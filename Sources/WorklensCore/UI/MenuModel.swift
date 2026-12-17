@@ -93,6 +93,8 @@ public enum StatusGlyph: String, Sendable, Equatable, CaseIterable {
     case stopped = "stop.circle"
     /// An advisory: true, worth saying, nothing has gone wrong.
     case info = "info.circle"
+    /// A1: something you asked for finished — a capture, a delete, a raise.
+    case done = "checkmark.circle"
     /// Today's tally.
     case tally = "list.bullet"
 
@@ -262,6 +264,9 @@ public struct MenuState: Equatable, Sendable {
     /// banner lists them; the menu shows `configError` alone, because a menu that grows a row
     /// per mistake is a menu you cannot reach "Quit" in.
     public var configErrorDetails: [String]
+    /// A6: every key the failed load complained about, in order — what the degraded menu names
+    /// in words (`ConfigFaultLine`).
+    public var configErrorKeys: [String] = []
     /// #126: the file the user has to open to fix the first error. Drives nothing in the menu —
     /// "Open .env…" already opens the file the app read — and is what the banner labels itself
     /// with, so "fix the value" says *where*.
@@ -426,11 +431,16 @@ public struct MenuModel: Equatable, Sendable {
     public let problem: Notice?
     /// The words of `problem`, or nil.
     public let problemLine: String?
-    /// #125: `Not summarizing — Gemini rejected the key (HTTP 403)`, or nil while the queue is
+    /// A2, A3: what the menu draws for `problem`: a short title, and the cause or the fix in
+    /// grey under it. `problemLine` stays the sentence, for the places that still quote it.
+    public let problemMenu: MenuLine?
+    /// #125: `Not summarizing — Gemini rejected the key`, or nil while the queue is
     /// moving. A persistent row, not a ten-minute note: the condition is still true tomorrow
     /// morning, and it is the single most expensive thing that can fail quietly here. Nil when an
     /// open problem already says the same sentence, so a rejected key is one row and not two.
     public let describeHealthLine: String?
+    /// A3: what the menu draws for `describeHealthLine`: `Summaries stopped` and, in grey, why.
+    public let describeHealthMenu: MenuLine?
     /// The button next to `describeHealthLine`, or nil. Only a failure with something to fix
     /// carries one — a hold clears itself, and a button that cannot help is worse than no button.
     ///
@@ -447,6 +457,22 @@ public struct MenuModel: Equatable, Sendable {
     /// rather than a notice: it is derived from the scheduler's live state, it goes the moment a
     /// round succeeds, and it has to survive a relaunch, which a dismissed notice would not.
     public let integrationAttentionLine: String?
+    /// A3: `Granola needs attention` / `Reconnect in Settings…`.
+    public let integrationAttentionMenu: MenuLine?
+    /// A4: everything the menu says needs you, worst first — what stops work (the grant, a
+    /// failing summary queue, a problem that `blocksWork`) ahead of the rest. The menu draws the
+    /// first with its fix and counts the others in `moreLine`, which opens Settings → General
+    /// with all of them listed. Empty while degraded: that menu is a remedy for one fault.
+    public let needs: [MenuNeed]
+    /// A4: conditions another way is covering — a plan at its limit while ChatGPT summarizes.
+    /// True and worth a line, but nothing has stopped, so they carry no "!" and are not counted.
+    public let calm: [MenuLine]
+    /// How many needs the first row does not show.
+    public var moreCount: Int { max(0, needs.count - 1) }
+    /// `2 more need you…`, or nil.
+    public var moreLine: String? { MenuNeed.moreLine(moreCount, locale: locale) }
+    /// The locale the counts are written in.
+    private let locale: Locale
     public let spendLevel: SpendLevel
     /// #137: what a one-click raise would set today's budget to, or nil unless today's spend is
     /// over the budget in force: the spend so far rounded up to the dollar, plus fifty cents.
@@ -466,6 +492,10 @@ public struct MenuModel: Equatable, Sendable {
     /// value is fixed in a file; an unwritable `DATA_DIR` is fixed by choosing another folder,
     /// and re-reading `.env` will not help.
     public let degraded: DegradedReason?
+    /// A6: the degraded menu's header, in two lines: `Configuration error` / `Capture interval
+    /// and daily budget need fixing`, or `Couldn't open Worklens/data` / `macOS refused access to
+    /// the folder`. Nil unless degraded. The remedies sit flat under it.
+    public let degradedMenu: MenuLine?
     /// `Add your Gemini API key to get started`, or nil once the Gemini key is set (#116). Not a problem
     /// and not degradation — the app runs, it just has nothing to describe frames with yet — so
     /// it is a line of its own, above the "Open .env…" item the menu grows beside it.
@@ -502,6 +532,7 @@ public struct MenuModel: Equatable, Sendable {
         let reason: DegradedReason? =
             state.storageError != nil ? .storage : (state.configError != nil ? .configuration : nil)
         degraded = reason
+        locale = state.locale
         // #131: while the welcome is unfinished the menu offers to finish it, and says nothing
         // else about setup. A degraded menu is a remedy for one fault and has room for neither.
         setupLine = reason != nil ? nil : state.setup?.menuLine
@@ -521,25 +552,37 @@ public struct MenuModel: Equatable, Sendable {
             countsRow = MenuRow(kind: .problem, glyph: .warning, text: MenuRow.quoted(message))
             spokenTally = MenuModel.spokenTally(state.counts, locale: state.locale)
             iconLabel = L10n.format("Daytrace, %@", headline.lowercased())
+            degradedMenu = reason == .storage
+                ? MenuLine.splitting(message)
+                : MenuLine(
+                    title: headline,
+                    subtitle: ConfigFaultLine.subtitle(keys: state.configErrorKeys, locale: state.locale))
             problem = nil
             problemLine = nil
+            problemMenu = nil
             describeHealthLine = nil
+            describeHealthMenu = nil
             describeFixAction = nil
             permissionFixLine = nil
             spendLevel = .nominal
             budgetRaiseTarget = nil
             integrationAttentionLine = nil
+            integrationAttentionMenu = nil
+            needs = []
+            calm = []
             canPause = false
             canResume = false
             canCaptureNow = false
             return
         }
 
+        degradedMenu = nil
         let problems = MenuModel.openProblems(state.notices, now: now, hidingMissingKeys: state.firstRun)
         problem = problems.first
         // Trimmed here, so a provider's error dump cannot stretch the menu to the width of the
         // screen.
         problemLine = problems.first.map { MenuRow.quoted($0.message) }
+        problemMenu = problems.first?.menuLine(now: now, timeZone: timeZone, locale: state.locale)
 
         // The health sentence, unless a problem row is already saying it: `AppModel` raises a
         // rejected key as a `SetupIssue` so it survives a relaunch and reaches the Activity log,
@@ -548,6 +591,9 @@ public struct MenuModel: Equatable, Sendable {
         describeHealthLine = problems.contains(where: { $0.message == healthLine })
             ? nil
             : healthLine.map { MenuRow.quoted($0) }
+        describeHealthMenu = describeHealthLine == nil
+            ? nil
+            : state.describeHealth.menuLine(now: now, timeZone: timeZone, locale: state.locale)
         // #124 moved the keys into Settings, so the Fix… button leads to the Accounts section
         // rather than into a text editor — the same place the rejected-key problem row goes.
         // #191: which is why only a key rejection carries it. `isKeyRejection` is the same
@@ -595,6 +641,15 @@ public struct MenuModel: Equatable, Sendable {
         integrationAttentionLine = MenuModel.integrationAttentionLine(
             state.integrationsNeedingAttention
         )
+        integrationAttentionMenu = MenuModel.integrationAttentionMenu(
+            state.integrationsNeedingAttention
+        )
+
+        needs = MenuModel.needs(
+            state: state, now: now, timeZone: timeZone, problems: problems, permissionFixLine: permissionFixLine,
+            summaries: describeHealthMenu, integrations: integrationAttentionMenu
+        )
+        calm = problems.filter(\.isCovered).map(\.menuLine)
 
         switch state.scheduler {
         // #136: paused is not "nothing to pause" — picking a duration here sets a new deadline,
@@ -636,6 +691,40 @@ public struct MenuModel: Equatable, Sendable {
             }
     }
 
+    /// A4: the needs, worst first. Built in the order the old chain read — the grant, the
+    /// summaries, the problems by severity, the sources — and then split by whether each stops
+    /// work, so the reason for the "!" on the icon is always the first row.
+    static func needs(
+        state: MenuState,
+        now: Date,
+        timeZone: TimeZone,
+        problems: [Notice],
+        permissionFixLine: String?,
+        summaries: MenuLine?,
+        integrations: MenuLine?
+    ) -> [MenuNeed] {
+        var list: [MenuNeed] = []
+        if let permissionFixLine {
+            list.append(MenuNeed(
+                source: .screenRecording, line: MenuLine(title: permissionFixLine), blocksWork: true))
+        }
+        if let summaries {
+            list.append(MenuNeed(
+                source: .summaries, line: summaries.openingAWindow, blocksWork: state.describeHealth.isFailing))
+        }
+        for notice in problems where !notice.isCovered {
+            // The grant row above already is this one, in the menu's words.
+            if permissionFixLine != nil, notice.issue == .screenRecordingDenied { continue }
+            list.append(MenuNeed(
+                source: .notice(notice), line: notice.menuLine(now: now, timeZone: timeZone, locale: state.locale),
+                blocksWork: notice.issue?.blocksWork == true))
+        }
+        if let integrations {
+            list.append(MenuNeed(source: .integrations, line: integrations.openingAWindow, blocksWork: false))
+        }
+        return MenuNeed.ordered(list)
+    }
+
     private static func rank(_ issue: SetupIssue?) -> Int {
         guard let issue else { return SetupIssue.bySeverity.count }
         return SetupIssue.bySeverity.firstIndex(of: issue) ?? SetupIssue.bySeverity.count
@@ -664,6 +753,21 @@ public struct MenuModel: Equatable, Sendable {
             "%@ and %@",
             names.dropLast().joined(separator: ", "), names[names.count - 1])
         return L10n.format("%@ need attention: reconnect them in Settings", list)
+    }
+
+    /// A3: the same, as the menu's two lines.
+    public static func integrationAttentionMenu(_ names: [String]) -> MenuLine? {
+        guard !names.isEmpty else { return nil }
+        let title: String
+        if names.count == 1 {
+            title = L10n.format("%@ needs attention", names[0])
+        } else {
+            let list = L10n.format(
+                "%@ and %@",
+                names.dropLast().joined(separator: ", "), names[names.count - 1])
+            title = L10n.format("%@ need attention", list)
+        }
+        return MenuLine(title: title, subtitle: L10n.string("Reconnect in Settings\u{2026}"))
     }
 
     /// #136: what "Capture now" says when the forced tick deliberately collected nothing, and

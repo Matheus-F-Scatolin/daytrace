@@ -121,7 +121,7 @@ struct WorklensMarkTests {
     /// which is itself the check that the glyph is resolution-independent.
     static let recorded: [WorklensMark.Badge: Double] = [
         .dot: 0.265, .hollow: 0.273, .pause: 0.259, .slash: 0.263,
-        .dash: 0.233, .alert: 0.237, .pauseTimed: 0.185,
+        .dash: 0.233, .alert: 0.237, .pauseTimed: 0.185, .check: 0.254,
     ]
     /// How far a redraw may move a badge's coverage before this test wants to hear about it.
     static let band = 0.015

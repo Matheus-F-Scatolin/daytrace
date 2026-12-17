@@ -158,7 +158,8 @@ final class AutoUpdater {
         model?.postBanner(
             title: NotificationCopy.updatingTitle,
             body: NotificationCopy.updatingBody,
-            identifier: "auto-update-\(short)"
+            identifier: "auto-update-\(short)",
+            route: .status
         )
         model?.runUpdateScript(arguments: ["--log"], announce: false)
     }

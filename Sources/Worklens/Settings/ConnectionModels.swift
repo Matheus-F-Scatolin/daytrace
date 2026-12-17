@@ -524,7 +524,12 @@ final class IntegrationsModel: ObservableObject {
             }
             app.note(done: "Deleted \(done.summary).")
         } catch {
-            app.note(error: "Could not delete: \(ContextSyncScheduler.describe(error))")
+            app.note(
+                failed: L10n.string("Couldn't delete synced data"), error: error,
+                // Held strongly: this model belongs to a Settings page, and "Try again" in the
+                // menu can come after the window closed. A weak capture would dismiss the row and
+                // run nothing. `AppModel` drops the closure on retry or dismiss.
+                retry: { Task { await self.deleteSyncedData(plan) } })
         }
         await refresh()
     }

@@ -89,6 +89,9 @@ final class AppModel: ObservableObject {
     /// Permissions pane, a notice's "Add a Gemini key". The page scrolls to it, flashes it once and
     /// clears this.
     @Published var settingsHighlight: SettingsAnchor?
+    /// A4: General's "See all" list should open expanded. Set by `openSettings` from the route
+    /// and taken (set back to false) by the status line that expands.
+    @Published var settingsShowsAllNeeds = false
     /// #286: the "Saved" toast at the foot of the Settings page. A counter in `id`, so saving the
     /// same row twice in a row still shows the toast twice.
     @Published var settingsToast: SettingsToast?
@@ -567,6 +570,9 @@ final class AppModel: ObservableObject {
             // The reports were cut (2026-10-05), so a report notice an older build left in the
             // log is dropped rather than kept on the menu with a button that does nothing. A
             // sentence an older build wrote with a dash in it is read back without one.
+            // A2: a "Try again" from the last run has nothing left to repeat (the closure lived
+            // in that run), so it comes back without the button rather than with one that loops
+            // to Settings. Its menu lines (A3) come back with it.
             state.notices = NoticeStore(db).load()
                 .filter {
                     $0.action != .retryDailyReport && $0.action != .retryWeeklyReport
@@ -575,8 +581,9 @@ final class AppModel: ObservableObject {
                 .map { notice in
                     Notice(
                         id: notice.id, kind: notice.kind, message: NoEmDash.replaced(notice.message),
-                        at: notice.at, action: notice.action, issue: notice.issue,
-                        dismissedAt: notice.dismissedAt
+                        at: notice.at, action: notice.action == .tryAgain ? nil : notice.action,
+                        issue: notice.issue, dismissedAt: notice.dismissedAt, menu: notice.menu,
+                        covered: notice.covered, origin: notice.origin, repeats: notice.repeats
                     )
                 }
 
@@ -592,7 +599,7 @@ final class AppModel: ObservableObject {
                     identifier: "db-recovered",
                     // #149: the banner now offers to reveal the file it is talking about,
                     // rather than naming it and leaving you to go and find it.
-                    category: Notifier.databaseCategory,
+                    route: .database,
                     userInfo: [Notifier.Key.path: movedTo],
                     // `note(error:)` above already put the same sentence on the menu.
                     mirrorAsNotice: false
@@ -649,8 +656,13 @@ final class AppModel: ObservableObject {
             // #126: a data directory that will not open is not a bad value, and telling somebody
             // to fix their `.env` when every value in it is fine sends them looking in the wrong
             // place. Its own field, its own sentence, its own remedy.
-            state.storageError = "Daytrace could not open its data folder at \(config.dataDir.path): \(error)"
-            Log.ui.error("could not open the data directory: \(error)")
+            // A2: the folder by its last part and the cause in a clause; the raw SQLite text and
+            // the whole path go to the log at debug only.
+            let folder = ErrorSentence.folderName(config.dataDir)
+            let cause = ErrorSentence.cause(of: error, folder: config.dataDir)
+            state.storageError = L10n.format("Couldn't open %@", folder) + ": " + cause.clause
+            Log.ui.error("could not open the data directory: \(cause.rawValue)")
+            Log.ui.debug("could not open the data directory: \(error)")
         }
         render()
     }
@@ -739,7 +751,8 @@ final class AppModel: ObservableObject {
         postBanner(
             title: NotificationCopy.pauseEndedTitle,
             body: NotificationCopy.pauseEndedBody,
-            identifier: "pause-expired"
+            identifier: "pause-expired",
+            route: .pauseEnded
         )
     }
 
@@ -756,10 +769,16 @@ final class AppModel: ObservableObject {
         ) else { return }
         budgetBannerDay = today
         if let db { try? AppStateStore(db).set(AppModel.budgetBannerDayKey, today) }
+        // A9: the button names the raise one click makes, as the menu and Settings do; its title
+        // belongs to the category, so the category is registered again with today's figure.
+        let raise = CostTracker.suggestedRaise(spend: state.counts.spendUSD)
+        Notifier.registerCategories(raiseTo: raise)
         postBanner(
             title: NotificationCopy.budgetReachedTitle,
             body: NotificationCopy.budgetReachedBody,
-            identifier: "budget-reached"
+            identifier: "budget-reached",
+            route: .budget,
+            userInfo: [BannerAction.amountKey: String(raise), BannerAction.dayKey: today]
         )
     }
 
@@ -789,7 +808,8 @@ final class AppModel: ObservableObject {
         Notifier.post(
             title: PauseReminder.title,
             body: PauseReminder.body(until: until),
-            identifier: "pause-reminder"
+            identifier: "pause-reminder",
+            route: .status
         )
     }
 
@@ -838,7 +858,8 @@ final class AppModel: ObservableObject {
             Notifier.post(
                 title: NotificationCopy.integrationAttentionTitle(status.displayName),
                 body: NotificationCopy.integrationAttentionBody(status.lastError),
-                identifier: "integration-\(status.id.rawValue)"
+                identifier: "integration-\(status.id.rawValue)",
+                route: .sources
             )
             await contextSync.markAttentionNotified(status.id)
         }
@@ -865,7 +886,8 @@ final class AppModel: ObservableObject {
         Notifier.post(
             title: NotificationCopy.googleReconnectTitle,
             body: NotificationCopy.googleReconnectBody(SetupIssue.googleReconnect.message),
-            identifier: "google-reconnect"
+            identifier: "google-reconnect",
+            route: .sources
         )
     }
 
@@ -1168,7 +1190,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Posts the "permission missing" banner once per incident. Clicking it opens the Screen
-    /// Recording pane — `AppDelegate` routes `Notifier.permissionCategory` there.
+    /// Recording pane — `AppDelegate` routes `NotificationRoute.screenRecording` there.
     ///
     /// The menu line is raised first and unconditionally: `raise` is idempotent, and a relaunch
     /// into a still-missing grant has to show the problem again even though the notification for
@@ -1190,7 +1212,7 @@ final class AppModel: ObservableObject {
             title: ScreenRecordingCopy.notificationTitle(everGranted: screenRecordingEverGranted),
             body: ScreenRecordingCopy.notificationBody(everGranted: screenRecordingEverGranted),
             identifier: "permission-screen-recording",
-            category: Notifier.permissionCategory,
+            route: .screenRecording,
             mirrorAsNotice: false,
             moment: .screenRecordingOutage
         )
@@ -1205,7 +1227,8 @@ final class AppModel: ObservableObject {
         Notifier.post(
             title: NotificationCopy.permissionRestoredTitle,
             body: NotificationCopy.permissionRestoredBody,
-            identifier: "permission-screen-recording-restored"
+            identifier: "permission-screen-recording-restored",
+            route: .today
         )
         // The scheduler holds a five-minute retry gate of its own; a frame now proves it works
         // and clears it, rather than leaving the menu wrong for up to five minutes.
@@ -1254,20 +1277,42 @@ final class AppModel: ObservableObject {
     /// #137: raises today's budget to `amount` and puts today's budget-skipped frames back in
     /// the queue. The way out of an over-budget day that does not involve editing a file: the
     /// raise is stored per local day, so tomorrow starts on `DAILY_BUDGET_USD` again.
-    func raiseBudgetToday(to amount: Double) {
+    ///
+    /// `confirmWithHUD` (A9): the budget banner's Raise button runs this with no window open, so
+    /// the answer is the HUD — the same words the menu's confirmation row says.
+    func raiseBudgetToday(to amount: Double, confirmWithHUD: Bool = false) {
         guard let cost else { return }
         Task { [weak self] in
             guard let self else { return }
             do {
                 let requeued = try await cost.raiseBudgetToday(to: amount)
                 Log.ui.info("budget raised for today; \(requeued) frames requeued")
+                self.resolve(.budgetRaise)
+                // A1: the menu's words, a short fact and what followed from it.
+                let raised = MenuLine(
+                    title: L10n.format("Budget raised to %@ for today", Format.money(amount, locale: self.state.locale)),
+                    subtitle: requeued == 0
+                        ? nil
+                        : L10n.plural(
+                            count: requeued, one: "%lld screenshot back in the queue",
+                            other: "%lld screenshots back in the queue"))
                 self.note(done: requeued == 0
                     ? "Budget raised for today."
                     : "Budget raised for today: \(requeued) screenshot"
-                        + "\(requeued == 1 ? "" : "s") back in the queue.")
+                        + "\(requeued == 1 ? "" : "s") back in the queue.", menu: raised)
+                if confirmWithHUD { HUD.shared.show(.line(symbol: StatusGlyph.done.symbol, text: raised.title)) }
                 await self.refreshCounters()
             } catch {
-                self.note(error: "Could not raise today's budget: \(error)")
+                self.note(
+                    failed: L10n.string("Couldn't raise today's budget"), error: error,
+                    origin: .budgetRaise,
+                    retry: { [weak self] in self?.raiseBudgetToday(to: amount) })
+                // A banner's button pressed with no window open: a failure has to reach a
+                // screen too, not only the menu the next time it is opened.
+                if confirmWithHUD {
+                    HUD.shared.show(.line(
+                        symbol: StatusGlyph.warning.symbol, text: L10n.string("Couldn't raise today's budget")))
+                }
             }
         }
     }
@@ -1284,7 +1329,7 @@ final class AppModel: ObservableObject {
         title: String,
         body: String,
         identifier: String,
-        category: String? = nil,
+        route: NotificationRoute,
         userInfo: [String: String] = [:],
         mirrorAsNotice: Bool = true,
         moment: NotificationMoment = .other
@@ -1292,7 +1337,7 @@ final class AppModel: ObservableObject {
         let post = {
             Notifier.post(
                 title: title, body: body, identifier: identifier,
-                category: category, userInfo: userInfo
+                route: route, userInfo: userInfo
             )
         }
         // Read after the dialog rather than before it, so an answered "Allow" is a banner and
@@ -1301,7 +1346,9 @@ final class AppModel: ObservableObject {
             guard let self, mirrorAsNotice,
                 !Notifier.isAvailable || !Notifier.delivers(self.notifications)
             else { return }
-            self.note(notice: "\(title): \(body)")
+            // A1: the menu's confirmation row says the banner's title for a minute; the body
+            // stays with the notice, where Settings' Activity list has room for it.
+            self.note(notice: "\(title): \(body)", menu: MenuLine(title: title))
         }
         // #246: the one place the app asks macOS for Notifications on its own — at the first
         // moment a banner earns the question, and never at launch, during the welcome, or twice.
@@ -1339,15 +1386,83 @@ final class AppModel: ObservableObject {
     /// still a failure at 09:00, so a problem goes when the user dismisses it, not when a timer
     /// runs out. The default kind is what makes every existing `note(error:)` call still mean
     /// what it meant.
-    func note(error message: String, action: NoticeAction? = nil) {
-        add(Notice(kind: .problem, message: message, action: action))
+    ///
+    /// `origin` (A5), when given, names the place that failed: the same place failing again is
+    /// one row with a count, and `resolve(_:)` from it clears the row.
+    func note(error message: String, action: NoticeAction? = nil, origin: NoticeOrigin? = nil) {
+        add(Notice(kind: .problem, message: message, action: action, origin: origin))
         Log.ui.warn(message)
+    }
+
+    /// A5: the place that raised a problem worked this time, so the problem is over: the row
+    /// leaves the menu and Settings, with the layout spring (a crossfade under Reduce Motion)
+    /// where a view draws it. The Activity list keeps it, marked as no longer open.
+    func resolve(_ origin: NoticeOrigin) {
+        guard let cleared = NoticeStore.resolving(origin, in: state.notices) else { return }
+        for notice in state.notices where notice.origin == origin && notice.isOpen {
+            noticeRetries[notice.id] = nil
+        }
+        Theme.Motion.run(.layout) { state.notices = cleared }
+        persistNotices()
+        render()
+    }
+
+    /// A2: something you asked for failed. `title` names the action as its subject
+    /// (`Couldn't delete the last hour`) and `ErrorSentence` names the cause in a clause, so the
+    /// menu reads two short lines instead of a SQLite dump cut in half. The friendly sentence is
+    /// logged at warn; the raw error only at debug, because it can quote SQL.
+    ///
+    /// `retry`, when given, is what "Try again" under the row runs. It lives for this run only
+    /// (`noticeRetries`); a notice read back after a relaunch has nothing to repeat.
+    func note(
+        failed title: String, error: Error, folder: URL? = nil, origin: NoticeOrigin? = nil,
+        retry: (@MainActor () -> Void)? = nil
+    ) {
+        let cause = ErrorSentence.cause(of: error, folder: folder)
+        let message = title + ": " + cause.clause
+        let notice = Notice(
+            kind: .problem, message: message, action: retry == nil ? nil : .tryAgain,
+            menu: MenuLine(title: title, subtitle: cause.standalone), origin: origin
+        )
+        // A repeat replaces the row it repeats, so its retry goes with it.
+        if let origin {
+            for old in state.notices where old.origin == origin && old.isOpen {
+                noticeRetries[old.id] = nil
+            }
+        }
+        if let retry { noticeRetries[notice.id] = retry }
+        add(notice)
+        Log.ui.warn(message)
+        Log.ui.debug("\(title): \(error)")
+    }
+
+    /// Whether the notice's "Try again" still has something to run.
+    func canRetry(_ id: UUID) -> Bool { noticeRetries[id] != nil }
+
+    /// Runs a notice's "Try again": the old row is dismissed first, so a second failure raises a
+    /// fresh one and a success leaves only its done line. A row with an origin (A5) is left to
+    /// `resolve` and to the repeat count instead. With nothing to repeat (a notice from
+    /// before a relaunch) it opens Settings, where the notice can be read and dismissed.
+    func retryNotice(_ id: UUID) {
+        guard let retry = noticeRetries.removeValue(forKey: id) else {
+            openSettings(SettingsTarget(.status))
+            return
+        }
+        // A5: a problem that knows where it came from stays up while the retry runs: working
+        // clears it (`resolve`), and failing again counts on the same row.
+        if state.notices.first(where: { $0.id == id })?.origin == nil {
+            dismissNotice(id)
+        }
+        retry()
     }
 
     /// Something that is not going wrong and is not worth keeping — a folder opened because the
     /// file was missing. Gone after `Notice.infoVisibility`.
-    func note(notice message: String, action: NoticeAction? = nil) {
-        add(Notice(kind: .info, message: message, action: action))
+    ///
+    /// `menu` (A1) is what the menu's confirmation row says instead, when the sentence is longer
+    /// than a menu row.
+    func note(notice message: String, action: NoticeAction? = nil, menu: MenuLine? = nil) {
+        add(Notice(kind: .info, message: message, action: action, menu: menu))
         Log.ui.info(message)
     }
 
@@ -1357,6 +1472,10 @@ final class AppModel: ObservableObject {
     /// rather than on `Activity` because `MenuState` is `Equatable` and `Sendable` and a closure
     /// is neither — and because cancelling is an app-side act, not a fact about the menu.
     private var activityCancels: [String: @MainActor () -> Void] = [:]
+
+    /// A2: what each notice's "Try again" runs, keyed by notice id. Here rather than on `Notice`
+    /// for the reason `activityCancels` is: a closure is neither `Equatable` nor storable.
+    private var noticeRetries: [UUID: @MainActor () -> Void] = [:]
 
     /// Registers something that has just started. Replaces an entry with the same id, so a second
     /// press of the same button never draws the row twice.
@@ -1391,8 +1510,12 @@ final class AppModel: ObservableObject {
 
     /// Something the user asked for, finished: a delete, a sweep. Long enough to read, then gone,
     /// so a confirmation never sits in the same slot as a real failure.
-    func note(done message: String) {
-        add(Notice(kind: .done, message: message))
+    ///
+    /// A1: the menu says it for a minute in its own row at the top, with a check. `menu` is the
+    /// short wording that row uses — `Deleted 42 screenshots` — where `message` is the sentence
+    /// Settings' Activity list has room for.
+    func note(done message: String, menu: MenuLine? = nil) {
+        add(Notice(kind: .done, message: message, menu: menu))
         Log.ui.info(message)
     }
 
@@ -1405,13 +1528,20 @@ final class AppModel: ObservableObject {
     /// A live row is left alone only while it still says the same thing: a `DATA_DIR` that moved
     /// from one synced folder to another is the same condition with a different answer, and the
     /// stale sentence would name a folder that is no longer the problem.
-    func raise(_ issue: SetupIssue, message: String? = nil) {
+    ///
+    /// `menu` is what the menu says instead (A3), where the caller knows more than the condition
+    /// does: who took over, until when.
+    ///
+    /// `covered` (A4) says another way is doing the work meanwhile, which the menu draws as a
+    /// calm line instead of a thing that needs you.
+    func raise(_ issue: SetupIssue, message: String? = nil, menu: MenuLine? = nil, covered: Bool = false) {
         let text = message ?? issue.message
         if state.notices.contains(where: {
-            $0.issue == issue && $0.dismissedAt == nil && $0.message == text
+            $0.issue == issue && $0.dismissedAt == nil && $0.message == text && $0.menu == menu
+                && $0.isCovered == covered
         }) { return }
         state.notices.removeAll { $0.issue == issue }
-        add(Notice(issue, message: message))
+        add(Notice(issue, message: message, menu: menu, covered: covered))
         Log.ui.warn(text)
     }
 
@@ -1432,7 +1562,7 @@ final class AppModel: ObservableObject {
         state.describeHealth = health
 
         if health.isKeyRejection, let line = health.line() {
-            raise(.keyRejected, message: line)
+            raise(.keyRejected, message: line, menu: health.menuLine())
         } else if !health.isKeyRejection {
             // Cleared on anything that is no longer a key rejection, not only on recovery: a 403
             // that becomes a 503 has stopped being about the key, and leaving the old problem row
@@ -1444,7 +1574,8 @@ final class AppModel: ObservableObject {
             Notifier.post(
                 title: NotificationCopy.describeStalledTitle,
                 body: NotificationCopy.describeStalledBody(line),
-                identifier: "describe-stall"
+                identifier: "describe-stall",
+                route: .connections
             )
         }
         render()
@@ -1461,6 +1592,7 @@ final class AppModel: ObservableObject {
     /// The user pressed Dismiss. Kept in the log — the Activity list still shows it, without the
     /// "still open" mark — because hiding it from the menu is not the same as it never happening.
     func dismissNotice(_ id: UUID) {
+        noticeRetries[id] = nil
         guard let index = state.notices.firstIndex(where: { $0.id == id }) else { return }
         state.notices[index].dismissedAt = Date()
         persistNotices()
@@ -1500,11 +1632,19 @@ final class AppModel: ObservableObject {
         case .reconnectGoogle: openSettings(SettingsTarget(.sources))
         case .reconnectClaude: openSettings(SettingsTarget(.assistants))
         case .openLogFile: openTodaysLog()
+        // Without a notice to say which, the newest one that can still be repeated: Settings'
+        // status line names the newest problem first.
+        case .tryAgain:
+            if let id = state.notices.first(where: { $0.isOpen && canRetry($0.id) })?.id {
+                retryNotice(id)
+            } else {
+                openSettings(SettingsTarget(.status))
+            }
         }
     }
 
     private func add(_ notice: Notice) {
-        state.notices = NoticeStore.trimmed([notice] + state.notices)
+        state.notices = NoticeStore.adding(notice, to: state.notices)
         persistNotices()
         render()
     }
@@ -1532,6 +1672,8 @@ final class AppModel: ObservableObject {
         // has been capturing for months.
         state.setup = setupDecided ? setupProgress : nil
         menu = MenuModel(state: state)
+        // E9: the menu-bar icon cross-fades between states instead of swapping its bitmap.
+        MenuBarIconMotion.shared.iconChanged(to: menu.icon, busy: menu.isBusy)
     }
 
     // MARK: - Menu actions
@@ -1552,6 +1694,19 @@ final class AppModel: ObservableObject {
         case .untilResumed:
             pause(for: nil)
         }
+    }
+
+    /// A9: the pause-ended banner's "Pause 15 more minutes", pressed with no window open. The
+    /// HUD says the new state in the status row's own words: `Paused · 15 minutes left`.
+    ///
+    /// The banner can sit in Notification Center long after the pause it reports ended. If you
+    /// have since paused for longer, or stopped capturing, the button leaves that alone: a click
+    /// meant to keep things quiet must never shorten a pause and start capturing sooner.
+    func pauseFromBanner(_ choice: PauseChoice) {
+        if !BannerAction.pauseMoreLeavesAlone(state.scheduler, now: Date(), seconds: choice.seconds ?? 0) {
+            pause(choice)
+        }
+        HUD.shared.show(.line(symbol: menu.icon.rawValue, text: menu.statusLine))
     }
 
     /// Pause until the next local midnight — the "and start fresh tomorrow" option.
@@ -1596,19 +1751,26 @@ final class AppModel: ObservableObject {
             if result.decision == .error {
                 self.note(
                     error: "Capture failed: check Screen Recording permission.",
-                    action: .grantScreenRecording
+                    action: .grantScreenRecording, origin: .captureNow
                 )
             } else if let skipped = MenuModel.captureNowSkippedLine(result.decision) {
+                self.resolve(.captureNow)
                 // A forced tick still collects nothing for its own reasons — a blocklisted app
                 // in front, a locked screen, a window with no text — and each of those wrote a
                 // row with no frame. Saying "captured" there would claim the one thing this app
-                // must never claim falsely.
-                self.note(done: skipped)
+                // must never claim falsely. A1: and it is not a check either — the menu draws it
+                // with the info glyph, as something that did not happen.
+                self.note(notice: skipped, menu: MenuLine.splitting(skipped))
             } else {
                 // #136: it said nothing when it worked, so "Capture now" was a button with no
                 // answer. One passing line, the same one the menu uses for everything else that
                 // finished.
-                self.note(done: "Captured this screen.")
+                self.resolve(.captureNow)
+                self.note(
+                    done: "Captured this screen.",
+                    menu: MenuLine(title: L10n.string("Captured this screen")))
+                // A1: the menu has closed by now; the icon is what you are looking at.
+                MenuBarIconMotion.shared.shutter()
             }
             await self.refreshCounters()
         }
@@ -1656,6 +1818,7 @@ final class AppModel: ObservableObject {
                     all.append(contentsOf: sync.warnings)
                 }
                 let synced = "Synced · \(inserted) new event\(inserted == 1 ? "" : "s")"
+                self?.resolve(.sync)
                 if warnings.isEmpty {
                     self?.note(done: synced)
                 } else {
@@ -1664,7 +1827,7 @@ final class AppModel: ObservableObject {
             } else {
                 self?.note(
                     error: "Sync failed: " + failures.joined(separator: "; "),
-                    action: .syncIntegrations
+                    action: .syncIntegrations, origin: .sync
                 )
             }
             await self?.refreshCounters()
@@ -1975,7 +2138,7 @@ final class AppModel: ObservableObject {
             switch ConfigReload.outcome(of: { try Config.loadWithProvenance() }) {
             case let .keepRunning(message, _):
                 // Nothing above this line touched a service, and nothing below it will.
-                self.note(error: message, action: .openEnvFile)
+                self.note(error: message, action: .openEnvFile, origin: .configReload)
                 self.render()
             case let .rebuild(config, provenance):
                 // #135: a change confined to the context keys rebuilds only the context sync
@@ -1985,8 +2148,15 @@ final class AppModel: ObservableObject {
                 } else {
                     await self.applyReloaded((config, provenance))
                 }
-                self.note(done: "Configuration reloaded · capturing every "
-                    + MenuModel.cadence(self.config.captureIntervalSeconds))
+                self.resolve(.configReload)
+                self.note(
+                    done: "Configuration reloaded · capturing every "
+                        + MenuModel.cadence(self.config.captureIntervalSeconds),
+                    menu: MenuLine(
+                        title: L10n.string("Configuration reloaded"),
+                        subtitle: L10n.format(
+                            "Capturing · %@",
+                            L10n.format("every %@", MenuModel.cadence(self.config.captureIntervalSeconds, locale: self.state.locale)))))
             }
         }
     }
@@ -2002,10 +2172,11 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             switch ConfigReload.outcome(of: { try Config.loadWithProvenance(lenient: true) }) {
             case let .keepRunning(message, _):
-                self.note(error: message, action: .openEnvFile)
+                self.note(error: message, action: .openEnvFile, origin: .configReload)
                 self.render()
             case let .rebuild(config, provenance):
                 await self.applyReloaded((config, provenance), announcing: false)
+                self.resolve(.configReload)
                 guard self.state.configError == nil, self.state.storageError == nil else { return }
                 self.note(notice: ConfigReload.startedOnDefaultsMessage(droppedKeys: provenance.keysUsingDefaults))
                 self.render()
@@ -2172,6 +2343,7 @@ final class AppModel: ObservableObject {
         let configError = error as? ConfigError
         state.configError = configError?.summary ?? "\(error)"
         state.configErrorDetails = configError?.sentences ?? ["\(error)"]
+        state.configErrorKeys = configError?.keys ?? []
         state.configErrorFile = configError?.file?.path ?? AppModel.envFileURL().path
     }
 
@@ -2179,6 +2351,7 @@ final class AppModel: ObservableObject {
     private func applyConfigDiagnostics(_ provenance: ConfigProvenance) {
         state.configError = nil
         state.configErrorDetails = []
+        state.configErrorKeys = []
         state.configErrorFile = nil
         state.configWarnings = provenance.warningLines
     }
@@ -2246,6 +2419,7 @@ final class AppModel: ObservableObject {
         guard let retention else { return }
         do {
             let sweep = try retention.sweep()
+            resolve(.retention)
             guard sweep.didAnything else { return }
             await refreshCounters()
             let days = sweep.days.count
@@ -2255,9 +2429,13 @@ final class AppModel: ObservableObject {
             sentence += config.retentionKeepReports
                 ? "Timelines for those days are untouched."
                 : "Their timelines went too, as RETENTION_KEEP_REPORTS asks."
-            note(done: sentence)
+            note(done: sentence, menu: MenuLine(title: L10n.plural(
+                count: days, one: "Deleted %lld day of old history",
+                other: "Deleted %lld days of old history")))
         } catch {
-            note(error: "Could not delete the history older than \(config.retentionDays) days: \(error)")
+            note(
+                failed: L10n.string("Couldn't delete old history"), error: error, origin: .retention,
+                retry: { [weak self] in Task { await self?.ageOutHistory() } })
         }
     }
 
@@ -2267,13 +2445,20 @@ final class AppModel: ObservableObject {
         do {
             let sweep = try disk.sweep()
             screenshotBytes = sweep.bytesAfter
+            resolve(.sweep)
             guard sweep.didAnything else { return }
             note(done: "Freed \(DiskBudget.humanBytes(sweep.freedBytes)) of screenshots "
                 + "(\(sweep.daysDeleted.count) day\(sweep.daysDeleted.count == 1 ? "" : "s")) "
                 + "to stay under the \(config.screenshotDiskBudgetGB) GB budget. "
-                + "Descriptions and timelines are untouched.")
+                + "Descriptions and timelines are untouched.",
+                menu: MenuLine(
+                    title: L10n.format("Freed %@", DiskBudget.humanBytes(sweep.freedBytes)),
+                    subtitle: L10n.string("Descriptions and timelines are untouched")))
         } catch {
-            note(error: "Could not prune old screenshots: \(error)")
+            note(
+                failed: L10n.string("Couldn't free disk space"), error: error,
+                folder: config.dataDir.appendingPathComponent("screenshots"), origin: .sweep,
+                retry: { [weak self] in Task { await self?.sweepScreenshots() } })
         }
     }
 
@@ -2317,8 +2502,9 @@ final class AppModel: ObservableObject {
         }
         pauseHotkey = ok ? spec : nil
         if !ok {
-            note(error: "The pause hotkey \(spec.display) is taken by another app: "
-                + "pick a different one in Settings → Privacy.")
+            note(error: NotificationCopy.hotkeyTaken(spec.display, opening: false), origin: .pauseHotkey)
+        } else {
+            resolve(.pauseHotkey)
         }
     }
 
@@ -2352,40 +2538,34 @@ final class AppModel: ObservableObject {
         // the key twice replaced one banner with the other and read as two events.
         case .paused, .stopped:
             startOrResume()
-            announce(
-                NotificationCopy.capturingTitle,
-                body: NotificationCopy.capturingBody,
-                title: NotificationCopy.capturingTitle
-            )
+            announce(paused: false)
         default:
             pause(.untilResumed)
-            announce(
-                NotificationCopy.pausedTitle,
-                body: NotificationCopy.pausedBody,
-                title: NotificationCopy.pausedTitle
-            )
+            announce(paused: true)
         }
     }
 
-    /// What the hotkey says back (#136). Pressing a key with no menu open and no window in front
-    /// used to be answered by a notification alone, so with notifications denied — which is a
-    /// perfectly ordinary setting for an app like this — nothing at all happened on screen.
+    /// What the hotkey says back (#136, E9). A banner used to answer every press, so with
+    /// notifications off — an ordinary setting for an app like this — nothing happened on
+    /// screen, and with them on the banners piled up in Notification Center.
     ///
-    /// Three channels, in order of how much they can be relied on: the menu's own notice line,
-    /// which is always there the next time the menu is opened; the notification, when it is
-    /// allowed; and a VoiceOver announcement, which is best-effort — an announcement posted by a
-    /// background `LSUIElement` app is not reliably spoken while another app is frontmost.
-    private func announce(_ phrase: String, body: String, title: String) {
-        note(notice: "\(phrase): \(body)")
-        Notifier.post(title: title, body: body, identifier: "pause-toggle")
-        NSAccessibility.post(
-            element: NSApp as Any,
-            notification: .announcementRequested,
-            userInfo: [
-                .announcement: phrase,
-                .priority: NSAccessibilityPriorityLevel.high.rawValue,
-            ]
-        )
+    /// Now a HUD like the volume overlay answers: the lens and one word, "Paused" or
+    /// "Capturing", which VoiceOver hears too. The notice keeps the record for Settings' Activity
+    /// list. A banner is posted only when the press resumed capture with Screen Recording
+    /// missing: the HUD then says "Not capturing", the reason needs explaining, and the banner's
+    /// click opens the pane.
+    private func announce(paused: Bool) {
+        let word = NotificationCopy.hotkeyWord(paused: paused)
+        let body = paused ? NotificationCopy.pausedBody : NotificationCopy.capturingBody
+        note(notice: "\(word): \(body)")
+        let hud = NotificationCopy.hotkeyHUD(paused: paused, screenRecording: screenRecording)
+        HUD.shared.show(.state(hud.icon, hud.word))
+        if NotificationCopy.hotkeyPostsBanner(resumed: !paused, screenRecording: screenRecording) {
+            Notifier.post(
+                title: ScreenRecordingCopy.notificationTitle(everGranted: screenRecordingEverGranted),
+                body: ScreenRecordingCopy.notificationBody(everGranted: screenRecordingEverGranted),
+                identifier: "pause-toggle", route: .screenRecording)
+        }
     }
 
     // MARK: - Erasing (#16)
@@ -2396,8 +2576,30 @@ final class AppModel: ObservableObject {
         let range = eraser.recentRange(minutes: minutes)
         let label = minutes < 60
             ? "the last \(minutes) minutes"
-            : "the last \(minutes / 60) hour\(minutes == 60 ? "" : "s")"
-        erase(range: range, label: label, eraser: eraser)
+            : minutes == 60 ? "the last hour" : "the last \(minutes / 60) hours"
+        // A2: the menu's failure row is translated whole, so pt-BR never reads half a sentence
+        // in English.
+        let failed = minutes < 60
+            ? L10n.format("Couldn't delete the last %@ minutes", "\(minutes)")
+            : minutes == 60
+                ? L10n.string("Couldn't delete the last hour")
+                : L10n.format("Couldn't delete the last %@ hours", "\(minutes / 60)")
+        // A10: the menu asks in Daytrace's own panel, "Delete the last hour?", and mentions
+        // the ledger only when Gemini was paid for something in that stretch.
+        let frames = (try? eraser.count(from: range.from, to: range.to)) ?? 0
+        guard frames > 0 else {
+            // The menu has closed and no window is open: without the HUD, picking Delete on an
+            // empty stretch ends with nothing on screen at all.
+            let nothing = DeleteConfirm.nothingToDelete
+            note(notice: "Nothing recorded in \(label): nothing to delete.", menu: MenuLine(title: nothing))
+            HUD.shared.show(.line(symbol: StatusGlyph.info.symbol, text: nothing))
+            return
+        }
+        let spent = (try? eraser.spent(from: range.from, to: range.to)) ?? 0
+        guard DeleteConfirmPanel.run(DeleteConfirm(minutes: minutes, frames: frames, spent: spent)) else {
+            return
+        }
+        runErase(range: range, label: label, failed: failed, eraser: eraser, spent: spent, hud: true)
     }
 
     /// Settings → Privacy → "Delete data for a date range…", inclusive of both days.
@@ -2419,13 +2621,31 @@ final class AppModel: ObservableObject {
         return try? eraser.count(from: range.from, to: range.to)
     }
 
-    private func erase(range: (from: Date, to: Date), label: String, eraser: DataEraser, confirmed: Bool = false) {
+    private func erase(
+        range: (from: Date, to: Date), label: String, failed: String? = nil, eraser: DataEraser,
+        confirmed: Bool = false
+    ) {
         let frames = (try? eraser.count(from: range.from, to: range.to)) ?? 0
         guard frames > 0 else {
             return note(notice: "Nothing recorded in \(label): nothing to delete.")
         }
-        guard confirmed || confirmErase(frames: frames, label: label) else { return }
+        let spent = (try? eraser.spent(from: range.from, to: range.to)) ?? 0
+        guard confirmed || confirmErase(frames: frames, label: label, spent: spent) else { return }
 
+        runErase(
+            range: range, label: label, failed: failed ?? L10n.format("Couldn't delete %@", label),
+            eraser: eraser, spent: spent)
+    }
+
+    /// The erase itself, after the count and the confirm. Its own method so "Try again" (A2)
+    /// repeats the erase without asking a second time: you already said yes to this range.
+    ///
+    /// A10: `spent` is what Gemini cost in that stretch; the ledger sentence is said only when it
+    /// is above zero. `hud`: the menu's delete answers with the HUD, since no window is open.
+    private func runErase(
+        range: (from: Date, to: Date), label: String, failed: String, eraser: DataEraser,
+        spent: Double = 0, hud: Bool = false
+    ) {
         // #150: an erase over a wide range walks every screenshot on disk. It already said what
         // it deleted; what it never said was that it was still going.
         let id = "erase:\(label)"
@@ -2435,30 +2655,35 @@ final class AppModel: ObservableObject {
             defer { self.endActivity(id) }
             do {
                 let summary = try await eraser.erase(from: range.from, to: range.to)
-                self.note(done: "Deleted \(summary.sentence). "
-                    + "What those calls cost stays in the ledger.")
+                self.resolve(.erase(label))
+                let done = DeleteConfirm.done(frames: summary.frames)
+                self.note(
+                    done: "Deleted \(summary.sentence)."
+                        + (spent > 0 ? " " + DeleteConfirm.ledgerSentence : ""),
+                    menu: MenuLine(title: done))
+                MenuBarIconMotion.shared.shutter()
+                if hud { HUD.shared.show(.line(symbol: "trash", text: done)) }
                 await self.refreshCounters()
                 await self.refreshScreenshotBytes()
             } catch {
-                self.note(error: "Could not delete \(label): \(error)")
+                self.note(
+                    failed: failed, error: error, origin: .erase(label),
+                    retry: { [weak self] in
+                        self?.runErase(
+                            range: range, label: label, failed: failed, eraser: eraser, spent: spent, hud: hud)
+                    })
+                // The menu's Delete answered its success with the HUD; a failure needs the same
+                // place, or a confirmed delete that did nothing ends with nothing on screen.
+                if hud { HUD.shared.show(.line(symbol: StatusGlyph.warning.symbol, text: failed)) }
             }
         }
     }
 
-    private func confirmErase(frames: Int, label: String) -> Bool {
-        confirm(
-            title: String(
-                format: L10n.plural(
-                    count: frames,
-                    one: "Delete %lld screenshot from %%@?",
-                    other: "Delete %lld screenshots from %%@?"),
-                label),
-            message: String(
-                localized: "The screenshots, their descriptions and the timeline for that stretch are removed for good. What the model calls cost stays in the ledger, so the budget keeps adding up.",
-                comment: "Alert body"),
-            confirmTitle: String(localized: "Delete", comment: "Alert button"),
-            destructive: true
-        )
+    /// The fallback for a date-range erase that was not already confirmed inline (A10): the
+    /// same panel as the menu's, with the range in the question.
+    private func confirmErase(frames: Int, label: String, spent: Double) -> Bool {
+        DeleteConfirmPanel.run(DeleteConfirm(
+            title: L10n.format("Delete %@?", label), frames: frames, spent: spent))
     }
 
     // MARK: - Launch at login (#18)
@@ -3076,6 +3301,7 @@ final class AppModel: ObservableObject {
     func openSettings(_ target: SettingsTarget? = nil) {
         settingsSection = target?.section ?? .general
         settingsHighlight = target?.anchor
+        settingsShowsAllNeeds = target?.showsAllNeeds ?? false
         frontHomeWindow()
     }
 
