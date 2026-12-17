@@ -132,6 +132,12 @@
 "Chose %@ · Saved" = "Chose %@ · Saved";
 "Claude Code is not set up on this Mac yet. The entry to paste elsewhere is under Another MCP client, below." = "Claude Code is not set up on this Mac yet. The entry to paste elsewhere is under Another MCP client, below.";
 "Claude Desktop is not on this Mac. The entry to paste elsewhere is under Another MCP client, below." = "Claude Desktop is not on this Mac. The entry to paste elsewhere is under Another MCP client, below.";
+"Claude plan · %@ of a usage window" = "Claude plan · %@ of a usage window";
+"Claude plan · %@ of the 5-hour window" = "Claude plan · %@ of the 5-hour window";
+"Claude plan · %@ of this week's window" = "Claude plan · %@ of this week's window";
+"Claude plan · %@ · %@ summarizes until %@" = "Claude plan · %@ · %@ summarizes until %@";
+"Claude plan · %@ · Daytrace leaves it at %@" = "Claude plan · %@ · Daytrace leaves it at %@";
+"Claude plan · %@ · nothing is summarized until %@" = "Claude plan · %@ · nothing is summarized until %@";
 "Close" = "Close";
 "Codex is not set up on this Mac yet. The entry to paste elsewhere is under Another MCP client, below." = "Codex is not set up on this Mac yet. The entry to paste elsewhere is under Another MCP client, below.";
 "Collapsed" = "Collapsed";
@@ -571,6 +577,7 @@
 "Your day and your week, drawn from what Daytrace recorded, live in one window. The menu-bar icon opens it whenever you like." = "Your day and your week, drawn from what Daytrace recorded, live in one window. The menu-bar icon opens it whenever you like.";
 "Your pause has ended" = "Your pause has ended";
 "Your timeline and stats group your time under these names. The aliases are the other names they go by." = "Your timeline and stats group your time under these names. The aliases are the other names they go by.";
+"Your whole Claude plan, including your own chats, not only Daytrace." = "Your whole Claude plan, including your own chats, not only Daytrace.";
 "also %@" = "also %@";
 "capturing every %@" = "capturing every %@";
 "capturing since %@" = "capturing since %@";

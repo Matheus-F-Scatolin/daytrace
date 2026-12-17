@@ -44,6 +44,11 @@ and opening a fresh empty one above it.
   new value, the screenshots-on-disk meter turns warn past 90% of its limit, changed figures roll,
   and the 30-day bars rise left to right like Today's. Under Reduce Motion everything is simply
   drawn at its value.
+- **The menu's tally speaks your plan.** On a Claude plan it ends in how full the plan is,
+  `Claude plan · 34% of the 5-hour window`, with a small meter, then says where Daytrace leaves
+  the plan as it gets close and who summarizes until it resets once it is there. The figure is
+  your whole plan, your own chats included. On a ChatGPT plan it counts today's summaries, and
+  dollars appear only when Gemini spent some, instead of `$0.00 of $1.50` all day.
 - **The Usage page is plain about your ChatGPT plan.** ChatGPT does not tell Daytrace how full
   your plan is, so its card shows today's screenshots and tokens with an empty dashed track and a
   sentence saying so, never a percentage or an estimate. When ChatGPT says the plan is at its

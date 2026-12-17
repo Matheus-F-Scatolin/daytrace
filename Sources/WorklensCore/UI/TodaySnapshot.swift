@@ -20,6 +20,9 @@ public struct TodaySnapshot: Equatable, Sendable {
     public let firstActivity: Date?
     public let spendUSD: Double
     public let budgetUSD: Double
+    /// Today's successful summaries per way of summarizing (`LLMCallStore.summaryUsage`), so a
+    /// ChatGPT plan's tally can count them (A8).
+    public let summaries: [String: ProviderUsage]
     /// When this was computed. The menu reuses a snapshot younger than `cacheSeconds`.
     public let computedAt: Date
     private let timeZone: TimeZone
@@ -38,6 +41,7 @@ public struct TodaySnapshot: Equatable, Sendable {
         firstActivity: Date? = nil,
         spendUSD: Double = 0,
         budgetUSD: Double = 0,
+        summaries: [String: ProviderUsage] = [:],
         computedAt: Date = Date(),
         timeZone: TimeZone = .current,
         locale: Locale = Format.fixed
@@ -48,6 +52,7 @@ public struct TodaySnapshot: Equatable, Sendable {
         self.firstActivity = firstActivity
         self.spendUSD = spendUSD
         self.budgetUSD = budgetUSD
+        self.summaries = summaries
         self.computedAt = computedAt
         self.timeZone = timeZone
         self.locale = locale
@@ -83,6 +88,10 @@ public struct TodaySnapshot: Equatable, Sendable {
 
     /// `$0.42 of $2.00`, or just the spend where no budget is set.
     public var budgetLine: String {
+        TodaySnapshot.budgetLine(spendUSD: spendUSD, budgetUSD: budgetUSD, locale: locale)
+    }
+
+    public static func budgetLine(spendUSD: Double, budgetUSD: Double, locale: Locale) -> String {
         guard budgetUSD > 0 else { return MenuModel.money(spendUSD, locale: locale) }
         return "\(MenuModel.money(spendUSD, locale: locale)) of "
             + MenuModel.money(budgetUSD, locale: locale)
@@ -95,12 +104,16 @@ public struct TodaySnapshot: Equatable, Sendable {
     /// Every clause is one of the lines above it, so the words and the rounding are theirs; this
     /// joins them and decides nothing. No comparison with another day and no score (PLAN §1.4):
     /// it says where the time went, never whether that was good.
-    public var tallyLine: String {
+    public var tallyLine: String { tallyLine(ending: [budgetLine]) }
+
+    /// The same line, ending in `ending` rather than the money: on a plan, the plan's words (A8,
+    /// `TallyEnding`). An empty ending leaves the time clauses alone.
+    public func tallyLine(ending: [String]) -> String {
         guard !isEmpty else { return "" }
         var parts: [String] = []
         if activeMinutes > 0 { parts.append(L10n.format("%@ active", activeLine)) }
         if meetingMinutes > 0 { parts.append(L10n.format("%@ in meetings", meetingLine)) }
-        parts.append(budgetLine)
+        parts.append(contentsOf: ending)
         return parts.joined(separator: " · ")
     }
 
@@ -114,6 +127,7 @@ public struct TodaySnapshot: Equatable, Sendable {
         blocks: [ActivityBlock],
         spendUSD: Double,
         budgetUSD: Double,
+        summaries: [String: ProviderUsage] = [:],
         now: Date = Date(),
         timeZone: TimeZone = .current,
         locale: Locale = Format.fixed
@@ -136,6 +150,7 @@ public struct TodaySnapshot: Equatable, Sendable {
             firstActivity: active.map(\.startAt).min(),
             spendUSD: spendUSD,
             budgetUSD: budgetUSD,
+            summaries: summaries,
             computedAt: now,
             timeZone: timeZone,
             locale: locale

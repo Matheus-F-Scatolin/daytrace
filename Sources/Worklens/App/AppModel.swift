@@ -2673,8 +2673,12 @@ final class AppModel: ObservableObject {
         timeZone: TimeZone
     ) async -> TodaySnapshot {
         let blocks = (try? ActivityBlockStore(db).fetch(day: day)) ?? []
+        // A8: today's summaries per way of summarizing, so a ChatGPT plan's tally can count them.
+        let summaries = DayBoundaries.range(day: day, timeZone: timeZone).flatMap {
+            try? LLMCallStore(db).summaryUsage(from: $0.start, to: $0.end)
+        } ?? [:]
         return TodaySnapshot.make(
-            day: day, blocks: blocks, spendUSD: spendUSD, budgetUSD: budgetUSD,
+            day: day, blocks: blocks, spendUSD: spendUSD, budgetUSD: budgetUSD, summaries: summaries,
             timeZone: timeZone, locale: .autoupdatingCurrent
         )
     }

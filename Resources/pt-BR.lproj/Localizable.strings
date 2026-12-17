@@ -441,6 +441,13 @@
 "Up to %@" = "Até %@";
 "Daytrace uses either window up to %@; the other %@ of each is left for your own work." = "O Daytrace usa cada janela até %@; os outros %@ de cada uma ficam para o seu próprio trabalho.";
 "Daytrace uses either window until your plan says it is at its limit." = "O Daytrace usa cada janela até o seu plano dizer que chegou ao limite.";
+"Claude plan · %@ of the 5-hour window" = "Plano Claude · %@ da janela de 5 horas";
+"Claude plan · %@ of this week's window" = "Plano Claude · %@ da janela desta semana";
+"Claude plan · %@ of a usage window" = "Plano Claude · %@ de uma janela de uso";
+"Claude plan · %@ · Daytrace leaves it at %@" = "Plano Claude · %@ · o Daytrace para de usá-lo em %@";
+"Claude plan · %@ · %@ summarizes until %@" = "Plano Claude · %@ · o %@ resume até %@";
+"Claude plan · %@ · nothing is summarized until %@" = "Plano Claude · %@ · nada é resumido até %@";
+"Your whole Claude plan, including your own chats, not only Daytrace." = "Todo o seu plano Claude, incluindo as suas próprias conversas, não só o Daytrace.";
 "Your ChatGPT plan" = "Seu plano ChatGPT";
 "How full" = "Quão cheio";
 "Not shared" = "Não informado";

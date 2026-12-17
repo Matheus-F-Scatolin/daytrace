@@ -1580,7 +1580,11 @@ The 30 s refresh loop never computes one, which is the whole reason the type exi
 Yesterday's blocks are read only when today has fewer than three, so the `recent` rows are not
 empty at 00:30; each row carries its own `day`. #231 draws none of them in the menu — the one
 thing the menu takes from the snapshot is `tallyLine`, `2h 05m active · 45m in meetings · $0.42
-of $2.00`, omitted entirely before anything is tracked.
+of $2.00`, omitted entirely before anything is tracked. On a plan (A8) `TallyEnding` replaces the
+money: `Claude plan · 34% of the 5-hour window` from the same `claude_plan_windows` reading Settings
+→ Usage draws, with a small template meter (`PlanMeterGlyph`) and a tooltip saying it is the whole
+plan, or `ChatGPT plan · 212 summaries today` from `TodaySnapshot.summaries`; dollars come back
+only when Gemini spent some.
 
 **The menu says it in symbols and words, never in emoji (#132).** `MenuModel` used to build
 state into strings with an emoji prefix — a filled circle before `Capturing`, a sleep glyph before

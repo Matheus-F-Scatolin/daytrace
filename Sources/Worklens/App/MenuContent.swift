@@ -76,10 +76,22 @@ struct MenuContent: View {
     /// One tally line, or none: today's numbers, left out entirely before anything has been
     /// tracked. A degraded menu has none — the sentence that says what went wrong is the
     /// attention row below, so that the remedies hang off the words that named the fault.
+    ///
+    /// A8: on a Claude plan the line ends in the plan's fill, with a small meter beside it and a
+    /// tooltip saying the percentage is your whole plan, not only Daytrace.
     @ViewBuilder
     private func tallyRow(_ menu: MenuModel) -> some View {
-        if let tally = model.menuTallyLine {
-            Text(tally)
+        if let tally = model.menuTally {
+            if let meter = tally.meter {
+                Label {
+                    Text(tally.line)
+                } icon: {
+                    Image(nsImage: PlanMeterGlyph.image(fraction: meter))
+                }
+                .help(tally.help ?? "")
+            } else {
+                Text(tally.line)
+            }
         }
     }
 
