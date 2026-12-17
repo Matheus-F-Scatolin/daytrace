@@ -2,8 +2,11 @@
 
 1. Granola → Settings → API keys → create a personal key. **This needs a Granola Business plan**;
    without one, there is no way in — Granola encrypts its own on-disk cache.
-2. Put it in `.env`: `GRANOLA_API_KEY=grn_…`
-3. **Sync now** on the Granola row in Settings → Connections, or wait for the next sync round.
+2. Settings → Connections → Granola → **Connect**, and paste the key into the field that opens
+   under the row. Daytrace asks Granola first and saves only a key Granola takes. (A
+   `GRANOLA_API_KEY` already set in `.env` still works; **Connect…** then says where it comes
+   from.)
+3. **Sync now** on the Granola row, or wait for the next sync round.
 
 Meetings appear in the timeline with their title; the AI summary is stored in the database and
 the full transcript is written to `data/context/granola/<note_id>.md`. **Transcripts never leave
