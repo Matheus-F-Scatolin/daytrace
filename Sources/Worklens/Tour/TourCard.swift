@@ -34,8 +34,14 @@ struct TourCard: View {
         case waiting
     }
 
+    /// Whether the stop on the card last found its view, kept while that stop's words fade out.
+    /// The controller clears its own the moment the tour moves on, and the old stop asked that
+    /// would put back the Back and Next a waiting step had hidden, growing the card in flight.
+    @State private var anchorSeen = false
+
     private var current: TourState { shown ?? state }
     private var stop: TourStop { current.stop }
+    private var anchorFound: Bool { current.index == state.index ? tour.anchorFound : anchorSeen }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -82,13 +88,13 @@ struct TourCard: View {
                     .modifier(arrival(2))
             }
             HStack {
-                if current.canGoNext(anchorFound: tour.anchorFound) {
+                if current.canGoNext(anchorFound: anchorFound) {
                     Button(TourCopy.back) { tour.back() }
                         .buttonStyle(.settings)
-                        .disabled(!current.canGoBack(anchorFound: tour.anchorFound))
+                        .disabled(!current.canGoBack(anchorFound: anchorFound))
                 }
                 Spacer(minLength: 8)
-                if current.canGoNext(anchorFound: tour.anchorFound) {
+                if current.canGoNext(anchorFound: anchorFound) {
                     Button(current.nextLabel) { tour.next() }
                         .buttonStyle(.settingsPrimary)
                 }
@@ -113,6 +119,15 @@ struct TourCard: View {
             shown = state
             focused = true
         }
+        .onChange(of: tour.anchorFound, initial: true) { _, found in
+            if current.index == state.index { anchorSeen = found }
+        }
+        // The new stop's view can be found while the old words are still fading, when the line
+        // above does not record it; the swap catches it up, or leaving that stop would draw the
+        // previous stop's answer.
+        .onChange(of: current.index) { _, _ in
+            if current.index == state.index { anchorSeen = tour.anchorFound }
+        }
         // Keyed by the stop: a second press while the words are still out starts over from it.
         .task(id: state.index) { await follow(state) }
     }
@@ -121,7 +136,16 @@ struct TourCard: View {
     /// swap while nothing shows — the card's height follows on the same spring the card moves on —
     /// then in, line by line, once the card has settled. Under Reduce Motion it is one crossfade.
     private func follow(_ target: TourState) async {
-        guard let from = shown, from.index != target.index else { return }
+        guard let from = shown else { return }
+        guard from.index != target.index else {
+            // Back to the stop still on the card before its words had gone (a quick Next and
+            // Back, or → then ←): its words come back rather than staying hidden.
+            if phase != .shown {
+                phase = .shown
+                focused = true
+            }
+            return
+        }
         if reduceMotion {
             withAnimation(Theme.Motion.crossfade) { shown = target }
             focused = true

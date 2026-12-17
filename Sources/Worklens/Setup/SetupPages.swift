@@ -679,6 +679,7 @@ struct SetupSummaryTile: View {
                         provider == .claude ? SetupCopy.installClaudeLabel : SetupCopy.installCodexLabel,
                         destination: install
                     )
+                    .buttonStyle(.settingsLink)
                 }
                 Button(SetupCopy.checkAgainLabel) { model.refreshSubscriptionStatuses() }
                     .buttonStyle(.settings)
@@ -699,8 +700,10 @@ struct SetupSummaryTile: View {
         if case .ready = connection.state, !refused {
             SetupNote(text: connection.stateLine)
         }
+        // G5: the link style, not a bare `Link`, so it is the accent ink on the ivory rather than
+        // the system's blue whatever `.tint` reaches it.
         Link(SetupCopy.geminiLinkLabel, destination: SetupLinks.geminiKey)
-            .font(Theme.Text.metadata)
+            .buttonStyle(.settingsLink)
     }
 
     // MARK: Info
@@ -822,6 +825,7 @@ struct SetupReadyPage: View {
                     String(localized: "Get Claude Desktop", comment: "Link"),
                     destination: ClaudeDesktopModel.downloadURL
                 )
+                .buttonStyle(.settingsLink)
             } else if case .pointsHere = claude.health {
                 StatusBadge(level: claude.level, text: claude.statusText, subject: "Claude Desktop")
             } else {
