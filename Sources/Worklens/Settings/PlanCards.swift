@@ -19,6 +19,10 @@ struct ClaudePlanCard: View {
     /// back from the reload. Dropping it at once showed the old value for the length of the
     /// reload, so the knob sprang back to it and then forward again.
     @State private var draft: Int?
+    /// The stop last written to the file, until the reload brings it back. The loaded config
+    /// trails a save by a moment, so comparing a release with it alone missed a quick drag back:
+    /// 80 → 70 saved 70, and a release on 80 before the reload looked like no change.
+    @State private var written: Int?
 
     private static let headroomKey = "SUBSCRIPTION_HEADROOM_PERCENT"
     private var threshold: Int { draft ?? model.config.subscriptionHeadroomPercent }
@@ -83,18 +87,21 @@ struct ClaudePlanCard: View {
         // The reload that follows a save lands a moment later; the held stop gives way only then.
         .onChange(of: model.config.subscriptionHeadroomPercent) { _, saved in
             if draft == saved { draft = nil }
+            if written == saved { written = nil }
         }
     }
 
-    /// How long a saved stop is held if the reload never brings it back (a refused reload).
+    /// How long a saved stop is held if no reload brings it back as a change (a refused reload,
+    /// or a drag back to the value already loaded).
     private static let draftHold: Duration = .seconds(5)
 
     /// Saves the handle's stop, once, as it is let go: the save rebuilds the summarizers, which
     /// is why nothing is written while it is still moving. Says "Saved" like every Settings change.
     /// The stop stays drawn until the reload brings the saved value back.
     private func commit(_ value: Int) {
-        guard value != model.config.subscriptionHeadroomPercent else {
-            draft = nil
+        // What the file holds now: the last stop written if its reload has not landed yet.
+        guard value != (written ?? model.config.subscriptionHeadroomPercent) else {
+            if written == nil { draft = nil }
             return
         }
         draft = value
@@ -102,9 +109,13 @@ struct ClaudePlanCard: View {
             draft = nil
             return
         }
+        written = value
+        // A reload that brings back the value already loaded changes nothing, so the held stop
+        // and the record also give way after a while on their own.
         Task { @MainActor in
             try? await Task.sleep(for: Self.draftHold)
-            if draft == value, value != model.config.subscriptionHeadroomPercent { draft = nil }
+            if draft == value { draft = nil }
+            if written == value { written = nil }
         }
     }
 
