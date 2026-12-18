@@ -15,6 +15,9 @@ and opening a fresh empty one above it.
 ## [Unreleased]
 
 ### Changed
+- **The Usage chart keeps up with the pointer.** Its thirty days are worked out when Daytrace
+  reads the ledger, at launch and when Settings opens, so the page opens on a finished chart
+  and moving across it redraws only the two bars whose shading changed.
 - **Meetings, the pause lens and the Usage hover behave as you would expect.** The Meetings
   detail window draws the meeting time with no app on screen on its strip and lists each meeting
   by its title, where it used to be empty. ← and → step through the bars in that window. A bar

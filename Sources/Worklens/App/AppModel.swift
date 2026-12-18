@@ -39,6 +39,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var summaryUsageWeek: [String: ProviderUsage] = [:]
     /// Summaries per day and provider for the last 30 days, for Usage's chart (C4).
     @Published private(set) var providerDays: [String: [String: ProviderUsage]] = [:]
+    /// Usage's 30-day chart, worked out from the two above each time they are read, so the page
+    /// and its hover compute nothing.
+    @Published private(set) var usageChart = UsageChart.empty
     /// C1: the last Claude plan reading, from `app_state` at launch and from every Claude call
     /// after, for Settings → Usage's plan card.
     @Published var claudePlan: ClaudePlanReading?
@@ -372,6 +375,8 @@ final class AppModel: ObservableObject {
         Task { await describe?.start() }
         Task { await timeline?.rebuildRecentDays() }
         if let contextSync { Task { await contextSync.start() } }
+        // So Settings → Usage opens on a chart that is already worked out.
+        Task { await refreshSpendHistory() }
 
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -920,6 +925,12 @@ final class AppModel: ObservableObject {
         }
         summaryUsageWeek = (try? LLMCallStore(db).summaryUsage(days: 7)) ?? [:]
         providerDays = (try? LLMCallStore(db).providerDays(days: 30)) ?? [:]
+        // The Usage chart is worked out here, not when the page draws or the pointer moves.
+        let chart = UsageChart(
+            history: spendHistory, providers: providerDays, today: DayBoundaries.dayString(Date()),
+            order: SummaryProviders.effective(config)
+        )
+        if chart != usageChart { usageChart = chart }
     }
 
     /// What `DATA_DIR/screenshots` weighs. A directory walk, so it is called at launch, after a
@@ -3434,6 +3445,7 @@ final class AppModel: ObservableObject {
         settingsHighlight = target?.anchor
         settingsShowsAllNeeds = target?.showsAllNeeds ?? false
         frontHomeWindow()
+        Task { await refreshSpendHistory() }
     }
 
     /// The same, for a whole section.

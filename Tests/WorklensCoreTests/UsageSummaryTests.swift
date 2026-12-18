@@ -32,6 +32,41 @@ struct UsageSummaryTests {
         #expect(days.first { $0.day == "2026-09-10" }?.totalUSD == 0)
     }
 
+    @Test("the chart is worked out whole: every unit's bars, axis and cards, the same as asked one by one")
+    func precomputedChart() throws {
+        let providers = [
+            "2026-09-23": [
+                "claude": ProviderUsage(calls: 71, screenshots: 150, promptTokens: 391_983, outputTokens: 31_390),
+                "gemini": ProviderUsage(calls: 1, screenshots: 1, costUSD: 0.0008),
+            ],
+            "2026-09-20": ["claude": ProviderUsage(calls: 10, screenshots: 57, promptTokens: 1000, outputTokens: 100)],
+        ]
+        let history = [DailySpend(day: "2026-09-23", costUsd: 0.0008, calls: 72)]
+        let chart = UsageChart(
+            history: history, providers: providers, today: "2026-09-23", order: [.claude, .gemini],
+            timeZone: utc, locale: Locale(identifier: "en_US_POSIX")
+        )
+        let days = UsageSummary.days(history, providers: providers, today: "2026-09-23", timeZone: utc)
+        let order = UsageSummary.stackOrder(days)
+        #expect(chart.bars.count == 30)
+        #expect(chart.bars.map(\.day) == days.map(\.day))
+        let today = try #require(chart.bars.last)
+        #expect(today.isToday)
+        #expect(today.axisLabel == "Today")
+        for metric in UsageSummary.Metric.allCases {
+            let peak = days.map { UsageSummary.total($0, metric: metric) }.max() ?? 0
+            #expect(chart.ticks[metric] == UsageSummary.ticks(peak: peak, metric: metric))
+            #expect(chart.tickLabels[metric]?.count == chart.ticks[metric]?.count)
+            #expect(today.segments(metric) == UsageSummary.segments(days[29], metric: metric, order: order))
+            #expect(today.total(metric) == UsageSummary.total(days[29], metric: metric))
+        }
+        #expect(today.total(.screenshots) == 151)
+        // A label under every seventh day and today, nowhere else.
+        #expect(chart.bars.indices.filter { chart.bars[$0].axisLabel != nil } == [1, 8, 15, 22, 29])
+        #expect(chart.legend == UsageSummary.legend(days, order: [.claude, .gemini]))
+        #expect(chart.bars[26].spokenValue(.screenshots).hasPrefix("57"))
+    }
+
     @Test("the axis stops at a round step at or above the tallest bar")
     func ticks() {
         let peak = UsageSummary.Day(day: "d", summariesUSD: 1.2, reportsUSD: 0.22, otherUSD: 0)
