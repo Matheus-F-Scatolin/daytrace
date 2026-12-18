@@ -86,16 +86,24 @@ public struct Waterfall: Sendable, Equatable {
         contextSwitches: Int,
         topCount: Int = 3
     ) {
-        let sorted = apps.filter { $0.minutes > 0 }
-            .sorted { $0.minutes == $1.minutes ? $0.name < $1.name : $0.minutes > $1.minutes }
+        let mostFirst: (Item, Item) -> Bool = { $0.minutes == $1.minutes ? $0.name < $1.name : $0.minutes > $1.minutes }
+        let counted = apps.filter { $0.minutes > 0 }
+        // `other` is not an app: it is the describer's word for one it could not name, or the
+        // aggregator's tail of apps past its limit. It goes inside Others, with the apps past the
+        // top, so the chart never draws an "Other" bar beside the "Others" one.
+        let isOther: (Item) -> Bool = { $0.key == StatsAggregator.otherKey }
+        let sorted = counted.filter { !isOther($0) }.sorted(by: mostFirst)
         let top = Array(sorted.prefix(topCount))
-        let rest = Array(sorted.dropFirst(topCount))
+        let rest = (Array(sorted.dropFirst(topCount)) + counted.filter(isOther)).sorted(by: mostFirst)
         // Every bar but Total, biggest first, so a Meetings bar or Others can open the chart.
         var bars: [(kind: Kind, name: String, minutes: Int, colorHex: UInt32?, key: String?)] = top.map {
             (.app, $0.name, $0.minutes, $0.colorHex, $0.key)
         }
         let othersMinutes = rest.reduce(0) { $0 + $1.minutes }
-        bars.append((.others, ReaderShellCopy.others, othersMinutes, nil, nil))
+        // An Others with nothing in it is not drawn: a flat "Others 0m" bar says nothing.
+        if othersMinutes > 0 {
+            bars.append((.others, ReaderShellCopy.others, othersMinutes, nil, nil))
+        }
         let gap = activeMinutes - (top.reduce(0) { $0 + $1.minutes } + othersMinutes)
         if gap >= Waterfall.meetingsFloor {
             bars.append((.meetings, ReaderShellCopy.meetings, gap, nil, nil))

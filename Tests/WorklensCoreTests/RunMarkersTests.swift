@@ -101,9 +101,13 @@ struct RunMarkersTests {
             startedAt: now.addingTimeInterval(-3600), now: now
         )
         #expect(message.hasPrefix("Daytrace stopped without shutting down"))
-        #expect(message.contains("pending"))
-        #expect(message.contains("write-ahead log"))
+        #expect(message.contains("still waiting"))
+        #expect(message.contains("nothing was deleted"))
         #expect(message.contains("1 hour ago"))
+        // A2: plain words. No database jargon, and the screenshot is never a "frame".
+        #expect(!message.contains("write-ahead"))
+        #expect(!message.contains("frame"))
+        #expect(!message.contains("pending"))
         // One sentence: no full stop before the end.
         #expect(message.filter { $0 == "." }.count == 1)
         #expect(!message.lowercased().contains("error occurred"))
@@ -113,6 +117,20 @@ struct RunMarkersTests {
     func noticeWithoutStart() {
         let message = RunOutcomeCopy.unexpectedExitNotice(startedAt: nil, now: now)
         #expect(!message.contains("that started"))
+        #expect(message.filter { $0 == "." }.count == 1)
+    }
+
+    @Test("the menu gets two short lines of its own, not the sentence cut in half (A3)")
+    func noticeMenuLine() {
+        let line = RunOutcomeCopy.unexpectedExitMenuLine
+        #expect(line.title.count <= 40)
+        #expect(!line.title.hasSuffix("."))
+        #expect(line.subtitle?.hasSuffix(".") == false)
+        let notice = Notice(
+            kind: .problem, message: RunOutcomeCopy.unexpectedExitNotice(startedAt: nil),
+            action: .openLogFile, menu: line
+        )
+        #expect(notice.menuLine == line)
     }
 
     @Test("its button opens the log")

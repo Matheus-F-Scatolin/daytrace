@@ -109,12 +109,23 @@ public struct RunMarkers: Sendable {
 }
 
 /// What the user reads when a run ended badly. One sentence, second person, no alarm, and
-/// specific about what was actually lost rather than "an error occurred" (#156).
+/// specific about what was actually lost rather than "an error occurred" (#156). A2: plain
+/// words, so no write-ahead log and no "frames"; the screenshots it had not summarized are
+/// simply still waiting.
 public enum RunOutcomeCopy {
+    /// The whole sentence, for Settings → General.
     public static func unexpectedExitNotice(startedAt: Date?, now: Date = Date()) -> String {
-        let when = startedAt.map { " that started \(BuildStamp.relative($0, now: now))" } ?? ""
-        return "Daytrace stopped without shutting down last time, so the run\(when) left the "
-            + "frames it had not described yet still pending and its last writes to be recovered "
-            + "from the write-ahead log: nothing was deleted, and the log says what it was doing."
+        guard let startedAt else {
+            return L10n.string("Daytrace stopped without shutting down last time, but nothing was deleted and screenshots it had not summarized yet are still waiting.")
+        }
+        return L10n.format("Daytrace stopped without shutting down last time, in a run that started %@, but nothing was deleted and screenshots it had not summarized yet are still waiting.", BuildStamp.relative(startedAt, now: now))
+    }
+
+    /// A3: the two lines the menu draws for it, written for the menu rather than cut from the
+    /// sentence above.
+    public static var unexpectedExitMenuLine: MenuLine {
+        MenuLine(
+            title: L10n.string("Daytrace stopped unexpectedly"),
+            subtitle: L10n.string("Nothing was deleted, and the log says what happened"))
     }
 }

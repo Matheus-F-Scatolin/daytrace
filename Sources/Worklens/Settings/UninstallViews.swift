@@ -189,9 +189,12 @@ struct UninstallSheet: View {
                 ProgressView().controlSize(.small)
                 Text(String(localized: "Removing… Daytrace quits in a moment, and a window says how it went.", comment: "Uninstall"))
                     .foregroundStyle(ReaderTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         case let .failed(line):
-            Text(line).foregroundStyle(ReaderTheme.warn)
+            Text(line)
+                .foregroundStyle(ReaderTheme.warn)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -200,6 +203,7 @@ struct UninstallSheet: View {
             if plan.isEmpty {
                 Text(String(localized: "Nothing of Daytrace's setup is on this Mac apart from your data.", comment: "Uninstall"))
                     .foregroundStyle(ReaderTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 8)
             }
             ForEach(plan.items) { item in
@@ -230,6 +234,8 @@ struct UninstallSheet: View {
                 ))
                 .font(ReaderTheme.Size.axis)
                 .foregroundStyle(ReaderTheme.muted)
+                // The whole sentence, wrapped: truncated it lost the part that says what to do.
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
             }
             if let data = plan.data {

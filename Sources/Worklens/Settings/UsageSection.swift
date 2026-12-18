@@ -612,9 +612,16 @@ private struct SpendChart: View {
                         }
                     }
                     .accessibilityHidden(true)
+            }
+            // C4: the tooltip floats in an overlay, so showing it never moves the plot, the
+            // legend or the date axis. It sits at the top of the plot beside the hovered bar,
+            // on whichever side has room, and never covers that bar.
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .overlay(alignment: .topLeading) {
                 if hovered != nil, days.indices.contains(tipIndex) {
                     let tip = UsageSummary.tooltip(days[tipIndex], metric: metric, order: order, today: today)
                     let x = axis + CGFloat(tipIndex) * step + step / 2
+                    let gap = barWidth / 2 + 8
                     ReaderTooltip(
                         title: tip.title,
                         value: tip.value,
@@ -622,13 +629,15 @@ private struct SpendChart: View {
                         sentences: tip.empty.map { [$0] } ?? []
                     )
                     .fixedSize()
-                    .alignmentGuide(.top) { $0[.bottom] + 4 }
                     .alignmentGuide(.leading) { size in
-                        -min(max(0, x - size.width / 2), max(0, proxy.size.width - size.width))
+                        let right = x + gap
+                        let origin = right + size.width <= proxy.size.width
+                            ? right
+                            : max(axis, x - gap - size.width)
+                        return -origin
                     }
                     .allowsHitTesting(false)
                     .transition(.opacity)
-                    .zIndex(2)
                 }
             }
             .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered == nil)

@@ -56,8 +56,12 @@ public enum TourLayout {
     ///
     /// `prefersVertical` tries below and above first: the moment stop's tooltip opens to the
     /// right of its bar, and a card there would cover what the stop asks you to look at.
+    /// `whenCrowded` is what happens when no side has room: the spot covering the least of the
+    /// hole, or the hole's own bottom-trailing corner for a stop whose least-covered spot would
+    /// be the strip along its top, where its headings are (the week's day names).
     public static func cardOrigin(
-        card: CGSize, hole: CGRect?, in container: CGRect, prefersVertical: Bool = false
+        card: CGSize, hole: CGRect?, in container: CGRect, prefersVertical: Bool = false,
+        whenCrowded: TourCardFallback = .leastCovered
     ) -> CGPoint {
         let inner = container.insetBy(dx: edgeMargin, dy: edgeMargin)
         guard let hole else {
@@ -80,6 +84,13 @@ public enum TourLayout {
         // No side has room: of the corner and each side pushed back on screen, the one that
         // covers the least of the hole.
         let corner = CGPoint(x: inner.maxX - card.width, y: inner.maxY - card.height)
+        if whenCrowded == .bottomTrailing {
+            // Inside the hole's bottom-trailing corner, kept on screen.
+            let inHole = hole.intersection(inner)
+            let x = (inHole.isNull ? inner.maxX : inHole.maxX - gap) - card.width
+            let y = (inHole.isNull ? inner.maxY : inHole.maxY - gap) - card.height
+            return CGPoint(x: clampX(x), y: clampY(y))
+        }
         func covered(_ origin: CGPoint) -> CGFloat {
             let overlap = CGRect(origin: origin, size: card).intersection(hole)
             return overlap.isNull ? 0 : overlap.width * overlap.height
@@ -132,4 +143,13 @@ public enum TourLayout {
     public static func arrowOffset(item: CGRect, panel: CGRect, inset: CGFloat = 20) -> CGFloat {
         min(max(item.midX - panel.minX, inset), max(inset, panel.width - inset))
     }
+}
+
+/// Where the tour's card goes when its cut-out leaves room on no side of it.
+public enum TourCardFallback: Sendable, Equatable {
+    /// Wherever, kept on screen, it covers the least of the cut-out (#357).
+    case leastCovered
+    /// In the cut-out's bottom-trailing corner. For a page-sized cut-out whose top strip holds
+    /// what the stop talks about: there the least-covered spot is a thin band over that strip.
+    case bottomTrailing
 }

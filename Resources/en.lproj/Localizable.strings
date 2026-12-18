@@ -167,6 +167,7 @@
 "App" = "App";
 "Appearance" = "Appearance";
 "Ask Claude about your day" = "Ask Claude about your day";
+"Ask Claude about your days." = "Ask Claude about your days.";
 "Ask about your day. They read your Daytrace data on this Mac and never change it." = "Ask about your day. They read your Daytrace data on this Mac and never change it.";
 "Ask macOS for %@…" = "Ask macOS for %@…";
 "Ask macOS for Screen Recording…" = "Ask macOS for Screen Recording…";
@@ -186,6 +187,7 @@
 "Browsers" = "Browsers";
 "Budget raised to %@ for today" = "Budget raised to %@ for today";
 "Budget reached: screenshots on hold" = "Budget reached: screenshots on hold";
+"Calendar" = "Calendar";
 "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here." = "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here.";
 "Calendar is paused until you reconnect." = "Calendar is paused until you reconnect.";
 "Calls" = "Calls";
@@ -258,8 +260,6 @@
 "Connected" = "Connected";
 "Connected just now" = "Connected just now";
 "Connected to another build" = "Connected to another build";
-"Connected to this app" = "Connected to this app";
-"Connected · %@ plan" = "Connected · %@ plan";
 "Connected, with other settings" = "Connected, with other settings";
 "Connected. Daytrace summarizes with your %@ %@ plan." = "Connected. Daytrace summarizes with your %@ %@ plan.";
 "Connected. Daytrace summarizes with your %@ plan." = "Connected. Daytrace summarizes with your %@ plan.";
@@ -342,6 +342,9 @@
 "Daytrace paused" = "Daytrace paused";
 "Daytrace records on its own from now on. Your first summary shows up here in about a minute." = "Daytrace records on its own from now on. Your first summary shows up here in about a minute.";
 "Daytrace restarts tonight, the next time your Mac is idle or locked." = "Daytrace restarts tonight, the next time your Mac is idle or locked.";
+"Daytrace stopped unexpectedly" = "Daytrace stopped unexpectedly";
+"Daytrace stopped without shutting down last time, but nothing was deleted and screenshots it had not summarized yet are still waiting." = "Daytrace stopped without shutting down last time, but nothing was deleted and screenshots it had not summarized yet are still waiting.";
+"Daytrace stopped without shutting down last time, in a run that started %@, but nothing was deleted and screenshots it had not summarized yet are still waiting." = "Daytrace stopped without shutting down last time, in a run that started %@, but nothing was deleted and screenshots it had not summarized yet are still waiting.";
 "Daytrace summarized your first screenshot: “%@” Click to open the Today page." = "Daytrace summarized your first screenshot: “%@” Click to open the Today page.";
 "Daytrace switches this folder to main, builds the latest version and restarts. Your branch stays as it is." = "Daytrace switches this folder to main, builds the latest version and restarts. Your branch stays as it is.";
 "Daytrace takes no screenshot and reads no text while any of these is in front." = "Daytrace takes no screenshot and reads no text while any of these is in front.";
@@ -412,7 +415,8 @@
 "Everything else that leaves is optional: GitHub, asked once every 15 minutes what main points at and nothing else, and the context sources you connect yourself." = "Everything else that leaves is optional: GitHub, asked once every 15 minutes what main points at and nothing else, and the context sources you connect yourself.";
 "Everything is working" = "Everything is working";
 "Everything on these pages, as plain text." = "Everything on these pages, as plain text.";
-"Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is deleted afterwards." = "Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is deleted afterwards.";
+"Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is deleted once it is summarized." = "Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is deleted once it is summarized.";
+"Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is kept here. Settings → Privacy sets for how long." = "Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is kept here. Settings → Privacy sets for how long.";
 "Everything that needs you" = "Everything that needs you";
 "Expanded" = "Expanded";
 "Extra redaction patterns" = "Extra redaction patterns";
@@ -491,7 +495,6 @@
 "Key" = "Key";
 "Key or plan not accepted" = "Key or plan not accepted";
 "Key refused" = "Key refused";
-"Key saved" = "Key saved";
 "Key works · checked just now" = "Key works · checked just now";
 "Keys from a billing-enabled %1$@ project start with %2$@." = "Keys from a billing-enabled %1$@ project start with %2$@.";
 "Keystrokes. The only thing it asks the input system is how long ago you last touched the keyboard or mouse, so it can tell whether you are there. Not what you pressed." = "Keystrokes. The only thing it asks the input system is how long ago you last touched the keyboard or mouse, so it can tell whether you are there. Not what you pressed.";
@@ -559,7 +562,6 @@
 "No account, no analytics, and every file stays in your data folder." = "No account, no analytics, and every file stays in your data folder.";
 "No activity" = "No activity";
 "No bill from Daytrace: summaries count against your plan's usage limits, like your own use does." = "No bill from Daytrace: summaries count against your plan's usage limits, like your own use does.";
-"No key" = "No key";
 "No keyboard or mouse for this long pauses capture." = "No keyboard or mouse for this long pauses capture.";
 "No project files time by “%@” any more." = "No project files time by “%@” any more.";
 "No projects yet. A name seen on two separate days becomes one." = "No projects yet. A name seen on two separate days becomes one.";
@@ -581,7 +583,6 @@
 "Not now" = "Not now";
 "Not set up" = "Not set up";
 "Not shared" = "Not shared";
-"Not signed in" = "Not signed in";
 "Not synced yet" = "Not synced yet";
 "Nothing else." = "Nothing else.";
 "Nothing goes out for a summary until you connect a way to summarize on Connections." = "Nothing goes out for a summary until you connect a way to summarize on Connections.";
@@ -608,6 +609,7 @@
 "Nothing was captured in the last hour." = "Nothing was captured in the last hour.";
 "Nothing was captured on %@." = "Nothing was captured on %@.";
 "Nothing was captured today." = "Nothing was captured today.";
+"Nothing was deleted, and the log says what happened" = "Nothing was deleted, and the log says what happened";
 "Nothing was written. Quit Claude Desktop first: while it is open, it puts its old settings back." = "Nothing was written. Quit Claude Desktop first: while it is open, it puts its old settings back.";
 "Notifications" = "Notifications";
 "Notifications are off for Daytrace. You can turn them on in System Settings." = "Notifications are off for Daytrace. You can turn them on in System Settings.";
@@ -809,13 +811,10 @@
 "Sign in again" = "Sign in again";
 "Sign in to %@ in Terminal, then come back" = "Sign in to %@ in Terminal, then come back";
 "Sign in to Google" = "Sign in to Google";
-"Signed in" = "Signed in";
-"Signed in with an API key" = "Signed in with an API key";
 "Signed in with your %@ %@ plan" = "Signed in with your %@ %@ plan";
 "Signed in with your %@ %@ plan." = "Signed in with your %@ %@ plan.";
 "Signed in with your %@ plan" = "Signed in with your %@ plan";
 "Signed in with your %@ plan." = "Signed in with your %@ plan.";
-"Signed in · %@ plan" = "Signed in · %@ plan";
 "Site" = "Site";
 "Skip" = "Skip";
 "Skip for now" = "Skip for now";

@@ -1152,7 +1152,8 @@ final class AppModel: ObservableObject {
             // the next launch after a clean quit says nothing.
             note(
                 error: RunOutcomeCopy.unexpectedExitNotice(startedAt: startedAt),
-                action: .openLogFile
+                action: .openLogFile,
+                menu: RunOutcomeCopy.unexpectedExitMenuLine
             )
         }
     }
@@ -1411,8 +1412,10 @@ final class AppModel: ObservableObject {
     ///
     /// `origin` (A5), when given, names the place that failed: the same place failing again is
     /// one row with a count, and `resolve(_:)` from it clears the row.
-    func note(error message: String, action: NoticeAction? = nil, origin: NoticeOrigin? = nil) {
-        add(Notice(kind: .problem, message: message, action: action, origin: origin))
+    func note(
+        error message: String, action: NoticeAction? = nil, origin: NoticeOrigin? = nil, menu: MenuLine? = nil
+    ) {
+        add(Notice(kind: .problem, message: message, action: action, menu: menu, origin: origin))
         Log.ui.warn(message)
     }
 

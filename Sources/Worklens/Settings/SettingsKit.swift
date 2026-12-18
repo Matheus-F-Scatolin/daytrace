@@ -311,16 +311,30 @@ struct SettingsSegmented<Value: Hashable>: View {
     /// D3: one terracotta fill that glides to the chosen segment instead of each one blinking.
     @Namespace private var highlight
 
+    private var selectedIndex: Int? {
+        options.firstIndex { $0.value == selection }
+    }
+
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                SettingsSegment(
-                    title: option.title,
-                    selected: option.value == selection,
-                    highlight: highlight
-                ) {
+            ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                SettingsSegment(title: option.title, selected: option.value == selection) {
                     if option.value != selection { pick(option.value) }
                 }
+                .matchedGeometryEffect(id: index, in: highlight, isSource: true)
+            }
+        }
+        // D3: the fill is one view that always exists and follows the chosen segment's frame, so
+        // a change never shows two pills (a fill per segment faded one in while the other left).
+        // Under Reduce Motion it takes a new identity per segment instead, so the old fill fades
+        // out where it was and the new one fades in where it lands: a crossfade, no slide.
+        .background {
+            if let index = selectedIndex {
+                RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
+                    .fill(ReaderTheme.accent)
+                    .matchedGeometryEffect(id: index, in: highlight, properties: .frame, isSource: false)
+                    .id(reduceMotion ? index : 0)
+                    .transition(.opacity)
             }
         }
         .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: selection)
@@ -334,11 +348,10 @@ struct SettingsSegmented<Value: Hashable>: View {
 }
 
 /// One segment: its text darkens from muted under the pointer, it dips while held, and the shared
-/// fill slides behind it when it is chosen (D3).
+/// fill `SettingsSegmented` draws slides behind it when it is chosen (D3).
 private struct SettingsSegment: View {
     let title: String
     let selected: Bool
-    let highlight: Namespace.ID
     let action: () -> Void
     @State private var hovered = false
     @Environment(\.isEnabled) private var isEnabled
@@ -352,13 +365,6 @@ private struct SettingsSegment: View {
                 .lineLimit(1)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 4)
-                .background {
-                    if selected {
-                        RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
-                            .fill(ReaderTheme.accent)
-                            .slidingSelection("segment", in: highlight, reduceMotion: reduceMotion)
-                    }
-                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(ReaderPressStyle())

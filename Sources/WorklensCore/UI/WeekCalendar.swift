@@ -417,18 +417,20 @@ public enum WeekCalendar {
     /// A fifteen-minute standup is a few points tall on the grid, too short for its title, and the
     /// block after it starts where it ends. So a chip shorter than `chipMinutes` is drawn that
     /// tall (never into the next meeting, and never more than `maxStretchMinutes` past its end),
-    /// and a block's label starts below every chip that sits
-    /// over its top. A block with no room for its label clear of every chip draws none.
+    /// and a block's label starts below every chip that sits over its top.
     ///
     /// #357 second pass: a block under a stretched chip is drawn from the chip's bottom, never
-    /// behind it. Drawn behind, a twenty-minute block after a standup showed as a coloured
-    /// sliver under the chip's edge, which read as a rendering fault.
+    /// behind it. A chip stops growing down where the block after it would lose the room for its
+    /// name, and grows up by what it gave back instead, over the empty time or a block before it
+    /// that keeps its name.
     ///
-    /// A chip stops growing down where the block after it would keep less than
-    /// `minimumBlockVisibleMinutes`, and grows up by what it gave back instead, over the empty
-    /// time or the longer block before it. So a twenty-minute block after a standup keeps its
-    /// place and the standup keeps its line. Only when neither side has the room is the block
-    /// left out of the drawing; `Placement.hidden` names it so the grid can still say it.
+    /// Next to a chip, a piece of a block is either tall enough for its name or the chip covers
+    /// it. A nameless strip of colour against a chip reads as part of the chip, or as a fault: on
+    /// the sample Monday, the twenty minutes of Claude Desktop above the standup showed as a bare
+    /// orange band with the name below the chip. So the chip grows over such a piece, up or down,
+    /// never past another chip and never into a piece that keeps its name; and a piece it cannot
+    /// cover is left out of the drawing. A block left with nothing to draw is named in
+    /// `Placement.hidden`, so the grid can still say it.
     public struct Placement: Sendable, Equatable {
         /// Each meeting's drawn top and bottom, by `Meeting.id`.
         public var meetings: [String: Span]
@@ -454,21 +456,23 @@ public enum WeekCalendar {
     /// - Parameters:
     ///   - chipMinutes: the least height a meeting chip is drawn at, in the grid's minutes: what
     ///     one line of its title needs.
-    ///   - labelMinutes: what a block's label needs, in the same minutes.
+    ///   - labelMinutes: what a block's label needs, in the same minutes. Next to a chip, a piece
+    ///     of a block shorter than this is covered by the chip or not drawn.
     ///   - maxStretchMinutes: the most a chip grows past its meeting's real end, unless the
     ///     meeting is longer than this, when it may grow by its own length. On a grid widened to
     ///     the hours a real day covers, one line of title is forty-odd minutes, and a standup
     ///     drawn that tall looks three times its length and hides the block under it.
-    ///   - minimumBlockVisibleMinutes: the least of a block a chip may leave showing; less, and
-    ///     the block is not drawn rather than drawn as a sliver.
     ///   - windowStart / windowEnd: the hours the grid draws; a chip is kept inside them.
     public static func placement(
         _ day: Day, chipMinutes: Double, labelMinutes: Double, maxStretchMinutes: Double = 15,
-        minimumBlockVisibleMinutes: Double = 8,
         windowStart: Double = WeekCalendar.windowStart, windowEnd: Double = WeekCalendar.windowEnd
     ) -> Placement {
+        let slack = 0.001
         let meetings = day.meetings.sorted { $0.start < $1.start }
-        var drawn: [String: Placement.Span] = [:]
+        let blocks = day.blocks.sorted { $0.start < $1.start }
+        // One line tall each, as far as the next meeting and the block under it allow.
+        var chips: [Placement.Span] = []
+        var talls: [Double] = []
         for (index, meeting) in meetings.enumerated() {
             let top = max(windowStart, meeting.start)
             let end = min(windowEnd, meeting.end)
@@ -479,54 +483,90 @@ public enum WeekCalendar {
             if let next = meetings.dropFirst(index + 1).first(where: { $0.start > top }) {
                 bottom = max(end, min(bottom, next.start))
             }
-            // Never so far that a block starting under the chip is squeezed out of sight: what
-            // the chip gives back below, it takes above, down to the chip or block before it.
+            // Never so far that a block starting under the chip loses the room for its name:
+            // what the chip gives back below, it takes above, down to the chip before it or the
+            // room a block before it needs for its own name.
             var start = top
-            // Only a block the meeting itself leaves enough of: one it covers is lost either way.
-            let squeezed = day.blocks.filter {
-                $0.start >= top - 0.001 && $0.start < bottom && $0.end - minimumBlockVisibleMinutes >= end - 0.001
+            // Only a block the meeting itself leaves that room: one it does not is covered below.
+            let squeezed = blocks.filter {
+                $0.start >= top - slack && $0.start < bottom && $0.end - labelMinutes >= end - slack
             }
-            if let limit = squeezed.map({ $0.end - minimumBlockVisibleMinutes }).min(), bottom > limit {
+            if let limit = squeezed.map({ $0.end - labelMinutes }).min(), bottom > limit {
                 let wanted = bottom - max(end, limit)
                 bottom = max(end, limit)
-                var floor = windowStart
-                for other in meetings.prefix(index) {
-                    if let chip = drawn[other.id] { floor = max(floor, chip.end) }
-                }
-                for above in day.blocks where above.end <= top + 0.001 && above.end > top - wanted {
-                    floor = max(floor, above.start + minimumBlockVisibleMinutes)
+                var floor = max(windowStart, chips.map(\.end).max() ?? windowStart)
+                for above in blocks where above.end <= top + slack && above.end > top - wanted {
+                    floor = max(floor, above.start + labelMinutes)
                 }
                 start = max(min(floor, top), top - wanted)
             }
             // Against the bottom of the grid, it grows upwards instead.
             if bottom > windowEnd { start = max(windowStart, windowEnd - (bottom - start)) }
-            drawn[meeting.id] = Placement.Span(start: start, end: min(bottom, windowEnd))
+            chips.append(Placement.Span(start: start, end: min(bottom, windowEnd)))
+            talls.append(tall)
         }
-        let chips = Array(drawn.values).sorted { $0.start < $1.start }
+        // Next to a chip, a piece of a block too short for its name: the chip grows over it.
+        for index in chips.indices {
+            var chip = chips[index]
+            let others = chips.indices.filter { $0 != index }.map { chips[$0] }
+            let ceiling = chips[..<index].map(\.end).max() ?? windowStart
+            let floor = min(windowEnd, chips[(index + 1)...].map(\.start).min() ?? windowEnd)
+            let before = chip.start
+            // Up: the block reaching the chip's top, cut by it or ending where it starts.
+            while let block = blocks.last(where: { $0.start < chip.start - slack && $0.end >= chip.start - slack }) {
+                let top = ([block.start] + others.map(\.end).filter { $0 > block.start && $0 <= chip.start + slack }).max()!
+                let piece = chip.start - top
+                guard piece > slack, piece < labelMinutes - slack, top >= max(windowStart, ceiling) - slack else { break }
+                chip.start = top
+            }
+            // Grown up, it needs less of the stretch below.
+            if chip.start < before {
+                let end = min(windowEnd, meetings[index].end)
+                chip.end = max(end, min(chip.end, chip.start + talls[index]))
+            }
+            // Down: the block reaching below the chip's bottom, cut by it or starting where it ends.
+            while let block = blocks.first(where: { $0.end > chip.end + slack && $0.start <= chip.end + slack }) {
+                let bottom = ([block.end] + others.map(\.start).filter { $0 >= chip.end - slack && $0 < block.end }).min()!
+                let piece = bottom - chip.end
+                guard piece > slack, piece < labelMinutes - slack, bottom <= floor + slack else { break }
+                chip.end = bottom
+            }
+            chips[index] = chip
+        }
+        var drawn: [String: Placement.Span] = [:]
+        for (meeting, chip) in zip(meetings, chips) { drawn[meeting.id] = chip }
         var labels: [String: Double] = [:]
-        var blocks: [String: Placement.Span] = [:]
+        var placed: [String: Placement.Span] = [:]
         var hidden: [String] = []
         for block in day.blocks {
-            // Below every chip over the block's top, chained: a chip that ends where the next begins.
-            var start = block.start
-            for chip in chips where chip.start <= start + 0.001 && chip.end > start {
-                start = chip.end
+            // What the chips leave of the block.
+            var pieces = [Placement.Span(start: block.start, end: block.end)]
+            for chip in chips {
+                pieces = pieces.flatMap { piece -> [Placement.Span] in
+                    guard chip.start < piece.end, chip.end > piece.start else { return [piece] }
+                    return [
+                        Placement.Span(start: piece.start, end: chip.start),
+                        Placement.Span(start: chip.end, end: piece.end),
+                    ].filter { $0.end - $0.start > slack }
+                }
             }
-            guard block.end - start >= minimumBlockVisibleMinutes - 0.001 else {
+            // A piece against a chip is drawn only when its name fits.
+            pieces = pieces.filter { piece in
+                let touches = chips.contains {
+                    abs($0.end - piece.start) < slack || abs($0.start - piece.end) < slack
+                }
+                return !touches || piece.end - piece.start >= labelMinutes - slack
+            }
+            guard let first = pieces.first, let last = pieces.last else {
                 hidden.append(block.id)
                 continue
             }
-            blocks[block.id] = Placement.Span(start: start, end: block.end)
-            let candidates = ([start] + chips.map(\.end).filter { $0 > start && $0 < block.end })
-                .sorted()
-            let top = candidates.first { start in
-                let end = start + labelMinutes
-                guard end <= block.end + 0.001 else { return false }
-                return !chips.contains { overlap(start, end, $0.start, $0.end) > 0.001 }
+            placed[block.id] = Placement.Span(start: first.start, end: last.end)
+            if let room = pieces.first(where: { $0.end - $0.start >= labelMinutes - slack }) {
+                labels[block.id] = room.start
             }
-            if let top { labels[block.id] = top }
         }
-        return Placement(meetings: drawn, blocks: blocks, hidden: hidden, labels: labels)
+        return Placement(meetings: drawn, blocks: placed, hidden: hidden, labels: labels)
     }
 
     // MARK: Words
