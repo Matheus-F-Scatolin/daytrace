@@ -2,7 +2,7 @@ import Foundation
 
 /// `shipped` (#314): what you shipped on GitHub between two local days. Kept beside the ledger
 /// rather than in `WorklensMCPTools.swift` so the registry gains one line and nothing else.
-/// Read-only, like every tool there, and it never logs.
+/// Read-only, like every read tool there, and it never logs.
 extension WorklensMCPTools {
     static func shippedTool(
         config: Config, db: Database, taxonomy: TaxonomyStore, timeZone: TimeZone

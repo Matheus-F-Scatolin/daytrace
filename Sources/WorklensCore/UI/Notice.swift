@@ -112,7 +112,7 @@ public enum SetupIssue: String, Codable, Sendable, CaseIterable, Equatable {
     /// Calendar is paused until the user signs in again. Last in the severity order:
     /// nothing else stops, and it is one click away from fixed.
     case googleReconnect
-    /// #248: a client that was connected to the read-only MCP server is not any more — the app
+    /// #248: a client that was connected to the MCP server is not any more — the app
     /// moved, or was reinstalled, and the entry in that client's file points at a binary that is
     /// gone or at another build. Raised only on an install that once had a working link, so a
     /// user who never connected one is never told theirs broke. Last: nothing Daytrace itself

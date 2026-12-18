@@ -57,8 +57,8 @@ struct MCPVocabularyRulesTests {
         #expect(!result.text.contains("firm.example"))
     }
 
-    @Test("the tool list is unchanged: no tool writes a rule or an assignment, and vocabulary suggests the dry run")
-    func noNewTool() throws {
+    @Test("#52: rules and assignments are write tools now, and vocabulary points at them with a dry run")
+    func writeToolsReplaceTheSuggestion() throws {
         let dataDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("worklens-mcp-rules-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
@@ -69,12 +69,13 @@ struct MCPVocabularyRulesTests {
             config: config, db: try Database.inMemory(), taxonomy: try TaxonomyStore(dataDir: dataDir),
             timeZone: .current
         )
-        for tool in registry.tools {
-            #expect(tool.annotations == .read)
-            #expect(!["rule", "assign", "correct"].contains { tool.name.contains($0) })
+        for name in ["add_rule", "assign"] {
+            let tool = try #require(registry.tool(named: name))
+            #expect(tool.annotations == .write)
         }
         let vocabulary = try #require(registry.tool(named: "vocabulary"))
-        #expect(vocabulary.description.contains("daytrace projects rule add --domain"))
-        #expect(vocabulary.description.contains("--dry-run"))
+        #expect(vocabulary.annotations == .read)
+        #expect(vocabulary.description.contains("add_rule"))
+        #expect(vocabulary.description.contains("dry run"))
     }
 }

@@ -74,8 +74,9 @@ public struct CuratorToolResult: Sendable, Equatable {
 }
 
 /// The curator's tools over the local catalog (#51). Every write goes through `CatalogEditor` as
-/// `curator`; nothing asks the person. In a dry run each write is checked and planned with
-/// `apply(dryRun:)` and nothing is saved.
+/// `actor`, which is `curator` for the curator's own runs and `agent:<name>` for the MCP write
+/// tools (#52), which reuse these so an agent meets the same bar; nothing asks the person. In a
+/// dry run each write is checked and planned with `apply(dryRun:)` and nothing is saved.
 public struct CuratorTools: Sendable {
     /// The run this toolbox serves: the days it curates and the stretches it showed.
     public struct Scope: Sendable, Equatable {
@@ -117,12 +118,15 @@ public struct CuratorTools: Sendable {
     private let now: @Sendable () -> Date
     private let tick: TimeInterval
     public let scope: Scope
+    /// Who the change log names for every write.
+    public let actor: CatalogActor
 
     public init(
         db: Database, taxonomy: TaxonomyStore, scope: Scope, timeZone: TimeZone = .current,
         tick: TimeInterval = TimeInterval(DayAccounting.BaseIntervals.shipped.capture),
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping @Sendable () -> Date = { Date() }, actor: CatalogActor = .curator
     ) {
+        self.actor = actor
         self.db = db
         self.taxonomy = taxonomy
         self.scope = scope
@@ -214,7 +218,7 @@ public struct CuratorTools: Sendable {
     // MARK: Writes
 
     private func write(_ operation: CatalogOperation) throws -> CuratorToolResult {
-        let change = try editor.apply(operation, actor: .curator, dryRun: scope.dryRun)
+        let change = try editor.apply(operation, actor: actor, dryRun: scope.dryRun)
         return CuratorToolResult(ok: true, text: (scope.dryRun ? "dry run: " : "done: ") + change.summary, changes: [change])
     }
 
@@ -358,7 +362,7 @@ public struct CuratorTools: Sendable {
             )
         }
         let created = try editor.apply(
-            .createGroup(ProjectGroup(key: "", name: name, enabled: true)), actor: .curator, dryRun: scope.dryRun
+            .createGroup(ProjectGroup(key: "", name: name, enabled: true)), actor: actor, dryRun: scope.dryRun
         )
         var changes = [created]
         let groupKey = ProjectEntry.fold(name)
@@ -367,11 +371,11 @@ public struct CuratorTools: Sendable {
                 // The group is not saved, so the editor cannot plan these; they are counted all the same.
                 let project = taxonomy.current.projectList.first { $0.key == key }?.name ?? key
                 changes.append(CatalogChange(
-                    id: 0, at: now(), actor: .curator, action: .setGroup, summary: "Moved \(project) to \(name)",
+                    id: 0, at: now(), actor: actor, action: .setGroup, summary: "Moved \(project) to \(name)",
                     before: "", after: ""
                 ))
             } else {
-                changes.append(try editor.apply(.setGroup(project: key, group: groupKey), actor: .curator))
+                changes.append(try editor.apply(.setGroup(project: key, group: groupKey), actor: actor))
             }
         }
         let verb = scope.dryRun ? "dry run: " : "done: "
@@ -394,7 +398,7 @@ public struct CuratorTools: Sendable {
             throw CuratorToolError.missing("target")
         }
         let rule = CatalogRule(
-            kind: kind, match: normalized, target: target, negative: args.negative ?? false, createdBy: .curator,
+            kind: kind, match: normalized, target: target, negative: args.negative ?? false, createdBy: actor,
             createdAt: CatalogEditor.iso(now())
         )
         return try write(.addRule(rule))

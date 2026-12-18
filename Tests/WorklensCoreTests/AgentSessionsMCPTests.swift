@@ -53,10 +53,11 @@ struct AgentSessionsMCPTests {
         return (registry, db)
     }
 
-    @Test("agent_sessions is read-only, last in the list, and says the minutes are kept apart")
+    @Test("agent_sessions is read-only, right after shipped, and says the minutes are kept apart")
     func declared() throws {
         let (registry, _) = try registry()
-        #expect(registry.tools.last?.name == "agent_sessions")
+        let names = registry.tools.map(\.name)
+        #expect(names.firstIndex(of: "agent_sessions") == names.firstIndex(of: "shipped").map { $0 + 1 })
         let tool = try #require(registry.tool(named: "agent_sessions"))
         #expect(tool.annotations == .read)
         #expect(tool.description.contains("YYYY-MM-DD"))
