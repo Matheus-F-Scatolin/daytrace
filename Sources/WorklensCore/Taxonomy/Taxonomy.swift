@@ -443,41 +443,53 @@ public extension Taxonomy {
             }
         }
 
+        // Entities and rules are named by their position, never by key, match or id: a key is
+        // a person or an organisation and a match is a URL, a host or a title fragment, and these
+        // messages reach a log line (#50).
         var entityKeys: Set<String> = []
-        for entity in entityList {
-            if entity.key.isEmpty { problems.append("an organisation or person has an empty key") }
+        for (index, entity) in entityList.enumerated() {
+            let label = "entity #\(index + 1)"
+            if entity.key.isEmpty { problems.append("\(label) has an empty key") }
             if entity.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                problems.append("entity \"\(entity.key)\" has an empty name")
+                problems.append("\(label) has an empty name")
             }
-            if !entityKeys.insert(entity.key).inserted { problems.append("duplicate entity key \"\(entity.key)\"") }
+            if !entity.key.isEmpty, !entityKeys.insert(entity.key).inserted {
+                problems.append("\(label) has the same key as an earlier entity")
+            }
             for (field, day) in [("first_seen", entity.firstSeen), ("last_seen", entity.lastSeen)] {
                 if let day, !Self.isDay(day) {
-                    problems.append("entity \"\(entity.key)\" has \(field) \"\(day)\", which is not YYYY-MM-DD")
+                    problems.append("\(label) has a \(field) that is not a YYYY-MM-DD day")
                 }
             }
         }
         let organisations = Set(entityList.filter { $0.kind == .organisation }.map(\.key))
-        for person in entityList where person.kind == .person {
+        for (index, person) in entityList.enumerated() where person.kind == .person {
             if let organisation = person.organisation, !organisations.contains(organisation) {
-                problems.append(
-                    "person \"\(person.key)\" is with \"\(organisation)\", which is not an organisation"
-                )
+                problems.append("entity #\(index + 1) is with an organisation the catalog does not have")
             }
         }
 
         let projectKeys = Set(projectList.map(\.key))
         var ruleIDs: Set<String> = []
-        for rule in catalogRuleList {
-            if !ruleIDs.insert(rule.id).inserted { problems.append("duplicate rule id \"\(rule.id)\"") }
+        for (index, rule) in catalogRuleList.enumerated() {
+            let label = "rule #\(index + 1)"
+            if !ruleIDs.insert(rule.id).inserted { problems.append("\(label) has the same id as an earlier rule") }
             let expected = CatalogRule.id(kind: rule.kind, match: rule.match, target: rule.target, negative: rule.isNegative)
             if rule.id != expected {
-                problems.append("rule \"\(rule.id)\" should have the id \"\(expected)\"")
+                problems.append("\(label) should have the id its kind, match, target and sign spell")
             }
-            if CatalogRuleMatcher.normalized(rule.match, kind: rule.kind) == nil {
-                problems.append("rule \"\(rule.id)\" has an unusable \(rule.kind.rawValue) \"\(rule.match)\"")
+            let normalized = CatalogRuleMatcher.normalized(rule.match, kind: rule.kind)
+                ?? (Self.isNeverAgain(rule) ? ProjectEntry.fold(rule.match) : nil)
+            if let normalized {
+                // Stored normalized, so two spellings of one rule share one id and one counter.
+                if normalized != rule.match {
+                    problems.append("\(label) has a \(rule.kind.rawValue) match that is not stored normalized")
+                }
+            } else {
+                problems.append("\(label) has an unusable \(rule.kind.rawValue) match")
             }
             if rule.kind == .stretch && !rule.isNegative {
-                problems.append("rule \"\(rule.id)\" is a stretch rule but not a negative one")
+                problems.append("\(label) is a stretch rule but not a negative one")
             }
             // A negative rule may name anything, a forgotten or merged key included.
             guard !rule.isNegative else { continue }
@@ -486,14 +498,24 @@ public extension Taxonomy {
             case .entity: entityKeys.contains(rule.target.key)
             case .group: groupKeys.contains(rule.target.key)
             }
-            if !exists { problems.append("rule \"\(rule.id)\" points at \(rule.target.rawValue), which does not exist") }
+            if !exists { problems.append("\(label) points at a missing \(rule.target.kind.rawValue)") }
         }
 
-        for pair in neverMergeList {
-            if pair.a.isEmpty || pair.b.isEmpty { problems.append("a never-merge pair has an empty key") }
-            if pair.a == pair.b { problems.append("never-merge pair \"\(pair.a)\" names the same key twice") }
+        for (index, pair) in neverMergeList.enumerated() {
+            let label = "never-merge pair #\(index + 1)"
+            if pair.a.isEmpty || pair.b.isEmpty { problems.append("\(label) has an empty key") }
+            if pair.a == pair.b { problems.append("\(label) names the same key twice") }
         }
         return problems
+    }
+
+    /// The never-again record undoing a `create` writes: a negative keyword rule on a project whose
+    /// match is the folded project name. A name may fold to fewer than the 3 characters a keyword
+    /// rule needs ("AI", "Q4"); the matcher skips such a rule, but `CatalogRuleMatcher.blocks`
+    /// reads it, so it is valid as long as the folded name is not empty.
+    private static func isNeverAgain(_ rule: CatalogRule) -> Bool {
+        rule.isNegative && rule.kind == .keyword && rule.target.kind == .project
+            && !ProjectEntry.fold(rule.match).isEmpty
     }
 
     /// `YYYY-MM-DD`, a real calendar day. Read in UTC, where every day has a midnight; a local

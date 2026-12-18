@@ -206,12 +206,19 @@ public struct CatalogRuleMatcher: Sendable {
         return (from, to)
     }
 
-    /// The match a stretch rule stores for `[from, to)`: UTC, with milliseconds, so the bounds
-    /// survive the round trip to within a millisecond.
+    /// The match a stretch rule stores for `[from, to)`: UTC, with milliseconds. The formatter
+    /// rounds to the nearest millisecond, so `from` is first taken down and `to` up to a whole
+    /// millisecond: the stored stretch always covers the whole of the original one.
     public static func stretchMatch(from: Date, to: Date) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.string(from: from) + "/" + formatter.string(from: to)
+        return formatter.string(from: wholeMillisecond(from, .down)) + "/"
+            + formatter.string(from: wholeMillisecond(to, .up))
+    }
+
+    private static func wholeMillisecond(_ date: Date, _ rule: FloatingPointRoundingRule) -> Date {
+        let milliseconds = (date.timeIntervalSince1970 * 1000).rounded(rule)
+        return Date(timeIntervalSince1970: milliseconds / 1000)
     }
 
     private static func instant(_ text: String) -> Date? {

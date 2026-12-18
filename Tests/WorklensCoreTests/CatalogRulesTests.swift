@@ -59,6 +59,21 @@ struct CatalogRuleNormalizationTests {
         #expect(abs(parsed.to.timeIntervalSince(to)) < 0.001)
         #expect(CatalogRuleMatcher.normalized(match, kind: .stretch) == match)
     }
+
+    @Test("stretchMatch widens to whole milliseconds, never narrows")
+    func stretchMatchWidens() throws {
+        let from = Date(timeIntervalSince1970: 1_766_000_000.0005)
+        let to = Date(timeIntervalSince1970: 1_766_000_000.12345)
+        let match = CatalogRuleMatcher.stretchMatch(from: from, to: to)
+        let parsed = try #require(CatalogRuleMatcher.stretch(match))
+        #expect(parsed.from <= from)
+        #expect(parsed.to >= to)
+        #expect(match == "2025-12-17T19:33:20.000Z/2025-12-17T19:33:20.124Z")
+        let matcher = CatalogRuleMatcher(rules: [
+            rule(.stretch, match, .project("acme"), negative: true), rule(.app, "figma", .project("acme")),
+        ])
+        #expect(matcher.hits(Input(appKey: "figma", at: from)).isEmpty)
+    }
 }
 
 @Suite("Catalog rule matching (#50)")
@@ -203,6 +218,15 @@ struct CatalogRuleBookkeepingTests {
         #expect(!CatalogRuleMatcher.blocks(project: "launch video", name: "Launch video", rules: positive))
         let title = [rule(.title, "launch video", .project("launch video"), negative: true)]
         #expect(!CatalogRuleMatcher.blocks(project: "launch video", name: "Launch video", rules: title))
+    }
+
+    @Test("a short project name still gets its never-again rule")
+    func blocksShortName() {
+        let rules = [rule(.keyword, "ai", .project("ai"), negative: true)]
+        #expect(CatalogRuleMatcher.blocks(project: "ai", name: "AI", rules: rules))
+        // The matcher skips it: two letters are too few to look for on screen.
+        let matcher = CatalogRuleMatcher(rules: rules + [rule(.app, "figma", .project("ai"))])
+        #expect(matcher.hits(Input(appKey: "figma", text: ["ai"])).map(\.target) == [.project("ai")])
     }
 
     @Test("recording raises the counters of the named rules by one")

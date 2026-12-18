@@ -299,35 +299,35 @@ struct TaxonomySchemaV4ValidationTests {
 
     @Test("entities need a name and a key of their own, and real days")
     func entities() {
-        expectProblem("duplicate entity key \"org:acme\"") {
+        expectProblem("entity #3 has the same key as an earlier entity") {
             $0.entities?.append(CatalogEntity(key: "org:acme", kind: .organisation, name: "Acme twice"))
         }
-        expectProblem("entity \"org:blank\" has an empty name") {
+        expectProblem("entity #3 has an empty name") {
             $0.entities?.append(CatalogEntity(key: "org:blank", kind: .organisation, name: ""))
         }
-        expectProblem("an organisation or person has an empty key") {
+        expectProblem("entity #3 has an empty key") {
             $0.entities?.append(CatalogEntity(key: "", kind: .person, name: "Nobody"))
         }
-        expectProblem("first_seen \"12/01/2026\"") { $0.entities?[0].firstSeen = "12/01/2026" }
+        expectProblem("entity #1 has a first_seen that is not a YYYY-MM-DD day") { $0.entities?[0].firstSeen = "12/01/2026" }
     }
 
     @Test("a person's organisation must be an organisation")
     func personOrganisation() {
-        expectProblem("is with \"org:missing\"") { $0.entities?[1].organisation = "org:missing" }
-        expectProblem("is with \"person:dana lee\"") { $0.entities?[1].organisation = "person:dana lee" }
+        expectProblem("entity #2 is with an organisation the catalog does not have") { $0.entities?[1].organisation = "org:missing" }
+        expectProblem("entity #2 is with an organisation the catalog does not have") { $0.entities?[1].organisation = "person:dana lee" }
     }
 
     @Test("a positive rule's target must exist; a negative one may name anything")
     func ruleTargets() {
-        expectProblem("points at project:ghost") {
+        expectProblem("rule #5 points at a missing project") {
             $0.catalogRules?.append(CatalogRule(kind: .app, match: "figma", target: .project("ghost"),
                                                 createdBy: .user, createdAt: "2026-12-01T00:00:00Z"))
         }
-        expectProblem("points at entity:org:ghost") {
+        expectProblem("rule #5 points at a missing entity") {
             $0.catalogRules?.append(CatalogRule(kind: .app, match: "figma", target: .entity("org:ghost"),
                                                 createdBy: .user, createdAt: "2026-12-01T00:00:00Z"))
         }
-        expectProblem("points at group:ghost") {
+        expectProblem("rule #5 points at a missing group") {
             $0.catalogRules?.append(CatalogRule(kind: .app, match: "figma", target: .group("ghost"),
                                                 createdBy: .user, createdAt: "2026-12-01T00:00:00Z"))
         }
@@ -343,7 +343,7 @@ struct TaxonomySchemaV4ValidationTests {
 
     @Test("rule ids are unique and match their fields")
     func ruleIDs() {
-        expectProblem("duplicate rule id") { let first = $0.catalogRuleList[0]; $0.catalogRules?.append(first) }
+        expectProblem("rule #5 has the same id as an earlier rule") { let first = $0.catalogRuleList[0]; $0.catalogRules?.append(first) }
         expectProblem("should have the id") { $0.catalogRules?[0].id = "repo:acme/api->project:daytrace" }
         expectProblem("should have the id") { $0.catalogRules?[2].negative = nil }
     }
@@ -362,6 +362,59 @@ struct TaxonomySchemaV4ValidationTests {
         }
     }
 
+    @Test("a rule's match is stored normalized, so one rule has one id")
+    func ruleMatchCanonical() {
+        expectProblem("rule #5 has a domain match that is not stored normalized") {
+            $0.catalogRules?.append(CatalogRule(kind: .domain, match: "Acme.com", target: .project("daytrace"),
+                                                createdBy: .user, createdAt: "2026-12-01T00:00:00Z"))
+        }
+        expectProblem("rule #5 has a title match that is not stored normalized") {
+            $0.catalogRules?.append(CatalogRule(kind: .title, match: "Quarterly Review", target: .project("daytrace"),
+                                                createdBy: .user, createdAt: "2026-12-01T00:00:00Z"))
+        }
+        #expect(problems {
+            $0.catalogRules?.append(CatalogRule(kind: .domain, match: "acme.com", target: .project("daytrace"),
+                                                createdBy: .user, createdAt: "2026-12-01T00:00:00Z"))
+        } == [])
+    }
+
+    @Test("undoing the creation of a short-named project stores a valid never-again rule")
+    func shortNeverAgain() {
+        #expect(problems {
+            $0.catalogRules?.append(CatalogRule(kind: .keyword, match: "ai", target: .project("ai"), negative: true,
+                                                createdBy: .user, createdAt: "2026-12-01T00:00:00Z"))
+        } == [])
+        // Only a negative keyword rule on a project gets the shorter minimum.
+        expectProblem("unusable keyword") {
+            $0.catalogRules?.append(CatalogRule(kind: .keyword, match: "ai", target: .project("daytrace"),
+                                                createdBy: .user, createdAt: "2026-12-01T00:00:00Z"))
+        }
+        expectProblem("unusable keyword") {
+            $0.catalogRules?.append(CatalogRule(kind: .keyword, match: "ai", target: .entity("org:acme"), negative: true,
+                                                createdBy: .user, createdAt: "2026-12-01T00:00:00Z"))
+        }
+        expectProblem("not stored normalized") {
+            $0.catalogRules?.append(CatalogRule(kind: .keyword, match: "AI", target: .project("ai"), negative: true,
+                                                createdBy: .user, createdAt: "2026-12-01T00:00:00Z"))
+        }
+    }
+
+    @Test("problems name entities and rules by position, never by key or match")
+    func problemsHideKeysAndMatches() {
+        let found = problems {
+            $0.entities?[1].organisation = "org:missing"
+            $0.entities?.append(CatalogEntity(key: "person:dana lee", kind: .person, name: "Dana again"))
+            $0.catalogRules?.append(CatalogRule(kind: .url, match: "https://secret.example.com/doc", target: .project("ghost"),
+                                                createdBy: .user, createdAt: "2026-12-01T00:00:00Z"))
+        }
+        #expect(found.count >= 3)
+        for problem in found {
+            for secret in ["dana", "org:missing", "secret.example", "ghost"] {
+                #expect(!problem.contains(secret), "\(problem) names \(secret)")
+            }
+        }
+    }
+
     @Test("a stretch rule is only ever negative")
     func stretchIsNegative() {
         expectProblem("is a stretch rule but not a negative one") {
@@ -373,10 +426,10 @@ struct TaxonomySchemaV4ValidationTests {
 
     @Test("a never-merge pair names two different keys")
     func neverMerge() {
-        expectProblem("names the same key twice") {
+        expectProblem("never-merge pair #2 names the same key twice") {
             $0.neverMerge?.append(NeverMergePair("daytrace", "daytrace", createdBy: .user, createdAt: "2026-12-01T00:00:00Z"))
         }
-        expectProblem("a never-merge pair has an empty key") {
+        expectProblem("never-merge pair #2 has an empty key") {
             $0.neverMerge?.append(NeverMergePair("", "daytrace", createdBy: .user, createdAt: "2026-12-01T00:00:00Z"))
         }
     }
