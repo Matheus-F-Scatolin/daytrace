@@ -16,6 +16,13 @@ import AppKit
 ///
 /// `pinned` is Settings → General → "Keep Daytrace in the Dock" (#147): the Dock tile stays when
 /// no window is open, for someone whose menu-bar icon is hidden behind the notch.
+///
+/// **The menu over another Space.** A Dock app's status-item menu does not open where none of its
+/// windows are: over another app's full-screen window the icon highlights and no menu appears,
+/// and from another desktop macOS switches Spaces first. A menu-bar app's menu opens anywhere. So
+/// while the menu is open and no Daytrace window is on the active Space, the app is a menu-bar
+/// app again, and it goes back to the Dock the moment the menu closes. Switching at the start of
+/// tracking is early enough; checked over a full-screen window on macOS 27.
 @MainActor
 final class DockPresence {
     static let shared = DockPresence()
@@ -28,6 +35,8 @@ final class DockPresence {
     /// While a window is on its way in, nothing downgrades: an occlusion change on some other
     /// window in that gap would otherwise flip the policy back and forth once.
     private var openingUntil = Date.distantPast
+    /// The status-item menu is open somewhere no Daytrace window is (see the type's comment).
+    private var menuAway = false
 
     private init() {}
 
@@ -47,6 +56,30 @@ final class DockPresence {
                 DispatchQueue.main.async { MainActor.assumeIsolated { DockPresence.shared.apply() } }
             }
         }
+        // Any menu: the menu bar across the top tracks only while a Daytrace window is in
+        // front, which `menuDidOpen` lets through untouched.
+        observers.append(NotificationCenter.default.addObserver(
+            forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { DockPresence.shared.menuDidOpen() }
+        })
+        observers.append(NotificationCenter.default.addObserver(
+            forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { DockPresence.shared.menuDidClose() }
+        })
+        apply()
+    }
+
+    private func menuDidOpen() {
+        guard !Self.hasWindowOnActiveSpace() else { return }
+        menuAway = true
+        apply()
+    }
+
+    private func menuDidClose() {
+        guard menuAway else { return }
+        menuAway = false
         apply()
     }
 
@@ -54,6 +87,7 @@ final class DockPresence {
     /// the menu bar with it. Settles a moment later in case no window came of it.
     func windowWillOpen() {
         openingUntil = Date().addingTimeInterval(Self.openingGrace)
+        menuAway = false
         setPolicy(.regular)
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.openingGrace + 0.05) {
             MainActor.assumeIsolated { DockPresence.shared.apply() }
@@ -62,6 +96,7 @@ final class DockPresence {
 
     private func apply() {
         let opening = Date() < openingUntil
+        if menuAway, !opening { return setPolicy(.accessory) }
         setPolicy(pinned || opening || Self.hasOpenWindow() ? .regular : .accessory)
     }
 
@@ -76,9 +111,18 @@ final class DockPresence {
     /// sitting in the Dock minimized. The status item, its menu and tooltips are none of these.
     private static func hasOpenWindow() -> Bool {
         NSApp.windows.contains { window in
-            window.styleMask.contains(.titled)
-                && !(window is NSPanel)
-                && (window.isVisible || window.isMiniaturized)
+            isPersonWindow(window) && (window.isVisible || window.isMiniaturized)
         }
+    }
+
+    /// Whether one of those windows is on the Space in front, where the Dock app's menu opens.
+    private static func hasWindowOnActiveSpace() -> Bool {
+        NSApp.windows.contains { window in
+            isPersonWindow(window) && window.isVisible && window.isOnActiveSpace
+        }
+    }
+
+    private static func isPersonWindow(_ window: NSWindow) -> Bool {
+        window.styleMask.contains(.titled) && !(window is NSPanel)
     }
 }
