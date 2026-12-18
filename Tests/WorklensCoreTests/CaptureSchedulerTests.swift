@@ -147,10 +147,16 @@ private final class FakeCapture: ScreenCapturing, @unchecked Sendable {
     private var windowID: CGWindowID? = 7
     /// Runs inside the capture, before it returns: how a test switches app or window mid-capture.
     private var duringCapture: (@Sendable () -> Void)?
+    /// The same, but awaited: how a test makes a transition on the main actor while the capture
+    /// is in flight, as a menu click can.
+    private var duringCaptureAsync: (@Sendable () async -> Void)?
     private(set) var capturedPids: [pid_t] = []
 
     func setWindowID(_ value: CGWindowID?) { lock.lock(); windowID = value; lock.unlock() }
     func setDuringCapture(_ body: (@Sendable () -> Void)?) { lock.lock(); duringCapture = body; lock.unlock() }
+    func setDuringCaptureAsync(_ body: (@Sendable () async -> Void)?) {
+        lock.lock(); duringCaptureAsync = body; lock.unlock()
+    }
 
     func focusedWindowID(pid: pid_t) async -> CGWindowID? {
         lock.lock(); defer { lock.unlock() }
@@ -163,12 +169,14 @@ private final class FakeCapture: ScreenCapturing, @unchecked Sendable {
         let denied = permission == .denied
         let window = windowID
         let during = duringCapture
+        let duringAsync = duringCaptureAsync
         captureCount += 1
         capturedPids.append(pid)
         lock.unlock()
         if denied { throw CaptureError.permissionDenied }
         guard let window else { throw CaptureError.noWindow }
         during?()
+        await duringAsync?()
 
         let context = CGContext(
             data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
@@ -1020,6 +1028,8 @@ struct CaptureSchedulerTests {
 
         harness.scheduler.pause(for: nil)
         #expect(await harness.scheduler.captureNow().decision == .describedPending)
+        // Ignored, not lifted: the frame is taken and the pause is still there afterwards.
+        #expect(harness.scheduler.state == .paused(until: nil))
     }
 
     // MARK: Two ticks in the same second (#63)
@@ -1980,6 +1990,43 @@ struct CoverageTransitionTests {
         let written = try events(harness)
         #expect(written.map(\.coverageKind) == [.started, .stopped, .paused, .resumed])
         #expect(written[2].coverageReason == .user)
+    }
+
+    @Test("A pause made while a tick is capturing wins: no frame, no resumed row")
+    func pauseDuringATickWins() async throws {
+        let harness = try Harness(parkedLoop: true)
+        defer { harness.cleanUp() }
+
+        harness.scheduler.start()
+        harness.clock.advance(60)
+        let scheduler = harness.scheduler
+        harness.capture.setDuringCaptureAsync { await MainActor.run { scheduler.pause(for: nil) } }
+        #expect(await scheduler.tick().decision == .paused)
+        #expect(scheduler.state == .paused(until: nil))
+        #expect(try harness.rows().isEmpty)
+        #expect(try events(harness).map(\.coverageKind) == [.started, .paused])
+
+        // And the pause holds for the ticks after it.
+        harness.capture.setDuringCaptureAsync(nil)
+        harness.clock.advance(60)
+        #expect(await scheduler.tick().decision == .paused)
+        #expect(scheduler.state == .paused(until: nil))
+        scheduler.stop()
+    }
+
+    @Test("A stop made while a tick is capturing wins too")
+    func stopDuringATickWins() async throws {
+        let harness = try Harness(parkedLoop: true)
+        defer { harness.cleanUp() }
+
+        harness.scheduler.start()
+        harness.clock.advance(60)
+        let scheduler = harness.scheduler
+        harness.capture.setDuringCaptureAsync { await MainActor.run { scheduler.stop() } }
+        _ = await scheduler.tick()
+        #expect(scheduler.state == .stopped)
+        #expect(try harness.rows().isEmpty)
+        #expect(try events(harness).map(\.coverageKind) == [.started, .stopped])
     }
 
     @Test("A pause the same as the last one is not written twice")

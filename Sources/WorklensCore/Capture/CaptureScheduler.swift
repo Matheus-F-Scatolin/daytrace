@@ -214,6 +214,9 @@ public final class CaptureScheduler: ObservableObject {
     private let redactor: TextRedactor
 
     private var loopTask: Task<Void, Never>?
+    /// Bumped by every transition you make — start, pause, resume, stop — so a tick can tell
+    /// that one landed while it was awaiting a capture.
+    private var transitions = 0
     private var lastFingerprint: FrameFingerprint?
     private var lastContextSignature: String?
     private var lastDescribedAt: Date?
@@ -301,6 +304,7 @@ public final class CaptureScheduler: ObservableObject {
         // nothing. Re-read it here or a Mac unplugged before Start keeps the mains cadence until
         // the next charger event.
         power = system.power
+        transitions += 1
         state = .running
         // #146: before saying "watching from here", close whatever the last run left open. A run
         // that ended in a crash, a force-quit or an update wrote no `stopped`, and the honest end
@@ -327,6 +331,7 @@ public final class CaptureScheduler: ObservableObject {
         loopTask?.cancel()
         loopTask = nil
         system.stop(owner: self)
+        transitions += 1
         state = .stopped
         if ran { recordCoverage(.stopped) }
         Log.capture.info("capture scheduler stopped")
@@ -339,6 +344,7 @@ public final class CaptureScheduler: ObservableObject {
     /// The deadline form, so a pause restored from disk comes back with the *same* deadline
     /// rather than one recomputed from a launch that happened minutes later.
     public func pause(until deadline: Date?) {
+        transitions += 1
         state = .paused(until: deadline)
         recordPause(until: deadline)
         recordCoverage(.paused, reason: .user)
@@ -348,6 +354,7 @@ public final class CaptureScheduler: ObservableObject {
 
     public func resume() {
         guard case .paused = state else { return }
+        transitions += 1
         state = .running
         forgetPauseRecord()
         recordCoverage(.resumed)
@@ -540,6 +547,10 @@ public final class CaptureScheduler: ObservableObject {
     }
 
     private func performTick(forced: Bool, startedAt: Date) async throws -> TickResult {
+        // Which of your transitions this tick started under: anything it learns after an await
+        // is checked against it, so a pause or a stop made meanwhile is never undone.
+        let generation = transitions
+
         // 1. Paused.
         if !forced, case let .paused(until) = state {
             if let until, until <= startedAt {
@@ -679,12 +690,10 @@ public final class CaptureScheduler: ObservableObject {
             else {
                 return focusChangedTick(ctx, startedAt: startedAt)
             }
-            if state != .running {
-                state = .running
-                // #146: a no-op unless the last transition was a gap — which is how a restored
-                // Screen Recording grant closes the span it opened.
-                recordCoverage(.resumed, at: startedAt)
-            }
+            if overruled(since: generation) { return overruledTick(startedAt: startedAt) }
+            // #146: the coverage row is a no-op unless the last transition was a gap — which is
+            // how a restored Screen Recording grant closes the span it opened.
+            promoteToRunning(at: startedAt)
             let needsDescribe = DescribeDecision.needsDescribeFromText(
                 textChanged: textChanged,
                 signatureChanged: signatureChanged,
@@ -693,7 +702,7 @@ public final class CaptureScheduler: ObservableObject {
             )
             return try await writeCapture(
                 frame: nil, processed: nil, needsDescribe: needsDescribe, source: .accessibility,
-                context: ctx, ax: ax, startedAt: startedAt
+                context: ctx, ax: ax, startedAt: startedAt, generation: generation
             )
         }
 
@@ -702,6 +711,7 @@ public final class CaptureScheduler: ObservableObject {
             return TickResult(captureId: nil, decision: .error, elapsedMs: elapsedMs(since: startedAt))
         }
         if await capture.permissionState() == .denied {
+            if overruled(since: generation) { return overruledTick(startedAt: startedAt) }
             return permissionMissingTick(startedAt: startedAt)
         }
         // Security finding #1: the focused window of the app the policy just approved, and only
@@ -711,15 +721,14 @@ public final class CaptureScheduler: ObservableObject {
         do {
             captured = try await capture.captureFocusedWindow(pid: ctx.pid)
         } catch CaptureError.permissionDenied {
+            if overruled(since: generation) { return overruledTick(startedAt: startedAt) }
             return permissionMissingTick(startedAt: startedAt)
         } catch CaptureError.noWindow {
             captured = nil
         }
         permissionRetryAfter = nil
-        if state != .running {
-            state = .running
-            recordCoverage(.resumed, at: startedAt)
-        }
+        if overruled(since: generation) { return overruledTick(startedAt: startedAt) }
+        promoteToRunning(at: startedAt)
 
         // `both` and `screenshot` let the walk run alongside the capture, so its answer is
         // collected here; `auto` already has it and must not await the task twice.
@@ -770,7 +779,7 @@ public final class CaptureScheduler: ObservableObject {
             )
             return try await writeCapture(
                 frame: nil, processed: nil, needsDescribe: needsDescribe, source: .accessibility,
-                context: ctx, ax: ax, startedAt: startedAt
+                context: ctx, ax: ax, startedAt: startedAt, generation: generation
             )
         }
 
@@ -812,7 +821,7 @@ public final class CaptureScheduler: ObservableObject {
             // a walk: it happened, the row records what it found, and that is what the coverage
             // numbers are made of.
             source: ax == nil ? .screenshot : .both,
-            context: ctx, ax: ax, startedAt: startedAt
+            context: ctx, ax: ax, startedAt: startedAt, generation: generation
         )
     }
 
@@ -892,8 +901,12 @@ public final class CaptureScheduler: ObservableObject {
         source: CaptureSource,
         context ctx: ForegroundContext,
         ax: RedactedSnapshot?,
-        startedAt: Date
+        startedAt: Date,
+        generation: Int
     ) async throws -> TickResult {
+        // The downscale before this was a hop off the main actor: a pause made during it keeps
+        // the frame out of the day.
+        if overruled(since: generation) { return overruledTick(startedAt: startedAt) }
         // The tick's own clock timestamps the row, not `frame.capturedAt`: skip rows and capture
         // rows then share one time source, so a day's rows are always ordered consistently. The
         // two differ by the capture latency, a couple of hundred milliseconds at most.
@@ -922,6 +935,7 @@ public final class CaptureScheduler: ObservableObject {
             // 12. The budget gate. Collecting is free; only the vision call is not, so an
             // over-budget frame is still stored — it just never gets sent.
             let overBudget = !(await costGate.allows(.describe))
+            if overruled(since: generation) { return overruledTick(startedAt: startedAt) }
             if let processed, let jpeg = processed.jpeg {
                 let url = try ScreenshotPaths.url(for: row.capturedAt, id: row.id, dataDir: config.dataDir)
                 try FilePermissions.writePrivate(jpeg, to: url)
@@ -934,7 +948,8 @@ public final class CaptureScheduler: ObservableObject {
             if overBudget {
                 row.describeStatus = .skipped
                 row.skipReason = .budget
-                state = .budgetExceeded
+                // A "Capture now" while paused stays paused: the budget is news, not a resume.
+                if case .paused = state {} else { state = .budgetExceeded }
             } else {
                 row.describeStatus = .pending
                 lastDescribedAt = row.capturedAt
@@ -1131,6 +1146,28 @@ public final class CaptureScheduler: ObservableObject {
         // next real frame should be described, not diffed against whatever was on screen before.
         lastAXTextHash = nil
         try? store.deleteLastAXTextHash()
+    }
+
+    /// A pause or a stop you made while this tick was awaiting. It wins: the tick keeps nothing,
+    /// and nothing it learned moves the state back to running.
+    private func overruled(since generation: Int) -> Bool {
+        guard transitions != generation else { return false }
+        if case .paused = state { return true }
+        return state == .stopped
+    }
+
+    private func overruledTick(startedAt: Date) -> TickResult {
+        TickResult(captureId: nil, decision: .paused, elapsedMs: elapsedMs(since: startedAt))
+    }
+
+    /// A tick that got a picture or text says capture is working, which ends an idle, a lock or a
+    /// missing grant. It never ends a pause: "Capture now" ignores one, it does not lift it, and
+    /// lifting it here would also leave the stored pause record behind (#113).
+    private func promoteToRunning(at: Date) {
+        if state == .running { return }
+        if case .paused = state { return }
+        state = .running
+        recordCoverage(.resumed, at: at)
     }
 
     private func permissionMissingTick(startedAt: Date) -> TickResult {

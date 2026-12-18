@@ -485,6 +485,20 @@ public struct MenuModel: Equatable, Sendable {
     public let canPause: Bool
     public let canResume: Bool
     public let canCaptureNow: Bool
+
+    /// The row that leads the capture group. Both flags are true while paused, and Resume is the
+    /// one that matters then: a paused menu whose first row offered "Pause" again had no way back
+    /// to capturing but the submenu's last choice. The Pause submenu still follows it while
+    /// `canPause`, so a pause can be extended (#136).
+    public enum CaptureRow: Equatable, Sendable {
+        case pause, resume, start
+    }
+
+    public var captureRow: CaptureRow {
+        if canResume { return .resume }
+        if canPause { return .pause }
+        return .start
+    }
     /// True when config failed to load or the data directory could not be opened: the menu
     /// drops to the remedy for whichever it is, and "quit".
     public var isDegraded: Bool { degraded != nil }

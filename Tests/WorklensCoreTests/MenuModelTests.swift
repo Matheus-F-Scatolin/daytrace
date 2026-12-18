@@ -306,6 +306,15 @@ struct MenuModelTests {
         #expect(model(.idle).canPause)
     }
 
+    @Test("a paused menu leads with Resume, not with Pause again")
+    func pausedMenuLeadsWithResume() {
+        #expect(model(.running).captureRow == .pause)
+        #expect(model(.idle).captureRow == .pause)
+        #expect(model(.paused(until: nil)).captureRow == .resume)
+        #expect(model(.paused(until: dayStart.addingTimeInterval(3_600))).captureRow == .resume)
+        #expect(model(.stopped).captureRow == .start)
+    }
+
     @Test("the four pause choices, and the two that are a fixed length (#136)")
     func pauseChoices() {
         #expect(PauseChoice.allCases.map(\.label) == [
