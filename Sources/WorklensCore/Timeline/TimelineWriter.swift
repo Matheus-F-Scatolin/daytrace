@@ -56,7 +56,9 @@ public actor TimelineWriter {
             projects: { taxonomy.current.projectList },
             ignoredDomains: { taxonomy.current.ignoredDomains ?? [] },
             now: now,
-            baseIntervals: DayAccounting.BaseIntervals(config: config)
+            baseIntervals: DayAccounting.BaseIntervals(config: config),
+            groups: { taxonomy.current.groupList },
+            catalogRules: { taxonomy.current.catalogRuleList }
         )
     }
 

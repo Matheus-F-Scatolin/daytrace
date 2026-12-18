@@ -239,7 +239,9 @@ public struct ProjectCorrector: Sendable {
             db, timeZone: timeZone,
             projects: { taxonomy.projects },
             ignoredDomains: { taxonomy.current.ignoredDomains ?? [] },
-            now: now, baseIntervals: baseIntervals
+            now: now, baseIntervals: baseIntervals,
+            groups: { taxonomy.current.groupList },
+            catalogRules: { taxonomy.current.catalogRuleList }
         )
     }
 

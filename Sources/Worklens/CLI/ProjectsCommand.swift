@@ -363,9 +363,7 @@ extension ProjectsCommand {
 
             let taxonomy = try? TaxonomyStore(dataDir: config.dataDir)
             let service = ProjectSpanService(
-                try Database(dataDir: config.dataDir),
-                projects: { taxonomy?.projects ?? [] },
-                ignoredDomains: { taxonomy?.current.ignoredDomains ?? [] },
+                try Database(dataDir: config.dataDir), taxonomy: taxonomy,
                 baseIntervals: DayAccounting.BaseIntervals(config: config)
             )
             let payload = Payload(try service.coverage(from: fromDay, to: toDay))

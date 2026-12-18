@@ -19,6 +19,16 @@ public struct TimelineFrame: Sendable, Equatable {
     /// The catalog key the describer picked (#315, d5), when it picked one. A key the catalog no
     /// longer has is left for `ProjectNames` to drop.
     public let projectKey: String?
+    /// d7 (#51): the group the describer put the frame in. Nil on older rows.
+    public let groupKey: String?
+    /// d7: the describer said no listed project fits (`project: "none"`); `projectHint` is then
+    /// its free-text hint for the curator, not a project name. False on older rows.
+    public let projectNone: Bool
+    /// d7: the `ActivityVocabulary` key the describer picked. Nil on older rows.
+    public let activity: String?
+    /// d7: other catalog refs the frame touches (`project:<key>`, `entity:<key>`). Empty on
+    /// older rows.
+    public let alsoAbout: [String]
     public let bundleID: String?
     /// The name macOS reports for the frontmost app. Kept because an app whose window title is
     /// its own name ("Claude", "Granola") says nothing, and that is what the check compares to.
@@ -45,6 +55,10 @@ public struct TimelineFrame: Sendable, Equatable {
         document: String? = nil,
         projectHint: String? = nil,
         projectKey: String? = nil,
+        groupKey: String? = nil,
+        projectNone: Bool = false,
+        activity: String? = nil,
+        alsoAbout: [String] = [],
         bundleID: String? = nil,
         appName: String? = nil,
         url: String? = nil,
@@ -64,6 +78,10 @@ public struct TimelineFrame: Sendable, Equatable {
         self.document = document
         self.projectHint = projectHint
         self.projectKey = projectKey
+        self.groupKey = groupKey
+        self.projectNone = projectNone
+        self.activity = activity
+        self.alsoAbout = alsoAbout
         self.bundleID = bundleID
         self.appName = appName
         self.url = url
