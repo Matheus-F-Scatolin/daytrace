@@ -84,11 +84,10 @@ public struct MCPServer: Sendable {
     private func result(for request: JSONRPCRequest) throws -> JSONValue? {
         switch request.method {
         case "initialize":
-            // #52: the name a catalog write records as its actor. Trimmed and capped, because it
-            // lands in the change log.
-            let name = request.arguments["clientInfo"]?["name"]?.stringValue?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            session.clientName = name.flatMap { $0.isEmpty ? nil : String($0.prefix(64)) }
+            // #52: the name a catalog write records as its actor. Cleaned of control and bidi
+            // characters, trimmed and capped, because it lands in the change log and in Settings.
+            session.clientName = request.arguments["clientInfo"]?["name"]?.stringValue
+                .flatMap(CatalogActor.cleanAgentName)
             var capabilities: [String: JSONValue] = ["tools": .object([:])]
             // Declared only where there are prompts to list, so a registry without them (a test's
             // two tools, say) still describes itself honestly.

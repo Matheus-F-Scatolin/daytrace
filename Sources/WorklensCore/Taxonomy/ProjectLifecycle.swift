@@ -171,6 +171,33 @@ public enum ProjectLifecycle {
         return next
     }
 
+    // MARK: - Between refreshes
+
+    /// The stored status with the hand-set days laid over it, for a reader between two refreshes
+    /// (#52): `archive` and `revive` write `archivedOn` / `revivedOn` at once, but `status` moves
+    /// only at the next recompute, up to six hours later. In the recompute's own order:
+    /// 1. its `endsOn` has passed: archived;
+    /// 2. archived by hand with no day seen after it: archived;
+    /// 3. revived, not archived since, within `coolingQuietDays` of the revival, while the stored
+    ///    status still says dormant or archived: cooling, what the recompute gives a revival;
+    /// otherwise the stored status, nil when it was never computed. Reads no store.
+    public static func effectiveStatus(
+        _ entry: ProjectEntry, today: String, settings: LifecycleSettings = .default
+    ) -> ProjectStatus? {
+        let now = dayNumber(today)
+        if let now, let ends = entry.endsOn.flatMap(dayNumber), ends < now { return .archived }
+        if let archived = entry.archivedOn.flatMap(dayNumber) {
+            let seen = entry.lastSeen.flatMap(dayNumber)
+            if seen.map({ $0 <= archived }) ?? true { return .archived }
+        }
+        if entry.archivedOn == nil, entry.status == .dormant || entry.status == .archived,
+           let now, let revived = entry.revivedOn.flatMap(dayNumber),
+           revived <= now, now - revived < settings.coolingQuietDays {
+            return .cooling
+        }
+        return entry.status
+    }
+
     // MARK: - The model's list
 
     /// Whether the screenshot model is offered `entry`: active and cooling projects (a recurring

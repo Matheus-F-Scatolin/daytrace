@@ -53,10 +53,10 @@ public enum WorklensMCPTools {
                 daysTool(db: db, taxonomy: taxonomy),
                 nowTool(db: db, taxonomy: taxonomy, timeZone: timeZone),
                 spanTool(db: db, taxonomy: taxonomy, timeZone: timeZone, config: config),
-                vocabularyTool(db: db, taxonomy: taxonomy, timeZone: timeZone),
+                vocabularyTool(db: db, taxonomy: taxonomy, timeZone: timeZone, settings: LifecycleSettings(config: config)),
                 shippedTool(config: config, db: db, taxonomy: taxonomy, timeZone: timeZone),
                 agentSessionsTool(config: config, db: db, taxonomy: taxonomy, timeZone: timeZone),
-                projectsTool(taxonomy: taxonomy),
+                projectsTool(taxonomy: taxonomy, timeZone: timeZone, settings: LifecycleSettings(config: config)),
                 entitiesTool(taxonomy: taxonomy),
                 searchProjectsTool(db: db, taxonomy: taxonomy, timeZone: timeZone),
                 changesTool(db: db, taxonomy: taxonomy, timeZone: timeZone),
@@ -243,7 +243,8 @@ public enum WorklensMCPTools {
                 unexplained), once over the whole day and once over the window from your first \
                 to your last recorded moment; a single day adds its contiguous `spans`. `byGroup` \
                 and `byActivity` are the minutes the project spans name, by group (`none` for \
-                projects in no group) and by activity. \(ownership)
+                projects in no group; time with no project only when its screenshots named a \
+                group) and by activity (every minute with one, project or not). \(ownership)
                 """,
             inputSchema: .object([
                 "type": "object",
@@ -835,7 +836,9 @@ public enum WorklensMCPTools {
         }
     }
 
-    static func vocabularyTool(db: Database, taxonomy: TaxonomyStore, timeZone: TimeZone) -> MCPTool {
+    static func vocabularyTool(
+        db: Database, taxonomy: TaxonomyStore, timeZone: TimeZone, settings: LifecycleSettings = .default
+    ) -> MCPTool {
         MCPTool(
             name: "vocabulary",
             title: "The names Daytrace knows",
@@ -927,7 +930,9 @@ public enum WorklensMCPTools {
             // #52: dormant and archived catalog projects only when asked for. A name the catalog
             // does not hold has no status and stays.
             let catalog = Dictionary(taxonomy.projects.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
-            let hidden = includeInactive ? [] : Set(catalog.values.filter { !isListedForAgents($0) }.map(\.key))
+            let today = agentToday(timeZone)
+            let hidden = includeInactive
+                ? [] : Set(catalog.values.filter { !isListedForAgents($0, today: today, settings: settings) }.map(\.key))
             for key in hidden { projectDays[key] = nil }
 
             func terms(
@@ -943,7 +948,7 @@ public enum WorklensMCPTools {
                         daysSeen: days.count,
                         rules: rules[key],
                         group: entries[key]?.group,
-                        status: entries[key].flatMap(agentStatus),
+                        status: entries[key].flatMap { agentStatus($0, today: today, settings: settings) },
                         recurring: entries[key]?.recurring
                     )
                 }

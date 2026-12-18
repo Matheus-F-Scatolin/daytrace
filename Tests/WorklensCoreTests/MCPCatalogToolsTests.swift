@@ -11,8 +11,10 @@ private struct CatalogHarness {
     let taxonomy: TaxonomyStore
     let registry: MCPToolRegistry
     let server: MCPServer
+    let timeZone: TimeZone
 
     init(projects: [ProjectEntry], entities: [CatalogEntity] = [], rules: [CatalogRule] = [], timeZone: TimeZone = .current) throws {
+        self.timeZone = timeZone
         dataDir = FileManager.default.temporaryDirectory.appendingPathComponent("worklens-mcp-catalog-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
         var config = Config.defaults()
@@ -52,6 +54,28 @@ private struct CatalogHarness {
         let (text, isError) = try call(name, arguments)
         #expect(!isError, "\(name) failed: \(text)")
         return try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))
+    }
+
+    /// One described screenshot a minute from `start`, for `minutes`, under one screen block.
+    /// `details` is the describer's JSON (a `project_key`, or `project_none`).
+    func frames(from start: Date, minutes: Int, details: String? = nil) throws {
+        try ActivityBlockStore(db).upsert(ActivityBlock(
+            day: DayBoundaries.dayString(start, timeZone: timeZone), startAt: start,
+            endAt: start.addingTimeInterval(Double(minutes) * 60), appKey: "textedit",
+            taskKey: "writing", captureCount: minutes, source: .screen
+        ))
+        for minute in 0..<minutes {
+            let capture = Capture(
+                capturedAt: start.addingTimeInterval(Double(minute) * 60), imagePath: "screenshots/x.jpg",
+                appBundleId: "com.apple.TextEdit", appName: "TextEdit", windowTitle: "Draft",
+                intervalSeconds: 60, describeStatus: .described
+            )
+            try CaptureStore(db).insert(capture)
+            try DescriptionStore(db).insert(Description(
+                captureId: capture.id, provider: "fake", model: "fake", appKey: "textedit", taskKey: "writing",
+                summaryMd: "Edits a draft.", detailsJson: details
+            ))
+        }
     }
 
     func project(_ key: String) -> ProjectEntry? {
@@ -137,6 +161,21 @@ struct MCPCatalogToolsTests {
         #expect(try harness.call("undo", #"{"change":999}"#).isError)
     }
 
+    @Test("a client name with line breaks, tabs or bidi overrides is cleaned before it reaches the change log")
+    func clientNameCleaned() throws {
+        let harness = try CatalogHarness(projects: catalog)
+        try harness.initialize(client: #"evil\nuser\u202e\t  x\u200b"#)
+        #expect(harness.server.clientName == "evil user x")
+        #expect(!(try harness.call("set_group", #"{"project":"daytrace","group":"work"}"#).isError))
+        let line = try #require(try CatalogChangeStore(harness.db).recent(limit: 1).first)
+        #expect(line.actor.rawValue == "agent:evil user x")
+
+        #expect(CatalogActor.agent("a\u{0}b\u{2066}c\r\nd").rawValue == "agent:a b c d")
+        #expect(CatalogActor.agent("\u{202E}\n ").rawValue == "agent:unknown")
+        #expect(CatalogActor.agent(String(repeating: "x", count: 100)).agentName?.count == CatalogActor.agentNameLimit)
+        #expect(CatalogActor.agent("Claude Code").rawValue == "agent:Claude Code")
+    }
+
     @Test("set_group, add_rule, revive and merge write lines as the agent; a client with no name is agent:unknown")
     func otherWrites() throws {
         let harness = try CatalogHarness(projects: catalog)
@@ -177,19 +216,80 @@ struct MCPCatalogToolsTests {
         #expect(line.actor == .agent("Codex"))
     }
 
-    @Test("assign is a dry run unless asked otherwise, and writes nothing then")
+    @Test("assign is a dry run unless asked otherwise; dry_run false files the time as the agent, and undo takes it back")
     func assignDryRunByDefault() throws {
-        let harness = try CatalogHarness(projects: catalog)
-        let result = try harness.call(
-            "assign", #"{"project":"acme","from":"2026-12-01 09:00","to":"2026-12-01 10:00"}"#
-        )
-        // No screenshots in that hour, so nothing would move; either way nothing is written.
-        #expect(result.isError)
-        #expect(result.text.contains("move no time"))
+        let utc = TimeZone(identifier: "UTC")!
+        let harness = try CatalogHarness(projects: catalog, timeZone: utc)
+        try harness.initialize(client: "Claude Code")
+        // Half an hour no project claimed, 2026-12-01 09:00 to 09:30 UTC.
+        let nine = Date(timeIntervalSince1970: 1_796_115_600)
+        try harness.frames(from: nine, minutes: 30, details: #"{"project_none":true}"#)
+        let stretch = #""project":"acme","from":"2026-12-01 09:00","to":"2026-12-01 09:30""#
+
+        // No dry_run: a dry run, which says what would move and writes nothing.
+        let dry = try harness.call("assign", "{\(stretch)}")
+        #expect(!dry.isError, "\(dry.text)")
+        #expect(dry.text.contains("Nothing was saved"))
+        #expect(dry.text.contains(" min)"))
         #expect(try CatalogChangeStore(harness.db).recent(limit: 10).isEmpty)
+        #expect(try ProjectAssignmentStore(harness.db).all().isEmpty)
+
+        let filed = try harness.call("assign", "{\(stretch),\"dry_run\":false}")
+        #expect(!filed.isError, "\(filed.text)")
+        let line = try #require(try CatalogChangeStore(harness.db).recent(limit: 10).first)
+        #expect(try CatalogChangeStore(harness.db).recent(limit: 10).count == 1)
+        #expect(line.action == .assign)
+        #expect(line.actor == .agent("Claude Code"))
+        let rows = try ProjectAssignmentStore(harness.db).all()
+        #expect(rows.count == 1)
+        #expect(rows.first?.createdBy == .agent("Claude Code"))
+        #expect(rows.first?.projectKey == "acme")
+
+        let undone = try harness.call("undo", #"{"change":\#(line.id)}"#)
+        #expect(!undone.isError, "\(undone.text)")
+        #expect(try ProjectAssignmentStore(harness.db).all().isEmpty)
+        // Undo teaches: that time is now kept off acme.
+        let taught = harness.taxonomy.current.catalogRuleList.filter { $0.kind == .stretch && $0.isNegative }
+        #expect(taught.count == 1)
+        #expect(taught.first?.target == .project("acme"))
+
         let bad = try harness.call("assign", #"{"project":"acme","from":"yesterday","to":"today"}"#)
         #expect(bad.isError)
         #expect(bad.text.contains("not a time"))
+    }
+
+    @Test("an archive or a revive shows in vocabulary, projects, resources and search at once, before any refresh")
+    func archiveAndReviveShowAtOnce() throws {
+        let harness = try CatalogHarness(projects: catalog)
+        try harness.initialize(client: "Claude Code")
+        #expect(!(try harness.call("archive", #"{"project":"acme"}"#).isError))
+        #expect(!(try harness.call("revive", #"{"project":"legacy"}"#).isError))
+        // The stored status waits for the next refresh; the reads must not.
+        #expect(harness.project("acme")?.status == .active)
+        #expect(harness.project("legacy")?.status == .archived)
+
+        let vocabulary = try harness.json("vocabulary")
+        let keys = Set(vocabulary["projects"]?.arrayValue?.compactMap { $0["key"]?.stringValue } ?? [])
+        #expect(!keys.contains("acme"))
+        #expect(keys.contains("legacy"))
+        let legacy = try #require(vocabulary["projects"]?.arrayValue?.first { $0["key"]?.stringValue == "legacy" })
+        #expect(legacy["status"]?.stringValue == "cooling")
+
+        let tree = try harness.json("projects")
+        let shown = (tree["groups"]?.arrayValue ?? []).flatMap { $0["projects"]?.arrayValue ?? [] }
+        #expect(!shown.contains { $0["key"]?.stringValue == "acme" })
+        #expect(shown.first { $0["key"]?.stringValue == "legacy" }?["status"]?.stringValue == "cooling")
+        let all = try harness.json("projects", #"{"include_archived":true}"#)
+        let every = (all["groups"]?.arrayValue ?? []).flatMap { $0["projects"]?.arrayValue ?? [] }
+        #expect(every.first { $0["key"]?.stringValue == "acme" }?["status"]?.stringValue == "archived")
+
+        let list = try #require(try harness.send(2, "resources/list")["result"]?["resources"]?.arrayValue)
+        let uris = Set(list.compactMap { $0["uri"]?.stringValue })
+        #expect(!uris.contains("project://acme/brief"))
+        #expect(uris.contains("project://legacy/brief"))
+
+        #expect(try harness.call("search_projects", #"{"query":"legacy"}"#).text.contains("status cooling"))
+        #expect(try harness.call("search_projects", #"{"query":"acme"}"#).text.contains("status archived"))
     }
 
     @Test("vocabulary hides dormant and archived projects by default and shows them when asked")
@@ -373,5 +473,45 @@ struct MCPAgentSessionsByProjectTests {
         #expect(projects.last?["sessions"]?.arrayValue?.compactMap(\.stringValue) == ["claude-2"])
         // The per-repo rows are still there.
         #expect(answer["repos"]?.arrayValue?.count == 2)
+    }
+
+    @Test("a repo no rule or name claims lands on the project the screen named around its prompts")
+    func screenVote() throws {
+        let harness = try CatalogHarness(
+            projects: [ProjectEntry(key: "factory", name: "Widget Factory", group: ProjectGroup.workKey, status: .active)],
+            timeZone: utc
+        )
+        // 09:00 to 09:30 on Widget Factory; 10:00 to 10:30 on no project.
+        try harness.frames(from: nine, minutes: 30, details: #"{"project_key":"factory"}"#)
+        try harness.frames(from: nine + 3_600, minutes: 30, details: #"{"project_none":true}"#)
+        var write = AgentWrite()
+        write.sessions = [
+            AgentSession(id: "claude-1", tool: AgentStoreParsers.claudeCode, host: "claude-desktop",
+                         startAt: nine, endAt: nine + 1_800, cwd: "/Users/me/code/gears", vcsRepo: "me/gears"),
+            AgentSession(id: "claude-2", tool: AgentStoreParsers.claudeCode, host: "claude-desktop",
+                         startAt: nine + 3_600, endAt: nine + 4_800, cwd: "/Users/me/code/misc", vcsRepo: "me/misc"),
+        ]
+        write.prompts = [
+            AgentPrompt(recordId: "p1", sessionId: "claude-1", at: nine + 300),
+            AgentPrompt(recordId: "p2", sessionId: "claude-1", at: nine + 600),
+            AgentPrompt(recordId: "p3", sessionId: "claude-2", at: nine + 3_900),
+        ]
+        write.turns = [
+            AgentTurn(sessionId: "claude-1", startAt: nine + 300, endAt: nine + 900),
+            AgentTurn(sessionId: "claude-2", startAt: nine + 3_900, endAt: nine + 4_200),
+        ]
+        _ = try AgentSessionStore(harness.db).apply(write)
+        _ = try AgentSessionStore(harness.db).resolveRepos()
+
+        let answer = try harness.json("agent_sessions", #"{"from":"2026-10-07","to":"2026-10-07"}"#)
+        let projects = try #require(answer["projects"]?.arrayValue)
+        let factory = try #require(projects.first { $0["project"]?.stringValue == "factory" })
+        #expect(factory["sessions"]?.arrayValue?.compactMap(\.stringValue) == ["claude-1"])
+        #expect(factory["repos"]?.arrayValue?.compactMap(\.stringValue) == ["me/gears"])
+        #expect(factory["attributed_by"]?["screen"]?.intValue == 1)
+        let none = try #require(projects.last)
+        #expect(none["project"] == nil || none["project"]?.isNull == true)
+        #expect(none["name"]?.stringValue == "No project")
+        #expect(none["sessions"]?.arrayValue?.compactMap(\.stringValue) == ["claude-2"])
     }
 }

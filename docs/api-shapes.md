@@ -85,9 +85,11 @@ picture, in prompt order.
 **MCP** — what Daytrace' own server speaks, checked against the 2025-06-18 revision on
 2026-09-18 and the 2025-11-25 lifecycle page on 2026-09-24. `initialize` echoes the client's
 `protocolVersion` when it is one of those two and answers `2025-11-25` otherwise, and returns
-`capabilities: {"tools": {}, "prompts": {}}`, an `instructions` string naming the data directory
-and what to ask about, and the app icon in `serverInfo` (sent under either
-version; an older client ignores it):
+`capabilities: {"tools": {}, "prompts": {}, "resources": {}}`, an `instructions` string naming the
+data directory, what to ask about and that the catalog writes are logged and undoable, and the app
+icon in `serverInfo` (sent under either version; an older client ignores it). It keeps the
+client's `clientInfo.name`, cleaned of control and bidi characters and capped at 64 characters,
+as the `agent:<name>` actor of every catalog write in that session (#52):
 
 ```json
 "serverInfo":{"name":"worklens","version":"…",
@@ -105,9 +107,33 @@ version; an older client ignores it):
   {"role":"user","content":{"type":"text","text":"..."}}]}}
 ```
 
-A `tools/list` entry carries `name`, `title`, `description`, `inputSchema` and
-`annotations: {"readOnlyHint": true, "openWorldHint": false, "idempotentHint": true}` — the three
-hints a client reads to show a read-only badge. Daytrace sets the same three on every tool.
+A `tools/list` entry carries `name`, `title`, `description`, `inputSchema` and `annotations`, the
+hints a client reads to show a read-only badge or ask before a write. The reads carry
+`{"readOnlyHint": true, "openWorldHint": false, "idempotentHint": true}`. The catalog writes (#52:
+`create_project`, `revive`, `archive`, `merge`, `set_group`, `add_rule`, `assign`, `undo`) carry
+`{"readOnlyHint": false, "openWorldHint": false, "idempotentHint": false, "destructiveHint": false}`:
+local, and each one a change-log line that `undo` takes back.
+
+The project briefs are resources (#52), one per listed project, read by URI; a project off the
+list (dormant, archived) is still read by its URI. Keys are percent-encoded in the URI. A URI the
+server does not serve is MCP's "resource not found", code `-32002`; a read with no `uri` is
+`-32602`:
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"resources/list"}
+{"result":{"resources":[{"uri":"project://acme/brief","name":"Acme Corp",
+  "title":"Acme Corp: brief","description":"...","mimeType":"text/markdown"}]}}
+
+{"jsonrpc":"2.0","id":4,"method":"resources/templates/list"}
+{"result":{"resourceTemplates":[{"uriTemplate":"project://{key}/brief","name":"project-brief",
+  "title":"A project's brief","description":"...","mimeType":"text/markdown"}]}}
+
+{"jsonrpc":"2.0","id":5,"method":"resources/read","params":{"uri":"project://acme/brief"}}
+{"result":{"contents":[{"uri":"project://acme/brief","mimeType":"text/markdown","text":"# Acme Corp\n..."}]}}
+
+{"jsonrpc":"2.0","id":6,"method":"resources/read","params":{"uri":"project://nope/brief"}}
+{"error":{"code":-32002,"message":"..."}}
+```
 
 **`claude -p`, the Claude summarizer** (`LLM/ClaudeDescriber.swift`). Checked with live calls
 against Claude Code 2.1.326 on a team plan on 2026-11-27. The argv carries no screen content:

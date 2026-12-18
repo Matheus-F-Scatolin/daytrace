@@ -197,7 +197,9 @@ public struct CuratorTools: Sendable {
         for project in projects.prefix(Self.maxSearchResults) {
             var parts = ["project \(project.key): \(project.name)"]
             parts.append("group \(project.group ?? "none")")
-            parts.append("status \(project.archivedOn != nil ? "archived" : (project.status?.rawValue ?? "unknown"))")
+            // Hand-set days count before the next refresh, so a revival shows at once (#52).
+            let today = DayBoundaries.dayString(now(), timeZone: timeZone)
+            parts.append("status \(ProjectLifecycle.effectiveStatus(project, today: today)?.rawValue ?? "unknown")")
             if let seen = project.lastSeen { parts.append("last seen \(seen)") }
             if let aliases = project.aliases, !aliases.isEmpty { parts.append("aliases " + aliases.prefix(5).joined(separator: ", ")) }
             if let repos = project.rules?.repos, !repos.isEmpty { parts.append("repos " + repos.joined(separator: ", ")) }

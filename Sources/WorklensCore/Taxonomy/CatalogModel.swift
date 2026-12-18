@@ -22,10 +22,35 @@ public struct CatalogActor: RawRepresentable, Codable, Sendable, Hashable, Custo
     public static let user = CatalogActor(rawValue: "user")
     public static let migration = CatalogActor(rawValue: "migration")
 
-    /// An outside agent, by the name its MCP client gave. Blank names become `agent:unknown`.
+    /// An outside agent, by the name its MCP client gave, cleaned (`cleanAgentName`). Blank names
+    /// become `agent:unknown`.
     public static func agent(_ name: String) -> CatalogActor {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return CatalogActor(rawValue: "agent:" + (trimmed.isEmpty ? "unknown" : trimmed))
+        CatalogActor(rawValue: "agent:" + (cleanAgentName(name) ?? "unknown"))
+    }
+
+    /// The longest agent name kept: it is shown in Settings, What changed.
+    public static let agentNameLimit = 64
+
+    /// A client's name as the change log may show it: control, format (bidi overrides,
+    /// zero-width marks) and line-separator characters become spaces, runs of white space become
+    /// one, the ends are trimmed and the rest is capped at `agentNameLimit` characters. Nil when
+    /// nothing is left.
+    public static func cleanAgentName(_ name: String) -> String? {
+        let unsafe: Set<Unicode.GeneralCategory> = [.control, .format, .lineSeparator, .paragraphSeparator, .surrogate, .privateUse, .unassigned]
+        var cleaned = ""
+        var lastWasSpace = true
+        for scalar in name.unicodeScalars {
+            if unsafe.contains(scalar.properties.generalCategory) || scalar.properties.isWhitespace {
+                if !lastWasSpace { cleaned.unicodeScalars.append(" ") }
+                lastWasSpace = true
+            } else {
+                cleaned.unicodeScalars.append(scalar)
+                lastWasSpace = false
+            }
+        }
+        let trimmed = String(cleaned.trimmingCharacters(in: .whitespaces).prefix(agentNameLimit))
+            .trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     /// The agent's name when this is `agent:<name>`.

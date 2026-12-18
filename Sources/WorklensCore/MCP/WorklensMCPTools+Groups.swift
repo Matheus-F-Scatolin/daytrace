@@ -17,18 +17,24 @@ extension WorklensMCPTools {
     /// The key time with no group is filed under.
     static let noGroupKey = "none"
 
-    /// Screen and meeting spans that name a project or a group, by group (the span's own, else
-    /// the project's in the catalog, else `none`) and by activity. Unattributed time is in
-    /// neither: it is the `unattributed` row's.
+    /// Screen and meeting spans by activity, whatever their project: activities run across
+    /// projects, so email or chat with no project still counts. By group: a span with a project
+    /// under the span's own group, else the project's in the catalog, else `none`; a span with no
+    /// project under the group its frames named, and nowhere when they named none (that time is
+    /// the `unattributed` row's).
     static func rollup(_ spans: [ProjectSpan], catalog: [ProjectEntry], groups: [ProjectGroup]) -> Rollup {
         var groupSeconds: [String: Double] = [:]
         var activitySeconds: [String: Double] = [:]
         let entries = Dictionary(catalog.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         for span in spans {
-            guard let project = span.project else { continue }
-            let group = span.group ?? ProjectSpans.group(ofKey: project) ?? entries[project]?.group ?? noGroupKey
-            groupSeconds[group, default: 0] += span.seconds
             if let activity = span.activity { activitySeconds[activity, default: 0] += span.seconds }
+            let group: String?
+            if let project = span.project {
+                group = span.group ?? ProjectSpans.group(ofKey: project) ?? entries[project]?.group ?? noGroupKey
+            } else {
+                group = span.group
+            }
+            if let group { groupSeconds[group, default: 0] += span.seconds }
         }
         func rows(_ seconds: [String: Double], name: (String) -> String) -> [RollupRow] {
             seconds

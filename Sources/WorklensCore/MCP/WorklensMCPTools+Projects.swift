@@ -5,17 +5,29 @@ import Foundation
 /// archive included) and the `project://<key>/brief` resources. Reads only; nothing here logs a
 /// name, a key or an argument.
 extension WorklensMCPTools {
-    /// What an agent sees by default (#52): projects on the active list (active and cooling, the
-    /// workplace, anything not yet recomputed) and recurring ones that are not archived. Dormant
-    /// and archived projects are there only when asked for.
-    public static func isListedForAgents(_ entry: ProjectEntry) -> Bool {
-        ProjectLifecycle.isListed(entry) || (entry.recurring == true && entry.status != .archived)
+    /// What an agent sees by default (#52): the workplace, projects whose status (as `agentStatus`
+    /// reads it) is active, cooling or not yet computed, and recurring ones that are not archived.
+    /// Dormant and archived projects are there only when asked for.
+    public static func isListedForAgents(
+        _ entry: ProjectEntry, today: String, settings: LifecycleSettings = .default
+    ) -> Bool {
+        if entry.kind == .house { return true }
+        let status = ProjectLifecycle.effectiveStatus(entry, today: today, settings: settings)
+        if entry.recurring == true, status != .archived { return true }
+        return status?.isListed ?? true
     }
 
-    /// The status an agent reads: archived by hand counts as archived before housekeeping has run.
-    static func agentStatus(_ entry: ProjectEntry) -> String? {
-        if entry.archivedOn != nil, entry.status == nil { return ProjectStatus.archived.rawValue }
-        return entry.status?.rawValue
+    /// The status an agent reads: the stored one with `archive` and `revive` laid over it, so an
+    /// agent sees its own write at once rather than after the next refresh.
+    static func agentStatus(
+        _ entry: ProjectEntry, today: String, settings: LifecycleSettings = .default
+    ) -> String? {
+        ProjectLifecycle.effectiveStatus(entry, today: today, settings: settings)?.rawValue
+    }
+
+    /// Today, as the status readers take it.
+    static func agentToday(_ timeZone: TimeZone, now: Date = Date()) -> String {
+        DayBoundaries.dayString(now, timeZone: timeZone)
     }
 
     // MARK: - projects
@@ -70,7 +82,9 @@ extension WorklensMCPTools {
 
     private static let statusOrder: [String?] = ["active", "cooling", "dormant", "archived", nil]
 
-    static func projectsTool(taxonomy: TaxonomyStore) -> MCPTool {
+    static func projectsTool(
+        taxonomy: TaxonomyStore, timeZone: TimeZone, settings: LifecycleSettings = .default
+    ) -> MCPTool {
         MCPTool(
             name: "projects",
             title: "Your projects, by group",
@@ -91,16 +105,23 @@ extension WorklensMCPTools {
             annotations: .read
         ) { arguments in
             let includeArchived = try arguments.bool("include_archived", default: false)
-            return try StatsAggregator.prettyJSON(projectTree(taxonomy.current, includeArchived: includeArchived))
+            return try StatsAggregator.prettyJSON(projectTree(
+                taxonomy.current, includeArchived: includeArchived, today: agentToday(timeZone), settings: settings
+            ))
         }
     }
 
-    static func projectTree(_ taxonomy: Taxonomy, includeArchived: Bool) -> ProjectTree {
+    static func projectTree(
+        _ taxonomy: Taxonomy, includeArchived: Bool, today: String, settings: LifecycleSettings = .default
+    ) -> ProjectTree {
         let all = taxonomy.projectList
-        let shown = all.filter { includeArchived || agentStatus($0) != ProjectStatus.archived.rawValue }
+        let status = Dictionary(
+            all.map { ($0.key, agentStatus($0, today: today, settings: settings)) }, uniquingKeysWith: { first, _ in first }
+        )
+        let shown = all.filter { includeArchived || status[$0.key] ?? nil != ProjectStatus.archived.rawValue }
         func node(_ entry: ProjectEntry) -> ProjectNode {
             ProjectNode(
-                key: entry.key, name: entry.name, status: agentStatus(entry), heat: entry.heat,
+                key: entry.key, name: entry.name, status: status[entry.key] ?? nil, heat: entry.heat,
                 lastSeen: entry.lastSeen, recurring: entry.recurring, kind: entry.kind?.rawValue,
                 about: entry.about, brief: briefURI(key: entry.key)
             )
@@ -254,7 +275,11 @@ extension WorklensMCPTools {
                 ),
             ],
             list: {
-                taxonomy.current.projectList.filter(isListedForAgents).map { entry in
+                let today = agentToday(timeZone)
+                let settings = LifecycleSettings(config: config)
+                return taxonomy.current.projectList.filter {
+                    isListedForAgents($0, today: today, settings: settings)
+                }.map { entry in
                     MCPResource(
                         uri: briefURI(key: entry.key), name: entry.name, title: "\(entry.name): brief",
                         description: entry.about ?? "Your project \(entry.name), in a few lines."
@@ -280,7 +305,9 @@ extension WorklensMCPTools {
         var facts: [String] = []
         if let group = entry.group { facts.append("Group: " + (current.group(key: group)?.name ?? group)) }
         else { facts.append("Group: none") }
-        if let status = agentStatus(entry) { facts.append("Status: " + status) }
+        if let status = agentStatus(entry, today: agentToday(timeZone), settings: LifecycleSettings(config: config)) {
+            facts.append("Status: " + status)
+        }
         if entry.recurring == true { facts.append("Recurring") }
         if let seen = entry.lastSeen { facts.append("Last seen: " + seen) }
         lines.append(facts.joined(separator: ". ") + ".")

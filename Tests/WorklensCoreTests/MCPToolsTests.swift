@@ -609,10 +609,12 @@ struct MCPGroupRollupTests {
             ProjectEntry(key: "garden", name: "Garden", status: .active),
         ]
         try harness.taxonomy.save(taxonomy)
-        try harness.block(fromMinute: 0, toMinute: 9)
+        try harness.block(fromMinute: 0, toMinute: 12)
         for minute in 0..<3 { try harness.frame(minute: Double(minute), summary: "Reading.", projectHint: "Acme Corp") }
         for minute in 3..<6 { try harness.frame(minute: Double(minute), summary: "Reading.", projectHint: "Firm") }
         for minute in 6..<9 { try harness.frame(minute: Double(minute), summary: "Reading.", projectHint: "Garden") }
+        // Chat with no project: its activity still counts; with no group named, no group does.
+        for minute in 9..<12 { try harness.frame(minute: Double(minute), summary: "Reading.") }
 
         func json(_ name: String, _ arguments: JSONValue) throws -> JSONValue {
             try JSONDecoder().decode(JSONValue.self, from: Data(harness.call(name, arguments).utf8))
@@ -625,11 +627,13 @@ struct MCPGroupRollupTests {
         #expect(minutes(stats["byGroup"], "work") == 6)
         #expect(minutes(stats["byGroup"], "none") == 3)
         #expect(stats["byGroup"]?.arrayValue?.first { $0["key"]?.stringValue == "work" }?["name"]?.stringValue == "Work")
-        #expect(stats["byActivity"]?.arrayValue != nil)
+        #expect(minutes(stats["byActivity"], "messaging") == 12)
+        #expect(stats["byGroup"]?.arrayValue?.reduce(0) { $0 + ($1["minutes"]?.intValue ?? 0) } == 9)
         #expect(stats["byProject"] != nil)
 
         let span = try json("span", .object(["from": .string(fixtureDay), "to": .string(fixtureDay)]))
         #expect(minutes(span["byGroup"], "work") == 6)
+        #expect(minutes(span["byActivity"], "messaging") == 12)
 
         let sheet = try json("span", .object(["from": .string(fixtureDay), "to": .string(fixtureDay), "by": "project"]))
         #expect(sheet["projectGroups"]?["acme"]?.stringValue == "work")
