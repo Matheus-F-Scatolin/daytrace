@@ -46,7 +46,7 @@ struct CaptureSection: View {
     }
 
     /// `Text only` takes no screenshot to fall back on, so without the grant that choice collects
-    /// nothing; `Text and a picture` quietly becomes pictures only.
+    /// nothing; `Text and picture` quietly becomes pictures only.
     private var accessibilityNote: SettingsRowNote? {
         guard model.config.captureSource != .screenshot, !model.accessibilityTrusted else { return nil }
         return SettingsRowNote(
@@ -66,8 +66,8 @@ struct CaptureSection: View {
 
     static func name(of source: CaptureSourceMode) -> String {
         switch source {
-        case .both: return String(localized: "Text and a picture", comment: "Setting")
-        case .screenshot: return String(localized: "A picture only", comment: "Setting")
+        case .both: return String(localized: "Text and picture", comment: "Setting")
+        case .screenshot: return String(localized: "Picture only", comment: "Setting")
         case .accessibility: return String(localized: "Text only", comment: "Setting")
         case .auto: return String(localized: "Text, then the rest", comment: "Setting")
         }
@@ -94,7 +94,8 @@ struct CaptureSection: View {
                 SettingsDuration(
                     model: model, key: "CAPTURE_INTERVAL_SECONDS",
                     label: String(localized: "Look at your screen every", comment: "Setting"),
-                    choices: [15, 30, 60, 120, 300], current: model.config.captureIntervalSeconds
+                    choices: [15, 30, 60, 120, 300], current: model.config.captureIntervalSeconds,
+                    showsRate: true
                 )
             }
             SettingsRow(
@@ -105,7 +106,8 @@ struct CaptureSection: View {
                 SettingsDuration(
                     model: model, key: "MEETING_CAPTURE_INTERVAL_SECONDS",
                     label: String(localized: "In a meeting, every", comment: "Setting"),
-                    choices: [60, 120, 300, 600], current: model.config.meetingCaptureIntervalSeconds
+                    choices: [60, 120, 300, 600], current: model.config.meetingCaptureIntervalSeconds,
+                    showsRate: true
                 )
             }
             SettingsRow(
@@ -161,8 +163,8 @@ struct CaptureSection: View {
                     options: PictureQuality.offered(model.config).map { ($0, $0.name) },
                     selection: current
                 ) { picked in
-                    guard let pair = picked.pair else { return }
-                    model.saveSettings(
+                    guard let pair = picked.pair else { return false }
+                    return model.saveSettings(
                         [("CAPTURE_MAX_EDGE_PX", String(pair.edge)), ("CHANGE_THRESHOLD", String(pair.threshold))],
                         as: String(localized: "Screenshot size", comment: "Setting")
                     )
@@ -185,7 +187,9 @@ struct CaptureSection: View {
                 SettingsMenu(
                     label: String(localized: "Language", comment: "Setting"),
                     options: languages.map { ($0, Self.languageName($0)) },
-                    selection: model.config.reportLanguage
+                    selection: model.config.reportLanguage,
+                    aside: Self.ownLanguageName,
+                    sample: MenuAside.languageSample
                 ) {
                     model.saveSetting("REPORT_LANGUAGE", $0, as: String(localized: "Language", comment: "Setting"))
                 }
@@ -204,6 +208,16 @@ struct CaptureSection: View {
     /// `English`, `português (Brasil)` — each language in the user's own words.
     static func languageName(_ code: String) -> String {
         Locale.autoupdatingCurrent.localizedString(forIdentifier: code)?.capitalized(with: .autoupdatingCurrent) ?? code
+    }
+
+    /// The language's name in itself, beside its name in yours in the open menu: `Português
+    /// (Brasil)` beside `Portuguese (Brazil)`. Nil when the two are the same.
+    static func ownLanguageName(_ code: String) -> String? {
+        let own = Locale(identifier: code)
+        guard let name = own.localizedString(forIdentifier: code)?.capitalized(with: own),
+              name != languageName(code)
+        else { return nil }
+        return name
     }
 
     /// `(CAPTURE_MAX_EDGE_PX, CHANGE_THRESHOLD)` as one choice. A pair set by hand is `custom`:
@@ -264,13 +278,17 @@ struct SettingsDuration: View {
     let choices: [Int]
     let current: Int
     var never: Int?
+    /// Shows how many screenshots each choice comes to in an hour beside it (`240 an hour`), for
+    /// the capture intervals.
+    var showsRate = false
 
     var body: some View {
         let offered = (choices.contains(current) || current == never ? choices : (choices + [current]).sorted())
         SettingsMenu(
             label: label,
             options: offered.map { ($0, Self.words($0)) } + (never.map { [($0, String(localized: "Never", comment: "Setting"))] } ?? []),
-            selection: current
+            selection: current,
+            aside: { showsRate && $0 != never ? MenuAside.screenshotsAnHour(intervalSeconds: $0, locale: .autoupdatingCurrent) : nil }
         ) {
             model.saveSetting(key, String($0), as: label)
         }

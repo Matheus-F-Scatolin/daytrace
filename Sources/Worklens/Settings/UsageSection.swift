@@ -487,6 +487,11 @@ private struct SpendChart: View {
         let order = UsageSummary.stackOrder(days)
         let peak = days.map { UsageSummary.total($0, metric: metric) }.max() ?? 0
         let ticks = UsageSummary.ticks(peak: peak, metric: metric)
+        // Usage hover A: every unit's axis is drawn at once, the one in use showing, so switching
+        // slides the old labels out and the new ones in rather than swapping them.
+        let axes = Dictionary(uniqueKeysWithValues: UsageSummary.Metric.allCases.map { unit in
+            (unit, UsageSummary.ticks(peak: days.map { UsageSummary.total($0, metric: unit) }.max() ?? 0, metric: unit))
+        })
         let legend = UsageSummary.legend(days, order: SummaryProviders.effective(model.config))
         SettingsGroup(
             String(localized: "Last 30 days", comment: "Settings group"),
@@ -508,7 +513,7 @@ private struct SpendChart: View {
             }
         ) {
             VStack(alignment: .leading, spacing: 8) {
-                chart(days, order: order, ticks: ticks)
+                chart(days, order: order, ticks: ticks, axes: axes)
                     .padding(.top, 10)
                     .frame(height: 190)
                 if !legend.isEmpty { legendRow(legend) }
@@ -527,7 +532,9 @@ private struct SpendChart: View {
         }
     }
 
-    private func chart(_ days: [UsageSummary.Day], order: [String], ticks: [Double]) -> some View {
+    private func chart(
+        _ days: [UsageSummary.Day], order: [String], ticks: [Double], axes: [UsageSummary.Metric: [Double]]
+    ) -> some View {
         let top = ticks.last ?? 1
         // Wide enough for `US$ 1,50`, the longest a region writes a tick.
         let axis: CGFloat = 56
@@ -538,30 +545,48 @@ private struct SpendChart: View {
             let step = plotWidth / CGFloat(max(days.count, 1))
             let barWidth = step * 0.62
             ZStack(alignment: .topLeading) {
-                // The gridlines and their labels, faded across when the unit changes. The fade
-                // is keyed outside the `.id`, which a view replaced by a new identity never sees.
-                ZStack(alignment: .topLeading) {
+                // The gridlines glide to the new unit's places; a line the new axis does not
+                // have fades.
+                ForEach(Array(ticks.enumerated()), id: \.offset) { index, tick in
+                    Rectangle()
+                        .fill(index == 0 ? ReaderTheme.faint : ReaderTheme.line)
+                        .frame(width: plotWidth, height: 1)
+                        .offset(x: axis, y: plotHeight * (1 - CGFloat(tick / top)))
+                        .transition(.opacity)
+                }
+                .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: ticks)
+                // Usage hover A: each unit's labels on a layer of their own. The one in use is
+                // up; switching, the old slides away and the new slides in from the other side,
+                // the way the unit picker moved (a plain crossfade under Reduce Motion).
+                ForEach(UsageSummary.Metric.allCases, id: \.self) { unit in
+                    let unitTicks = axes[unit] ?? []
+                    let unitTop = unitTicks.last ?? 1
                     ZStack(alignment: .topLeading) {
-                        ForEach(Array(ticks.enumerated()), id: \.offset) { index, tick in
-                            let y = plotHeight * (1 - CGFloat(tick / top))
-                            Rectangle()
-                                .fill(index == 0 ? ReaderTheme.faint : ReaderTheme.line)
-                                .frame(width: plotWidth, height: 1)
-                                .offset(x: axis, y: y)
-                            Text(UsageSummary.tickLabel(tick, metric: metric))
+                        ForEach(Array(unitTicks.enumerated()), id: \.offset) { _, tick in
+                            Text(UsageSummary.tickLabel(tick, metric: unit))
                                 .font(ReaderTheme.Size.chip)
                                 .foregroundStyle(ReaderTheme.faint)
                                 .monospacedDigit()
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                                 .frame(width: axis - 8, alignment: .trailing)
-                                .offset(y: y - 7)
+                                .offset(y: plotHeight * (1 - CGFloat(tick / unitTop)) - 7)
                         }
                     }
-                    .id(ticks)
-                    .transition(.opacity)
+                    .opacity(unit == metric ? 1 : 0)
+                    .offset(y: reduceMotion ? 0 : axisShift(unit))
+                    .animation(reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: 0.26), value: metric)
+                    .accessibilityHidden(true)
                 }
-                .animation(Theme.Motion.crossfade, value: ticks)
+                // Usage hover A: a soft band behind the day being read, gliding with the card,
+                // as the Today chart's does.
+                RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
+                    .fill(ReaderTheme.active)
+                    .frame(width: step, height: plotHeight + 12)
+                    .offset(x: axis + CGFloat(tipIndex) * step, y: -6)
+                    .opacity(hovered != nil ? 0.55 : 0)
+                    .animation(Theme.Motion.wash(entering: hovered != nil, reduceMotion: reduceMotion), value: hovered == nil)
+                    .accessibilityHidden(true)
                 ForEach(Array(days.enumerated()), id: \.element.day) { index, day in
                     let isToday = day.day == today
                     let segments = UsageSummary.segments(day, metric: metric, order: order)
@@ -597,22 +622,27 @@ private struct SpendChart: View {
                     }
                 }
                 // One hover area for the whole plot, so moving across bars never drops the tooltip
-                // between them.
+                // between them. The pointer is read in the chart's own space, the one the bars are
+                // placed in: read in the area's local space it came back still counting the axis,
+                // so the bar three days to the right of the pointer lit up.
                 Rectangle()
                     .fill(Color.clear)
                     .contentShape(Rectangle())
                     .frame(width: plotWidth, height: plotHeight)
                     .offset(x: axis)
-                    .onContinuousHover { phase in
+                    .onContinuousHover(coordinateSpace: .named(Self.plotSpace)) { phase in
                         switch phase {
                         case let .active(location):
-                            hover(min(days.count - 1, max(0, Int(location.x / max(step, 1)))))
+                            hover(UsageSummary.barIndex(
+                                atX: Double(location.x), leading: Double(axis),
+                                step: Double(step), count: days.count))
                         case .ended:
                             hover(nil)
                         }
                     }
                     .accessibilityHidden(true)
             }
+            .coordinateSpace(name: Self.plotSpace)
             // C4: the tooltip floats in an overlay, so showing it never moves the plot, the
             // legend or the date axis. It sits at the top of the plot beside the hovered bar,
             // on whichever side has room, and never covers that bar.
@@ -620,21 +650,30 @@ private struct SpendChart: View {
             .overlay(alignment: .topLeading) {
                 if hovered != nil, days.indices.contains(tipIndex) {
                     let tip = UsageSummary.tooltip(days[tipIndex], metric: metric, order: order, today: today)
-                    let x = axis + CGFloat(tipIndex) * step + step / 2
-                    let gap = barWidth / 2 + 8
-                    ReaderTooltip(
-                        title: tip.title,
-                        value: tip.value,
-                        rows: tip.rows.map { (label: $0.label, value: $0.value) },
-                        sentences: tip.empty.map { [$0] } ?? []
-                    )
-                    .fixedSize()
+                    let barLeading = axis + CGFloat(tipIndex) * step + (step - barWidth) / 2
+                    let barTop = plotHeight - (grown
+                        ? height(UsageSummary.total(days[tipIndex], metric: metric), top: top, plot: plotHeight) : 0)
+                    // Usage hover A: one card that glides from day to day and morphs into each
+                    // day's figures, level with the bar's top, beside it, on whichever side has room.
+                    ReaderMorphingTooltip(id: tipIndex, pinned: false) {
+                        ReaderTooltip(
+                            title: tip.title,
+                            value: tip.value,
+                            rows: tip.rows.map { (label: $0.label, value: $0.value) },
+                            sentences: tip.empty.map { [$0] } ?? [],
+                            chrome: false
+                        )
+                    }
                     .alignmentGuide(.leading) { size in
-                        let right = x + gap
-                        let origin = right + size.width <= proxy.size.width
-                            ? right
-                            : max(axis, x - gap - size.width)
-                        return -origin
+                        -ChartTooltipPlacement.x(
+                            barLeading: Double(barLeading), barWidth: Double(barWidth), cardWidth: Double(size.width),
+                            gap: 10, limit: Double(proxy.size.width), floor: Double(axis)
+                        ).x
+                    }
+                    .alignmentGuide(.top) { size in
+                        -ChartTooltipPlacement.y(
+                            barTop: Double(barTop), cardHeight: Double(size.height), minY: -10, maxY: Double(plotHeight)
+                        )
                     }
                     .allowsHitTesting(false)
                     .transition(.opacity)
@@ -664,6 +703,17 @@ private struct SpendChart: View {
         }
         return Theme.Motion.layout.delay(Double(index) * 0.007)
     }
+
+    /// Where a unit's axis labels wait while another unit is up: the ones before it in the picker
+    /// above, the ones after it below, so a switch slides them the way the picker moved.
+    private func axisShift(_ unit: UsageSummary.Metric) -> CGFloat {
+        let all = UsageSummary.Metric.allCases
+        guard unit != metric, let here = all.firstIndex(of: unit), let shown = all.firstIndex(of: metric) else { return 0 }
+        return here < shown ? -8 : 8
+    }
+
+    /// The space the bars are laid out in, which the hover reads the pointer in.
+    private static let plotSpace = "SpendChart.plot"
 
     private static let rise: Animation = .timingCurve(0.2, 0.7, 0.2, 1, duration: 0.5)
     private static let sweepDelay = 0.12

@@ -59,6 +59,16 @@ struct WorklensApp: App {
         // The menu bar across the top, which exists only while a window is open (`DockPresence`).
         .commands { WorklensCommands(model: model) }
 
+        // Today detail A: one Today bar read in full, opened by a click on it. A window of its
+        // own rather than a sheet, so it can sit beside the chart while you read; the same scene
+        // idiom as the two above. Out of the Window menu: with no bar clicked it has nothing to say.
+        Window(ReaderCopy.detailWindowTitle, id: AppModel.todayDetailWindowID) {
+            TodayDetailWindow(model: model)
+        }
+        .defaultSize(width: Theme.DetailWindow.idealWidth, height: Theme.DetailWindow.idealHeight)
+        .windowResizability(.contentMinSize)
+        .commandsRemoved()
+
     }
 }
 

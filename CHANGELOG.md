@@ -15,6 +15,14 @@ and opening a fresh empty one above it.
 ## [Unreleased]
 
 ### Changed
+- **Settings and the reader feel more finished.** Every Settings menu opens as a quiet value box
+  with a floating menu, and a choice moves the moment you click it. Switches show the green saved
+  tick only when turned on. Capture source reads "Text and picture" or "Picture only". Getting
+  started is three cards you click whole. Privacy says in one sentence which service your
+  screenshots go to. Connections lists only what is connected, marks the one in use, drags on the
+  first press and connects more from a small panel. On Today the hover card moves with its text,
+  and clicking a block opens its moments in their own window; a day opened from Week offers
+  "Back to week". The Usage chart's hover lands on the day you point at.
 - **Worklens is now Daytrace.** The menus, Settings, the welcome window, notifications, the
   macOS permission prompts, the CLI's messages, the timeline's heading and the docs all say
   Daytrace. Its data is still in `~/Library/Application Support/Worklens` and the command is

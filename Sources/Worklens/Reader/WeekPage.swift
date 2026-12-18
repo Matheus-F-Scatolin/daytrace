@@ -14,7 +14,17 @@ struct WeekPage: View {
     /// E6: the legend entry under the pointer, and the one a click keeps lit.
     @State private var legendHovered: WeekCalendar.LegendKey?
     @State private var legendKept: WeekCalendar.LegendKey?
+    /// Where the grid opens scrolled to: where it was, after Back to week; else the top. Read once,
+    /// when the page arrives.
+    @State private var scrollRestore: UnitPoint?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(model: AppModel, document: ReaderDocument, nudge: Binding<ReaderNudge> = .constant(ReaderNudge())) {
+        self.model = model
+        self.document = document
+        self.nudge = nudge
+        _scrollRestore = State(initialValue: model.readerWeekScrollRestore)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -32,6 +42,9 @@ struct WeekPage: View {
                     .padding(.horizontal, 28)
                     .padding(.bottom, 36)
                 }
+                .defaultScrollAnchor(scrollRestore)
+                // Remembered for Back to week, which returns to this week scrolled as it was.
+                .modifier(WeekScrollMemory { model.readerWeekScroll = (weekKey, $0) })
                 .readerTurningDim(model.readerIsTurning)
             } else {
                 EmptyPageLines(
@@ -569,6 +582,28 @@ struct WeekGrid: View {
             return (index, y(max(week.windowStart, meeting.start)), nil, meeting)
         }
         return nil
+    }
+}
+
+/// Reports how far down the week's grid is scrolled, as a unit point a `defaultScrollAnchor` can
+/// open at again. Only from macOS 15, which can read a scroll view's offset; before that Back to
+/// week opens the week at the top.
+private struct WeekScrollMemory: ViewModifier {
+    let record: (UnitPoint) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.onScrollGeometryChange(for: UnitPoint.self) { geometry in
+                let insets = geometry.contentInsets.top + geometry.contentInsets.bottom
+                let room = geometry.contentSize.height + insets - geometry.containerSize.height
+                let down = geometry.contentOffset.y + geometry.contentInsets.top
+                return UnitPoint(x: 0, y: room > 0 ? min(1, max(0, down / room)) : 0)
+            } action: { _, anchor in
+                record(anchor)
+            }
+        } else {
+            content
+        }
     }
 }
 

@@ -301,25 +301,47 @@ struct SettingsSwitch: View {
 }
 
 /// The segmented control: a rail-toned track, the selected segment in terracotta.
+///
+/// The fill moves on the click, not when the saved value comes back from the reload around the
+/// save (`PendingChoice`). A `pick` that returns false was refused, and the fill goes back.
 struct SettingsSegmented<Value: Hashable>: View {
     let label: String
     let options: [(value: Value, title: String)]
     let selection: Value
-    let pick: (Value) -> Void
+    /// True: saved, hold the pick until `selection` agrees. False: refused. Nil: not a save, so
+    /// nothing is held and `selection` is drawn as it comes.
+    let pick: (Value) -> Bool?
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// D3: one terracotta fill that glides to the chosen segment instead of each one blinking.
     @Namespace private var highlight
+    @State private var choice = PendingChoice<Value>()
+
+    /// `pick` may return the `Bool` a save returns, and false puts the fill back on `selection`.
+    /// Any other result (setting the view's own state, starting a `Task`) holds nothing: a value
+    /// set in place is drawn at once anyway, and work that may yet fail is shown when it is done.
+    init<Result>(
+        label: String, options: [(value: Value, title: String)], selection: Value,
+        pick: @escaping (Value) -> Result
+    ) {
+        self.label = label
+        self.options = options
+        self.selection = selection
+        self.pick = { pick($0) as? Bool }
+    }
+
+    private var shown: Value { choice.shown(saved: selection) }
 
     private var selectedIndex: Int? {
-        options.firstIndex { $0.value == selection }
+        options.firstIndex { $0.value == shown }
     }
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Array(options.enumerated()), id: \.offset) { index, option in
-                SettingsSegment(title: option.title, selected: option.value == selection) {
-                    if option.value != selection { pick(option.value) }
+                SettingsSegment(title: option.title, selected: option.value == shown) {
+                    guard choice.pick(option.value, saved: selection) else { return }
+                    if pick(option.value) != true { choice.refused() }
                 }
                 .matchedGeometryEffect(id: index, in: highlight, isSource: true)
             }
@@ -356,7 +378,8 @@ struct SettingsSegmented<Value: Hashable>: View {
                 .transition(.opacity)
             }
         }
-        .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: selection)
+        .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: shown)
+        .onChange(of: selection) { _, saved in choice.settle(saved: saved) }
         .padding(2)
         .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem).fill(ReaderTheme.rail))
         .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem).strokeBorder(ReaderTheme.line))
@@ -402,62 +425,147 @@ private struct SettingsSegment: View {
     }
 }
 
-/// A menu of choices on the field colour, like the prototype's select. It opens a real menu, with a
-/// checkmark on the choice in force; the closed control is drawn here rather than as the system
-/// pop-up button, whose arrow box takes the system accent — and terracotta is the only accent.
+/// A choice from a short list (C2a): the value in a quiet box with a hairline and a small chevron,
+/// so it reads as something to click, which turns white with a firmer border under the pointer.
+/// Clicking it, or ↓, ↑ or Return while it has focus, opens `SettingsFloatingMenu` from it: a
+/// frosted menu with a gliding highlight and a terracotta check on the choice in force.
+///
+/// Every row may carry quiet words on its trailing side (`aside`: `240 an hour` beside
+/// `15 seconds`), and the menu a line under its rows (`sample`, Language's sentence in the
+/// language under the pointer). Like `SettingsSegmented`, it names the pick as the menu closes,
+/// not once the reload is done (`PendingChoice`). VoiceOver meets it as the system's own pop-up
+/// menu (`accessibilityRepresentation`), which reads the choice in force and picks the same way.
 struct SettingsMenu<Value: Hashable>: View {
     let label: String
     let options: [(value: Value, title: String)]
     let selection: Value
-    let pick: (Value) -> Void
+    /// Quiet words beside an option in the open menu, or nil for none.
+    let aside: (Value) -> String?
+    /// A line under the open menu's rows for the option highlighted, or nil for none.
+    let sample: (Value) -> String?
+    /// As `SettingsSegmented.pick`.
+    let pick: (Value) -> Bool?
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// D2: the border darkens from line to bar under the pointer, so the menu reads as a control.
     @State private var hovered = false
+    @State private var choice = PendingChoice<Value>()
+    @State private var menu: SettingsFloatingMenu?
+    @State private var anchor = SettingsMenuAnchorBox()
 
-    private var current: String {
-        options.first { $0.value == selection }?.title ?? ""
+    /// As `SettingsSegmented`'s: a `Bool` result is a save, held until `selection` agrees.
+    init<Result>(
+        label: String, options: [(value: Value, title: String)], selection: Value,
+        aside: @escaping (Value) -> String? = { _ in nil },
+        sample: @escaping (Value) -> String? = { _ in nil },
+        pick: @escaping (Value) -> Result
+    ) {
+        self.label = label
+        self.options = options
+        self.selection = selection
+        self.aside = aside
+        self.sample = sample
+        self.pick = { pick($0) as? Bool }
     }
 
+    private var shown: Value { choice.shown(saved: selection) }
+
+    private var current: String {
+        options.first { $0.value == shown }?.title ?? ""
+    }
+
+    private var isOpen: Bool { menu != nil }
+
     var body: some View {
-        Menu {
-            Picker(label, selection: Binding(get: { selection }, set: { if $0 != selection { pick($0) } })) {
-                ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                    Text(option.title).tag(option.value)
-                }
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
+        Button {
+            // A click opens it with nothing highlighted; Space on the focused box, with the
+            // highlight on the choice in force, like the arrow keys below.
+            open(byKeyboard: NSApp.currentEvent?.type == .keyDown)
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 7) {
                 Text(current)
                     .font(ReaderTheme.Size.control)
                     .foregroundStyle(ReaderTheme.text)
                     .lineLimit(1)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(ReaderTheme.Size.chip)
+                Image(systemName: "chevron.down")
+                    .font(ReaderTheme.Size.menuChevron)
                     .foregroundStyle(ReaderTheme.muted)
+                    .rotationEffect(.degrees(isOpen ? 180 : 0))
+                    .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.press), value: isOpen)
                     .accessibilityHidden(true)
             }
-            .padding(.leading, 11)
+            .padding(.leading, 12)
             .padding(.trailing, 9)
             .padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.field).fill(ReaderTheme.field))
-            .overlay(
-                RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
-                    .strokeBorder(hovered && isEnabled ? ReaderTheme.bar : ReaderTheme.line)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: ReaderTheme.Radius.field))
-            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered)
         }
+        .buttonStyle(SettingsMenuBoxStyle(lit: isOpen || (hovered && isEnabled)))
+        .background(SettingsMenuAnchor(box: anchor))
         .onHover { hovered = $0 }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
+        .onKeyPress(keys: [.downArrow, .upArrow, .return]) { _ in
+            open(byKeyboard: true)
+            return .handled
+        }
         .fixedSize()
+        .onChange(of: selection) { _, saved in choice.settle(saved: saved) }
+        .onDisappear { menu?.close(animated: false) }
         .opacity(isEnabled ? 1 : 0.5)
-        .accessibilityLabel(label)
-        .accessibilityValue(current)
+        .accessibilityRepresentation {
+            Picker(label, selection: Binding(get: { shown }, set: { choose($0) })) {
+                ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                    Text(option.title).tag(option.value)
+                }
+            }
+            .pickerStyle(.menu)
+        }
+    }
+
+    private func open(byKeyboard: Bool) {
+        guard isEnabled, menu == nil, let view = anchor.view else { return }
+        let options = self.options
+        menu = SettingsFloatingMenu.open(
+            from: view, label: label,
+            rows: options.map { SettingsFloatingMenu.Row(title: $0.title, aside: aside($0.value)) },
+            samples: options.map { sample($0.value) },
+            chosen: options.firstIndex { $0.value == shown },
+            byKeyboard: byKeyboard,
+            onPick: { row in choose(options[row].value) },
+            onClose: { menu = nil })
+    }
+
+    private func choose(_ value: Value) {
+        guard choice.pick(value, saved: selection) else { return }
+        if pick(value) != true { choice.refused() }
+    }
+}
+
+/// The value box: barely there at rest (half the field colour, a hairline), white with a firmer
+/// border and a soft shadow under the pointer or while its menu is open, and a step darker
+/// while held.
+private struct SettingsMenuBoxStyle: ButtonStyle {
+    let lit: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        SettingsMenuBox(label: configuration.label, lit: lit, pressed: configuration.isPressed)
+    }
+}
+
+private struct SettingsMenuBox<Label: View>: View {
+    let label: Label
+    let lit: Bool
+    let pressed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: ReaderTheme.Radius.field, style: .continuous)
+        label
+            .background(
+                shape
+                    .fill(pressed ? ReaderTheme.active : lit ? ReaderTheme.field : ReaderTheme.field.opacity(0.5))
+                    .shadow(color: ReaderTheme.tooltipShadow.opacity(lit && !pressed ? 0.5 : 0), radius: 1, y: 1)
+            )
+            .overlay(shape.strokeBorder(lit || pressed ? ReaderTheme.bar : ReaderTheme.line))
+            .contentShape(shape)
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: lit)
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: pressed)
     }
 }
 

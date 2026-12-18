@@ -215,6 +215,15 @@ enum Theme {
         static let cardWidth: CGFloat = 380
     }
 
+    /// Today detail A: one Today bar read in full. About the prototype's 640 by 616, and never
+    /// so small the strip and three moments stop fitting.
+    enum DetailWindow {
+        static let minWidth: CGFloat = 480
+        static let idealWidth: CGFloat = 640
+        static let minHeight: CGFloat = 420
+        static let idealHeight: CGFloat = 616
+    }
+
     /// The welcome window (#131). Narrower than the reader — it is one column of prose and a
     /// handful of controls — and tall enough that page 1's four lists do not need scrolling on
     /// a laptop screen.

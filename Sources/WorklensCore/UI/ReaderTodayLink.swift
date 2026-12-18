@@ -29,4 +29,36 @@ public enum ReaderTodayLink {
         if let current, mondays.contains(current) { return current }
         return mondays.first ?? current
     }
+    // MARK: Back to week
+
+    /// Where Back to week returns to: the week on Weeks that a click opened `day` from.
+    public struct WeekReturn: Equatable, Sendable {
+        public let monday: String
+        public let day: String
+
+        public init(monday: String, day: String) {
+            self.monday = monday
+            self.day = day
+        }
+    }
+
+    /// The way back for a click on Weeks that opened `day`: the week that was on screen, or nil
+    /// when Weeks was not showing a week.
+    public static func weekReturn(from selection: ReaderSelection?, opening day: String) -> WeekReturn? {
+        guard case let .week(monday)? = selection else { return nil }
+        return WeekReturn(monday: monday, day: day)
+    }
+
+    /// The way back once the reader's selection has changed: kept while the selection is still
+    /// the day Weeks opened, dropped as soon as you go anywhere else yourself.
+    public static func keeping(_ back: WeekReturn?, after selection: ReaderSelection?) -> WeekReturn? {
+        guard let back, case let .day(day)? = selection, day == back.day else { return nil }
+        return back
+    }
+
+    /// Whether the day page on `day` offers Back to week.
+    public static func offersBackToWeek(_ back: WeekReturn?, day: String?) -> Bool {
+        guard let back, let day else { return false }
+        return back.day == day
+    }
 }

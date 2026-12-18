@@ -80,6 +80,8 @@ public enum ReaderShellCopy {
     public static let yesterday = L10n.string("Yesterday")
     /// E3: the capsule beside it on any other day.
     public static let backToToday = L10n.string("Back to today")
+    /// The capsule on a day a click on Weeks opened: back to that week.
+    public static let backToWeek = L10n.string("Back to week")
     public static let todayNothing = L10n.string("Nothing recorded on this day yet.")
     public static let weekNothing = L10n.string("Nothing recorded in this week yet.")
     /// Under an empty Today or this week's empty Weeks while capture is running: nothing is

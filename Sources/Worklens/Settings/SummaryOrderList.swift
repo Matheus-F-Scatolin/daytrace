@@ -2,19 +2,24 @@ import AppKit
 import SwiftUI
 import WorklensCore
 
-/// Summaries' rows in the order Daytrace tries them (B1). With two or more listed, each listed row
-/// carries a rank badge, and pressing and holding anywhere on it that is not one of its own
-/// buttons lifts it a little off the page; dragging then slides its neighbours aside and the
-/// badges renumber as it passes them. Letting go settles it on a small spring and writes the
-/// order once, with one toast. Escape while it is held puts it back. Option-Command-Up or Down
-/// moves a focused row one place.
+/// Summaries' rows, only the ways in the order, top to bottom as Daytrace tries them (A1). With two
+/// or more, each row has a grip, the one in use carries a small "In use" tag, and the others say
+/// when they step in ("If Claude can't answer"). Pressing anywhere on a row that is not one of its
+/// own buttons and either holding or simply dragging lifts it a little off the page, on the first
+/// press, in a window that is not yet in front too; dragging slides its neighbours aside, and the
+/// tag and the lines follow the order as it changes. Letting go settles it on a small spring, and
+/// the new order is drawn at once and held until the saved one catches up (`SummaryOrderDraft`),
+/// so the row never jumps back while the file reloads. Escape while it is held puts it back.
+/// Up and Down on a focused grip move its row one place; VoiceOver has Move up and Move down.
 ///
-/// The providers Daytrace does not try sit under a hairline, below "Not in the order", and never
-/// drag. The arithmetic lives in `ReorderDrag`, the write in `AppModel.reorderSummaryProvider`.
+/// The ways not in the order are behind "Connect ChatGPT or Gemini", in `SummaryConnectPanel`.
+/// The arithmetic lives in `ReorderDrag` and `SummaryOrder`, the write in
+/// `AppModel.saveSummaryOrder`.
 struct SummaryOrderList<Row: View>: View {
     @ObservedObject var model: AppModel
     @ViewBuilder let row: (SummaryProvider) -> Row
 
+    @State private var draft = SummaryOrderDraft()
     @State private var session: Session?
     @State private var heights: [SummaryProvider: CGFloat] = [:]
     /// Rows with a field or a confirm open under them: a press there is typing, not a drag.
@@ -25,38 +30,49 @@ struct SummaryOrderList<Row: View>: View {
     @State private var cursorPushed = false
     /// Under Reduce Motion the list dips and comes back instead of the row flying home.
     @State private var dimmed = false
+    /// A row that just joined the order (Connect, or Undo on a Disconnect), washed for a moment.
+    @State private var fresh: SummaryProvider?
+    @State private var freshReset: Task<Void, Never>?
     @GestureState private var pressing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// One press-and-drag, from the lift to the drop.
     private struct Session {
         let provider: SummaryProvider
+        /// The order as it was drawn when the row was lifted; `geometry` counts in it.
+        let order: [SummaryProvider]
         let geometry: ReorderDrag
         var translation: Double = 0
         var target: Int
         var lift: ConnectionRowLift = .raised
+
+        /// The order if the row dropped now.
+        var preview: [SummaryProvider] { geometry.order(target: target).map { order[$0] } }
     }
 
     private static var space: String { "summaryOrder" }
 
+    /// The saved order, as the file has it.
+    private var saved: [SummaryProvider] { SummaryOrder.rows(model.config) }
+
     var body: some View {
-        let listed = SummaryProviders.listed(model.config)
-        let unlisted = SummaryProviders.defaultOrder.filter { !listed.contains($0) }
+        let saved = saved
+        let listed = draft.shown(saved: saved)
+        let preview = preview(listed)
+        let inUse = SummaryOrder.inUse(preview, isConnected: isConnected)
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(listed.enumerated()), id: \.element) { index, provider in
-                    listedRow(provider, index: index, listed: listed)
-                }
-            }
-            .coordinateSpace(name: Self.space)
-            .opacity(dimmed ? 0.35 : 1)
-            if !unlisted.isEmpty {
-                if !listed.isEmpty { notInTheOrder }
-                ForEach(unlisted, id: \.self) { row($0) }
+            ForEach(Array(listed.enumerated()), id: \.element) { index, provider in
+                listedRow(provider, index: index, listed: listed, preview: preview, inUse: inUse)
             }
         }
+        .coordinateSpace(name: Self.space)
+        .opacity(dimmed ? 0.35 : 1)
         .onPreferenceChange(SummaryRowHeights.self) { heights = $0 }
         .onPreferenceChange(SummaryRowHoldsInput.self) { holdsInput = $0 }
+        .onChange(of: saved) { old, new in
+            draft.settle(saved: new)
+            if let joined = new.last(where: { !old.contains($0) }) { flash(joined) }
+        }
         .onChange(of: pressing) { _, now in
             guard !now else { return }
             // The press ended. onEnded has had its turn by the time this runs; a drag still in
@@ -69,50 +85,53 @@ struct SummaryOrderList<Row: View>: View {
         .onDisappear {
             removeEscapeMonitor()
             popCursor()
+            freshReset?.cancel()
         }
     }
 
     // MARK: Rows
 
-    private var notInTheOrder: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SettingsHairline()
-            Text(String(localized: "Not in the order", comment: "Settings label"))
-                .font(ReaderTheme.Size.chip)
-                .foregroundStyle(ReaderTheme.faint)
-                .padding(.top, 8)
-                .accessibilityAddTraits(.isHeader)
-        }
-        .padding(.top, 10)
-    }
-
     @ViewBuilder
-    private func listedRow(_ provider: SummaryProvider, index: Int, listed: [SummaryProvider]) -> some View {
-        let multi = listed.count > 1
+    private func listedRow(
+        _ provider: SummaryProvider, index: Int, listed: [SummaryProvider],
+        preview: [SummaryProvider], inUse: SummaryProvider?
+    ) -> some View {
         let dragged = session?.provider == provider
         let raised = dragged && session?.lift == .raised
         row(provider)
-            .environment(\.summaryRank, multi ? SummaryRank(
-                number: rank(of: provider, listed: listed), of: listed.count,
-                held: raised, quiet: !isConnected(provider)
-            ) : nil)
+            .environment(\.summaryOrderPlace, SummaryOrderPlace(
+                order: preview, inUse: inUse == provider, held: raised
+            ))
+            .environment(\.summaryOrderMove, SummaryOrderMove { moving, offset in
+                keyMove(moving, by: offset)
+            })
             .environment(\.connectionRowLifted, dragged ? session?.lift : nil)
             .background {
                 GeometryReader { proxy in
                     Color.clear.preference(key: SummaryRowHeights.self, value: [provider: proxy.size.height])
                 }
             }
+            .background {
+                // A way that just joined the order is washed in the accent for a moment.
+                RoundedRectangle(cornerRadius: ReaderTheme.Radius.field, style: .continuous)
+                    .fill(ReaderTheme.accentSoft)
+                    .padding(.horizontal, -8)
+                    .opacity(fresh == provider ? 1 : 0)
+                    .animation(Theme.Motion.wash(entering: fresh == provider, reduceMotion: reduceMotion), value: fresh)
+                    .accessibilityHidden(true)
+            }
+            // The whole row takes the press, not only its text and icons: the hover wash under it
+            // is transparent until the pointer has been over the row, and a transparent view is
+            // not hit, so a press in a gap between the words used to land on nothing.
+            .contentShape(Rectangle())
             .scaleEffect(raised && !reduceMotion ? 1.01 : 1)
             .offset(y: offset(of: provider, index: index))
             .zIndex(dragged ? 1 : 0)
             .gesture(
-                holdThenDrag(provider, index: index, listed: listed),
+                pressThenDrag(provider, index: index, listed: listed),
                 including: canDrag(provider, listed: listed) ? .all : .subviews
             )
-            .focusable(multi, interactions: .activate)
-            .onKeyPress(keys: [.upArrow, .downArrow], phases: .down) { press in
-                keyMove(provider, press)
-            }
+            .dragsOnFirstClick()
     }
 
     private func canDrag(_ provider: SummaryProvider, listed: [SummaryProvider]) -> Bool {
@@ -125,12 +144,10 @@ struct SummaryOrderList<Row: View>: View {
         ).isConnected
     }
 
-    /// The place a row would take if the drag dropped now, counted from 1.
-    private func rank(of provider: SummaryProvider, listed: [SummaryProvider]) -> Int {
-        let resting = (listed.firstIndex(of: provider) ?? 0) + 1
-        guard let session, session.geometry.heights.count == listed.count else { return resting }
-        let order = session.geometry.order(target: session.target).map { listed[$0] }
-        return (order.firstIndex(of: provider) ?? resting - 1) + 1
+    /// The order the rows' tag and lines read from: where a drag would drop now, else as drawn.
+    private func preview(_ listed: [SummaryProvider]) -> [SummaryProvider] {
+        guard let session, session.order == listed else { return listed }
+        return session.preview
     }
 
     private func offset(of provider: SummaryProvider, index: Int) -> CGFloat {
@@ -139,25 +156,56 @@ struct SummaryOrderList<Row: View>: View {
         return CGFloat(session.geometry.shift(of: index, target: session.target))
     }
 
+    private func flash(_ provider: SummaryProvider) {
+        fresh = provider
+        freshReset?.cancel()
+        freshReset = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.4))
+            guard !Task.isCancelled else { return }
+            fresh = nil
+        }
+    }
+
     // MARK: The drag
 
-    /// Hold 0.2 s without wandering, then drag. A press on the row's own buttons, its ⋯ menu or
-    /// its field stays theirs: a child's gesture wins over this one.
-    private func holdThenDrag(_ provider: SummaryProvider, index: Int, listed: [SummaryProvider]) -> some Gesture {
+    private typealias PressValue = ExclusiveGesture<
+        SequenceGesture<LongPressGesture, DragGesture>, DragGesture
+    >.Value
+
+    /// Either hold 0.2 s without wandering, which lifts the row where it is, or just drag: a
+    /// press that moves before the hold is up used to fail the hold and do nothing at all, so the
+    /// row only moved for a second, slower try. A press on the row's own buttons or its field
+    /// stays theirs: a child's gesture wins over this one.
+    private func pressThenDrag(_ provider: SummaryProvider, index: Int, listed: [SummaryProvider]) -> some Gesture {
         LongPressGesture(minimumDuration: 0.2, maximumDistance: 6)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space)))
+            .exclusively(before: DragGesture(minimumDistance: 3, coordinateSpace: .named(Self.space)))
             .updating($pressing) { value, state, _ in
-                if case .second(true, _) = value { state = true }
+                if Self.lifted(value) != nil { state = true }
             }
             .onChanged { value in
-                guard case let .second(true, drag) = value, !ignoreUntilRelease else { return }
+                guard let lifted = Self.lifted(value), !ignoreUntilRelease else { return }
                 if session == nil { lift(provider, index: index, listed: listed) }
-                if let drag { follow(drag.translation.height) }
+                if let drag = lifted.drag { follow(drag.translation.height) }
             }
             .onEnded { value in
-                guard case .second(true, _) = value, !ignoreUntilRelease else { return }
+                guard Self.lifted(value) != nil, !ignoreUntilRelease else { return }
                 drop()
             }
+    }
+
+    /// A press that has lifted its row, by the hold or by moving.
+    private struct Lifted {
+        /// The drag so far; nil between the hold and the first movement.
+        let drag: DragGesture.Value?
+    }
+
+    private static func lifted(_ value: PressValue) -> Lifted? {
+        switch value {
+        case let .first(.second(true, drag)): return Lifted(drag: drag)
+        case let .second(drag): return Lifted(drag: drag)
+        default: return nil
+        }
     }
 
     private func lift(_ provider: SummaryProvider, index: Int, listed: [SummaryProvider]) {
@@ -169,7 +217,7 @@ struct SummaryOrderList<Row: View>: View {
             cursorPushed = true
         }
         withAnimation(Theme.Motion.animation(.press, reduceMotion: reduceMotion)) {
-            session = Session(provider: provider, geometry: geometry, target: index)
+            session = Session(provider: provider, order: listed, geometry: geometry, target: index)
         }
     }
 
@@ -192,28 +240,41 @@ struct SummaryOrderList<Row: View>: View {
         guard let current = session, current.lift == .raised else { return }
         removeEscapeMonitor()
         popCursor()
-        let target = current.target
+        let order = current.preview
         if reduceMotion {
-            commit(current.provider, to: target)
+            commit(order)
             dimmed = true
             withAnimation(Theme.Motion.crossfade) { dimmed = false }
             return
         }
-        let rest = current.geometry.settleOffset(target: target)
+        let rest = current.geometry.settleOffset(target: current.target)
         withAnimation(Theme.Motion.animation(.lift), completionCriteria: .logicallyComplete) {
             session?.translation = rest
             session?.lift = .settling
         } completion: {
             guard session?.provider == current.provider, session?.lift == .settling else { return }
-            commit(current.provider, to: target)
+            commit(order)
         }
     }
 
     /// The row is already where the new order puts it, so the order changes under it with no
-    /// motion at all; then the one write and its one toast.
-    private func commit(_ provider: SummaryProvider, to target: Int) {
-        session = nil
-        model.reorderSummaryProvider(provider, to: target)
+    /// motion at all and is held there (`SummaryOrderDraft`) while it is written; a refused write
+    /// slides the rows back to the saved order.
+    private func commit(_ order: [SummaryProvider]) {
+        let saved = saved
+        var still = Transaction()
+        still.disablesAnimations = true
+        var picked = false
+        withTransaction(still) {
+            session = nil
+            picked = draft.pick(order, saved: saved)
+        }
+        guard picked else { return }
+        if !model.saveSummaryOrder(order) {
+            withAnimation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout)) {
+                draft.refused()
+            }
+        }
     }
 
     /// Escape, or a press the system took away: the row goes back to its place, nothing written.
@@ -260,68 +321,170 @@ struct SummaryOrderList<Row: View>: View {
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
 
-    // MARK: The keyboard
+    // MARK: The keyboard and VoiceOver
 
-    private func keyMove(_ provider: SummaryProvider, _ press: KeyPress) -> KeyPress.Result {
-        guard press.modifiers.contains(.option), press.modifiers.contains(.command), session == nil else {
-            return .ignored
-        }
-        let before = SummaryProviders.listed(model.config)
+    /// Up or Down on a grip, or VoiceOver's Move up and Move down: one place, drawn at once and
+    /// written once. VoiceOver hears where the row is now.
+    private func keyMove(_ provider: SummaryProvider, by offset: Int) {
+        guard session == nil else { return }
+        let saved = saved
+        let current = draft.shown(saved: saved)
+        let next = SummaryOrder.moving(provider, by: offset, in: current)
+        guard next != current else { return }
+        tick()
         withAnimation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout)) {
-            model.moveSummaryProvider(provider, by: press.key == .upArrow ? -1 : 1)
+            _ = draft.pick(next, saved: saved)
         }
-        if SummaryProviders.listed(model.config) != before {
-            tick()
-            // Under Reduce Motion the rows trade places with no slide, so the list dips and comes
-            // back, the same acknowledgement a drop gets.
-            if reduceMotion {
-                dimmed = true
-                withAnimation(Theme.Motion.crossfade) { dimmed = false }
+        if !model.saveSummaryOrder(next) {
+            withAnimation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout)) {
+                draft.refused()
             }
+            return
         }
-        return .handled
+        let inUse = SummaryOrder.inUse(next, isConnected: isConnected) == provider
+        model.settingsAnnounce(SummaryOrder.handleLabel(provider, in: next, inUse: inUse))
+        // Under Reduce Motion the rows trade places with no slide, so the list dips and comes
+        // back, the same acknowledgement a drop gets.
+        if reduceMotion {
+            dimmed = true
+            withAnimation(Theme.Motion.crossfade) { dimmed = false }
+        }
     }
 }
 
-// MARK: - The rank badge
+// MARK: - What a row is told
 
-/// A listed row's place in the order, while there are two or more (B1).
-struct SummaryRank: Equatable {
-    let number: Int
-    let of: Int
-    /// Lifted for a drag: the badge turns terracotta while it is in the air.
+/// A row's place in the order as it reads right now, the drag's preview included (A1).
+struct SummaryOrderPlace: Equatable {
+    /// The order the row's line names its predecessors from.
+    let order: [SummaryProvider]
+    /// The row Daytrace summarizes with: it carries the "In use" tag.
+    let inUse: Bool
+    /// Lifted for a drag.
     let held: Bool
-    /// Listed but not connected (signed out, not installed): its badge stays quieter.
-    let quiet: Bool
+
+    /// Two or more: the rows have grips and can be dragged.
+    var movable: Bool { order.count > 1 }
 }
 
-private struct SummaryRankKey: EnvironmentKey {
-    static let defaultValue: SummaryRank? = nil
+/// Moves a row one place, for its grip's arrow keys and VoiceOver's actions.
+struct SummaryOrderMove {
+    let perform: (SummaryProvider, Int) -> Void
+
+    func callAsFunction(_ provider: SummaryProvider, by offset: Int) { perform(provider, offset) }
+}
+
+private struct SummaryOrderPlaceKey: EnvironmentKey {
+    static let defaultValue: SummaryOrderPlace? = nil
+}
+
+private struct SummaryOrderMoveKey: EnvironmentKey {
+    static let defaultValue: SummaryOrderMove? = nil
 }
 
 extension EnvironmentValues {
-    var summaryRank: SummaryRank? {
-        get { self[SummaryRankKey.self] }
-        set { self[SummaryRankKey.self] = newValue }
+    var summaryOrderPlace: SummaryOrderPlace? {
+        get { self[SummaryOrderPlaceKey.self] }
+        set { self[SummaryOrderPlaceKey.self] = newValue }
+    }
+
+    var summaryOrderMove: SummaryOrderMove? {
+        get { self[SummaryOrderMoveKey.self] }
+        set { self[SummaryOrderMoveKey.self] = newValue }
     }
 }
 
-/// The small round number in front of a provider's glyph. Nothing when the row is not ranked.
-struct SummaryRankBadge: View {
-    @Environment(\.summaryRank) private var rank
+// MARK: - The grip
+
+/// Six dots, two by three, in front of a row's glyph while there are two or more (A1). It lights
+/// with the row under the pointer; focused, Up and Down move the row, and VoiceOver reads the
+/// row's place and offers Move up and Move down.
+struct SummaryOrderGrip: View {
+    let provider: SummaryProvider
+    /// The pointer is over the row this grip belongs to.
+    let rowHovered: Bool
+    @Environment(\.summaryOrderPlace) private var place
+    @Environment(\.summaryOrderMove) private var move
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focused: Bool
 
     var body: some View {
-        if let rank {
-            Text(Format.count(rank.number))
-                .font(ReaderTheme.Size.axis.weight(.semibold))
-                .monospacedDigit()
-                .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(rank.number)))
-                .foregroundStyle(rank.held ? Color.white : (rank.quiet ? ReaderTheme.faint : ReaderTheme.muted))
-                .frame(width: 18, height: 18)
-                .background(Circle().fill(rank.held ? ReaderTheme.accent : ReaderTheme.active))
-                .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: rank.held)
-                .accessibilityLabel(L10n.format("%@ of %@", Format.count(rank.number), Format.count(rank.of)))
+        if let place, place.movable {
+            let lit = rowHovered || focused || place.held
+            GripDots()
+                .foregroundStyle(lit ? ReaderTheme.text : ReaderTheme.faint)
+                .frame(width: 22, height: 30)
+                .background(
+                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.tooltip, style: .continuous)
+                        .fill(ReaderTheme.active)
+                        .opacity(lit ? 1 : 0)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.tooltip, style: .continuous)
+                        .strokeBorder(ReaderTheme.accent, lineWidth: 1.5)
+                        .opacity(focused ? 1 : 0)
+                )
+                .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: lit)
+                .contentShape(Rectangle())
+                .focusable(true, interactions: .activate)
+                .focusEffectDisabled()
+                .focused($focused)
+                .onKeyPress(keys: [.upArrow, .downArrow], phases: .down) { press in
+                    guard press.modifiers.isEmpty || press.modifiers == [.option, .command] else { return .ignored }
+                    move?(provider, by: press.key == .upArrow ? -1 : 1)
+                    return .handled
+                }
+                .grabCursor()
+                .help(String(localized: "Drag to change the order, or use the arrow keys", comment: "Tooltip"))
+                .accessibilityElement()
+                .accessibilityLabel(SummaryOrder.handleLabel(provider, in: place.order, inUse: place.inUse))
+                .accessibilityHint(String(localized: "Arrow keys move it.", comment: "VoiceOver hint"))
+                .summaryOrderActions(provider, place: place, move: move)
+        }
+    }
+}
+
+/// The dots themselves, in the current foreground style.
+private struct GripDots: View {
+    var body: some View {
+        VStack(spacing: 2) {
+            ForEach(0..<3, id: \.self) { _ in
+                HStack(spacing: 2) {
+                    Circle().frame(width: 3, height: 3)
+                    Circle().frame(width: 3, height: 3)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// VoiceOver's Move up and Move down on a row in an order of two or more, where they apply.
+    @ViewBuilder
+    func summaryOrderActions(_ provider: SummaryProvider, place: SummaryOrderPlace?, move: SummaryOrderMove?) -> some View {
+        if let place, let move, place.movable, let index = place.order.firstIndex(of: provider) {
+            self
+                .accessibilityActions {
+                    if index > 0 {
+                        Button(String(localized: "Move up", comment: "VoiceOver action")) { move(provider, by: -1) }
+                    }
+                    if index < place.order.count - 1 {
+                        Button(String(localized: "Move down", comment: "VoiceOver action")) { move(provider, by: 1) }
+                    }
+                }
+        } else {
+            self
+        }
+    }
+
+    /// The open hand over a grip (macOS 15 and later).
+    @ViewBuilder
+    fileprivate func grabCursor() -> some View {
+        if #available(macOS 15.0, *) {
+            pointerStyle(.grabIdle)
+        } else {
+            self
         }
     }
 }
@@ -341,5 +504,19 @@ struct SummaryRowHoldsInput: PreferenceKey {
     static let defaultValue: Set<SummaryProvider> = []
     static func reduce(value: inout Set<SummaryProvider>, nextValue: () -> Set<SummaryProvider>) {
         value.formUnion(nextValue())
+    }
+}
+
+extension View {
+    /// A press in a window that is not in front both brings it forward and starts the drag,
+    /// rather than only bringing it forward (macOS 15 and later; on 14 the first click still only
+    /// activates the window).
+    @ViewBuilder
+    fileprivate func dragsOnFirstClick() -> some View {
+        if #available(macOS 15.0, *) {
+            allowsWindowActivationEvents(true)
+        } else {
+            self
+        }
     }
 }

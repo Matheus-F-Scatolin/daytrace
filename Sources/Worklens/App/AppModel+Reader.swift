@@ -71,6 +71,20 @@ extension AppModel {
         }
     }
 
+    /// Today detail A: a click on a Today bar opens its own window, with every moment of that
+    /// app in full. The window is one instance: a second click turns it to the new bar and
+    /// fronts it.
+    func openTodayDetail(day: String, chart: Waterfall, index: Int) {
+        guard chart.steps.indices.contains(index) else { return }
+        todayDetail = WaterfallDetailRequest(day: day, chart: chart, index: index)
+        openWindow(id: AppModel.todayDetailWindowID)
+    }
+
+    /// The window's ‹ ›: the bar before or after, round the ends.
+    func stepTodayDetail(by offset: Int) {
+        todayDetail = todayDetail?.stepped(by: offset)
+    }
+
     /// A click on the first-summary banner: the reader, on your own Today page. The banner can
     /// be clicked from Notification Center long after, with the sample week re-opened from
     /// Settings, so it leaves the sample (leaving lands on Today by itself). The debounced
@@ -162,6 +176,8 @@ extension AppModel {
     /// week around it.
     func show(_ place: ReaderPlace) {
         readerPlace = place
+        // The rail's Weeks opens at the top; only Back to week returns to where you were.
+        readerWeekScrollRestore = nil
         // #357: a step of the tour may be waiting for this page, whichever way it arrived.
         defer { tourSawPlace(place) }
         let fallback = readerFocusDay ?? readerWeeks.first?.days.first?.day
@@ -214,9 +230,21 @@ extension AppModel {
     /// A day header on the Weeks grid: that day's Today page.
     /// E6: from a block or a meeting chip, the day opens with that block's bar pinned.
     func openDayFromWeek(_ day: String, opening target: WaterfallFocus.Target? = nil) {
+        let back = ReaderTodayLink.weekReturn(from: readerSelection, opening: day)
         readerOpenBar = target.map { WaterfallFocus(day: day, target: $0) }
         readerPlace = .today
         select(.day(day))
+        readerBackToWeek = back
+    }
+
+    /// Back to week, on a day a click on Weeks opened: that week again, scrolled where it was.
+    func backToWeek() {
+        guard let back = readerBackToWeek else { return }
+        readerBackToWeek = nil
+        readerWeekScrollRestore = readerWeekScroll?.monday == back.monday ? readerWeekScroll?.anchor : nil
+        readerPlace = .weeks
+        tourSawPlace(.weeks)
+        select(.week(back.monday))
     }
 
     /// Weeks' ‹ ›: the week before or after, among the weeks that have days. Positive is older,

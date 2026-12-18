@@ -86,19 +86,26 @@ extension AppModel {
 
     /// Checks the command again and, only if it is signed in with a plan, adds it to the list.
     /// Returns whether it was connected. Gemini connects by saving a key (`setCredential`).
+    /// `atEnd`, from Settings → Connections' panel, puts it last in the order whatever the order
+    /// is (A1); the welcome window keeps a list in the default order in it.
     @discardableResult
-    func connectSummaryProvider(_ provider: SummaryProvider) async -> Bool {
+    func connectSummaryProvider(_ provider: SummaryProvider, atEnd: Bool = false) async -> Bool {
+        let joined = { (config: Config) in
+            atEnd
+                ? SummaryOrder.joining(provider, config: config)
+                : SummaryProviders.connecting(provider, config: config)
+        }
         guard let tool = provider.tool else {
             // Gemini: a key that is saved but not in the list.
             guard !(config.geminiAPIKey ?? "").isEmpty else { return false }
             return saveSetting(
-                summaryProvidersKey, SummaryProviders.value(SummaryProviders.connecting(.gemini, config: config)),
+                summaryProvidersKey, SummaryProviders.value(joined(config)),
                 as: L10n.format("%@ connected", SummaryConnection.name(provider)), toast: true
             )
         }
         let statuses = await checkSubscriptionsNow()
         guard let status = statuses[tool], status.isUsable() else { return false }
-        let list = SummaryProviders.connecting(provider, config: config)
+        let list = joined(config)
         summaryChain?.forgetSkip(provider)
         return saveSetting(
             summaryProvidersKey, SummaryProviders.value(list),
@@ -155,25 +162,17 @@ extension AppModel {
         )
     }
 
-    /// One place earlier (`-1`) or later (`1`) in the order Daytrace tries.
-    func moveSummaryProvider(_ provider: SummaryProvider, by offset: Int) {
-        let list = SummaryProviders.moving(provider, by: offset, config: config)
-        guard list != SummaryProviders.listed(config) else { return }
-        saveSetting(
+    /// Settings → Connections' order as the list shows it (A1): a drop, an arrow key or a
+    /// VoiceOver move, already drawn in its new place. One write and no toast: the rows are where
+    /// they are and their lines have changed. False when the file refused it, so the list puts
+    /// the saved order back.
+    @discardableResult
+    func saveSummaryOrder(_ order: [SummaryProvider]) -> Bool {
+        let list = SummaryOrder.saving(order, config: config)
+        guard list != SummaryProviders.listed(config) else { return true }
+        return saveSetting(
             summaryProvidersKey, SummaryProviders.value(list),
-            // No row is titled this, so no check could answer it: a reorder keeps its toast (D7).
-            as: String(localized: "Summary order", comment: "Toast"), toast: true
-        )
-    }
-
-    /// A drag dropped (B1): one write and one toast for the whole move, however far it went.
-    /// Nothing is written for a drop back where it started.
-    func reorderSummaryProvider(_ provider: SummaryProvider, to index: Int) {
-        let list = SummaryProviders.reordered(provider, to: index, config: config)
-        guard list != SummaryProviders.listed(config) else { return }
-        saveSetting(
-            summaryProvidersKey, SummaryProviders.value(list),
-            as: String(localized: "Summary order", comment: "Toast")
+            as: String(localized: "Summary order", comment: "Toast"), check: false
         )
     }
 

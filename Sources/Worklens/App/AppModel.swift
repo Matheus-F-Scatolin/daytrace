@@ -2077,15 +2077,17 @@ final class AppModel: ObservableObject {
     /// The value is trimmed and refused only when it cannot be a key at all; a wrong-looking
     /// prefix is a caption, not a refusal (`Accounts.shapeWarning`). Nothing here logs the value:
     /// `applySetting` logs the key's *name*.
-    func setCredential(_ provider: KeyProvider, _ typed: String) throws {
+    func setCredential(_ provider: KeyProvider, _ typed: String, joiningAtEnd: Bool = false) throws {
         let value = Accounts.normalize(typed)
         if let problem = Accounts.entryError(value) { throw AccountEntryError(problem) }
         // A key saved beside a Claude or ChatGPT plan joins the list Daytrace tries; with nothing
-        // listed, the key alone is how it works, exactly as before.
+        // listed, the key alone is how it works, exactly as before. From Settings → Connections'
+        // panel it joins at the end of the order (A1).
         if provider == .gemini, !config.summaryProviders.isEmpty, !config.summaryProviders.contains(.gemini) {
-            try settings.set(
-                summaryProvidersKey, SummaryProviders.value(SummaryProviders.connecting(.gemini, config: config))
-            )
+            let list = joiningAtEnd
+                ? SummaryOrder.joining(.gemini, config: config)
+                : SummaryProviders.connecting(.gemini, config: config)
+            try settings.set(summaryProvidersKey, SummaryProviders.value(list))
         }
         try applySetting(provider.envKey, value)
     }
@@ -3297,6 +3299,7 @@ final class AppModel: ObservableObject {
         didSet {
             guard oldValue != readerSelection else { return }
             if case let .day(day)? = readerSelection { readerFocusDay = day }
+            readerBackToWeek = ReaderTodayLink.keeping(readerBackToWeek, after: readerSelection)
             loadReaderDocument()
         }
     }
@@ -3308,6 +3311,18 @@ final class AppModel: ObservableObject {
     /// E6: the bar Today pins open once its day is drawn, after a click on Weeks. The chart
     /// takes it (and clears it) when it draws that day.
     @Published var readerOpenBar: WaterfallFocus?
+    /// The week a click on Weeks opened the day on screen from, for Back to week. Gone once the
+    /// reader goes anywhere else.
+    @Published var readerBackToWeek: ReaderTodayLink.WeekReturn?
+    /// Today detail A: the bar the detail window reads, and the day's chart it was opened from.
+    /// Set by a click on a Today bar (`openTodayDetail`); the window's ‹ › step it.
+    @Published var todayDetail: WaterfallDetailRequest?
+    /// The `Window(id:)` the detail window lives in.
+    static let todayDetailWindowID = "today-detail"
+    /// Where that week was scrolled to, as a unit point, while Weeks was on it; and the one the
+    /// next Weeks page opens at, set by Back to week only. Not published: nothing redraws for it.
+    var readerWeekScroll: (monday: String, anchor: UnitPoint)?
+    var readerWeekScrollRestore: UnitPoint?
     @Published var readerDocument: ReaderDocument? {
         // E1: which way the page on screen just turned, read by the title and the week grid as
         // they draw the new page.
@@ -3446,6 +3461,16 @@ final class AppModel: ObservableObject {
     func settingsSaved(_ label: String?) {
         settingsSaved = SettingsSaved(id: (settingsSaved?.id ?? 0) + 1, label: label)
         settingsAnnounce(SettingsCopy.saved(label))
+    }
+
+    /// A switch's save: the check only when it was turned on. A green tick beside a switch just
+    /// turned off reads as "on", so off shows nothing; VoiceOver still hears "Saved" either way.
+    func settingsSaved(_ label: String?, switchedOn on: Bool) {
+        if on {
+            settingsSaved(label)
+        } else {
+            settingsAnnounce(SettingsCopy.saved(label))
+        }
     }
 
     /// Says `text` to VoiceOver, for a change that shows no toast.

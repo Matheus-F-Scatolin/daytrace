@@ -39,6 +39,32 @@ public enum LeavesThisMac {
         return lead + " " + tail
     }
 
+    /// Privacy's one row (Privacy B): where a screenshot goes now, in one line. The service in
+    /// use is the first in `order`, the order the summarizer tries them in.
+    public static func headline(order: [SummaryProvider]) -> String {
+        guard let first = order.first else { return L10n.string("Nothing goes out for a summary") }
+        return L10n.format("Screenshots go to %@", how(first))
+    }
+
+    /// The line under `headline`: how often, and who else might see one and when.
+    public static func subline(order: [SummaryProvider], headroomPercent: Int, locale: Locale = .autoupdatingCurrent) -> String {
+        guard let first = order.first else {
+            return L10n.string("Until you connect a way to summarize on Connections, nothing is sent anywhere.")
+        }
+        let lead = L10n.string("One at a time, for a one-sentence summary.")
+        let rest = Array(order.dropFirst())
+        guard !rest.isEmpty else { return lead + " " + L10n.string("Nothing else is tried.") }
+        let others = rest.count == 1
+            ? name(rest[0])
+            : L10n.format("%1$@ or %2$@", name(rest[0]), rest.dropFirst().map(name).joined(separator: ", "))
+        let tail = first == .claude && headroomPercent < 100
+            ? L10n.format(
+                "%1$@ only if %2$@ cannot answer or your plan passes %3$@.",
+                others, name(first), Format.percent(headroomPercent, locale: locale))
+            : L10n.format("%1$@ only if %2$@ cannot answer.", others, name(first))
+        return lead + " " + tail
+    }
+
     /// The provider's own name: Claude, ChatGPT, Gemini. Names, the same in every language.
     public static func name(_ provider: SummaryProvider) -> String {
         switch provider {

@@ -74,6 +74,11 @@ enum ReaderTheme {
         static let pill: CGFloat = 9
         static let panel: CGFloat = 10
         static let card: CGFloat = 12
+        /// Today detail A's strip of the day, and a stretch on it.
+        static let strip: CGFloat = 6
+        static let stretch: CGFloat = 3
+        /// A moment row's wash in the detail window.
+        static let row: CGFloat = 8
     }
 
     /// The type sizes of the settings prototype, as roles (#286). Fixed points, like the rest of
@@ -88,11 +93,19 @@ enum ReaderTheme {
         static let control: Font = .system(size: 13)
         static let small: Font = .system(size: 12)
         static let chip: Font = .system(size: 11.5)
+        /// The small chevron in a Settings menu's value box (C2a).
+        static let menuChevron: Font = .system(size: 9, weight: .semibold)
         /// The hour labels down the side of the Weeks grid.
         static let axis: Font = .system(size: 11)
         /// The symbol over an empty page.
         static let emptyGlyph: Font = .system(size: 28, weight: .light)
         static let railIcon: Font = .system(size: 16, weight: .light)
+        /// Today detail A: the app's name, its time, and one moment in the list.
+        static let detailTitle: Font = serif(26)
+        static let detailFigure: Font = .system(size: 20, weight: .semibold)
+        static let moment: Font = .system(size: 13.5)
+        /// The day letters in Getting started's small drawing of a week.
+        static let miniature: Font = .system(size: 7)
     }
 
     private static func dynamic(light: UInt32, dark: UInt32) -> Color {
@@ -142,9 +155,25 @@ struct ReaderTooltip: View {
     var footer: String? = nil
     /// E2: the value rolls from the last bar's figure to this one's as the card glides.
     var rollsValue = false
+    /// False when a `ReaderMorphingTooltip` draws the card around this content, so the card can
+    /// morph between bars while the content inside it crossfades.
+    var chrome = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        Group {
+            if chrome {
+                content.readerTooltipChrome(pinned: pinned)
+            } else {
+                content
+            }
+        }
+        // Only a pinned card takes the pointer: one that follows the pointer would catch it.
+        .allowsHitTesting(pinned)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 10) {
                 Text(title).fontWeight(.semibold)
@@ -209,7 +238,14 @@ struct ReaderTooltip: View {
         .padding(.vertical, 11)
         .frame(minWidth: 176, alignment: .leading)
         .fixedSize()
-        .background(
+    }
+}
+
+extension View {
+    /// The tooltip card behind and around its content: the surface with its shadow, and the
+    /// accent ring a pinned card wears.
+    func readerTooltipChrome(pinned: Bool) -> some View {
+        background(
             RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel).fill(ReaderTheme.surface)
                 .shadow(color: ReaderTheme.tooltipShadow, radius: pinned ? 16 : 12, y: pinned ? 8 : 6)
         )
@@ -218,9 +254,68 @@ struct ReaderTooltip: View {
                 .strokeBorder(ReaderTheme.accent.opacity(0.55), lineWidth: 1.5)
                 .opacity(pinned ? 1 : 0)
         )
-        // Only a pinned card takes the pointer: one that follows the pointer would catch it.
-        .allowsHitTesting(pinned)
-        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One tooltip card that glides from bar to bar and morphs into each bar's tooltip (the Today
+/// chart). The card takes the new content's size in the same transaction that moves it, so the
+/// two travel together; inside, the old content fades out fast as the card sets off and the new
+/// fades in as it settles, and both are clipped to the card, so no text is ever drawn outside
+/// it or ahead of it. Under Reduce Motion the card jumps and the new content crossfades in.
+struct ReaderMorphingTooltip<Content: View>: View {
+    /// What the content is of (the bar): a new value swaps the content, the same one updates it.
+    let id: Int
+    let pinned: Bool
+    @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel)
+        SizedToCurrentLayout(current: id) {
+            content
+                .layoutValue(key: MorphingContentID.self, value: id)
+                .id(id)
+                .transition(transition)
+        }
+        .clipShape(shape)
+        .readerTooltipChrome(pinned: pinned)
+    }
+
+    private var transition: AnyTransition {
+        if reduceMotion {
+            return .asymmetric(insertion: .opacity.animation(Theme.Motion.crossfade), removal: .identity)
+        }
+        return .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: Self.fadeIn).delay(Self.fadeInDelay)),
+            removal: .opacity.animation(.easeOut(duration: Self.fadeOut))
+        )
+    }
+
+    /// The old content is gone within the first moments of the glide…
+    private static var fadeOut: Double { 0.07 }
+    /// …and the new one comes in over the glide's last stretch, as the card settles.
+    private static var fadeInDelay: Double { 0.12 }
+    private static var fadeIn: Double { 0.16 }
+}
+
+private struct MorphingContentID: LayoutValueKey {
+    static let defaultValue = Int.min
+}
+
+/// Sizes itself to the current content only, so content on its way out never holds the card
+/// open; everything sits at the top leading corner.
+private struct SizedToCurrentLayout: Layout {
+    let current: Int
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let shown = subviews.first { $0[MorphingContentID.self] == current } ?? subviews.last
+        return shown?.sizeThatFits(.unspecified) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            subview.place(at: bounds.origin, anchor: .topLeading, proposal: .unspecified)
+        }
     }
 }
 
