@@ -2431,7 +2431,10 @@ final class AppModel: ObservableObject {
     /// #51: with a Claude or ChatGPT plan connected the curator replaces it; without one it still
     /// adds spellings to existing projects but creates nothing new.
     private func learnProjectsIfDue() {
-        guard let catalog = projectCatalog, let mode = ProjectCatalog.learnMode(config) else { return }
+        let blocked = db.map { CuratorRunner.isBackingOff(db: $0) } ?? false
+        guard let catalog = projectCatalog, let mode = ProjectCatalog.learnMode(config, curatorBlocked: blocked) else {
+            return
+        }
         do {
             guard let change = try catalog.learnIfDue(mode: mode), !change.isEmpty else { return }
             Log.ui.info(

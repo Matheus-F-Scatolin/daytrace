@@ -23,13 +23,16 @@ struct CuratorTests {
         /// One screenshot a minute from `hour:minute` on `day`, for `minutes`.
         func frames(
             _ day: String, hour: Double = 9, minutes: Int, hint: String? = nil, projectKey: String? = nil,
-            none: Bool = false, summary: String = "Edits the launch checklist.", status: DescribeStatus = .described
+            none: Bool = false, summary: String = "Edits the launch checklist.", status: DescribeStatus = .described,
+            title: String = "Secret window title", url: String = "https://secret.example/path", alsoAbout: [String] = [],
+            interval: Int = 60
         ) throws {
             let start = CuratorTests.day(day).addingTimeInterval(hour * 3600)
             var details: [String: Any] = [:]
             if let hint { details["project_hint"] = hint }
             if let projectKey { details["project_key"] = projectKey }
             if none { details["project_none"] = true }
+            if !alsoAbout.isEmpty { details["also_about"] = alsoAbout }
             let json = details.isEmpty ? nil : String(
                 decoding: try JSONSerialization.data(withJSONObject: details, options: [.sortedKeys]), as: UTF8.self
             )
@@ -42,8 +45,8 @@ struct CuratorTests {
             for minute in 0..<minutes {
                 let capture = Capture(
                     capturedAt: start.addingTimeInterval(Double(minute) * 60), imagePath: "screenshots/x.jpg",
-                    appBundleId: "com.apple.TextEdit", appName: "TextEdit", windowTitle: "Secret window title",
-                    browserUrl: "https://secret.example/path", intervalSeconds: 60, describeStatus: status
+                    appBundleId: "com.apple.TextEdit", appName: "TextEdit", windowTitle: title,
+                    browserUrl: url, intervalSeconds: interval, describeStatus: status
                 )
                 try CaptureStore(db).insert(capture)
                 guard status == .described else { continue }
@@ -104,6 +107,7 @@ struct CuratorTests {
         defer { f.cleanUp() }
         // 40 minutes on one day: well under two hours over three days.
         try f.frames("2026-12-13", minutes: 40, hint: "Lighthouse")
+        try f.frames("2026-12-13", hour: 11, minutes: 1, projectKey: "acme", url: "https://github.com/me/lighthouse/pull/3")
         let tools = f.tools(days: ["2026-12-13"])
 
         let refused = try tools.run(CuratorCall(.createProject, CuratorArgs(name: "Lighthouse")))
@@ -311,6 +315,9 @@ struct CuratorTests {
         let f = try fixture()
         defer { f.cleanUp() }
         try f.frames("2026-12-13", minutes: 20, none: true)
+        for repo in ["lighthouse", "harbor", "beacon"] {
+            try f.frames("2026-12-13", hour: 12, minutes: 1, projectKey: "acme", title: "me/\(repo) - zsh")
+        }
         let creates = try reply([
             ("create_project", ["name": "Lighthouse", "repo": "me/lighthouse"]),
             ("create_project", ["name": "Harbor", "repo": "me/harbor"]),
@@ -329,6 +336,9 @@ struct CuratorTests {
         let g = try fixture()
         defer { g.cleanUp() }
         try g.frames("2026-12-13", minutes: 20, none: true)
+        for repo in ["lighthouse", "harbor", "beacon"] {
+            try g.frames("2026-12-13", hour: 12, minutes: 1, projectKey: "acme", title: "me/\(repo) - zsh")
+        }
         let model = FakeCuratorModel(replies: [creates])
         let before = g.taxonomy
         let dry = try await g.runner(model, settings: .init(dryRun: true)).runIfDue()
@@ -378,7 +388,13 @@ struct CuratorTests {
 
     @Test("the prompt carries the describer's text and never a window title or a URL")
     func promptPrivacy() async throws {
-        let f = try fixture { $0.entities = [CatalogEntity(key: "org:globex", kind: .organisation, name: "Globex")] }
+        let f = try fixture {
+            $0.entities = [
+                CatalogEntity(key: "org:globex", kind: .organisation, name: "Globex", lastSeen: "2026-12-13"),
+                // Not met on the curated day: left out.
+                CatalogEntity(key: "org:initech", kind: .organisation, name: "Initech", lastSeen: "2026-11-02"),
+            ]
+        }
         defer { f.cleanUp() }
         try f.frames("2026-12-13", minutes: 20, hint: "Lighthouse", summary: "Drafts the Lighthouse pitch.")
         let model = FakeCuratorModel()
@@ -388,6 +404,7 @@ struct CuratorTests {
         #expect(prompt.contains("\"Lighthouse\": 20 min"))
         #expect(prompt.contains("S1:"))
         #expect(prompt.contains("org:globex: Globex"))
+        #expect(!prompt.contains("Initech"))
         #expect(!prompt.contains("Secret window title"))
         #expect(!prompt.contains("secret.example"))
         // Nothing personal in the fixed half, which may sit in argv.
@@ -434,5 +451,186 @@ struct CuratorTests {
         #expect(CuratorWorkList.looksAlike("Lighthouse", "Lighthose"))
         #expect(!CuratorWorkList.looksAlike("Acme", "Apex"))
         #expect(!CuratorWorkList.looksAlike("Harbor", "Beacon"))
+    }
+
+    // MARK: Review fixes
+
+    @Test("an anchor clears the bar only when it ties to the project and to what you did")
+    func anchorsMustTie() throws {
+        let f = try fixture { taxonomy in
+            taxonomy.entities = [
+                CatalogEntity(key: "org:globex", kind: .organisation, name: "Globex"),
+                CatalogEntity(key: "org:zephyr", kind: .organisation, name: "Zephyr Labs", spellings: ["Zephyr"]),
+            ]
+            taxonomy.catalogRules = [
+                CatalogRule(kind: .keyword, match: "harbor", target: .project("acme"), createdBy: .curator,
+                            createdAt: "2026-12-01T00:00:00Z"),
+                CatalogRule(kind: .keyword, match: "quill", target: .project("acme"), createdBy: .curator,
+                            createdAt: "2026-12-01T00:00:00Z"),
+            ]
+        }
+        defer { f.cleanUp() }
+        try f.frames("2026-12-13", minutes: 5, projectKey: "acme", url: "https://www.figma.com/file/abc")
+        let tools = f.tools(days: ["2026-12-13"])
+
+        // An entity with another name, a repo and a domain never on screen, a rule for another name.
+        let unrelated = try tools.run(CuratorCall(.createProject, CuratorArgs(name: "Zephyr Initiative", entity: "org:globex")))
+        #expect(!unrelated.ok)
+        #expect(unrelated.text.contains("named otherwise"))
+        let madeUpRepo = try tools.run(CuratorCall(.createProject, CuratorArgs(name: "Zephyr Initiative", repo: "me/zephyr")))
+        #expect(!madeUpRepo.ok)
+        #expect(madeUpRepo.text.contains("not on screen"))
+        let madeUpDomain = try tools.run(CuratorCall(.createProject, CuratorArgs(name: "Zephyr Initiative", domain: "zephyr.io")))
+        #expect(!madeUpDomain.ok)
+        let otherRule = try tools.run(CuratorCall(.createProject, CuratorArgs(
+            name: "Zephyr Initiative", ruleId: f.taxonomy.catalogRuleList[0].id
+        )))
+        #expect(!otherRule.ok)
+        #expect(f.taxonomy.projectList.count == 2)
+        #expect(try CatalogChangeStore(f.db).recent(limit: 5).isEmpty)
+
+        // Each ties when it names the project or was on screen.
+        let named = try tools.run(CuratorCall(.createProject, CuratorArgs(name: "Zephyr", entity: "org:zephyr")))
+        #expect(named.ok, "\(named.text)")
+        let seen = try tools.run(CuratorCall(.createProject, CuratorArgs(name: "Figma rebrand", domain: "figma.com")))
+        #expect(seen.ok, "\(seen.text)")
+        let ruled = try tools.run(CuratorCall(.createProject, CuratorArgs(
+            name: "Quill", ruleId: f.taxonomy.catalogRuleList[1].id
+        )))
+        #expect(ruled.ok, "\(ruled.text)")
+    }
+
+    @Test("create_group never passes the write cap, and a dry run counts every line it would write")
+    func createGroupWithinCap() async throws {
+        let f = try fixture { taxonomy in
+            for name in ["Alpha", "Bravo", "Charlie", "Delta"] {
+                taxonomy.projects?.append(ProjectEntry(key: name.lowercased(), name: name, status: .active))
+            }
+        }
+        defer { f.cleanUp() }
+        try f.frames("2026-12-13", minutes: 20, none: true)
+        let group = try reply([("create_group", ["name": "Phonetics", "projects": ["alpha", "bravo", "charlie", "delta"]])])
+
+        let capped = try await f.runner(FakeCuratorModel(replies: [group]), settings: .init(writeCap: 1))
+            .curate(days: ["2026-12-13"])
+        #expect(capped.writes == 0)
+        #expect(capped.refused == 1)
+        #expect(!f.taxonomy.groupList.contains { $0.name == "Phonetics" })
+
+        let dry = try await f.runner(FakeCuratorModel(replies: [group]), settings: .init(dryRun: true))
+            .curate(days: ["2026-12-13"])
+        #expect(dry.writes == 5)
+        #expect(!f.taxonomy.groupList.contains { $0.name == "Phonetics" })
+
+        let real = try await f.runner(FakeCuratorModel(replies: [group]), settings: .init(writeCap: 5))
+            .curate(days: ["2026-12-13"])
+        #expect(real.writes == 5)
+        #expect(real.capReached)
+        #expect(f.taxonomy.projectList.filter { $0.group == "phonetics" }.count == 4)
+    }
+
+    @Test("a stretch ends at a frame filed under a project and at midnight, so assign files only unknown time")
+    func stretchesStayUnknownAndInTheirDay() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        // Unknown, then four minutes the describer filed under Acme, then unknown again.
+        try f.frames("2026-12-13", hour: 9, minutes: 10, none: true)
+        try f.frames("2026-12-13", hour: 9 + 10.0 / 60, minutes: 4, projectKey: "acme")
+        try f.frames("2026-12-13", hour: 9 + 14.0 / 60, minutes: 10, none: true)
+        // The last half hour of the day, on the half minute: the last frame ends after midnight.
+        try f.frames("2026-12-13", hour: 23.5 + 0.5 / 60, minutes: 30, none: true)
+
+        let runner = f.runner(FakeCuratorModel())
+        let list = try #require(try runner.workList(days: ["2026-12-13"]))
+        #expect(list.stretches.count == 3)
+        let midnight = Self.day("2026-12-14")
+        #expect(list.stretches.allSatisfy { $0.to <= midnight })
+        let acmeStart = Self.day("2026-12-13").addingTimeInterval(9 * 3600 + 600)
+        #expect(!list.stretches.contains { $0.from < acmeStart.addingTimeInterval(240) && acmeStart < $0.to })
+
+        let tools = f.tools(
+            days: ["2026-12-13"],
+            stretches: Dictionary(uniqueKeysWithValues: list.stretches.map { ($0.id, (from: $0.from, to: $0.to)) })
+        )
+        let late = try tools.run(CuratorCall(.assign, CuratorArgs(project: "daytrace", stretch: "S3")))
+        #expect(late.ok, "\(late.text)")
+    }
+
+    @Test("a signed-out plan hands over to the next one, and both calls are in the ledger")
+    func chainFallsThrough() async throws {
+        struct Failing: CuratorModel {
+            let provider = "claude"
+            let model = "claude-test"
+            let error: Error
+            func complete(_ request: CuratorRequest) async throws -> DescribeResponse { throw error }
+        }
+        let f = try fixture()
+        defer { f.cleanUp() }
+        try f.frames("2026-12-13", minutes: 20, none: true)
+        let chain = CuratorModelChain([Failing(error: SubscriptionError.signedOut(.claude)), FakeCuratorModel()])
+        let outcome = try await f.runner(chain).curate(days: ["2026-12-13"])
+        #expect(outcome.rounds == 1)
+        let rows: [(provider: String, error: String?)] = try await f.db.writer.read { db in
+            try Row.fetchAll(db, sql: "SELECT provider, error FROM llm_calls WHERE purpose = 'curator' ORDER BY rowid")
+                .map { ($0["provider"], $0["error"]) }
+        }
+        #expect(rows.count == 2)
+        #expect(rows.first?.provider == "claude")
+        #expect(rows.first?.error != nil)
+        #expect(rows.last?.provider == "fake")
+        #expect(rows.last?.error == nil)
+
+        // A failure about the answer itself is not retried on the next plan.
+        let strict = CuratorModelChain([Failing(error: SubscriptionError.failed(.claude, status: 1)), FakeCuratorModel()])
+        await #expect(throws: SubscriptionError.self) {
+            _ = try await f.runner(strict).curate(days: ["2026-12-13"])
+        }
+    }
+
+    @Test("look-alike pairs and entities offered once are not sent again for a week")
+    func offeredItemsRest() async throws {
+        let f = try fixture { taxonomy in
+            taxonomy.projects?.append(ProjectEntry(key: "day trace", name: "Day trace", status: .active))
+        }
+        defer { f.cleanUp() }
+        let model = FakeCuratorModel()
+        _ = try await f.runner(model).curate(days: ["2026-12-13"])
+        #expect(model.requests.count == 1)
+        #expect(model.requests[0].userPrompt.contains("Names that look like duplicates"))
+        _ = try await f.runner(model).curate(days: ["2026-12-13"])
+        #expect(model.requests.count == 1)
+        let later = Self.now.addingTimeInterval(8 * 86400)
+        _ = try await f.runner(model, now: later).curate(days: ["2026-12-21"])
+        #expect(model.requests.count == 2)
+    }
+
+    @Test("a weak rule is shown with its kind, target and maker, and never a URL")
+    func weakRuleRendering() throws {
+        let title = CatalogRule(kind: .title, match: "harbor", target: .project("acme"), createdBy: .learner,
+                                createdAt: "2026-12-01T00:00:00Z")
+        let url = CatalogRule(kind: .url, match: "secret.example/path", target: .project("acme"), createdBy: .curator,
+                              createdAt: "2026-12-01T00:00:00Z")
+        let f = try fixture { $0.catalogRules = [title, url] }
+        defer { f.cleanUp() }
+        let taxonomy = f.taxonomy
+        var list = CuratorWorkList(days: ["2026-12-13"])
+        list.weakRules = [
+            .init(id: title.id, agreed: 2, disagreed: 3, handle: "R1"), .init(id: url.id, agreed: 1, disagreed: 3, handle: "R2"),
+        ]
+        let text = list.render(taxonomy: taxonomy, timeZone: Self.utc)
+        // The id holds the match, so the prompt names each rule by its handle.
+        #expect(text.contains("- R2: 1 / 3; url rule"))
+        #expect(text.contains("title rule \"harbor\" to project:acme (Acme), made by learner"))
+        #expect(text.contains("url rule to project:acme (Acme), made by curator"))
+        #expect(!text.contains("secret.example"))
+
+        // drop_rule takes the handle back to the rule.
+        let tools = CuratorTools(
+            db: f.db, taxonomy: f.store, scope: .init(days: ["2026-12-13"], rules: ["R2": url.id]),
+            timeZone: Self.utc, tick: 60, now: { Self.now }
+        )
+        let dropped = try tools.run(CuratorCall(.dropRule, CuratorArgs(ruleId: "R2")))
+        #expect(dropped.ok, "\(dropped.text)")
+        #expect(f.taxonomy.catalogRuleList.map(\.id) == [title.id])
     }
 }

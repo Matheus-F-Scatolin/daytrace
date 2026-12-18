@@ -186,9 +186,11 @@ public enum CuratorPrompt {
         organisations by name, alias, repo, domain or text. Search before creating anything.
         - revive {project}, archive {project}.
         - create_project {name, group?, aliases?, repo?, domain?, entity?, rule_id?}: refused \
-        below the bar. The bar is an anchor (a repo, a domain, a known person or organisation, \
-        or an existing rule), or else about 2 hours in total over 3 or more different days of \
-        evidence. The name must stand on its own: a real project, company or deal name, never \
+        below the bar. The bar is an anchor that ties to this project (a repo or a domain the \
+        person had on screen lately, a known organisation the project is named after, or a \
+        listed rule whose match is the project's name), or else about 2 hours in total over 3 \
+        or more different days of evidence. The name must stand on its own: a real project, \
+        company or deal name, never \
         an app, a file, a page, a generic word or a sentence.
         - merge {project, into}: folds a duplicate into the project that stays. Some pairs \
         were kept apart by the person and are never merged.
@@ -198,7 +200,7 @@ public enum CuratorPrompt {
         clear theme; they move into it.
         - add_rule {rule_kind, match, target, negative?}: rule_kind is title, keyword, app, \
         url, domain or repo; target is project:<key>, group:<key> or entity:<key>.
-        - drop_rule {rule_id}.
+        - drop_rule {rule_id}: rule_id is the R number from the work list.
         - assign {stretch | from and to, project}: files a stretch from the work list under a \
         project. Only stretches from the days in the work list, and never over time the person \
         filed themselves.

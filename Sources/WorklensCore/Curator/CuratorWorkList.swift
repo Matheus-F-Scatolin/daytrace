@@ -34,9 +34,12 @@ public struct CuratorWorkList: Sendable, Equatable {
     }
 
     public struct WeakRule: Sendable, Equatable {
+        /// The rule's id. Never shown to the model: it holds the match, which can be a URL.
         public var id: String
         public var agreed: Int
         public var disagreed: Int
+        /// What the prompt calls it (`R1`, `R2`…); the tools map it back to `id`.
+        public var handle: String = ""
     }
 
     public var days: [String]
@@ -46,6 +49,23 @@ public struct CuratorWorkList: Sendable, Equatable {
     public var weakRules: [WeakRule] = []
     /// Entity keys with no `whoToYou` line.
     public var entitiesWithoutLine: [String] = []
+
+    /// The items that do not belong to the curated days (look-alike pairs, entities with no
+    /// line), as stable ids, so a run can remember it offered them and leave them out for a while.
+    public var offeredItems: [String] {
+        nearDuplicates.map { Self.itemID($0) } + entitiesWithoutLine.map { "entity:" + $0 }
+    }
+
+    static func itemID(_ pair: Pair) -> String { "pair:" + [pair.a, pair.b].sorted().joined(separator: "|") }
+
+    /// This list without the items in `offered`.
+    public func excluding(_ offered: Set<String>) -> CuratorWorkList {
+        guard !offered.isEmpty else { return self }
+        var list = self
+        list.nearDuplicates.removeAll { offered.contains(Self.itemID($0)) }
+        list.entitiesWithoutLine.removeAll { offered.contains("entity:" + $0) }
+        return list
+    }
 
     /// Nothing worth a model call.
     public var isEmpty: Bool {
@@ -82,13 +102,23 @@ public struct CuratorWorkList: Sendable, Equatable {
     ) -> CuratorWorkList {
         var list = CuratorWorkList(days: days)
         let projects = taxonomy.projectList
-        list.stretches = stretches(frames.filter { isUnknown($0, projects: projects, assignments: assignments) }, now: now)
+        list.stretches = stretches(frames, now: now, timeZone: timeZone) {
+            isUnknown($0, projects: projects, assignments: assignments)
+        }
         list.hints = hints(frames, tallies: tallies, taxonomy: taxonomy)
         list.nearDuplicates = nearDuplicates(projects, neverMerge: taxonomy.neverMergeList)
         list.weakRules = weakRules(taxonomy.catalogRuleList, votes: votes)
+        // Only those met on these days: seen on one of them, or named in what a frame was also about.
+        let mentioned = Set(frames.flatMap(\.details.alsoAbout).map(ProjectEntry.fold))
+        let daySet = Set(days)
         list.entitiesWithoutLine = Array(
             taxonomy.entityList
-                .filter { $0.whoToYou == nil }
+                .filter { entity in
+                    entity.whoToYou == nil
+                        && (entity.lastSeen.map(daySet.contains) == true
+                            || mentioned.contains(ProjectEntry.fold(entity.key))
+                            || entity.allSpellings.contains { mentioned.contains(ProjectEntry.fold($0)) })
+                }
                 .sorted { ($0.lastSeen ?? "", $0.key) > ($1.lastSeen ?? "", $1.key) }
                 .prefix(maxEntities)
                 .map(\.key)
@@ -108,17 +138,32 @@ public struct CuratorWorkList: Sendable, Equatable {
         return true
     }
 
-    static func stretches(_ unknown: [CuratorEvidence.Frame], now: Date) -> [Stretch] {
+    /// Runs of unknown screenshots, walking every frame of the days in order: a frame filed under
+    /// a project, a gap longer than `stretchGap` or local midnight ends a run, so a stretch never
+    /// covers time the describer or anyone else filed, and never leaves its day.
+    static func stretches(
+        _ frames: [CuratorEvidence.Frame], now: Date, timeZone: TimeZone,
+        isUnknown: (CuratorEvidence.Frame) -> Bool
+    ) -> [Stretch] {
         var runs: [[CuratorEvidence.Frame]] = []
-        for frame in unknown {
-            if let last = runs.last?.last, frame.at.timeIntervalSince(last.end) <= stretchGap {
+        var open = false
+        for frame in frames {
+            guard isUnknown(frame) else {
+                open = false
+                continue
+            }
+            if open, let last = runs.last?.last, frame.at.timeIntervalSince(last.end) <= stretchGap,
+               DayBoundaries.dayString(frame.at, timeZone: timeZone) == DayBoundaries.dayString(last.at, timeZone: timeZone) {
                 runs[runs.count - 1].append(frame)
             } else {
                 runs.append([frame])
+                open = true
             }
         }
         var stretches: [Stretch] = runs.compactMap { run in
             guard let first = run.first, let last = run.last else { return nil }
+            let day = DayBoundaries.dayString(first.at, timeZone: timeZone)
+            let dayEnd = DayBoundaries.range(day: day, timeZone: timeZone)?.end ?? last.end
             let seconds = run.reduce(0) { $0 + $1.seconds }
             let minutes = Int((seconds / 60).rounded())
             guard minutes >= minimumStretchMinutes else { return nil }
@@ -131,7 +176,7 @@ public struct CuratorWorkList: Sendable, Equatable {
                 if summaries.count == maxSummaries { break }
             }
             return Stretch(
-                id: "", from: first.at, to: min(last.end, now), minutes: minutes,
+                id: "", from: first.at, to: min(last.end, dayEnd, now), minutes: minutes,
                 hints: distinct(run.compactMap(\.details.projectHint)),
                 summaries: summaries,
                 groups: distinct(run.compactMap(\.details.groupKey)),
@@ -226,7 +271,9 @@ public struct CuratorWorkList: Sendable, Equatable {
                   totals.disagreed >= totals.agreed, !totals.isOverruled() else { return nil }
             return WeakRule(id: rule.id, agreed: totals.agreed, disagreed: totals.disagreed)
         }
-        return Array(weak.sorted { ($0.disagreed, $1.id) > ($1.disagreed, $0.id) }.prefix(maxWeakRules))
+        var listed = Array(weak.sorted { ($0.disagreed, $1.id) > ($1.disagreed, $0.id) }.prefix(maxWeakRules))
+        for index in listed.indices { listed[index].handle = "R\(index + 1)" }
+        return listed
     }
 
     private static func distinct(_ values: [String]) -> [String] {
@@ -306,8 +353,22 @@ public struct CuratorWorkList: Sendable, Equatable {
         if !weakRules.isEmpty {
             lines.append("")
             lines.append("Rules the describer often disagreed with (agreed / overruled):")
-            for rule in weakRules {
-                lines.append("- \(rule.id): \(rule.agreed) / \(rule.disagreed)")
+            for weak in weakRules {
+                var line = "- \(weak.handle): \(weak.agreed) / \(weak.disagreed)"
+                if let rule = taxonomy.catalogRuleList.first(where: { $0.id == weak.id }) {
+                    line += "; \(rule.kind.rawValue) rule"
+                    // A URL or a domain stays out of the prompt.
+                    if [.title, .keyword, .app, .repo].contains(rule.kind) { line += " \"\(rule.match)\"" }
+                    line += " to \(rule.target.rawValue)"
+                    if rule.target.kind == .project, let project = projects.first(where: { $0.key == rule.target.key }) {
+                        line += " (\(project.name))"
+                    } else if rule.target.kind == .group,
+                              let group = taxonomy.groupList.first(where: { $0.key == rule.target.key }) {
+                        line += " (\(group.name))"
+                    }
+                    line += ", made by \(rule.createdBy.rawValue)"
+                }
+                lines.append(line)
             }
         }
         if !entitiesWithoutLine.isEmpty {

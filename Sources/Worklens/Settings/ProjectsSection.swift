@@ -367,7 +367,10 @@ struct ProjectsList: View {
         problem = nil
         Task {
             do {
-                let change = try catalog.learn(upTo: DayBoundaries.dayString(Date()))
+                // #51: without a plan, learning by hand adds spellings but creates nothing new.
+                let change = try catalog.learn(
+                    upTo: DayBoundaries.dayString(Date()), mode: ProjectCatalog.learnMode(model.config) ?? .full
+                )
                 let names = change.addedProjects.map(\.name)
                 let spellings = change.addedAliases.values.reduce(0) { $0 + $1.count }
                 if change.isEmpty {

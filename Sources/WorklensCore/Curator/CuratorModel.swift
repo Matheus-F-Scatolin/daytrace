@@ -28,6 +28,30 @@ public protocol CuratorModel: Sendable {
     /// The model a failed call is recorded under, before any answer names the exact one.
     var model: String { get }
     func complete(_ request: CuratorRequest) async throws -> DescribeResponse
+    /// Until when the plan is left to the person (its headroom), or nil to call it now.
+    func headroomUntil(now: Date) -> Date?
+    /// The calls that failed since the last time this was asked, for the ledger: a chain that
+    /// moved past a signed-out plan reports that attempt here. Emptied by the call.
+    func takeFailedAttempts() -> [CuratorModelFailure]
+}
+
+extension CuratorModel {
+    public func headroomUntil(now: Date) -> Date? { nil }
+    public func takeFailedAttempts() -> [CuratorModelFailure] { [] }
+}
+
+/// One failed call to a plan, as the ledger records it.
+public struct CuratorModelFailure: Sendable, Equatable {
+    public var provider: String
+    public var model: String
+    /// `ClaudeDescriber.errorClass`: the kind of failure, never the prompt.
+    public var error: String
+
+    public init(provider: String, model: String, error: String) {
+        self.provider = provider
+        self.model = model
+        self.error = error
+    }
 }
 
 // MARK: - Claude plan
@@ -46,6 +70,8 @@ public struct ClaudeCuratorModel: CuratorModel {
     }
 
     public var provider: String { ClaudeDescriber.provider }
+
+    public func headroomUntil(now: Date) -> Date? { describer.headroomUntil(now: now) }
 
     public func complete(_ request: CuratorRequest) async throws -> DescribeResponse {
         try await describer.describe(DescribeRequest(
@@ -149,6 +175,63 @@ public final class CodexCuratorModel: CuratorModel {
     }
 }
 
+// MARK: - Both plans
+
+/// The plans in the order `SUMMARY_PROVIDERS` lists them, the first that answers wins: a plan
+/// that is signed out, not installed, out of its limit or past its headroom is passed over for
+/// the next, the way `DescriberChain` does for the describer. A failure about the answer itself
+/// (`DescriberChain.skipUntil` is nil) is not retried elsewhere. Each failed call is kept for the
+/// ledger; a plan passed over for its headroom was never called and is not.
+public final class CuratorModelChain: CuratorModel {
+    public let links: [any CuratorModel]
+    private let now: @Sendable () -> Date
+    private let failures = LockedBox<[CuratorModelFailure]>([])
+
+    public init(_ links: [any CuratorModel], now: @escaping @Sendable () -> Date = { Date() }) {
+        precondition(!links.isEmpty, "a curator chain needs at least one plan")
+        self.links = links
+        self.now = now
+    }
+
+    public var provider: String { links[0].provider }
+    public var model: String { links[0].model }
+
+    public func takeFailedAttempts() -> [CuratorModelFailure] {
+        failures.withLock { list in
+            defer { list = [] }
+            return list
+        }
+    }
+
+    public func complete(_ request: CuratorRequest) async throws -> DescribeResponse {
+        var firstError: Error?
+        for (index, link) in links.enumerated() {
+            let instant = now()
+            if let until = link.headroomUntil(now: instant), until > instant,
+               let tool = SummaryProvider(rawValue: link.provider)?.tool {
+                if firstError == nil { firstError = SubscriptionError.headroom(tool, resetsAt: until) }
+                continue
+            }
+            do {
+                return try await link.complete(request)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                failures.withLock {
+                    $0.append(CuratorModelFailure(
+                        provider: link.provider, model: link.model, error: ClaudeDescriber.errorClass(error)
+                    ))
+                }
+                let movesOn = DescriberChain.skipUntil(error, provider: link.provider, now: instant) != nil
+                guard movesOn, index < links.count - 1 else { throw error }
+                if firstError == nil { firstError = error }
+                Log.curator.info("\(link.provider) could not curate; trying the next plan")
+            }
+        }
+        throw firstError ?? LLMError.missingAPIKey("SUMMARY_PROVIDERS")
+    }
+}
+
 // MARK: - Which one
 
 public enum CuratorModels {
@@ -161,25 +244,28 @@ public enum CuratorModels {
     /// Whether the curator can run with this configuration.
     public static func canRun(_ config: Config) -> Bool { !plans(config).isEmpty }
 
-    /// The curator's model for this configuration, on the first plan listed; nil without one.
+    /// The curator's model for this configuration: every plan listed, in order, as one chain;
+    /// nil without one.
     public static func make(
         config: Config, cli: any SubscriptionCLI = SubscriptionCLIRunner(),
         now: @escaping @Sendable () -> Date = { Date() }
     ) -> (any CuratorModel)? {
-        guard let first = plans(config).first else { return nil }
         let workspace = SubscriptionWorkspace(dataDir: config.dataDir)
-        switch first {
-        case .claude:
-            let describer = ClaudeDescriber(
-                cli: cli, model: config.claudeSummaryModel, workspace: workspace,
-                headroomPercent: config.subscriptionHeadroomPercent, now: now
-            )
-            return ClaudeCuratorModel(describer: describer, model: config.claudeSummaryModel)
-        case .codex:
-            return CodexCuratorModel(cli: cli, family: config.codexSummaryModel, workspace: workspace, now: now)
-        case .gemini:
-            return nil
+        let links: [any CuratorModel] = plans(config).compactMap { plan in
+            switch plan {
+            case .claude:
+                let describer = ClaudeDescriber(
+                    cli: cli, model: config.claudeSummaryModel, workspace: workspace,
+                    headroomPercent: config.subscriptionHeadroomPercent, now: now
+                )
+                return ClaudeCuratorModel(describer: describer, model: config.claudeSummaryModel)
+            case .codex:
+                return CodexCuratorModel(cli: cli, family: config.codexSummaryModel, workspace: workspace, now: now)
+            case .gemini:
+                return nil
+            }
         }
+        return links.isEmpty ? nil : CuratorModelChain(links, now: now)
     }
 }
 

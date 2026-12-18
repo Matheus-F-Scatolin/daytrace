@@ -67,8 +67,10 @@ public struct ProjectCatalog: Sendable {
     }
 
     /// The learner's mode for this configuration, or nil when the curator replaces it (#51).
-    public static func learnMode(_ config: Config) -> LearnMode? {
-        CuratorModels.canRun(config) ? nil : .aliasesOnly
+    /// While the curator is backing off after a failed run (`curatorBlocked`), the learner still
+    /// adds spellings, so a broken plan does not leave the list unkept.
+    public static func learnMode(_ config: Config, curatorBlocked: Bool = false) -> LearnMode? {
+        CuratorModels.canRun(config) && !curatorBlocked ? nil : .aliasesOnly
     }
 
     /// What `learn` would do, without touching the file. `daytrace projects learn --dry-run`.

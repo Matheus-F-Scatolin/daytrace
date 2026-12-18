@@ -81,16 +81,29 @@ public struct CuratorTools: Sendable {
     public struct Scope: Sendable, Equatable {
         public var days: [String]
         public var stretches: [String: (from: Date, to: Date)]
+        /// The prompt's rule handles (`R1`…) → rule ids, which are kept out of the prompt.
+        public var rules: [String: String]
         public var dryRun: Bool
 
-        public init(days: [String], stretches: [String: (from: Date, to: Date)] = [:], dryRun: Bool = false) {
+        public init(
+            days: [String], stretches: [String: (from: Date, to: Date)] = [:], rules: [String: String] = [:],
+            dryRun: Bool = false
+        ) {
             self.days = days
             self.stretches = stretches
+            self.rules = rules
             self.dryRun = dryRun
         }
 
         public static func == (lhs: Scope, rhs: Scope) -> Bool {
-            lhs.days == rhs.days && lhs.dryRun == rhs.dryRun && lhs.stretches.keys.sorted() == rhs.stretches.keys.sorted()
+            lhs.days == rhs.days && lhs.dryRun == rhs.dryRun && lhs.rules == rhs.rules
+                && lhs.stretches.keys.sorted() == rhs.stretches.keys.sorted()
+        }
+
+        /// The rule id a `rule_id` argument names: a handle from the prompt, or an id itself.
+        func ruleID(_ value: String) -> String {
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            return rules[trimmed] ?? rules[trimmed.uppercased()] ?? trimmed
         }
     }
 
@@ -120,9 +133,14 @@ public struct CuratorTools: Sendable {
         self.evidence = CuratorEvidence(db: db, timeZone: timeZone, tick: tick)
     }
 
+    /// The refusal a write gets once the run's cap is reached.
+    public static let capRefusal = "this run's write cap is reached"
+
     /// Runs one call. Catalog refusals come back as results, never as throws, so the model can
-    /// read why; only a storage failure throws.
-    public func run(_ call: CuratorCall) throws -> CuratorToolResult {
+    /// read why; only a storage failure throws. `writesLeft` is what the run's cap still allows:
+    /// a call that would need more change lines than that is refused whole.
+    public func run(_ call: CuratorCall, writesLeft: Int = .max) throws -> CuratorToolResult {
+        if call.tool.writes, writesLeft < 1 { return .refused(Self.capRefusal) }
         let args = call.args
         do {
             switch call.tool {
@@ -136,7 +154,7 @@ public struct CuratorTools: Sendable {
                 let group = args.group.map(CatalogDraft.trimmed)
                 let key = (group == nil || group == "" || group == "none") ? nil : group
                 return try write(.setGroup(project: try projectKey(args.project), group: key))
-            case .createGroup: return try createGroup(args)
+            case .createGroup: return try createGroup(args, writesLeft: writesLeft)
             case .addRule: return try addRule(args)
             case .dropRule: return try dropRule(args)
             case .assign: return try assign(args)
@@ -209,6 +227,13 @@ public struct CuratorTools: Sendable {
         var entry = ProjectEntry(key: "", name: name, aliases: args.aliases, group: args.group.map(CatalogDraft.trimmed))
         if entry.group == "" || entry.group == "none" { entry.group = nil }
 
+        // An anchor counts only when it ties to this project and to what you did: a repo or a
+        // domain you had on screen in the bar's window, an entity named like the project, or a
+        // rule whose match is the project's name. An anchor that ties to nothing is refused
+        // rather than falling back to the evidence, so the model learns what an anchor is.
+        let spellings = [name] + (args.aliases ?? [])
+        let folded = Set(spellings.map(ProjectEntry.fold).filter { !$0.isEmpty })
+        let window = barWindow()
         var anchored = false
         if let repo = args.repo, !repo.isEmpty {
             guard let normalized = CatalogRuleMatcher.normalized(repo, kind: .repo) else {
@@ -216,6 +241,9 @@ public struct CuratorTools: Sendable {
             }
             if let owner = current.projectList.first(where: { ($0.rules?.repos ?? []).contains(normalized) }) {
                 return .refused("that repo already belongs to \(owner.key)")
+            }
+            guard let window, try evidence.repoSeen(normalized, from: window.start, to: window.end) else {
+                return .refused("that repo was not on screen in the last \(CuratorWorkList.hintWindowDays) days")
             }
             entry.rules = ProjectRules(repos: [normalized])
             anchored = true
@@ -227,15 +255,28 @@ public struct CuratorTools: Sendable {
             if let owner = current.projectList.first(where: { ($0.domains ?? []).contains(normalized) }) {
                 return .refused("that domain already belongs to \(owner.key)")
             }
+            guard let window, try evidence.domainSeen(normalized, from: window.start, to: window.end) else {
+                return .refused("that domain was not on screen in the last \(CuratorWorkList.hintWindowDays) days")
+            }
             entry.domains = [normalized]
             anchored = true
         }
         if let key = args.entity, !key.isEmpty {
-            guard current.entity(key: key) != nil else { throw CatalogEditorError.unknownEntity(key) }
+            guard let entity = current.entity(key: key) else { throw CatalogEditorError.unknownEntity(key) }
+            // The project answers to the entity's name, which is the link `search_projects` follows.
+            guard spellings.contains(where: entity.matches) else {
+                return .refused("\(key) is named otherwise; an entity anchors only a project named after it")
+            }
             anchored = true
         }
-        if let id = args.ruleId, !id.isEmpty {
-            guard current.catalogRuleList.contains(where: { $0.id == id }) else { throw CatalogEditorError.unknownRule(id) }
+        if let handle = args.ruleId, !handle.isEmpty {
+            let id = scope.ruleID(handle)
+            guard let rule = current.catalogRuleList.first(where: { $0.id == id }) else {
+                throw CatalogEditorError.unknownRule(id)
+            }
+            guard !rule.isNegative, Self.ruleNames(rule, oneOf: folded) else {
+                return .refused("rule \(handle) does not match the project's name, so it is no anchor for it")
+            }
             anchored = true
         }
         if !anchored {
@@ -250,13 +291,35 @@ public struct CuratorTools: Sendable {
         return try write(.createProject(entry))
     }
 
-    /// Evidence over the bar's window, ending with the last day this run curates.
-    func barTally(for spellings: [String]) throws -> CuratorEvidence.Tally {
+    /// The bar's window: `hintWindowDays` local days ending with the last day this run curates.
+    func barWindow() -> (start: Date, end: Date)? {
         guard let last = scope.days.max(), let end = DayBoundaries.range(day: last, timeZone: timeZone)?.end,
               let firstDay = DayBoundaries.shift(day: last, by: -(CuratorWorkList.hintWindowDays - 1), timeZone: timeZone),
               let start = DayBoundaries.range(day: firstDay, timeZone: timeZone)?.start
-        else { return CuratorEvidence.Tally() }
-        return CuratorEvidence.tally(for: spellings, in: try evidence.hintTallies(from: start, to: end))
+        else { return nil }
+        return (start, end)
+    }
+
+    /// Evidence over the bar's window.
+    func barTally(for spellings: [String]) throws -> CuratorEvidence.Tally {
+        guard let window = barWindow() else { return CuratorEvidence.Tally() }
+        return CuratorEvidence.tally(for: spellings, in: try evidence.hintTallies(from: window.start, to: window.end))
+    }
+
+    /// A rule names a project when its match is one of the project's folded spellings: the whole
+    /// match for a title, keyword or app rule, the name half of `owner/name` for a repo rule.
+    static func ruleNames(_ rule: CatalogRule, oneOf folded: Set<String>) -> Bool {
+        switch rule.kind {
+        case .title, .keyword, .app:
+            return folded.contains(ProjectEntry.fold(rule.match))
+        case .repo:
+            guard let name = rule.match.split(separator: "/").last else { return false }
+            let text = String(name)
+            return folded.contains(ProjectEntry.fold(text))
+                || folded.contains(ProjectEntry.fold(text.replacingOccurrences(of: "-", with: " ")))
+        case .url, .domain, .stretch:
+            return false
+        }
     }
 
     private func rename(_ args: CuratorArgs) throws -> CuratorToolResult {
@@ -275,7 +338,7 @@ public struct CuratorTools: Sendable {
         return try write(.rename(ref, to: name))
     }
 
-    private func createGroup(_ args: CuratorArgs) throws -> CuratorToolResult {
+    private func createGroup(_ args: CuratorArgs, writesLeft: Int) throws -> CuratorToolResult {
         guard let name = args.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
             throw CuratorToolError.missing("name")
         }
@@ -287,13 +350,27 @@ public struct CuratorTools: Sendable {
         guard keys.count >= 3 else {
             return .refused("a group needs 3 or more existing projects that share a theme; \(keys.count) given")
         }
+        // One line for the group and one per project moved into it, all inside the cap or none.
+        guard keys.count + 1 <= writesLeft else {
+            return .refused(
+                Self.capRefusal + " for this: the group and its \(keys.count) projects need \(keys.count + 1) changes, "
+                    + "\(writesLeft) left"
+            )
+        }
         let created = try editor.apply(
             .createGroup(ProjectGroup(key: "", name: name, enabled: true)), actor: .curator, dryRun: scope.dryRun
         )
         var changes = [created]
-        if !scope.dryRun {
-            let groupKey = ProjectEntry.fold(name)
-            for key in keys {
+        let groupKey = ProjectEntry.fold(name)
+        for key in keys {
+            if scope.dryRun {
+                // The group is not saved, so the editor cannot plan these; they are counted all the same.
+                let project = taxonomy.current.projectList.first { $0.key == key }?.name ?? key
+                changes.append(CatalogChange(
+                    id: 0, at: now(), actor: .curator, action: .setGroup, summary: "Moved \(project) to \(name)",
+                    before: "", after: ""
+                ))
+            } else {
                 changes.append(try editor.apply(.setGroup(project: key, group: groupKey), actor: .curator))
             }
         }
@@ -324,7 +401,8 @@ public struct CuratorTools: Sendable {
     }
 
     private func dropRule(_ args: CuratorArgs) throws -> CuratorToolResult {
-        guard let id = args.ruleId, !id.isEmpty else { throw CuratorToolError.missing("rule_id") }
+        guard let handle = args.ruleId, !handle.isEmpty else { throw CuratorToolError.missing("rule_id") }
+        let id = scope.ruleID(handle)
         let result = try write(.dropRule(id: id))
         if !scope.dryRun { try RuleVoteStore(db).clear(ruleID: id) }
         return result

@@ -103,6 +103,62 @@ public struct CuratorEvidence: Sendable {
         }
     }
 
+    /// Whether `repo` (`owner/repo`, normalized) was on screen in `[start, end)`: a GitHub address
+    /// under it, or a window title naming it. Only answers yes or no for the project bar; the
+    /// address and the title never leave this function.
+    public func repoSeen(_ repo: String, from start: Date, to end: Date) throws -> Bool {
+        let repo = repo.lowercased()
+        let rows = try db.writer.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT browser_url, window_title FROM captures
+                WHERE captured_at >= ? AND captured_at < ? AND is_redacted = 0
+                  AND (INSTR(LOWER(COALESCE(browser_url, '')), ?) > 0 OR INSTR(LOWER(COALESCE(window_title, '')), ?) > 0)
+                """, arguments: [start, end, repo, repo])
+        }
+        return rows.contains { row in
+            let url: String? = row["browser_url"]
+            if let stripped = url.flatMap(ProjectRuleMatcher.strippedURL),
+               ProjectRuleMatcher.url(stripped, startsWith: "github.com/" + repo) {
+                return true
+            }
+            let title: String? = row["window_title"]
+            return title.map { Self.containsName(repo, in: $0.lowercased()) } ?? false
+        }
+    }
+
+    /// Whether a page on `domain` (or under it) was on screen in `[start, end)`. Yes or no only,
+    /// like `repoSeen`.
+    public func domainSeen(_ domain: String, from start: Date, to end: Date) throws -> Bool {
+        let rows = try db.writer.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT url_host, browser_url FROM captures
+                WHERE captured_at >= ? AND captured_at < ? AND is_redacted = 0
+                  AND (INSTR(LOWER(COALESCE(url_host, '')), ?) > 0 OR INSTR(LOWER(COALESCE(browser_url, '')), ?) > 0)
+                """, arguments: [start, end, domain, domain])
+        }
+        return rows.contains { row in
+            let host: String? = row["url_host"]
+            let url: String? = row["browser_url"]
+            return [host.flatMap(ProjectRuleMatcher.normalizedDomain), ProjectRuleMatcher.host(of: url)]
+                .compactMap { $0 }
+                .contains { ProjectRuleMatcher.host($0, isUnder: domain) }
+        }
+    }
+
+    /// `name` appears in `text` with no letter, digit, `-`, `_` or `.` touching either end, so
+    /// `me/app` is not found in `me/apple`.
+    static func containsName(_ name: String, in text: String) -> Bool {
+        func joins(_ character: Character) -> Bool { character.isLetterOrNumber || "-_.".contains(character) }
+        var searchStart = text.startIndex
+        while let range = text.range(of: name, range: searchStart..<text.endIndex) {
+            let before = range.lowerBound == text.startIndex || !joins(text[text.index(before: range.lowerBound)])
+            let after = range.upperBound == text.endIndex || !joins(text[range.upperBound])
+            if before && after { return true }
+            searchStart = text.index(after: range.lowerBound)
+        }
+        return false
+    }
+
     /// Folded free-text hint → minutes and days, over `[start, end)`.
     public func hintTallies(from start: Date, to end: Date) throws -> [String: Tally] {
         Self.tallies(try frames(from: start, to: end), timeZone: timeZone)

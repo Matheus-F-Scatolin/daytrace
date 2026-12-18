@@ -26,6 +26,11 @@ public struct CuratorRunner: Sendable {
     public static let lastLightPassKey = "curator_light_pass"
     /// The `app_state` key holding the instant before which a failed run is not tried again.
     public static let backoffKey = "curator_backoff_until"
+    /// The `app_state` key holding the look-alike pairs and entities already offered to the
+    /// model (item id → local day), so the same ones are not sent again every run.
+    public static let offeredKey = "curator_offered"
+    /// How long an offered item the model passed on is left out.
+    public static let reofferDays = 7
     public static let lightInterval: TimeInterval = 4 * 60 * 60
     public static let backoffInterval: TimeInterval = 60 * 60
     public static let maxCatchUpDays = 7
@@ -99,7 +104,7 @@ public struct CuratorRunner: Sendable {
         self.now = now
     }
 
-    /// The runner for this configuration: on the first plan connected, or one that never runs.
+    /// The runner for this configuration: on the plans connected, in order, or one that never runs.
     public init(
         db: Database, taxonomy: TaxonomyStore, config: Config, cli: any SubscriptionCLI = SubscriptionCLIRunner(),
         timeZone: TimeZone = .current, now: @escaping @Sendable () -> Date = { Date() }
@@ -190,10 +195,12 @@ public struct CuratorRunner: Sendable {
         outcome.changes += dropped
         outcome.writes += dropped.count
 
-        guard let built = try workList(days: days), !built.isEmpty else { return outcome }
+        let offered = try recentlyOffered()
+        guard let built = try workList(days: days)?.excluding(Set(offered.keys)), !built.isEmpty else { return outcome }
         let scope = CuratorTools.Scope(
             days: days,
             stretches: Dictionary(uniqueKeysWithValues: built.stretches.map { ($0.id, (from: $0.from, to: $0.to)) }),
+            rules: Dictionary(uniqueKeysWithValues: built.weakRules.map { ($0.handle, $0.id) }),
             dryRun: settings.dryRun
         )
         let tools = CuratorTools(db: db, taxonomy: taxonomy, scope: scope, timeZone: timeZone, tick: tick, now: now)
@@ -213,12 +220,17 @@ public struct CuratorRunner: Sendable {
             do {
                 response = try await model.complete(request)
             } catch {
-                try? ledger.insert(LLMCall(
-                    provider: model.provider, model: model.model, purpose: .curator,
-                    error: ClaudeDescriber.errorClass(error), createdAt: now()
-                ))
+                var failed = model.takeFailedAttempts()
+                if failed.isEmpty {
+                    failed = [CuratorModelFailure(
+                        provider: model.provider, model: model.model, error: ClaudeDescriber.errorClass(error)
+                    )]
+                }
+                for attempt in failed { try? recordFailure(attempt, in: ledger) }
                 throw error
             }
+            // A plan passed over on the way to this answer is one row of its own.
+            for attempt in model.takeFailedAttempts() { try recordFailure(attempt, in: ledger) }
             try ledger.insert(LLMCall(
                 provider: response.provider ?? model.provider, model: response.model, purpose: .curator,
                 promptTokens: response.usage.promptTokens, outputTokens: response.usage.outputTokens,
@@ -239,17 +251,14 @@ public struct CuratorRunner: Sendable {
             var results: [String] = []
             for (index, call) in reply.calls.prefix(settings.callsPerRound).enumerated() {
                 outcome.calls += 1
-                let result: CuratorToolResult
-                if call.tool.writes, writes >= settings.writeCap {
-                    outcome.capReached = true
-                    result = .refused("this run's write cap is reached")
-                } else {
-                    result = try tools.run(call)
-                    if call.tool.writes, result.ok {
-                        writes += result.changes.count
-                        outcome.changes += result.changes
-                    }
+                // A call that needs more lines than are left (a group with its projects) is
+                // refused whole by the tools, so the cap is never passed.
+                let result = try tools.run(call, writesLeft: settings.writeCap - writes)
+                if call.tool.writes, result.ok {
+                    writes += result.changes.count
+                    outcome.changes += result.changes
                 }
+                if writes >= settings.writeCap { outcome.capReached = true }
                 if !result.ok { outcome.refused += 1 }
                 results.append("\(index + 1). \(call.tool.rawValue): \(result.text)")
             }
@@ -258,8 +267,21 @@ public struct CuratorRunner: Sendable {
             if reply.done || outcome.capReached { break }
         }
         outcome.writes += writes
+        if !settings.dryRun, outcome.rounds > 0 { try remember(offered: offered, adding: built.offeredItems) }
         Log.curator.debug("curator run: \(outcome.rounds) rounds, \(outcome.calls) calls, \(writes) writes, \(outcome.refused) refused")
         return outcome
+    }
+
+    private func recordFailure(_ attempt: CuratorModelFailure, in ledger: LLMCallStore) throws {
+        try ledger.insert(LLMCall(
+            provider: attempt.provider, model: attempt.model, purpose: .curator, error: attempt.error, createdAt: now()
+        ))
+    }
+
+    /// Whether a failed run's backoff still holds: the learner may stand in meanwhile.
+    public static func isBackingOff(db: Database, now: Date = Date()) -> Bool {
+        guard let until = try? AppStateStore(db).getDate(backoffKey) else { return false }
+        return until > now
     }
 
     /// The work list for `days`, or nil when none of them can be read.
@@ -276,6 +298,22 @@ public struct CuratorRunner: Sendable {
             assignments: try ProjectAssignmentStore(db).overlapping(from: start, to: end),
             votes: try RuleVoteStore(db).totals(), now: now(), timeZone: timeZone
         )
+    }
+
+    /// The items offered within the last `reofferDays` days.
+    func recentlyOffered() throws -> [String: String] {
+        let stored: [String: String] = try AppStateStore(db).getCodable(Self.offeredKey) ?? [:]
+        let today = DayBoundaries.dayString(now(), timeZone: timeZone)
+        guard let cutoff = DayBoundaries.shift(day: today, by: -Self.reofferDays, timeZone: timeZone) else { return stored }
+        return stored.filter { $0.value > cutoff }
+    }
+
+    private func remember(offered: [String: String], adding items: [String]) throws {
+        guard !items.isEmpty else { return }
+        var next = offered
+        let today = DayBoundaries.dayString(now(), timeZone: timeZone)
+        for item in items { next[item] = today }
+        try AppStateStore(db).setCodable(Self.offeredKey, next)
     }
 
     /// Drops every rule the describer overruled over enough answers, through the editor (one
