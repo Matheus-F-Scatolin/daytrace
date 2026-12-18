@@ -47,4 +47,26 @@ struct LeavesThisMacTests {
         config.geminiAPIKey = "k"
         #expect(SummaryProviders.effective(config) == [.gemini])
     }
+    @Test("Privacy's one row names the service in use now, the first in the order, for every case")
+    func headline() {
+        #expect(LeavesThisMac.headline(order: []) == "Nothing goes out for a summary")
+        #expect(LeavesThisMac.headline(order: [.claude, .codex, .gemini])
+            == "Screenshots go to Claude, through your Claude plan")
+        #expect(LeavesThisMac.headline(order: [.codex]) == "Screenshots go to ChatGPT, through your ChatGPT plan")
+        #expect(LeavesThisMac.headline(order: [.gemini, .claude]) == "Screenshots go to Google's Gemini API, with your key")
+    }
+
+    @Test("the line under it says who else might see one, and when")
+    func subline() {
+        #expect(LeavesThisMac.subline(order: [], headroomPercent: 80, locale: gb)
+            == "Until you connect a way to summarize on Connections, nothing is sent anywhere.")
+        #expect(LeavesThisMac.subline(order: [.gemini], headroomPercent: 80, locale: gb)
+            == "One at a time, for a one-sentence summary. Nothing else is tried.")
+        #expect(LeavesThisMac.subline(order: [.claude, .codex, .gemini], headroomPercent: 80, locale: gb)
+            == "One at a time, for a one-sentence summary. ChatGPT or Gemini only if Claude cannot answer or your plan passes 80%.")
+        #expect(LeavesThisMac.subline(order: [.claude, .gemini], headroomPercent: 100, locale: gb)
+            == "One at a time, for a one-sentence summary. Gemini only if Claude cannot answer.")
+        #expect(LeavesThisMac.subline(order: [.codex, .claude], headroomPercent: 80, locale: gb)
+            == "One at a time, for a one-sentence summary. Claude only if ChatGPT cannot answer.")
+    }
 }

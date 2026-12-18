@@ -23,6 +23,8 @@ struct PrivacySection: View {
     @State private var eraseLine: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var lastErase: String?
+    /// Privacy B: whether What leaves this Mac's Details list is open.
+    @State private var leavesOpen = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
@@ -237,94 +239,89 @@ struct PrivacySection: View {
 
     // MARK: What leaves this Mac (#120, F2)
 
-    /// Open at the top of the page, built from your order of ways to summarize: the flow from
-    /// your Mac to the first that answers, the others marked "if needed", and the sentence
-    /// (`LeavesThisMac`) under it. The order is read when the page is shown; Connections edits it.
+    /// Privacy B: one ordinary row at the top of the page, built from your order of ways to
+    /// summarize: which service a screenshot goes to now, and when the others would see one.
+    /// Details opens the full list of what leaves. The order is read when the page is shown;
+    /// Connections edits it.
     private var leaves: some View {
         let order = SummaryProviders.effective(model.config)
+        let headroom = model.config.subscriptionHeadroomPercent
         return SettingsGroup(String(localized: "What leaves this Mac", comment: "Settings group")) {
-            SettingsPanel {
-                LeavesFlow(order: order)
-                    .padding(.bottom, 8)
-                Text(LeavesThisMac.sentence(order: order, headroomPercent: model.config.subscriptionHeadroomPercent))
-                    .foregroundStyle(ReaderTheme.text)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 6)
-                bullet(String(localized: "A source you connect", comment: "Privacy bullet"),
-                       String(localized: "is read from its own service, and nothing is sent back to it.", comment: "Privacy bullet"))
-                bullet(String(localized: "GitHub", comment: "Privacy bullet"),
-                       String(localized: "is asked for the newest version while automatic updates are on.", comment: "Privacy bullet"))
-                bullet(String(localized: "Nothing else.", comment: "Privacy bullet"),
-                       String(localized: "No account, no analytics, and every file stays in your data folder.", comment: "Privacy bullet"))
-                HStack(spacing: 16) {
-                    Button(String(localized: "Read the privacy note", comment: "Button")) { model.openPrivacyDoc() }
-                        .buttonStyle(.settingsLink)
-                    Button(String(localized: "Change the order on Connections", comment: "Button")) {
-                        model.openSettings(.connections)
-                    }
-                    .buttonStyle(.settingsMutedLink)
+            VStack(alignment: .leading, spacing: 0) {
+                SettingsRow(
+                    LeavesThisMac.headline(order: order),
+                    detail: LeavesThisMac.subline(order: order, headroomPercent: headroom)
+                ) {
+                    leavesGlyph(order.first)
+                } control: {
+                    SettingsDisclosureButton(
+                        title: String(localized: "Details", comment: "Privacy: opens the list of what leaves this Mac"),
+                        isOpen: $leavesOpen,
+                        accessibilityName: String(localized: "Details of what leaves this Mac", comment: "VoiceOver")
+                    )
                 }
-                .padding(.top, 6)
+                if leavesOpen {
+                    // The row's own hairline sits over the first fact; one more closes the list.
+                    leavesFacts(order: order, headroom: headroom)
+                        .padding(.leading, 42)
+                        .padding(.bottom, 14)
+                        .overlay(alignment: .bottom) { SettingsHairline() }
+                        .settingsReveal()
+                }
             }
+            .clipped()
         }
     }
 
-    private func bullet(_ lead: String, _ rest: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("•").accessibilityHidden(true)
-            (Text(lead).foregroundColor(ReaderTheme.text).fontWeight(.medium) + Text(" " + rest))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
-// MARK: - What leaves this Mac's flow (F2)
-
-/// Your Mac, an arrow, then each way to summarize in the order Daytrace tries them, the first
-/// in full ink and the rest faint with "if needed" under them. Nothing connected: your Mac alone.
-private struct LeavesFlow: View {
-    let order: [SummaryProvider]
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            node(ConnectionGlyph(systemName: "laptopcomputer"), String(localized: "Your Mac", comment: "Privacy flow"), note: nil)
-            ForEach(Array(order.enumerated()), id: \.element) { index, provider in
-                Image(systemName: "arrow.right")
-                    .font(ReaderTheme.Size.small)
-                    .foregroundStyle(ReaderTheme.faint)
-                    .padding(.top, 8)
-                    .accessibilityHidden(true)
-                node(glyph(provider), LeavesThisMac.name(provider),
-                     note: index == 0 ? nil : String(localized: "if needed", comment: "Privacy flow"))
-                    .opacity(index == 0 ? 1 : 0.6)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(order.isEmpty
-            ? String(localized: "Your Mac", comment: "Privacy flow")
-            : L10n.format("Your Mac, then %@", ListFormatter.localizedString(byJoining: order.map(LeavesThisMac.name))))
-    }
-
-    private func glyph(_ provider: SummaryProvider) -> ConnectionGlyph {
-        switch provider {
+    /// The service a screenshot goes to first, or your Mac when nothing is connected.
+    private func leavesGlyph(_ first: SummaryProvider?) -> ConnectionGlyph {
+        switch first {
         case .claude: ConnectionGlyph(brand: .claude)
         case .codex: ConnectionGlyph(brand: .openAI)
         case .gemini: ConnectionGlyph(brand: .gemini)
+        case nil: ConnectionGlyph(systemName: "laptopcomputer")
         }
     }
 
-    private func node(_ glyph: ConnectionGlyph, _ name: String, note: String?) -> some View {
-        VStack(spacing: 3) {
-            glyph
-            Text(name)
-                .font(ReaderTheme.Size.rowDetail)
-                .foregroundStyle(ReaderTheme.text)
-            if let note {
-                Text(note)
-                    .font(ReaderTheme.Size.small)
-                    .foregroundStyle(ReaderTheme.faint)
+    /// Everything that leaves, one fact a line, then where to read more and where to change it.
+    private func leavesFacts(order: [SummaryProvider], headroom: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            fact(String(localized: "Summaries", comment: "Privacy fact label"),
+                 LeavesThisMac.sentence(order: order, headroomPercent: headroom), line: false)
+            fact(String(localized: "Update check", comment: "Privacy fact label"),
+                 String(localized: "GitHub is asked for the newest version while automatic updates are on. Nothing about you goes with it.", comment: "Privacy fact"))
+            fact(String(localized: "Sources you connect", comment: "Privacy fact label"),
+                 String(localized: "Read from their own service. Nothing is sent back to them.", comment: "Privacy fact"))
+            fact(String(localized: "Nothing else", comment: "Privacy fact label"),
+                 String(localized: "No account, no analytics. Every file stays in your data folder.", comment: "Privacy fact"))
+            HStack(spacing: 16) {
+                Button(String(localized: "Read the privacy note", comment: "Button")) { model.openPrivacyDoc() }
+                    .buttonStyle(.settingsLink)
+                Button(String(localized: "Change the order on Connections", comment: "Button")) {
+                    model.openSettings(.connections)
+                }
+                .buttonStyle(.settingsMutedLink)
             }
+            .padding(.top, 8)
+            .overlay(alignment: .top) { SettingsHairline() }
         }
+    }
+
+    private func fact(_ label: String, _ text: String, line: Bool = true) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(label)
+                .foregroundStyle(ReaderTheme.muted)
+                .frame(width: 150, alignment: .leading)
+            Text(text)
+                .foregroundStyle(ReaderTheme.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(ReaderTheme.Size.rowDetail)
+        .lineSpacing(2)
+        .padding(.vertical, 9)
+        .overlay(alignment: .top) { if line { SettingsHairline() } }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -407,7 +404,7 @@ struct ConfigSwitchRow: View {
                 label: title,
                 isOn: Binding(
                     get: { model.settingValue(key) == "true" },
-                    set: { model.saveSetting(key, String($0), as: title) }
+                    set: { model.saveSetting(key, String($0), as: title, check: $0) }
                 )
             )
             .disabled(model.isSettingLocked(key))

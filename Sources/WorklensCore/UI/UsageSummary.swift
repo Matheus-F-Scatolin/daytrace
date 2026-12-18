@@ -139,6 +139,15 @@ public enum UsageSummary {
         return (0...count).map { (Double($0) * step * 1_000_000).rounded() / 1_000_000 }
     }
 
+    /// The bar under the pointer. `x` is in the chart's own space, where bar `i` fills
+    /// `leading + i * step ..< leading + (i + 1) * step`; a pointer over the axis or past the
+    /// last bar settles on the nearest one. Nil with no bars or no width.
+    public static func barIndex(atX x: Double, leading: Double, step: Double, count: Int) -> Int? {
+        guard count > 0, step > 0, x.isFinite else { return nil }
+        let raw = ((x - leading) / step).rounded(.down)
+        return Int(min(Double(count - 1), max(0, raw)))
+    }
+
     /// The dollar axis for a set of days.
     public static func ticks(for days: [Day]) -> [Double] {
         ticks(peak: days.map(\.totalUSD).max() ?? 0, metric: .dollars)

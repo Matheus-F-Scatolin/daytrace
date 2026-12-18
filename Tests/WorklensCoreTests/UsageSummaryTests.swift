@@ -157,4 +157,25 @@ struct UsageSummaryTests {
         #expect(quiet.empty == "Nothing summarized")
         #expect(UsageSummary.legend(days, order: [.claude]) == ["claude", "gemini"])
     }
+    @Test("the hovered bar is the one under the pointer, past the axis, at any width")
+    func barUnderPointer() {
+        // A 56 pt axis then 30 bars of 18 pt: the pointer over day 6 (the 7th bar) picks it,
+        // not the bar three steps to its right that ignoring the axis would pick.
+        let leading = 56.0, step = 18.0
+        #expect(UsageSummary.barIndex(atX: leading + 6 * step + 9, leading: leading, step: step, count: 30) == 6)
+        #expect(UsageSummary.barIndex(atX: leading, leading: leading, step: step, count: 30) == 0)
+        #expect(UsageSummary.barIndex(atX: leading + step - 0.01, leading: leading, step: step, count: 30) == 0)
+        #expect(UsageSummary.barIndex(atX: leading + step, leading: leading, step: step, count: 30) == 1)
+        #expect(UsageSummary.barIndex(atX: 10, leading: leading, step: step, count: 30) == 0)
+        #expect(UsageSummary.barIndex(atX: 10_000, leading: leading, step: step, count: 30) == 29)
+        for width in [300.0, 517.0, 900.0] {
+            let wide = width / 30
+            for index in 0..<30 {
+                let centre = leading + (Double(index) + 0.5) * wide
+                #expect(UsageSummary.barIndex(atX: centre, leading: leading, step: wide, count: 30) == index)
+            }
+        }
+        #expect(UsageSummary.barIndex(atX: 60, leading: leading, step: step, count: 0) == nil)
+        #expect(UsageSummary.barIndex(atX: 60, leading: leading, step: 0, count: 30) == nil)
+    }
 }

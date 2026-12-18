@@ -36,7 +36,8 @@ struct TodayPage: View {
                         facts(chart)
                         WaterfallChart(
                             chart: chart, dayKey: dayKey, keysTaken: chartHasKeys,
-                            openBar: $model.readerOpenBar
+                            openBar: $model.readerOpenBar,
+                            openDetail: { model.openTodayDetail(day: dayKey, chart: chart, index: $0) }
                         )
                             // E1: the bars morph from one day to the next; under Reduce Motion
                             // the chart is a new one each day, crossfading in place.
@@ -91,7 +92,28 @@ struct TodayPage: View {
                     ))
             }
         }
+        // Back to week, on a day a click on Weeks opened: at the page's top left, over the page
+        // rather than in it, so the date never moves as it comes and goes.
+        .overlay(alignment: .topLeading) {
+            if offersBackToWeek {
+                ReturnCapsule(title: ReaderShellCopy.backToWeek, pointsBack: true) { model.backToWeek() }
+                    .padding(.top, 14)
+                    .padding(.leading, 20)
+                    .transition(Theme.Motion.transition(
+                        .asymmetric(
+                            insertion: .scale(scale: 0.6, anchor: .leading).combined(with: .opacity),
+                            removal: .scale(scale: 0.8, anchor: .leading).combined(with: .opacity)
+                        ),
+                        reduceMotion: reduceMotion
+                    ))
+            }
+        }
+        .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: offersBackToWeek)
         .task(id: hasChart) { await offerArrowHint() }
+    }
+
+    private var offersBackToWeek: Bool {
+        ReaderTodayLink.offersBackToWeek(model.readerBackToWeek, day: day)
     }
 
     private var hasChart: Bool { model.readerDocument?.waterfall != nil }
@@ -165,7 +187,7 @@ struct TodayPage: View {
                     .transition(.opacity)
             }
             if offersBack {
-                BackToTodayButton { model.showToday() }
+                ReturnCapsule(title: ReaderShellCopy.backToToday, key: "T") { model.showToday() }
                     .transition(Theme.Motion.transition(
                         .asymmetric(
                             insertion: .scale(scale: 0.6).combined(with: .opacity),
@@ -228,9 +250,10 @@ struct TodayPage: View {
 /// place the bars, but not the dotted connectors or a tooltip that sits beside its bar.
 ///
 /// E2: the whole column is the target, not the bar, so crossing a gap or a one-point bar never
-/// drops the tooltip. It fades in once, then glides from bar to bar with its figure rolling while
-/// the other bars dim. A click pins it open with the whole summary; Esc or a click anywhere else
-/// closes it. With the chart focused, ← → move between bars and Return pins.
+/// drops the tooltip. It fades in once, then glides from bar to bar while the other bars dim.
+/// A click opens the bar in the detail window (Today detail A, `TodayDetailWindow`); a bar Weeks
+/// opened is pinned, and Esc or a click anywhere else closes it. With the chart focused, ← → move
+/// between bars and Return opens one.
 struct WaterfallChart: View {
     let chart: Waterfall
     /// Changes when the day does: the bars spring to the new day's heights (E1).
@@ -240,6 +263,8 @@ struct WaterfallChart: View {
     var keysTaken: Binding<Bool> = .constant(false)
     /// E6: a bar to pin open once this day is drawn, from a click on Weeks.
     var openBar: Binding<WaterfallFocus?> = .constant(nil)
+    /// Today detail A: a click on a bar, or Return on one, opens it in the detail window.
+    var openDetail: (Int) -> Void = { _ in }
 
     /// The column under the pointer, or the keyboard's.
     @State private var hot: Int?
@@ -408,17 +433,20 @@ struct WaterfallChart: View {
                 if pinned == nil, !(focused && keyboardFocus) { hot = nil }
             }
         }
+        // Today detail A: a click reads the bar in its own window rather than unfolding every
+        // summary inside the card. A card Weeks pinned lets go, since the window says more.
         .onTapGesture(coordinateSpace: .local) { point in
             let index = column(at: point.x, gap: gap)
             keyboardFocus = false
             focused = true
-            if pinned == index { unpin() } else { pin(index) }
+            pinned = nil
+            openDetail(index)
         }
         .overlay(alignment: .topLeading) {
             if let index = tipBar, steps.indices.contains(index) {
                 let step = steps[index]
                 let flip = index >= steps.count - 2
-                tooltip(step)
+                ReaderMorphingTooltip(id: index, pinned: pinned != nil && !tourOpens) { tooltip(step) }
                     // #351, G1: the opened bar's tooltip is part of the day's stop, so the cut-out
                     // takes it in too rather than leaving it under the dim. One view throughout,
                     // so the anchor the tour measures never comes and goes under it.
@@ -442,8 +470,8 @@ struct WaterfallChart: View {
         .focusEffectDisabled()
         .onKeyPress(.leftArrow) { move(by: -1) }
         .onKeyPress(.rightArrow) { move(by: 1) }
-        .onKeyPress(.return) { togglePinFromKeyboard() }
-        .onKeyPress(.space) { togglePinFromKeyboard() }
+        .onKeyPress(.return) { openFromKeyboard() }
+        .onKeyPress(.space) { openFromKeyboard() }
         // Esc, and a click outside the chart, close a pinned tooltip; the click also hands the
         // arrows back to the window, so ← → step days again.
         .background(PinnedTooltipDismissal(isActive: pinned != nil || focused) { escape in
@@ -462,7 +490,7 @@ struct WaterfallChart: View {
         })
         .accessibilityElement(children: .contain)
         .accessibilityHint(String(
-            localized: "Left and right arrows move between bars; Return pins one open.",
+            localized: "Left and right arrows move between bars; Return opens one in its own window.",
             comment: "VoiceOver hint on the Today chart"
         ))
     }
@@ -512,11 +540,6 @@ struct WaterfallChart: View {
         openBar.wrappedValue = nil
     }
 
-    private func unpin() {
-        pinned = nil
-        if !pointerInPlot { hot = nil }
-    }
-
     private func move(by offset: Int) -> KeyPress.Result {
         guard let next = chart.bar(from: pinned ?? hot, by: offset) else { return .ignored }
         keyboardFocus = true
@@ -525,10 +548,13 @@ struct WaterfallChart: View {
         return .handled
     }
 
-    private func togglePinFromKeyboard() -> KeyPress.Result {
+    /// Return or Space on the chart: the bar under the keyboard, in the detail window.
+    private func openFromKeyboard() -> KeyPress.Result {
         guard !steps.isEmpty else { return .ignored }
         keyboardFocus = true
-        if pinned != nil { unpin() } else { pin(hot ?? 0) }
+        let index = pinned ?? hot ?? 0
+        pinned = nil
+        openDetail(index)
         return .handled
     }
 
@@ -586,7 +612,8 @@ struct WaterfallChart: View {
                 localized: "Pinned. Esc or a click elsewhere closes it.",
                 comment: "Foot of a pinned chart tooltip on Today"
             ),
-            rollsValue: true
+            // The card around it is the morphing one, which crossfades this content between bars.
+            chrome: false
         )
     }
 
@@ -680,8 +707,13 @@ private struct PinnedTooltipDismissal: NSViewRepresentable {
     }
 }
 
-/// E3: the capsule that takes you back to today from any other day.
-private struct BackToTodayButton: View {
+/// E3: the capsule that takes you back to today from any other day; and the one that takes you
+/// back to the week a click on Weeks opened this day from, its chevron pointing back.
+private struct ReturnCapsule: View {
+    let title: String
+    var pointsBack = false
+    /// The key that does the same, beside the words in the hover help.
+    var key: String?
     let action: () -> Void
     @State private var hovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -689,15 +721,14 @@ private struct BackToTodayButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 3) {
-                Text(ReaderShellCopy.backToToday)
-                Image(systemName: "chevron.right")
-                    .font(ReaderTheme.Size.axis.weight(.semibold))
-                    .accessibilityHidden(true)
+                if pointsBack { chevron("chevron.left") }
+                Text(title)
+                if !pointsBack { chevron("chevron.right") }
             }
             .font(ReaderTheme.Size.chip.weight(.medium))
             .foregroundStyle(ReaderTheme.text)
-            .padding(.leading, 10)
-            .padding(.trailing, 9)
+            .padding(.leading, pointsBack ? 9 : 10)
+            .padding(.trailing, pointsBack ? 10 : 9)
             .padding(.vertical, 2)
             .background(
                 Capsule().fill(ReaderTheme.surface)
@@ -710,6 +741,12 @@ private struct BackToTodayButton: View {
         .onHover { hovered = $0 }
         .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovered)
         // The key beside the words, as the rail's labels carry theirs.
-        .help("\(ReaderShellCopy.backToToday)  T")
+        .help(key.map { "\(title)  \($0)" } ?? title)
+    }
+
+    private func chevron(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(ReaderTheme.Size.axis.weight(.semibold))
+            .accessibilityHidden(true)
     }
 }

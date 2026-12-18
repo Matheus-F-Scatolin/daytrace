@@ -61,6 +61,25 @@ public struct Waterfall: Sendable, Equatable {
     /// did them: the summaries of its longest stretches that day. A bar with two or more says
     /// them all, each with the time it started, rather than the one in `summaries`.
     public var moments: [String: [Moment]] = [:]
+    /// The detail window (`WaterfallDetail`): every screen stretch of the day by app key, in
+    /// time order, each with its summary when it has one. Away and idle blocks are left out.
+    public var stretches: [String: [Stretch]] = [:]
+    /// What the reader calls each app key in `stretches`, for the apps inside Others and the
+    /// rows of Total, which no bar names.
+    public var names: [String: String] = [:]
+
+    /// One screen block: when it ran and what it was summarized as.
+    public struct Stretch: Sendable, Equatable {
+        public var start: Date
+        public var end: Date
+        public var text: String?
+
+        public init(start: Date, end: Date, text: String? = nil) {
+            self.start = start
+            self.end = end
+            self.text = text
+        }
+    }
 
     /// I2: one summary and when its stretch started.
     public struct Moment: Sendable, Equatable {
@@ -150,7 +169,23 @@ public struct Waterfall: Sendable, Equatable {
         )
         chart.summaries = summaries(of: blocks)
         chart.moments = moments(of: blocks)
+        chart.stretches = stretches(of: blocks)
+        chart.names = Dictionary(uniqueKeysWithValues: chart.stretches.keys.map { ($0, labels.app($0)) })
         return chart
+    }
+
+    /// Every screen block by app key, oldest first. A block's summary is kept only when it says
+    /// something; away and idle blocks are left out, as in `summaries(of:)`.
+    public static func stretches(of blocks: [ActivityBlock]) -> [String: [Stretch]] {
+        var byApp: [String: [Stretch]] = [:]
+        for block in blocks where block.source == .screen && !StatsAggregator.isInactive(block) {
+            guard block.endAt > block.startAt else { continue }
+            let text = block.summaryMd?.trimmingCharacters(in: .whitespacesAndNewlines)
+            byApp[block.appKey, default: []].append(
+                Stretch(start: block.startAt, end: block.endAt, text: text?.isEmpty == false ? text : nil)
+            )
+        }
+        return byApp.mapValues { $0.sorted { $0.start < $1.start } }
     }
 
     /// For each app key, the summary of the longest screen block with one, the earlier of two

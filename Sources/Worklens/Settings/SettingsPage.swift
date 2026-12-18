@@ -13,6 +13,8 @@ struct SettingsPage: View {
     @ObservedObject var model: AppModel
     let section: SettingsSection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Connections' panel of ways to summarize not in the order yet (A1), over the whole page.
+    @State private var connectPanel = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -30,8 +32,14 @@ struct SettingsPage: View {
             .animation(Theme.Motion.crossfade, value: section)
         }
         .environment(\.settingsSaved, model.settingsSaved)
+        .overlay { SummaryConnectPanelLayer(model: model, shown: $connectPanel) }
         .overlay(alignment: .bottom) { SettingsToastView(model: model) }
-        .background(SettingsEscape { model.closeSettings() })
+        .environment(\.summaryConnectPanel, $connectPanel)
+        // Esc closes the panel first, then leaves Settings.
+        .background(SettingsEscape {
+            if connectPanel { connectPanel = false } else { model.closeSettings() }
+        })
+        .onChange(of: section) { _, _ in connectPanel = false }
     }
 }
 
@@ -486,6 +494,8 @@ private struct SettingsEscape: NSViewRepresentable {
                     return event
                 }
                 if window.attachedSheet != nil { return event }
+                // An open Settings menu takes Escape to close itself, not the page.
+                if MainActor.assumeIsolated({ SettingsFloatingMenu.isOpen }) { return event }
                 self.action?()
                 return nil
             }

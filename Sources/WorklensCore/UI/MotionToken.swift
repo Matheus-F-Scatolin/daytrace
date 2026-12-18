@@ -67,6 +67,19 @@ public enum MotionToken: String, CaseIterable, Sendable {
     /// never flickers a line in and straight out again.
     public static let quietDelay = 0.3
 
+    /// A Settings floating menu (C2a) opening from its value box: a fade and a short slide this
+    /// long, in seconds, on a curve that settles without passing its mark…
+    public static let menuOpen = 0.22
+    /// …and closing, a little quicker, so a pick is answered at once.
+    public static let menuClose = 0.14
+    /// How far, in points, the menu slides toward its box as it opens. None under Reduce Motion.
+    public static let menuSlide = 6.0
+    /// The highlight gliding from row to row under the pointer or the arrow keys, in seconds:
+    /// quicker than `select`, because a pointer sweeping a list must not leave it trailing.
+    public static let menuGlide = 0.18
+    /// How long a picked row shows its check drawing in before the menu closes, in seconds.
+    public static let menuPickHold = 0.2
+
     /// The wash's fade for a pointer arriving (`true`) or leaving (`false`).
     public static func washDuration(entering: Bool) -> Double {
         entering ? washIn : washOut

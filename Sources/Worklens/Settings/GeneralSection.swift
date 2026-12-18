@@ -41,22 +41,23 @@ struct GeneralSection: View {
     // MARK: Getting started (F2)
 
     /// The sample week, the tour and the welcome window, as three cards at the foot of General.
-    /// They lived under Advanced → Configuration, where nobody new looks.
+    /// They lived under Advanced → Configuration, where nobody new looks. Getting started A: each
+    /// card is one big button titled with its action, over a small drawing of what it opens.
     private var gettingStarted: some View {
         SettingsGroup(String(localized: "Getting started", comment: "Settings group")) {
             HStack(alignment: .top, spacing: 12) {
-                GettingStartedCard(
-                    symbol: "calendar", title: SampleWeekCopy.settingTitle, detail: SampleWeekCopy.settingDetail,
-                    button: SampleWeekCopy.show
-                ) { model.showSampleWeek() }
-                GettingStartedCard(
-                    symbol: "sparkles", title: TourCopy.settingsTitle, detail: TourCopy.settingsDetail,
-                    button: TourCopy.settingsButton
-                ) { model.startTour() }
-                GettingStartedCard(
-                    symbol: "play.circle", title: SetupCopy.settingsTitle, detail: SetupCopy.settingsDetail,
-                    button: SetupCopy.settingsButton
-                ) { model.openSetup() }
+                GettingStartedTile(
+                    title: SampleWeekCopy.show, detail: SampleWeekCopy.settingDetail,
+                    opening: String(localized: "Opening the sample week\u{2026}", comment: "Getting started card, just clicked")
+                ) { model.showSampleWeek() } art: { SampleWeekArt(hovered: $0) }
+                GettingStartedTile(
+                    title: TourCopy.settingsButton, detail: TourCopy.settingsDetail,
+                    opening: String(localized: "Starting the tour\u{2026}", comment: "Getting started card, just clicked")
+                ) { model.startTour() } art: { TourArt(hovered: $0) }
+                GettingStartedTile(
+                    title: SetupCopy.settingsButton, detail: SetupCopy.settingsDetail,
+                    opening: String(localized: "Opening the welcome window\u{2026}", comment: "Getting started card, just clicked")
+                ) { model.openSetup() } art: { WelcomeArt(hovered: $0) }
             }
             // The three cards share the tallest one's height.
             .fixedSize(horizontal: false, vertical: true)
@@ -85,7 +86,9 @@ struct GeneralSection: View {
                         get: { model.launchAtLogin.isOn },
                         set: {
                             model.setLaunchAtLogin($0)
-                            model.settingsSaved(String(localized: "Launch at login", comment: "Setting"))
+                            model.settingsSaved(
+                                String(localized: "Launch at login", comment: "Setting"), switchedOn: $0
+                            )
                         }
                     )
                 )
@@ -102,7 +105,9 @@ struct GeneralSection: View {
                         set: {
                             startOnLaunch = $0
                             model.setStartCapturingOnLaunch($0)
-                            model.settingsSaved(String(localized: "Capture when Daytrace opens", comment: "Setting"))
+                            model.settingsSaved(
+                                String(localized: "Capture when Daytrace opens", comment: "Setting"), switchedOn: $0
+                            )
                         }
                     )
                 )
@@ -118,7 +123,9 @@ struct GeneralSection: View {
                         get: { model.showInDock },
                         set: {
                             model.setShowInDock($0)
-                            model.settingsSaved(String(localized: "Keep Daytrace in the Dock", comment: "Setting"))
+                            model.settingsSaved(
+                                String(localized: "Keep Daytrace in the Dock", comment: "Setting"), switchedOn: $0
+                            )
                         }
                     )
                 )
@@ -433,48 +440,3 @@ struct SettingsStatusLine: View {
     }
 }
 
-/// One Getting started card: a glyph, a title, one sentence and its button. Hovering lifts the
-/// border to the accent and washes the card; under Reduce Motion the colour changes, nothing moves.
-private struct GettingStartedCard: View {
-    let symbol: String
-    let title: String
-    let detail: String
-    let button: String
-    let action: () -> Void
-    @State private var hovered = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: symbol)
-                .font(ReaderTheme.Size.rowTitle)
-                .foregroundStyle(hovered ? ReaderTheme.accent : ReaderTheme.muted)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(ReaderTheme.Size.rowTitle)
-                .foregroundStyle(ReaderTheme.text)
-            Text(detail)
-                .font(ReaderTheme.Size.rowDetail)
-                .foregroundStyle(ReaderTheme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 4)
-            Button(button, action: action)
-                .buttonStyle(.settings)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: ReaderTheme.Radius.card)
-                .fill(hovered ? ReaderTheme.rail : ReaderTheme.list)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: ReaderTheme.Radius.card)
-                .strokeBorder(hovered ? ReaderTheme.accent.opacity(0.45) : ReaderTheme.line)
-        )
-        .offset(y: hovered && !reduceMotion ? -1 : 0)
-        .onHover { inside in
-            withAnimation(Theme.Motion.wash(entering: inside, reduceMotion: reduceMotion)) { hovered = inside }
-        }
-        .accessibilityElement(children: .contain)
-    }
-}

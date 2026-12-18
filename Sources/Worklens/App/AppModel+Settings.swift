@@ -31,12 +31,19 @@ extension AppModel {
     /// Writes `key`, reloads around it, and shows the check beside the row titled `label` (D7),
     /// or with `toast` says "Saved · `label`" at the foot. A refused value is kept under the row
     /// that sent it — the same sentence `worklens config set` prints — and nothing is shown.
+    /// `check: false` saves without the check, for a switch turned off.
     @discardableResult
-    func saveSetting(_ key: String, _ value: String, as label: String?, toast: Bool = false) -> Bool {
+    func saveSetting(
+        _ key: String, _ value: String, as label: String?, toast: Bool = false, check: Bool = true
+    ) -> Bool {
         do {
             try applySetting(key, value)
             settingsFailures[key] = nil
-            savedFeedback(label, toast: toast)
+            if toast || check {
+                savedFeedback(label, toast: toast)
+            } else {
+                settingsSaved(label, switchedOn: false)
+            }
             return true
         } catch {
             settingsFailures[key] = ConfigError.note(error)

@@ -163,6 +163,19 @@ public struct ReaderDocument: Equatable, Sendable {
 /// The reader's own strings, kept beside the model so a test reads the same words the window does.
 public enum ReaderCopy {
     public static let windowTitle = L10n.string("Daytrace")
+    /// The Today detail window's title before a bar has named it.
+    public static let detailWindowTitle = L10n.string("Today in detail")
+    /// Today detail A: the window's title, `Claude · Friday, 18 December`.
+    public static func detailTitle(_ name: String, day: String) -> String {
+        L10n.format("%1$@ · %2$@", name, ReaderShellCopy.dayTitle(day, locale: .autoupdatingCurrent))
+    }
+    public static let detailStripHint = L10n.string("Point at a moment to find it on the strip.")
+    public static func detailStripAt(_ clock: String) -> String {
+        L10n.format("At %@ on the strip above.", clock)
+    }
+    public static let detailNothingOpen = L10n.string("Click a bar on Today to read it here.")
+    public static func detailPrevious(_ name: String) -> String { L10n.format("Previous: %@", name) }
+    public static func detailNext(_ name: String) -> String { L10n.format("Next: %@", name) }
 }
 
 // MARK: - Reaching the whole history (#244)

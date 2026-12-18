@@ -16,12 +16,14 @@ Keys resolve in this order, first hit wins per key:
 5. `./.env`
 6. the built-in default
 
-How Daytrace summarizes is chosen in the app: Settings → Connections → **Summaries** has a row
-each for a Claude plan, a ChatGPT plan and a Gemini key. **Connect** on a plan asks `claude` or
-`codex` whether it is signed in and, if so, adds it to `SUMMARY_PROVIDERS`; the arrows change the
-order they are tried in, and **Disconnect** takes one out without signing the command out. The one
-API key Daytrace uses, Gemini's, is typed on its row — press **Connect…** or **Change**, paste the key, and Daytrace saves it and
-asks Google straight away (one free models-list request; no tokens, $0). It is stored
+How Daytrace summarizes is chosen in the app: Settings → Connections → **Summaries** lists the
+ways in `SUMMARY_PROVIDERS`, in the order they are tried. The one in use carries an **In use**
+tag; drag a row (or focus its grip and press ↑ or ↓) to change the order. **Connect ChatGPT or
+Gemini** under the list (it names only what is missing) opens a panel: **Connect** on a plan asks
+`claude` or `codex` whether it is signed in and, if so, adds it at the end of the order. Pointing
+at a row shows **Disconnect**, which takes it out without signing the command out. The one API
+key Daytrace uses, Gemini's, is pasted in that panel, or on its row with **Change key**, and
+Daytrace saves it and asks Google straight away (one free models-list request; no tokens, $0). It is stored
 masked in the settings file above, so a layer that outranks it still wins — the row says so rather than accepting an edit that would
 change nothing.
 
@@ -44,9 +46,9 @@ says why.
 Settings → Capture is controls, not readings: a change is saved to the settings file above and
 takes effect on the next screenshot, with no relaunch.
 
-- **Source** — *Text and a picture* (the default), *A picture only*, or *Text
-  only*, which never takes a picture. Anything that reads text needs the Accessibility grant;
-  without it *Text and a picture* falls back to pictures only, and *Text only* collects nothing
+- **Source** — *Text and picture* (the default), *Picture only*, or *Text only*,
+  which never takes a picture. Anything that reads text needs the Accessibility grant;
+  without it *Text and picture* falls back to pictures only, and *Text only* collects nothing
   at all. The section says which of the two you are in.
 - **Look at your screen every** and **In a meeting, every** — how often Daytrace looks while you
   work, and while you are in a meeting. How long you have to be away before it stops is under

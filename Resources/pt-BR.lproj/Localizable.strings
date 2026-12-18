@@ -66,6 +66,7 @@
 
 /* Menu rows and submenus */
 "%@ active" = "%@ em atividade";
+"%@ an hour" = "%@ por hora";
 "%@ in meetings" = "%@ em reuniões";
 "Pause" = "Pausar";
 "15 minutes" = "15 minutos";
@@ -242,19 +243,19 @@
 "Daytrace cannot describe your screenshots until this is set." = "O Daytrace não pode descrever suas capturas de tela enquanto isto não for definido.";
 
 /* #242: Ajustes → Capture, agora com controles no lugar de leituras */
-"A picture only" = "Só uma imagem";
 "Balanced" = "Equilibrado";
 "Being on battery changes nothing." = "Estar na bateria não muda nada.";
 "Custom" = "Personalizado";
 "In a meeting, every" = "Em uma reunião, a cada";
 "Keep going" = "Seguir igual";
 "Look at your screen every" = "Olhar a sua tela a cada";
+"Picture only" = "Só imagem";
 "Picture quality" = "Qualidade da imagem";
 "Sharper" = "Mais nítido";
 "Slow down" = "Ir mais devagar";
 "Smaller files" = "Arquivos menores";
 "Stop after you have been away for" = "Parar depois que você ficar longe por";
-"Text and a picture" = "Texto e uma imagem";
+"Text and picture" = "Texto e imagem";
 "Text only" = "Só texto";
 "Text, then the rest" = "Texto e o que sobrar";
 "Wait for the charger" = "Esperar o carregador";
@@ -379,7 +380,6 @@
 "Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is kept here. Settings → Privacy sets for how long." = "Tudo fica em uma pasta neste Mac. Uma captura vai para o serviço que você conectar (Claude, ChatGPT ou Gemini) para um resumo de uma linha, e fica guardada aqui. Ajustes → Privacidade define por quanto tempo.";
 "Gemini API key" = "Chave de API do Gemini";
 "Google did not take the last summary request. Daytrace tries again in a few minutes." = "O Google não aceitou o último pedido de resumo. O Daytrace tenta de novo em alguns minutos.";
-"How each screenshot gets its one-line summary. Daytrace tries the connected ones in this order." = "Como cada captura ganha o seu resumo de uma linha. O Daytrace tenta os conectados nesta ordem.";
 "Install Claude Code" = "Instalar o Claude Code";
 "Install Codex" = "Instalar o Codex";
 "I’ll pick one later" = "Escolho depois";
@@ -398,8 +398,6 @@
 "Summary order" = "Ordem dos resumos";
 "The last summary through %@ did not work. Daytrace tries again in a few minutes." = "O último resumo pelo %@ não funcionou. O Daytrace tenta de novo em alguns minutos.";
 "The service you connect summarizes each screenshot: Claude through your Claude plan, ChatGPT through your ChatGPT plan, or Google's Gemini API with your key." = "O serviço que você conectar resume cada captura: o Claude pelo seu plano do Claude, o ChatGPT pelo seu plano do ChatGPT ou a API Gemini do Google com a sua chave.";
-"Try earlier" = "Tentar antes";
-"Try later" = "Tentar depois";
 "Uses your ChatGPT plan through Codex" = "Usa o seu plano do ChatGPT pelo Codex";
 "Uses your Claude plan through Claude Code" = "Usa o seu plano do Claude pelo Claude Code";
 "With a Claude or ChatGPT plan, that company's own terms for your plan apply, and whether it may train on your screenshots depends on your own setting with it. Google's paid Gemini API does not train on them." = "Com um plano do Claude ou do ChatGPT, valem os termos dessa empresa para o seu plano, e se ela pode treinar com as suas capturas depende da sua própria configuração lá. A API paga do Gemini, do Google, não treina com elas.";
@@ -484,7 +482,6 @@
 "Needs a yes" = "Precisa de um sim";
 "Connected" = "Conectado";
 "Not connected" = "Não conectado";
-"Not in the order" = "Fora da ordem";
 "Needs reconnecting" = "Precisa reconectar";
 "Open Daytrace when you log in" = "Abrir o Daytrace quando você iniciar a sessão";
 "So your day is recorded from the moment you sign in." = "Assim o seu dia é registrado desde o momento em que você entra.";
@@ -885,10 +882,7 @@
 "Nothing goes out for a summary until you connect a way to summarize on Connections." = "Nada sai para um resumo até você conectar uma forma de resumir em Conexões.";
 "The tour" = "O tour";
 "Welcome window" = "Janela de boas-vindas";
-"Your Mac" = "Seu Mac";
-"Your Mac, then %@" = "Seu Mac, depois %@";
 "hidden" = "oculto";
-"if needed" = "se preciso";
 "shown" = "visível";
 "Change…" = "Mudar…";
 "Choose a folder" = "Escolher uma pasta";
@@ -919,10 +913,10 @@
 "Merge %@ into %@? %@ becomes another name for %@." = "Mesclar %@ em %@? %@ passa a ser outro nome de %@.";
 "Yesterday" = "Ontem";
 "Back to today" = "Voltar para hoje";
+"Back to week" = "Voltar para a semana";
 "Loading" = "Carregando";
 "← → to change day" = "← → para mudar de dia";
 "Pinned. Esc or a click elsewhere closes it." = "Fixado. Esc ou um clique fora fecha.";
-"Left and right arrows move between bars; Return pins one open." = "As setas para a esquerda e para a direita passam de uma barra a outra; Return fixa uma aberta.";
 "Open Connections" = "Abrir Conexões";
 "Open Usage" = "Abrir Uso";
 "Your day fills in here as each one is summarized." = "Seu dia aparece aqui conforme cada uma é resumida.";
@@ -933,3 +927,63 @@
 "until you resume" = "até você retomar";
 "until tomorrow" = "até amanhã";
 "until %@" = "até %@";
+
+/* Today detail A: a bar's own window */
+"Left and right arrows move between bars; Return opens one in its own window." = "As setas para a esquerda e para a direita passam de uma barra a outra; Return abre uma na própria janela.";
+"Today in detail" = "Hoje em detalhe";
+"%1$@ · %2$@" = "%1$@ · %2$@";
+"%1$@ in %2$@, from %3$@ to %4$@" = "%1$@ em %2$@, das %3$@ às %4$@";
+"%1$@ to %2$@" = "%1$@ às %2$@";
+"Point at a moment to find it on the strip." = "Aponte para um momento para achá-lo na faixa.";
+"At %@ on the strip above." = "Às %@ na faixa acima.";
+"Click a bar on Today to read it here." = "Clique em uma barra em Hoje para lê-la aqui.";
+"Previous: %@" = "Anterior: %@";
+"Next: %@" = "Próximo: %@";
+"Time in meetings with no app on screen, so there is nothing to list." = "Tempo em reuniões sem nenhum app na tela, então não há nada para listar.";
+"Nothing here was summarized on this day." = "Nada aqui foi resumido neste dia.";
+
+/* Getting started A: the cards' brief "Opening…" */
+"Starting the tour…" = "Começando o tour…";
+"Opening the welcome window…" = "Abrindo a janela de boas-vindas…";
+
+/* Privacy B: What leaves this Mac as one row */
+"Nothing goes out for a summary" = "Nada sai para um resumo";
+"Screenshots go to %@" = "As capturas de tela vão para %@";
+"Until you connect a way to summarize on Connections, nothing is sent anywhere." = "Até você conectar uma forma de resumir em Conexões, nada é enviado para lugar nenhum.";
+"One at a time, for a one-sentence summary." = "Uma de cada vez, para um resumo de uma frase.";
+"Nothing else is tried." = "Nada mais é tentado.";
+"%1$@ only if %2$@ cannot answer." = "%1$@ só se %2$@ não conseguir responder.";
+"%1$@ only if %2$@ cannot answer or your plan passes %3$@." = "%1$@ só se %2$@ não conseguir responder ou seu plano passar de %3$@.";
+"%1$@ or %2$@" = "%1$@ ou %2$@";
+"Details of what leaves this Mac" = "Detalhes do que sai deste Mac";
+"Update check" = "Busca de atualizações";
+"GitHub is asked for the newest version while automatic updates are on. Nothing about you goes with it." = "O GitHub é consultado sobre a versão mais nova enquanto as atualizações automáticas estão ligadas. Nada sobre você vai junto.";
+"Sources you connect" = "Fontes que você conecta";
+"Read from their own service. Nothing is sent back to them." = "Lidas no próprio serviço. Nada é enviado de volta a elas.";
+"Nothing else" = "Nada mais";
+"No account, no analytics. Every file stays in your data folder." = "Sem conta, sem analytics. Todo arquivo fica na sua pasta de dados.";
+
+/* Settings → Connections: the summary order (A1) */
+"%@, in use, %@" = "%@, em uso, %@";
+"A Gemini API key" = "Uma chave de API do Gemini";
+"Any one way is enough. Each screenshot goes to one service only." = "Qualquer uma basta. Cada captura vai para um serviço só.";
+"Arrow keys move it." = "As setas do teclado mudam a posição.";
+"Connect %@" = "Conectar %@";
+"Connect %@ or %@" = "Conectar %@ ou %@";
+"Connect a way to summarize" = "Conectar uma forma de resumir";
+"Connect another way to summarize" = "Conectar outra forma de resumir";
+"Daytrace uses the top one. Drag a row to change the order." = "O Daytrace usa o primeiro. Arraste uma linha para mudar a ordem.";
+"Drag to change the order, or use the arrow keys" = "Arraste para mudar a ordem, ou use as setas do teclado";
+"From aistudio.google.com, on a paid project. You pay Google per screenshot, about $3 a month." = "Do aistudio.google.com, em um projeto pago. Você paga ao Google por captura, cerca de US$ 3 por mês.";
+"How each screenshot gets its one-line summary." = "Como cada captura ganha o seu resumo de uma linha.";
+"If %@ and %@ can't answer" = "Se o %@ e o %@ não puderem responder";
+"If %@ can't answer" = "Se o %@ não puder responder";
+"In Terminal:" = "No Terminal:";
+"In use" = "Em uso";
+"It joins the end of your order. Each screenshot still goes to one service only: the first that answers." = "Entra no fim da sua ordem. Cada captura continua indo para um serviço só: o primeiro que responder.";
+"Move down" = "Mover para baixo";
+"Move up" = "Mover para cima";
+"Nothing summarizes your screenshots yet. Any one way is enough." = "Nada resume suas capturas ainda. Qualquer forma basta.";
+"Only %@ summarizes your screenshots. If it can't answer, they wait until it can." = "Só o %@ resume suas capturas. Se ele não puder responder, elas esperam até ele poder.";
+"Through Claude Code on this Mac. No extra cost." = "Pelo Claude Code neste Mac. Sem custo extra.";
+"Through Codex on this Mac. No extra cost." = "Pelo Codex neste Mac. Sem custo extra.";
