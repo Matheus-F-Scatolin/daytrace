@@ -28,6 +28,13 @@ and opening a fresh empty one above it.
   return to, files what it can, adds and drops rules, and writes every change to the history,
   where you can undo it. It never asks you anything, and it never overrules your own rules or
   assignments.
+- **Settings shows your projects by group, and What changed lists every change (#52).** Settings
+  → Projects is grouped, shows active and cooling projects with a switch for the rest, and every
+  edit you make there is a line in What changed, where any line can be undone. Agents connected
+  over MCP can now tidy the list too, under their own name, with the same undo. An older list
+  moves onto groups once, on the first launch: your workplace becomes the Work group, company
+  entries become organisations, app names stop being projects, and look-alike names are merged,
+  each step a line you can undo.
 
 ### Changed
 - **The Usage chart keeps up with the pointer.** Its thirty days are worked out when Daytrace
