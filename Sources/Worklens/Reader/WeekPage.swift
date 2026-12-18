@@ -237,7 +237,9 @@ struct WeekGrid: View {
         }
         .frame(minWidth: hoursWidth + 7 * 84)
         .frame(height: headerHeight + gridHeight + 8)
-        .onChange(of: opened) { old, new in present(new, from: old) }
+        // `initial`: a grid that arrives with a block already open (the tour's "Your week" stop)
+        // shows its card too; only a change used to.
+        .onChange(of: opened, initial: true) { old, new in present(new, from: old) }
         .onChange(of: week.monday) { _, _ in
             hot = nil
             shownTip = nil
