@@ -244,7 +244,8 @@ public enum WorklensMCPTools {
                 ignoredDomains: { taxonomy.current.ignoredDomains ?? [] },
                 baseIntervals: DayAccounting.BaseIntervals(config: config),
                 groups: { taxonomy.current.groupList },
-                catalogRules: { taxonomy.current.catalogRuleList }
+                catalogRules: { taxonomy.current.catalogRuleList },
+                organisations: { taxonomy.current.organisationList }
             )
             if let week = arguments.optionalString("week") {
                 guard arguments.optionalString("day") == nil else {
@@ -693,7 +694,8 @@ public enum WorklensMCPTools {
                 ignoredDomains: { taxonomy.current.ignoredDomains ?? [] },
                 baseIntervals: DayAccounting.BaseIntervals(config: config),
                 groups: { taxonomy.current.groupList },
-                catalogRules: { taxonomy.current.catalogRuleList }
+                catalogRules: { taxonomy.current.catalogRuleList },
+                organisations: { taxonomy.current.organisationList }
             )
             if by == "project" {
                 return try StatsAggregator.prettyJSON(service.timesheet(from: from, to: to, project: project))

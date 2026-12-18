@@ -58,7 +58,8 @@ public actor TimelineWriter {
             now: now,
             baseIntervals: DayAccounting.BaseIntervals(config: config),
             groups: { taxonomy.current.groupList },
-            catalogRules: { taxonomy.current.catalogRuleList }
+            catalogRules: { taxonomy.current.catalogRuleList },
+            organisations: { taxonomy.current.organisationList }
         )
     }
 

@@ -595,6 +595,8 @@ public extension Taxonomy {
     var entityList: [CatalogEntity] { entities ?? [] }
     var catalogRuleList: [CatalogRule] { catalogRules ?? [] }
     var neverMergeList: [NeverMergePair] { neverMerge ?? [] }
+    /// #52: the organisations, whose domains put a meeting on the Work group's general time.
+    var organisationList: [CatalogEntity] { entityList.filter { $0.kind == .organisation } }
 
     func group(key: String) -> ProjectGroup? { groupList.first { $0.key == key } }
     func entity(key: String) -> CatalogEntity? { entityList.first { $0.key == key } }

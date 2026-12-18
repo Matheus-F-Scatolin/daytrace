@@ -22,6 +22,8 @@ public struct StatsService: Sendable {
     /// #51: the taxonomy's groups and catalog rules, for the project spans.
     private let groups: @Sendable () -> [ProjectGroup]
     private let catalogRules: @Sendable () -> [CatalogRule]
+    /// #52: the catalog's organisations, for the meetings with one.
+    private let organisations: @Sendable () -> [CatalogEntity]
 
     public init(
         _ db: Database,
@@ -32,7 +34,8 @@ public struct StatsService: Sendable {
         now: @escaping @Sendable () -> Date = { Date() },
         baseIntervals: DayAccounting.BaseIntervals = .shipped,
         groups: @escaping @Sendable () -> [ProjectGroup] = { ProjectGroup.presets },
-        catalogRules: @escaping @Sendable () -> [CatalogRule] = { [] }
+        catalogRules: @escaping @Sendable () -> [CatalogRule] = { [] },
+        organisations: @escaping @Sendable () -> [CatalogEntity] = { [] }
     ) {
         self.db = db
         self.timeZone = timeZone
@@ -43,6 +46,7 @@ public struct StatsService: Sendable {
         self.baseIntervals = baseIntervals
         self.groups = groups
         self.catalogRules = catalogRules
+        self.organisations = organisations
     }
 
     public func daily(day: String) throws -> DailyStats {
@@ -71,7 +75,8 @@ public struct StatsService: Sendable {
         let projectSpans = accounting.flatMap { accounting in
             try? ProjectSpanService(
                 db, timeZone: timeZone, projects: projects, ignoredDomains: ignoredDomains,
-                now: { moment }, baseIntervals: baseIntervals, groups: groups, catalogRules: catalogRules
+                now: { moment }, baseIntervals: baseIntervals, groups: groups, catalogRules: catalogRules,
+                organisations: organisations
             ).spans(day: day, accounting: accounting, blocks: blocks, events: events)
         }
         var stats = StatsAggregator.daily(
@@ -168,9 +173,11 @@ public struct StatsService: Sendable {
         let catalog = projects()
         let groupList = groups()
         let rules = catalogRules()
+        let organisationList = organisations()
         let spanService = ProjectSpanService(
             db, timeZone: timeZone, projects: { catalog }, ignoredDomains: ignoredDomains,
-            now: { moment }, baseIntervals: baseIntervals, groups: { groupList }, catalogRules: { rules }
+            now: { moment }, baseIntervals: baseIntervals, groups: { groupList }, catalogRules: { rules },
+            organisations: { organisationList }
         )
         let matcher = ProjectRuleMatcher(catalog: catalog)
         let agents = AgentSessionStore(db)

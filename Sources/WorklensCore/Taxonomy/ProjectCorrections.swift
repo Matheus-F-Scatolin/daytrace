@@ -241,7 +241,8 @@ public struct ProjectCorrector: Sendable {
             ignoredDomains: { taxonomy.current.ignoredDomains ?? [] },
             now: now, baseIntervals: baseIntervals,
             groups: { taxonomy.current.groupList },
-            catalogRules: { taxonomy.current.catalogRuleList }
+            catalogRules: { taxonomy.current.catalogRuleList },
+            organisations: { taxonomy.current.organisationList }
         )
     }
 

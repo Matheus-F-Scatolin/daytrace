@@ -226,6 +226,19 @@ public final class TaxonomyStore: @unchecked Sendable {
 
     // MARK: Writing
 
+    /// Puts back the file's exact bytes from an earlier read (#52: a migration that failed
+    /// partway), with no version bump or schema stamp. Atomic, like `save`; throws, writing
+    /// nothing, when the bytes do not decode.
+    public func restore(_ data: Data) throws {
+        let taxonomy = try Taxonomy.decode(data)
+        try data.write(to: fileURL, options: .atomic)
+        lock.lock()
+        cached = taxonomy
+        cachedModified = TaxonomyStore.modificationDate(of: fileURL)
+        lastCheckedAt = now()
+        lock.unlock()
+    }
+
     /// Replaces the file, bumping `version` so anything caching by version notices. Atomic:
     /// a crash mid-write leaves the previous file intact.
     public func save(_ taxonomy: Taxonomy) throws {

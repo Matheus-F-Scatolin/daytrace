@@ -3464,7 +3464,8 @@ final class AppModel: ObservableObject {
             db, category: taxonomy.categoryResolver, projects: { taxonomy.projects },
             ignoredDomains: { taxonomy.current.ignoredDomains ?? [] },
             groups: { taxonomy.current.groupList },
-            catalogRules: { taxonomy.current.catalogRuleList }
+            catalogRules: { taxonomy.current.catalogRuleList },
+            organisations: { taxonomy.current.organisationList }
         )
     }
 

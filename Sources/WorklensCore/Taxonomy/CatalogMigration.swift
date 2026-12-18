@@ -26,9 +26,13 @@ import Foundation
 /// reads the catalog afresh and only does what is still undone, so a second run changes nothing.
 ///
 /// **Never breaks the app.** An item the editor refuses (a spelling taken, a pair kept apart,
-/// time filed under a company entry) is left as it is and counted. Any other failure undoes every
-/// line this run wrote, newest first, logs counts, and leaves the migration due for the next
-/// launch. A catalog that fails validation is left alone until it is fixed.
+/// time filed under a company entry) is left as it is and counted. Any other failure puts back
+/// what the run started from, all at once: `taxonomy.json`'s own bytes, the filed stretches a
+/// merge moved, the grouping list, and no change-log lines, so What changed reads as if it never
+/// ran and the next launch's retry meets the same catalog. It does not go through undo, which
+/// would leave a never-merge pair for every merge and keep the retry from making it. It logs
+/// counts and leaves the migration due. A catalog that fails validation is left alone until it is
+/// fixed.
 ///
 /// Names stay in the change log; the log lines here carry counts only.
 public struct CatalogMigration: Sendable {
@@ -73,7 +77,13 @@ public struct CatalogMigration: Sendable {
     /// Runs the migration when it has not finished yet. Never throws: see the type's notes.
     @discardableResult
     public func runIfDue(planConnected: Bool) -> Outcome {
-        let state = AppStateStore(db)
+        runIfDue(planConnected: planConnected) {
+            try AppStateStore(db).set(Self.doneKey, CatalogEditor.iso(now()))
+        }
+    }
+
+    /// `finish` marks the run done; a test hands in one that fails, to reach the rollback.
+    func runIfDue(planConnected: Bool, finish: () throws -> Void) -> Outcome {
         do {
             guard try isDue() else { return Outcome() }
         } catch {
@@ -85,18 +95,28 @@ public struct CatalogMigration: Sendable {
             Log.storage.warn("catalog migration waits: taxonomy.json has \(problems.count) validation problem(s)")
             return Outcome()
         }
+        let snapshot: Snapshot
+        do {
+            snapshot = try takeSnapshot()
+        } catch {
+            Log.storage.warn("catalog migration: could not read what it starts from; it runs again next launch")
+            Log.storage.debug("catalog migration snapshot failure: \(error)")
+            return Outcome()
+        }
         var outcome = Outcome()
         do {
             try run(planConnected: planConnected, into: &outcome)
-            try state.set(Self.doneKey, CatalogEditor.iso(now()))
+            try finish()
             Log.storage.info(
                 "catalog migration: \(outcome.changes.count) changes, \(outcome.skipped) items left as they were, "
                     + "\(outcome.groupingDue.count) projects for the curator's grouping pass"
             )
         } catch {
-            let undone = rollBack(outcome.changes)
+            let restored = rollBack(to: snapshot)
             Log.storage.warn(
-                "catalog migration failed after \(outcome.changes.count) changes and undid \(undone); it runs again next launch"
+                "catalog migration failed after \(outcome.changes.count) changes and "
+                    + (restored ? "put the catalog back as it was" : "could not put the catalog back")
+                    + "; it runs again next launch"
             )
             Log.storage.debug("catalog migration failure: \(error)")
             outcome.failed = true
@@ -116,7 +136,12 @@ public struct CatalogMigration: Sendable {
             if !applied, let fallback = plan.fallback { try apply(fallback, into: &outcome) }
         }
         // 3. Company entries from meeting domains.
-        for operation in Self.organisationPlans(taxonomy.current) { try apply(operation, into: &outcome) }
+        // Planned one entry at a time against the catalog as it stands, so a second entry with
+        // the name or a spelling of an organisation the first one made joins it.
+        for key in Self.organisationPlans(taxonomy.current).keys {
+            guard let operation = Self.organisationPlan(key, taxonomy.current) else { continue }
+            try apply(operation, into: &outcome)
+        }
         // 4. Obvious non-projects.
         for operation in Self.nonProjectPlans(taxonomy.current, stamp: stamp) { try apply(operation, into: &outcome) }
         // 5. Spellings of one project.
@@ -157,14 +182,59 @@ public struct CatalogMigration: Sendable {
         }
     }
 
-    /// Undoes `changes`, newest first, and returns how many were undone.
-    private func rollBack(_ changes: [CatalogChange]) -> Int {
-        var undone = 0
-        for change in changes.reversed() where (try? editor.undo(change.id, actor: .migration)) != nil {
-            undone += 1
+    /// What a run starts from, for `rollBack`.
+    struct Snapshot {
+        /// `taxonomy.json` exactly as it was; nil when it could not be read.
+        var file: Data?
+        /// The newest change-log line before the run, 0 for none.
+        var lastChange: Int64
+        /// Every filed stretch: a merge only moves `project_key`, which is what goes back.
+        var assignments: [ProjectAssignment]
+        /// The curator's grouping list as stored.
+        var groupingDue: String?
+    }
+
+    private func takeSnapshot() throws -> Snapshot {
+        let lastChange = try db.writer.read { db -> Int64 in
+            guard try db.tableExists("catalog_changes") else { return 0 }
+            return try Int64.fetchOne(db, sql: "SELECT MAX(id) FROM catalog_changes") ?? 0
         }
-        try? AppStateStore(db).delete(CuratorRunner.groupingDueKey)
-        return undone
+        return Snapshot(
+            file: try? Data(contentsOf: taxonomy.fileURL), lastChange: lastChange,
+            assignments: try ProjectAssignmentStore(db).all(),
+            groupingDue: try AppStateStore(db).get(CuratorRunner.groupingDueKey)
+        )
+    }
+
+    /// Puts back what the run started from, in one write: the stretches' projects, no lines after
+    /// `lastChange`, and the file's bytes last, so a file that cannot be written leaves the run's
+    /// lines in place, each one still undoable. Returns whether it all went back.
+    private func rollBack(to snapshot: Snapshot) -> Bool {
+        guard let file = snapshot.file else { return false }
+        do {
+            try db.writer.write { db in
+                for row in snapshot.assignments {
+                    try db.execute(
+                        sql: "UPDATE project_assignments SET project_key = ? WHERE id = ? AND project_key != ?",
+                        arguments: [row.projectKey, row.id, row.projectKey]
+                    )
+                }
+                if try db.tableExists("catalog_changes") {
+                    try db.execute(sql: "DELETE FROM catalog_changes WHERE id > ?", arguments: [snapshot.lastChange])
+                }
+                try taxonomy.restore(file)
+            }
+        } catch {
+            Log.storage.debug("catalog migration rollback failure: \(error)")
+            return false
+        }
+        let state = AppStateStore(db)
+        if let due = snapshot.groupingDue {
+            try? state.set(CuratorRunner.groupingDueKey, due)
+        } else {
+            try? state.delete(CuratorRunner.groupingDueKey)
+        }
+        return true
     }
 
     // MARK: Plans
@@ -192,43 +262,53 @@ public struct CatalogMigration: Sendable {
     }
 
     /// Step 3: each `company:<domain>` entry becomes an organisation (or joins the one that has its
-    /// name) and leaves the project list, as one line. An entry with repo or URL rules of its own
-    /// is a project somebody shaped, and is left.
-    static func organisationPlans(_ taxonomy: Taxonomy) -> [CatalogOperation] {
-        taxonomy.projectList.compactMap { entry -> CatalogOperation? in
-            guard entry.kind == .company, let domain = MeetingAttribution.companyDomain(ofKey: entry.key),
-                  !hasOwnRules(entry) else { return nil }
-            let domains = uniqued(([domain] + (entry.domains ?? [])).map(MeetingAttribution.normalized))
-            let spellings = (entry.aliases ?? []).filter {
-                ProjectEntry.fold($0) != ProjectEntry.fold(entry.name) && $0 != entry.key
-            }
-            let remove = CatalogOperation.removeProject(key: entry.key)
-            let key = CatalogEntity.key(kind: .organisation, name: entry.name)
-            if let existing = taxonomy.entityList.first(where: {
-                $0.kind == .organisation && ($0.key == key || $0.matches(entry.name))
-            }) {
-                let mergedDomains = uniqued((existing.domains ?? []) + domains)
-                let mergedSpellings = uniqued((existing.spellings ?? []) + spellings + [entry.name])
-                    .filter { ProjectEntry.fold($0) != ProjectEntry.fold(existing.name) }
-                let patch = CatalogEntityPatch(
-                    spellings: mergedSpellings == (existing.spellings ?? []) ? nil : mergedSpellings,
-                    domains: mergedDomains == (existing.domains ?? []) ? nil : mergedDomains
-                )
-                return .batch(
-                    [.updateEntity(key: existing.key, patch), remove], action: .entityUpdate,
-                    summary: "Moved \(entry.name) from your projects to the organisation \(existing.name)"
-                )
-            }
-            let entity = CatalogEntity(
-                key: key, kind: .organisation, name: entry.name, spellings: spellings.isEmpty ? nil : spellings,
-                domains: domains, createdBy: .migration
+    /// name or a spelling of it) and leaves the project list, as one line. An entry with repo or
+    /// URL rules of its own is a project somebody shaped, and is left. These are the entries'
+    /// keys with each one's plan against `taxonomy` alone; `run` plans each again, against the
+    /// catalog as it stands, just before it applies it.
+    static func organisationPlans(_ taxonomy: Taxonomy) -> (keys: [String], operations: [CatalogOperation]) {
+        let planned = taxonomy.projectList.compactMap { entry in
+            organisationPlan(entry.key, taxonomy).map { (entry.key, $0) }
+        }
+        return (planned.map(\.0), planned.map(\.1))
+    }
+
+    /// Step 3 for the entry `key`, against `taxonomy`.
+    static func organisationPlan(_ key: String, _ taxonomy: Taxonomy) -> CatalogOperation? {
+        guard let entry = taxonomy.projectList.first(where: { $0.key == key }), entry.kind == .company,
+              let domain = MeetingAttribution.companyDomain(ofKey: entry.key), !hasOwnRules(entry)
+        else { return nil }
+        let domains = uniqued(([domain] + (entry.domains ?? [])).map(MeetingAttribution.normalized))
+        let spellings = (entry.aliases ?? []).filter {
+            ProjectEntry.fold($0) != ProjectEntry.fold(entry.name) && $0 != entry.key
+        }
+        let remove = CatalogOperation.removeProject(key: entry.key)
+        let entityKey = CatalogEntity.key(kind: .organisation, name: entry.name)
+        if let existing = taxonomy.entityList.first(where: { entity in
+            entity.kind == .organisation
+                && (entity.key == entityKey || entity.matches(entry.name) || spellings.contains(where: entity.matches))
+        }) {
+            let mergedDomains = uniqued((existing.domains ?? []) + domains)
+            let mergedSpellings = uniqued((existing.spellings ?? []) + spellings + [entry.name])
+                .filter { ProjectEntry.fold($0) != ProjectEntry.fold(existing.name) }
+            let patch = CatalogEntityPatch(
+                spellings: mergedSpellings == (existing.spellings ?? []) ? nil : mergedSpellings,
+                domains: mergedDomains == (existing.domains ?? []) ? nil : mergedDomains
             )
             return .batch(
-                [.createEntity(entity), remove], action: .create,
-                summary: "Made \(entry.name) an organisation rather than a project, so meetings with it count as "
-                    + "your Work group's general time"
+                [.updateEntity(key: existing.key, patch), remove], action: .entityUpdate,
+                summary: "Moved \(entry.name) from your projects to the organisation \(existing.name)"
             )
         }
+        let entity = CatalogEntity(
+            key: entityKey, kind: .organisation, name: entry.name, spellings: spellings.isEmpty ? nil : spellings,
+            domains: domains, createdBy: .migration
+        )
+        return .batch(
+            [.createEntity(entity), remove], action: .create,
+            summary: "Made \(entry.name) an organisation rather than a project, so meetings with it count as "
+                + "your Work group's general time"
+        )
     }
 
     /// Step 4: an entry named exactly like an app the taxonomy knows, or like an activity, with no

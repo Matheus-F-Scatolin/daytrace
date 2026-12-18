@@ -40,12 +40,12 @@ struct CatalogMigrationTests {
         ProjectEntry(key: "garden planner", name: "Garden planner", kind: .side),
     ]
 
-    private func fixture() throws -> Fixture {
+    private func fixture(projects: [ProjectEntry] = Self.v3Projects) throws -> Fixture {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("worklens-migration-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         // Written by hand, so the file really is v3: `TaxonomyStore.save` would stamp v4.
         var seed = try Taxonomy.decode(Data(TaxonomySeed.json.utf8))
-        seed.projects = Self.v3Projects
+        seed.projects = projects
         try Taxonomy.encoder().encode(seed).write(to: dir.appendingPathComponent(TaxonomyStore.fileName))
         let store = try TaxonomyStore(dataDir: dir)
         #expect(store.current.schemaVersion == nil)
@@ -238,6 +238,34 @@ struct CatalogMigrationTests {
         #expect(try AppStateStore(f.db).get(CuratorRunner.groupingDueKey) == nil)
     }
 
+    @Test("a run that stops at the write cap or on an unreadable answer keeps the projects it did not get to")
+    func groupingPassSurvivesAnUnfinishedRun() async throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        f.migration.runIfDue(planConnected: true)
+        let due = ["daytrace", "daytrace video", "northwind deal", "riverbend", "garden planner"]
+        let utc = TimeZone(identifier: "UTC")!
+
+        // An answer that does not decode: nothing comes off.
+        let garbled = CuratorRunner(
+            db: f.db, taxonomy: f.store, model: FakeCuratorModel(replies: ["not json"]), timeZone: utc, now: { Self.now }
+        )
+        _ = try await garbled.curate(days: ["2026-09-21"])
+        #expect(try garbled.groupingDue() == due)
+
+        // The cap after one move: only the moved project comes off.
+        let capped = CuratorRunner(
+            db: f.db, taxonomy: f.store,
+            model: FakeCuratorModel(replies: [
+                #"{"calls":[{"tool":"set_group","args":{"project":"garden planner","group":"personal"}}],"done":false}"#,
+            ]),
+            settings: CuratorRunner.Settings(writeCap: 1), timeZone: utc, now: { Self.now }
+        )
+        let run = try await capped.curate(days: ["2026-09-21"])
+        #expect(run.capReached)
+        #expect(try capped.groupingDue() == due.filter { $0 != "garden planner" })
+    }
+
     @Test("the grouping pass offers at most a run's share and keeps the rest for the next run")
     func groupingPassIsCapped() throws {
         let f = try fixture()
@@ -305,12 +333,63 @@ struct CatalogMigrationTests {
         #expect(f.project("garden planner")?.kind == .side)
     }
 
+    private struct StorageFailure: Error {}
+
+    @Test("a run that fails puts everything back as it was, with no lines and no never-merge pairs, and runs again")
+    func failedRunRestores() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        let bytes = try Data(contentsOf: f.store.fileURL)
+        let outcome = f.migration.runIfDue(planConnected: true) { throw StorageFailure() }
+        #expect(outcome.failed)
+        #expect(!outcome.changes.isEmpty)
+        // The file is byte for byte the v3 one, in its own order, and What changed is empty.
+        #expect(try Data(contentsOf: f.store.fileURL) == bytes)
+        #expect(f.taxonomy.projectList.map(\.key) == Self.v3Projects.map(\.key))
+        #expect(f.taxonomy.schemaVersion == nil)
+        #expect(f.taxonomy.neverMergeList.isEmpty)
+        #expect(try f.editor.changes().isEmpty)
+        #expect(try ProjectAssignmentStore(f.db).all().map(\.projectKey) == ["daytrace-video"])
+        #expect(try AppStateStore(f.db).get(CuratorRunner.groupingDueKey) == nil)
+        #expect(try f.migration.isDue())
+
+        // The next launch makes the same merges.
+        let again = f.migration.runIfDue(planConnected: false)
+        #expect(again.ran && !again.failed)
+        #expect(again.changes.count == outcome.changes.count)
+        #expect(f.project("daytrace-video") == nil)
+        #expect(f.project("nw_deal") == nil)
+        #expect(try ProjectAssignmentStore(f.db).all().map(\.projectKey) == ["daytrace video"])
+    }
+
+    @Test("a company entry with a spelling of an organisation already there joins it")
+    func companyJoinsOrganisationBySpelling() throws {
+        let f = try fixture(projects: [
+            ProjectEntry(key: "company:gc.example", name: "GC", aliases: ["Globex Corp"], kind: .company),
+        ])
+        defer { f.cleanUp() }
+        var taxonomy = f.taxonomy
+        taxonomy.entities = [CatalogEntity(
+            key: "org:globex", kind: .organisation, name: "Globex", spellings: ["Globex Corp"], domains: ["globex.example"]
+        )]
+        try Taxonomy.encoder().encode(taxonomy).write(to: f.store.fileURL)
+        let store = try TaxonomyStore(dataDir: f.dir)
+        let migration = CatalogMigration(db: f.db, taxonomy: store, timeZone: TimeZone(identifier: "UTC")!, now: { Self.now })
+        let outcome = migration.runIfDue(planConnected: false)
+        #expect(outcome.ran && !outcome.failed)
+        #expect(outcome.skipped == 0)
+        #expect(store.current.projectList.isEmpty)
+        #expect(store.current.entityList.map(\.key) == ["org:globex"])
+        #expect(store.current.entity(key: "org:globex")?.domains == ["globex.example", "gc.example"])
+        #expect(store.current.entity(key: "org:globex")?.spellings == ["Globex Corp", "GC"])
+    }
+
     @Test("a company with an organisation of its name already joins it")
     func companyJoinsExistingOrganisation() throws {
         var taxonomy = try Taxonomy.decode(Data(TaxonomySeed.json.utf8))
         taxonomy.projects = [ProjectEntry(key: "company:globex.example", name: "Globex", kind: .company)]
         taxonomy.entities = [CatalogEntity(key: "org:globex", kind: .organisation, name: "Globex", domains: ["globex.io"])]
-        let plans = CatalogMigration.organisationPlans(taxonomy)
+        let plans = CatalogMigration.organisationPlans(taxonomy).operations
         #expect(plans == [.batch(
             [
                 .updateEntity(key: "org:globex", CatalogEntityPatch(domains: ["globex.io", "globex.example"])),
@@ -344,7 +423,8 @@ struct MigratedSpanTests {
         CatalogEntity(key: "org:globex", kind: .organisation, name: "Globex", domains: ["globex.example"]),
     ]
 
-    private func screen(_ db: Database, from hour: Int, _ minute: Int, hints: [String]) throws {
+    private func screen(_ db: Database, from hour: Int, _ minute: Int, hints: [String], key: String? = nil) throws {
+        let keyField = key.map { #","project_key":"\#($0)""# } ?? ""
         for (offset, hint) in hints.enumerated() {
             let capture = Capture(
                 capturedAt: Self.at(hour, minute + offset), appName: "Xcode", windowTitle: "Plan",
@@ -353,7 +433,7 @@ struct MigratedSpanTests {
             try CaptureStore(db).insert(capture)
             try DescriptionStore(db).insert(Description(
                 captureId: capture.id, provider: "gemini", model: "test", appKey: "xcode", taskKey: "coding",
-                summaryMd: "Edits code.", detailsJson: #"{"project_hint":"\#(hint)"}"#
+                summaryMd: "Edits code.", detailsJson: #"{"project_hint":"\#(hint)"\#(keyField)}"#
             ))
         }
         try ActivityBlockStore(db).upsert(ActivityBlock(
@@ -376,10 +456,10 @@ struct MigratedSpanTests {
         ))
     }
 
-    private func spans(_ db: Database) throws -> [ProjectSpan] {
+    private func spans(_ db: Database, rules: [CatalogRule] = []) throws -> [ProjectSpan] {
         let service = ProjectSpanService(
             db, timeZone: Self.utc, projects: { Self.catalog }, now: { Self.at(23, 0) }, groups: { Self.groups },
-            organisations: { Self.organisations }
+            catalogRules: { rules }, organisations: { Self.organisations }
         )
         return try #require(try service.spans(day: Self.day))
     }
@@ -405,5 +485,77 @@ struct MigratedSpanTests {
         #expect(spans.first?.name == "Halyard · general")
         #expect(spans.first?.alsoAbout == ["entity:org:globex"])
         #expect(spans.last?.alsoAbout == nil)
+    }
+
+    @Test("a frame keyed to a converted company, or hinted with an organisation's name, is Work general time about it")
+    func organisationFrames() throws {
+        let db = try Database.inMemory()
+        try screen(db, from: 9, 0, hints: ["Globex", "Globex"], key: "company:globex.example")
+        try screen(db, from: 10, 0, hints: ["Globex", "Globex", "Globex"])
+        try screen(db, from: 12, 0, hints: ["Beta", "Beta"])
+        let spans = try spans(db).filter { $0.kind == .screen }
+        #expect(!spans.contains { $0.name == "Globex" || $0.project == "company:globex.example" })
+        let general = spans.filter { $0.project == "group:work" }
+        #expect(general.count == 2)
+        #expect(general.allSatisfy { $0.name == "Halyard · general" && $0.alsoAbout == ["entity:org:globex"] })
+        #expect(spans.last?.project == "beta")
+    }
+
+    @Test("a hint the migration took out of the projects with a never-again rule names no project")
+    func retiredHintNamesNothing() throws {
+        let db = try Database.inMemory()
+        // The title is "Plan": the rule's word is nowhere on screen, only in the hint.
+        try screen(db, from: 9, 0, hints: ["Email", "Email", "Email"])
+        try screen(db, from: 10, 0, hints: ["Beta", "Beta"])
+        let retired = CatalogRule(
+            kind: .keyword, match: "email", target: .project("email"), negative: true, createdBy: .migration,
+            createdAt: "2026-09-01T00:00:00Z"
+        )
+        #expect(try spans(db).contains { $0.name == "Email" })
+        let spans = try spans(db, rules: [retired])
+        #expect(!spans.contains { $0.name == "Email" || $0.project == "email" })
+        #expect(spans.contains { $0.project == "beta" })
+        // A rule against a project the catalog still has is an ordinary negative, not a retirement.
+        let ordinary = CatalogRule(
+            kind: .keyword, match: "beta", target: .project("beta"), negative: true, createdBy: .user,
+            createdAt: "2026-09-01T00:00:00Z"
+        )
+        #expect(ProjectSpanService.retiredLabels([retired, ordinary], catalog: Self.catalog) == ["email"])
+    }
+
+    @Test("the app's own span paths read the organisations from the taxonomy: the timeline and the stats")
+    func appPathsSeeOrganisations() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("worklens-migspan-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try TaxonomyStore(dataDir: dir)
+        var taxonomy = store.current
+        taxonomy.projects = Self.catalog
+        taxonomy.groups = Self.groups
+        taxonomy.entities = Self.organisations
+        try store.save(taxonomy)
+        var config = Config.defaults()
+        config.dataDir = dir
+        config.captureIntervalSeconds = 60
+        let db = try Database.inMemory()
+        try screen(db, from: 9, 0, hints: ["Globex", "Globex", "Globex"])
+        try meeting(db, from: 11, minutes: 30, participants: ["ana@globex.example", "you@halyard.example"])
+
+        let writer = TimelineWriter(config: config, db: db, taxonomy: store, timeZone: Self.utc, now: { Self.at(23, 0) })
+        let markdown = try await writer.rebuild(day: Self.day)
+        #expect(markdown.contains(" · Halyard · general"))
+        #expect(!markdown.contains(" · Globex"))
+
+        let stats = StatsService(
+            db, timeZone: Self.utc, projects: { store.projects }, now: { Self.at(23, 0) },
+            groups: { store.current.groupList }, catalogRules: { store.current.catalogRuleList },
+            organisations: { store.current.organisationList }
+        )
+        let spans = try #require(try stats.daily(day: Self.day).projectSpans)
+        let meeting = try #require(spans.first { $0.kind == .meeting })
+        #expect(meeting.project == "group:work")
+        #expect(meeting.alsoAbout == ["entity:org:globex"])
+        let sheet = try stats.timesheet(from: Self.day, to: Self.day)
+        #expect(!String(decoding: try JSONEncoder().encode(sheet), as: UTF8.self).contains("company:globex"))
     }
 }

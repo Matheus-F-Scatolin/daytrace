@@ -56,7 +56,7 @@ public struct ProjectSpanService: Sendable {
             now: now, baseIntervals: baseIntervals,
             groups: { taxonomy?.current.groupList ?? ProjectGroup.presets },
             catalogRules: { taxonomy?.current.catalogRuleList ?? [] },
-            organisations: { taxonomy?.current.entityList.filter { $0.kind == .organisation } ?? [] }
+            organisations: { taxonomy?.current.organisationList ?? [] }
         )
     }
 
@@ -147,7 +147,10 @@ public struct ProjectSpanService: Sendable {
         let catalogMatcher = CatalogRuleMatcher(rules: rules)
         let negativeMatcher = Self.negativeMatcher(rules)
         let groupList = groups()
-        var evidence = Self.frameEvidence(frames, catalog: catalog)
+        let organisationList = organisations()
+        var evidence = Self.frameEvidence(
+            frames, catalog: catalog, organisations: organisationList, rules: rules, groups: groupList
+        )
         evidence += Self.catalogRuleEvidence(
             frames, documentURLs: documentURLs, matcher: catalogMatcher, catalog: catalog, groups: groupList
         )
@@ -162,7 +165,7 @@ public struct ProjectSpanService: Sendable {
         evidence += Self.meetingEvidence(
             events, catalog: catalog, ignoredDomains: ignoredDomains(),
             range: (range.start, min(range.end, max(range.start, now()))), matcher: matcher,
-            catalogMatcher: catalogMatcher, negativeMatcher: negativeMatcher, organisations: organisations(),
+            catalogMatcher: catalogMatcher, negativeMatcher: negativeMatcher, organisations: organisationList,
             groups: groupList
         )
         evidence += try agentEvidence(
@@ -254,12 +257,7 @@ public struct ProjectSpanService: Sendable {
     ) -> CatalogEntity? {
         guard let key = company?.key, let domain = MeetingAttribution.companyDomain(ofKey: key),
               ProjectEntry.lookup(key: key, in: catalog) == nil else { return nil }
-        let registrable = MeetingAttribution.registrableDomain(domain)
-        return organisations.first { entity in
-            entity.kind == .organisation && (entity.domains ?? []).contains {
-                MeetingAttribution.registrableDomain(MeetingAttribution.normalized($0)) == registrable
-            }
-        }
+        return organisation(owning: domain, in: organisations)
     }
 
     // MARK: Evidence
@@ -267,9 +265,41 @@ public struct ProjectSpanService: Sendable {
     /// `project_key` (#315) and folded `project_hint` (#70, #90), the way `ProjectNames` reads
     /// them. Redacted and idle frames name nothing.
     /// A d7 frame answered `none` names nothing here: its hint is the curator's, not a project's.
-    static func frameEvidence(_ frames: [TimelineFrame], catalog: [ProjectEntry]) -> [ProjectSpans.Evidence] {
-        let usable = frames.filter { !$0.isRedacted && !$0.isIdle && !$0.projectNone }
+    ///
+    /// #52: a frame the catalog no longer has a project for, whose `company:<domain>` key or hint
+    /// names an organisation, is the Work group's general time, also about the organisation, the
+    /// way a meeting with it is. A hint the catalog took out of the project list with a
+    /// never-again rule (a negative keyword rule on a project it no longer has, what the
+    /// migration writes for an app or an activity) names nothing, rather than coming back as a
+    /// project of the day under its own spelling.
+    static func frameEvidence(
+        _ frames: [TimelineFrame], catalog: [ProjectEntry], organisations: [CatalogEntity] = [],
+        rules: [CatalogRule] = [], groups: [ProjectGroup] = ProjectGroup.presets
+    ) -> [ProjectSpans.Evidence] {
+        var usable = frames.filter { !$0.isRedacted && !$0.isIdle && !$0.projectNone }
         guard usable.contains(where: { $0.projectHint?.nonEmpty != nil || $0.projectKey != nil }) else { return [] }
+        var evidence: [ProjectSpans.Evidence] = []
+        let retired = retiredLabels(rules, catalog: catalog)
+        if !organisations.isEmpty || !retired.isEmpty {
+            usable = usable.filter { frame in
+                if frame.projectKey.flatMap({ ProjectEntry.lookup(key: $0, in: catalog) }) != nil { return true }
+                let hint = frame.projectHint?.nonEmpty
+                if let entity = organisation(forKey: frame.projectKey, hint: hint, organisations: organisations),
+                   hint.map({ hint in !catalog.contains { $0.matches(hint) } }) ?? true {
+                    var row = workGeneral(
+                        scope: .frame(frame.captureId), rule: frame.projectKey == nil ? .projectHint : .projectKey,
+                        groups: groups
+                    )
+                    row.alsoAbout = [CatalogRef.entity(entity.key).rawValue]
+                    evidence.append(row)
+                    return false
+                }
+                if let hint, retired.contains(ProjectEntry.fold(hint)), !catalog.contains(where: { $0.matches(hint) }) {
+                    return false
+                }
+                return true
+            }
+        }
         let named = ProjectNames.resolve(
             Dictionary(
                 usable.map { frame in
@@ -282,7 +312,7 @@ public struct ProjectSpanService: Sendable {
             ),
             projects: catalog
         )
-        return usable.compactMap { frame in
+        return evidence + usable.compactMap { frame in
             guard let project = named[frame.captureId] else { return nil }
             let keyed = frame.projectKey.flatMap { ProjectEntry.lookup(key: $0, in: catalog) } != nil
             return ProjectSpans.Evidence(
@@ -290,6 +320,52 @@ public struct ProjectSpanService: Sendable {
                 rule: keyed ? .projectKey : .projectHint
             )
         }
+    }
+
+    /// #52: the folded names of negative keyword rules on projects the catalog no longer has:
+    /// names taken out of the project list for good.
+    static func retiredLabels(_ rules: [CatalogRule], catalog: [ProjectEntry]) -> Set<String> {
+        Set(rules.compactMap { rule -> String? in
+            guard rule.isNegative, rule.kind == .keyword, rule.target.kind == .project,
+                  ProjectEntry.lookup(key: rule.target.key, in: catalog) == nil else { return nil }
+            let folded = ProjectEntry.fold(rule.match)
+            return folded.isEmpty ? nil : folded
+        })
+    }
+
+    /// #52: the organisation a frame names: its `company:<domain>` key through the domain, else
+    /// its hint through the organisation's spellings.
+    static func organisation(
+        forKey key: String?, hint: String?, organisations: [CatalogEntity]
+    ) -> CatalogEntity? {
+        guard !organisations.isEmpty else { return nil }
+        if let key, let domain = MeetingAttribution.companyDomain(ofKey: key),
+           let entity = organisation(owning: domain, in: organisations) {
+            return entity
+        }
+        guard let hint else { return nil }
+        return organisations.first { $0.kind == .organisation && $0.matches(hint) }
+    }
+
+    /// #52: the organisation that lists `domain`, compared by registrable domain.
+    static func organisation(owning domain: String, in organisations: [CatalogEntity]) -> CatalogEntity? {
+        let registrable = MeetingAttribution.registrableDomain(MeetingAttribution.normalized(domain))
+        return organisations.first { entity in
+            entity.kind == .organisation && (entity.domains ?? []).contains {
+                MeetingAttribution.registrableDomain(MeetingAttribution.normalized($0)) == registrable
+            }
+        }
+    }
+
+    /// #52: a row giving `scope` to the Work group's general time, under the group's own name.
+    static func workGeneral(
+        scope: ProjectSpans.Evidence.Scope, rule: ProjectSpan.Rule, groups: [ProjectGroup]
+    ) -> ProjectSpans.Evidence {
+        let work = groups.first { $0.key == ProjectGroup.workKey }?.name ?? "Work"
+        return ProjectSpans.Evidence(
+            scope: scope, project: ProjectSpans.groupKey(ProjectGroup.workKey), name: ProjectSpans.groupName(work),
+            rule: rule
+        )
     }
 
     /// A document or PR on screen (#319) that the catalog claims: through a shipped row that
@@ -368,9 +444,7 @@ public struct ProjectSpanService: Sendable {
             )]
             // #52: a meeting with an organisation is the Work group's general time, about it.
             if let entity = organisation(for: company, catalog: catalog, organisations: organisations) {
-                let work = groups.first { $0.key == ProjectGroup.workKey }?.name ?? "Work"
-                rows[0].project = ProjectSpans.groupKey(ProjectGroup.workKey)
-                rows[0].name = ProjectSpans.groupName(work)
+                rows[0] = workGeneral(scope: rows[0].scope, rule: .meetingCompany, groups: groups)
                 rows[0].alsoAbout = [CatalogRef.entity(entity.key).rawValue]
             }
             let domains = attendeeDomains(meeting, excluded: excluded)
