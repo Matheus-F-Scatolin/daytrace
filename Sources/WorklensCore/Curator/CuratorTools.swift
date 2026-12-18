@@ -196,14 +196,25 @@ public struct CuratorTools: Sendable {
         func hit(_ values: [String?]) -> Bool {
             values.compactMap { $0 }.contains { ProjectEntry.fold($0).contains(folded) }
         }
-        let people = current.entityList.filter {
-            hit($0.allSpellings + [$0.role, $0.whoToYou] + ($0.domains ?? []) + ($0.handles ?? []))
+        let people = current.entityList.filter { (entity: CatalogEntity) -> Bool in
+            var values: [String?] = entity.allSpellings.map { Optional($0) }
+            values.append(entity.role)
+            values.append(entity.whoToYou)
+            values += (entity.domains ?? []).map { Optional($0) }
+            values += (entity.handles ?? []).map { Optional($0) }
+            return hit(values)
         }
-        let projects = current.projectList.filter { project in
-            hit(project.spellings + [project.key, project.about] + (project.domains ?? [])
-                + (project.rules?.repos ?? []) + (project.rules?.urlPrefixes ?? []))
-                // A person's organisation: projects named after it.
-                || people.contains { $0.kind == .organisation && project.matches($0.name) }
+        // Spelled out step by step: as one expression the release build gives up type-checking it.
+        let projects = current.projectList.filter { (project: ProjectEntry) -> Bool in
+            var values: [String?] = project.spellings.map { Optional($0) }
+            values.append(project.key)
+            values.append(project.about)
+            values += (project.domains ?? []).map { Optional($0) }
+            values += (project.rules?.repos ?? []).map { Optional($0) }
+            values += (project.rules?.urlPrefixes ?? []).map { Optional($0) }
+            if hit(values) { return true }
+            // A person's organisation: projects named after it.
+            return people.contains { $0.kind == .organisation && project.matches($0.name) }
         }
         var lines: [String] = []
         for project in projects.prefix(Self.maxSearchResults) {
