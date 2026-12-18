@@ -19,8 +19,9 @@ public struct ProjectSpan: Codable, Sendable, Equatable {
         case assignment
         /// A stretch the curator or an agent assigned (#51). Below yours, whatever its age.
         case curatorAssignment = "curator_assignment"
-        /// The catalog key the screenshot model picked (#315 d5, #51 d7). A rule is evidence the
-        /// model may overrule, so its answer outranks every rule tier (#51).
+        /// The catalog key the screenshot model picked (#315 d5, #51 d7). A d7 model saw your
+        /// rules as hints and may overrule them, so its answer outranks every rule tier (#51); a
+        /// d5 or d6 answer keeps its old rank, below a resource claim (`tiersBeforeD7`).
         case projectKey = "project_key"
         /// A URL prefix you wrote on a project, the longest that matched (#324), or a catalog URL
         /// rule (#50).
@@ -59,13 +60,18 @@ public struct ProjectSpan: Codable, Sendable, Equatable {
             .meetingCompany, .agentRepo, .resourceKey, .projectHint, .group,
         ]
 
+        /// The evidence tiers on a frame whose model never saw your rules (d5, d6): its key sits
+        /// where it sat before #51, below every rule, a meeting, an agent and a resource claim.
+        public static let tiersBeforeD7: [Rule] = [
+            .ruleUrlPrefix, .ruleRepo, .ruleDomain, .ruleTitle, .ruleKeyword, .ruleApp,
+            .meetingCompany, .agentRepo, .resourceKey, .projectKey, .projectHint, .group,
+        ]
+
         /// The tiers a d7 `project: "none"` blocks on its own frame (#51): every frame-level rule,
         /// the resource claim and the hint. A meeting's company and an agent's repo still decide.
         public static let blockedByNone: Set<Rule> = [
             .ruleUrlPrefix, .ruleRepo, .ruleDomain, .ruleTitle, .ruleKeyword, .ruleApp, .resourceKey, .projectHint,
         ]
-
-        var rank: Int { Rule.allCases.firstIndex(of: self) ?? Rule.allCases.count }
     }
 
     /// Why a stretch has no project.
@@ -222,8 +228,9 @@ public struct SpanCoverage: Codable, Sendable, Equatable {
 /// 2. A frame stands for its tick, cut at the next frame. Frame evidence covers that piece;
 ///    stretch evidence covers its own start and end.
 /// 3. Each moment takes its strongest tier. Two projects at that tier are a `conflict`; weaker
-///    projects that disagree go to `overridden`. The screenshot model's answer is the strongest
-///    tier and your rules come next (#51): a rule is evidence the model may overrule. A frame the
+///    projects that disagree go to `overridden`. A d7 model's answer is the strongest tier and
+///    your rules come next (#51): a rule is evidence a model that saw it may overrule. A d5 or d6
+///    answer keeps its old rank, below a resource claim. A frame the
 ///    model answered `none` for takes no frame-level rule, resource claim or hint. In a meeting
 ///    only a domain rule on its attendees and the meeting's company count, so screen under a
 ///    meeting counts once, as the meeting. A frame with a group and nothing stronger lands on
@@ -272,11 +279,14 @@ public enum ProjectSpans {
         public var activity: String?
         /// The other refs the frame touched (#51).
         public var alsoAbout: [String]
+        /// d7 or later (#51): the model saw your rules, so its key outranks them. False puts the
+        /// key back below them (`ProjectSpan.Rule.tiersBeforeD7`).
+        public var modelSawHints: Bool
 
         public init(
             id: String, at: Date, interval: TimeInterval? = nil, isDescribed: Bool = true,
             isIdle: Bool = false, isRedacted: Bool = false, projectNone: Bool = false, group: String? = nil,
-            activity: String? = nil, alsoAbout: [String] = []
+            activity: String? = nil, alsoAbout: [String] = [], modelSawHints: Bool = true
         ) {
             self.id = id
             self.at = at
@@ -288,6 +298,7 @@ public enum ProjectSpans {
             self.group = group
             self.activity = activity
             self.alsoAbout = alsoAbout
+            self.modelSawHints = modelSawHints
         }
     }
 
@@ -491,21 +502,13 @@ public enum ProjectSpans {
             case .stretch: continue
             }
         }
-        var frameSuppressions: [String: Set<String>] = [:]
-        var stretchSuppressions: [(start: Date, end: Date, project: String)] = []
-        for row in input.suppressions {
-            switch row.scope {
-            case let .frame(id): frameSuppressions[id, default: []].insert(row.project)
-            case let .stretch(start, end) where end > start: stretchSuppressions.append((start, end, row.project))
-            case .stretch: continue
-            }
-        }
+        let suppressions = SuppressionIndex(input.suppressions)
 
         var points = Set<Date>()
         for stretch in covered { points.insert(stretch.start); points.insert(stretch.end) }
         for piece in pieces { points.insert(piece.start); points.insert(piece.end) }
         for row in stretchEvidence { points.insert(row.start); points.insert(row.end) }
-        for row in stretchSuppressions { points.insert(row.start); points.insert(row.end) }
+        for row in suppressions.stretches { points.insert(row.start); points.insert(row.end) }
         let cuts = points.sorted()
 
         var segments: [Segment] = []
@@ -521,8 +524,7 @@ public enum ProjectSpans {
             let frame = pieceIndex < pieces.count && pieces[pieceIndex].start <= middle ? pieces[pieceIndex].frame : nil
             var rows = frame.map { frameEvidence[$0.id] ?? [] } ?? []
             rows += stretchEvidence.filter { $0.start <= middle && middle < $0.end }.map(\.evidence)
-            var suppressed = frame.map { frameSuppressions[$0.id] ?? [] } ?? []
-            for row in stretchSuppressions where row.start <= middle && middle < row.end { suppressed.insert(row.project) }
+            let suppressed = suppressions.at(middle, frame: frame)
             let decision = decide(kind: kind, frame: frame, evidence: rows, suppressed: suppressed)
             let seconds = end.timeIntervalSince(start)
             var facets = Facets()
@@ -648,15 +650,8 @@ public enum ProjectSpans {
         }
         let saidNone = frame?.projectNone ?? false
         // In a meeting, only a domain rule on the meeting itself and the meeting's company
-        // decide. On screen, a domain rule counts only from the frame's own URL. A negative rule
-        // takes its target out everywhere, and a model's "none" takes out its frame's rules,
-        // resource claims and hint.
-        let usable = evidence.filter { row in
-            if kind == .screen, row.rule == .meetingCompany { return false }
-            if let project = row.project, suppressed.contains(project) { return false }
-            if saidNone, case .frame = row.scope, ProjectSpan.Rule.blockedByNone.contains(row.rule) { return false }
-            return true
-        }
+        // decide. On screen, a domain rule counts only from the frame's own URL.
+        let usable = evidence.filter { isUsable($0, kind: kind, saidNone: saidNone, suppressed: suppressed) }
         func decides(_ row: Evidence) -> Bool {
             let onStretch: Bool
             if case .stretch = row.scope { onStretch = true } else { onStretch = false }
@@ -670,12 +665,15 @@ public enum ProjectSpans {
         }
 
         func keys(_ rows: [Evidence]) -> Set<String> { Set(rows.compactMap(\.project)) }
+        // A d5 or d6 key was picked blind to your rules, so it keeps its old rank (#51).
+        let tiers = (frame?.modelSawHints ?? true) ? ProjectSpan.Rule.tiers : ProjectSpan.Rule.tiersBeforeD7
+        func rank(_ rule: ProjectSpan.Rule) -> Int { tiers.firstIndex(of: rule) ?? tiers.count }
         // A frame's group is a fallback, not a competing project: never listed as overridden.
         func weaker(than rule: ProjectSpan.Rule) -> Set<String> {
-            keys(usable.filter { $0.rule.rank > rule.rank && $0.rule != .group })
+            keys(usable.filter { rank($0.rule) > rank(rule) && $0.rule != .group })
         }
 
-        for tier in ProjectSpan.Rule.tiers {
+        for tier in tiers {
             let rows = usable.filter { $0.rule == tier && decides($0) }
             let named = keys(rows)
             if named.count > 1 {
@@ -696,6 +694,77 @@ public enum ProjectSpans {
         }
         guard let frame else { return Decision(reason: .noEvidence, frameless: true, suppressed: suppressed) }
         return Decision(reason: frame.isDescribed ? .noEvidence : .undescribed, suppressed: suppressed)
+    }
+
+    /// Whether `row` may decide a moment of `kind`: a meeting's company never decides on screen,
+    /// a negative rule takes its target out everywhere (#51), and a model's "none" takes out its
+    /// frame's rules, resource claims and hint. What `decide` and `surviving` both filter with.
+    static func isUsable(
+        _ row: Evidence, kind: ProjectSpan.Kind, saidNone: Bool, suppressed: Set<String>
+    ) -> Bool {
+        if kind == .screen, row.rule == .meetingCompany { return false }
+        if let project = row.project, suppressed.contains(project) { return false }
+        if saidNone, case .frame = row.scope, ProjectSpan.Rule.blockedByNone.contains(row.rule) { return false }
+        return true
+    }
+
+    /// The negative rules' verdicts by frame and by stretch.
+    struct SuppressionIndex {
+        var frames: [String: Set<String>] = [:]
+        var stretches: [(start: Date, end: Date, project: String)] = []
+
+        init(_ rows: [Suppression]) {
+            for row in rows {
+                switch row.scope {
+                case let .frame(id): frames[id, default: []].insert(row.project)
+                case let .stretch(start, end) where end > start: stretches.append((start, end, row.project))
+                case .stretch: continue
+                }
+            }
+        }
+
+        /// The keys ruled out at `moment`, on `frame` when one stands there.
+        func at(_ moment: Date, frame: Frame?) -> Set<String> {
+            var keys = frame.map { frames[$0.id] ?? [] } ?? []
+            for row in stretches where row.start <= moment && moment < row.end { keys.insert(row.project) }
+            return keys
+        }
+    }
+
+    /// The evidence that survives the negative rules and a d7 `none` (#51), with no contest
+    /// between tiers: a frame's rows on a frame that is neither idle nor redacted, filtered as
+    /// `decide` filters them on screen, and each stretch row less the time a negative stretch
+    /// rule takes its project off. What heat counts, so it never counts a row the spans throw
+    /// away. A row on a frame `input` does not hold is dropped.
+    public static func surviving(_ input: Input) -> [Evidence] {
+        let suppressions = SuppressionIndex(input.suppressions)
+        let frames = Dictionary(input.frames.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var out: [Evidence] = []
+        for row in input.evidence {
+            switch row.scope {
+            case let .frame(id):
+                guard let frame = frames[id], !frame.isIdle, !frame.isRedacted,
+                      isUsable(row, kind: .screen, saidNone: frame.projectNone,
+                               suppressed: suppressions.at(frame.at, frame: frame))
+                else { continue }
+                out.append(row)
+            case let .stretch(start, end):
+                guard end > start else { continue }
+                var pieces = [(start: start, end: end)]
+                for cut in suppressions.stretches where cut.project == row.project {
+                    pieces = pieces.flatMap { piece -> [(start: Date, end: Date)] in
+                        guard cut.start < piece.end, cut.end > piece.start else { return [piece] }
+                        return [(piece.start, cut.start), (cut.end, piece.end)].filter { $0.end > $0.start }
+                    }
+                }
+                out += pieces.map { piece in
+                    var kept = row
+                    kept.scope = .stretch(start: piece.start, end: piece.end)
+                    return kept
+                }
+            }
+        }
+        return out
     }
 
     /// Detours and short gaps between two stretches of one project take that project. Segments

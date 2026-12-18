@@ -30,6 +30,9 @@ public struct TimelineFrame: Sendable, Equatable {
     /// older rows.
     public let alsoAbout: [String]
     public let bundleID: String?
+    /// The prompt version that wrote the description (`d5`, `d7`), from the head of `raw_json`.
+    /// Nil on a frame with no description or no stored model answer.
+    public let promptVersion: String?
     /// The name macOS reports for the frontmost app. Kept because an app whose window title is
     /// its own name ("Claude", "Granola") says nothing, and that is what the check compares to.
     public let appName: String?
@@ -59,6 +62,7 @@ public struct TimelineFrame: Sendable, Equatable {
         projectNone: Bool = false,
         activity: String? = nil,
         alsoAbout: [String] = [],
+        promptVersion: String? = nil,
         bundleID: String? = nil,
         appName: String? = nil,
         url: String? = nil,
@@ -82,6 +86,7 @@ public struct TimelineFrame: Sendable, Equatable {
         self.projectNone = projectNone
         self.activity = activity
         self.alsoAbout = alsoAbout
+        self.promptVersion = promptVersion
         self.bundleID = bundleID
         self.appName = appName
         self.url = url
@@ -91,6 +96,32 @@ public struct TimelineFrame: Sendable, Equatable {
         self.isInherited = isInherited
         self.isSensitive = isSensitive
         self.intervalSeconds = intervalSeconds
+    }
+}
+
+public extension TimelineFrame {
+    /// d7 or later (#51): the model was shown your rules as hints and answered over them, so its
+    /// key outranks them. Known from a field only d7 writes, else from the stored prompt version.
+    /// A d5 or d6 key was a guess made blind to your rules and keeps its old rank below them.
+    var modelSawHints: Bool {
+        projectNone || groupKey != nil || activity != nil || !alsoAbout.isEmpty
+            || Self.isD7OrLater(promptVersion)
+    }
+
+    /// `d7`, `d8`, ... read as d7 or later; anything else, nil included, as older.
+    static func isD7OrLater(_ version: String?) -> Bool {
+        guard let version, version.hasPrefix("d"), let number = Int(version.dropFirst()) else { return false }
+        return number >= 7
+    }
+
+    /// The prompt version at the head of a `raw_json` (`{"prompt_version":"d7",...}`, as
+    /// `DescribePrompt.rawJSON` writes it). Read from the head alone, so a model answer that is
+    /// not valid JSON still gives its version, and the rest of the column is never parsed.
+    static func promptVersion(rawHead: String?) -> String? {
+        let marker = #""prompt_version":""#
+        guard let rawHead, let start = rawHead.range(of: marker)?.upperBound,
+              let end = rawHead[start...].firstIndex(of: "\"") else { return nil }
+        return String(rawHead[start..<end]).nonEmpty
     }
 }
 

@@ -706,6 +706,8 @@ public enum WorklensMCPTools {
     /// else its hint folded onto the catalog, else the hint as written. Nil when it named neither.
     private static func projectName(detailsJSON: String?, taxonomy: TaxonomyStore) -> String? {
         let details = TimelineFrame.details(json: detailsJSON)
+        // A d7 `none` names no project (#51): its hint is the curator's, not a project's.
+        guard !details.projectNone else { return nil }
         if let key = details.projectKey, let entry = taxonomy.current.project(forKey: key) {
             return entry.name
         }

@@ -21,11 +21,12 @@ private let catalog = [
 
 /// Described frames, one a minute from `hour`, each with `details` as its details JSON.
 private func frames(
-    _ db: WorklensCore.Database, _ day: String, from hour: Int, _ details: [String?], url: String? = nil
+    _ db: WorklensCore.Database, _ day: String, from hour: Int, _ details: [String?], url: String? = nil,
+    title: String = "Quarterly secret plan"
 ) throws {
     for (offset, json) in details.enumerated() {
         let capture = Capture(
-            capturedAt: at(day, hour, offset), appName: "Xcode", windowTitle: "Quarterly secret plan",
+            capturedAt: at(day, hour, offset), appName: "Xcode", windowTitle: title,
             browserUrl: url, intervalSeconds: 60, describeStatus: .described
         )
         try CaptureStore(db).insert(capture)
@@ -52,6 +53,15 @@ private func session(
             try AgentPrompt(recordId: "\(id)-\(index)", sessionId: id, at: prompt).insert(db)
         }
     }
+}
+
+private func rule(
+    _ kind: CatalogRuleKind, _ match: String, _ target: CatalogRef, negative: Bool = false
+) -> CatalogRule {
+    CatalogRule(
+        kind: kind, match: CatalogRuleMatcher.normalized(match, kind: kind) ?? match, target: target,
+        negative: negative, createdBy: .user, createdAt: "2026-09-01T00:00:00Z"
+    )
 }
 
 @Suite("Project activity for heat (#50)")
@@ -166,5 +176,87 @@ struct ProjectActivityStoreTests {
         try session(db, "s1", repo: "me/gamma-tool", prompts: [at(dayOne, 12)])
         let activity = try ProjectActivityStore(db).activity(days: [dayOne], catalog: catalog, timeZone: utc)
         #expect(activity == ["gamma": [ProjectDayActivity(day: dayOne, frames: 2, agentSessions: 1)]])
+    }
+
+    // #51: heat reads the rows the spans decide from, through the spans' own filters.
+
+    @Test("a frame the model answered none counts nothing through a rule, a resource or its hint")
+    func noneBlocksHeat() throws {
+        let db = try Database.inMemory()
+        let none = #"{"project_none":true,"project_hint":"Acme Secret"}"#
+        try frames(db, dayOne, from: 9, [none, none, none], url: "https://github.com/me/gamma/pull/1")
+        try frames(db, dayTwo, from: 9, [nil, nil], url: "https://github.com/me/gamma/pull/1")
+        let rules = [rule(.title, "quarterly secret plan", .project("acme"))]
+        let activity = try ProjectActivityStore(db).activity(
+            days: [dayOne, dayTwo], catalog: catalog, rules: rules, timeZone: utc
+        )
+        #expect(activity["acme"] == [ProjectDayActivity(day: dayTwo, frames: 2, agentSessions: 0)])
+        #expect(activity["gamma"] == [ProjectDayActivity(day: dayTwo, frames: 2, agentSessions: 0)])
+    }
+
+    @Test("a negative rule takes its target off the frames it matches, beside a positive rule and the model's key")
+    func negativeRuleOnFrames() throws {
+        let db = try Database.inMemory()
+        try frames(db, dayOne, from: 9, [nil, key("acme")], url: "https://acme.example/inbox", title: "Acme newsletter")
+        try frames(db, dayOne, from: 10, [nil], url: "https://acme.example/deal")
+        let rules = [
+            rule(.domain, "acme.example", .project("acme")),
+            rule(.title, "acme newsletter", .project("acme"), negative: true),
+        ]
+        let activity = try ProjectActivityStore(db).activity(days: [dayOne], catalog: catalog, rules: rules, timeZone: utc)
+        #expect(activity["acme"] == [ProjectDayActivity(day: dayOne, frames: 1, agentSessions: 0)])
+    }
+
+    @Test("a negative stretch rule takes its project off frames, meetings and prompts inside it")
+    func negativeStretch() throws {
+        let db = try Database.inMemory()
+        try frames(db, dayOne, from: 9, [key("acme"), key("acme"), key("acme"), key("acme")])
+        try session(db, "s1", repo: "me/acme", prompts: [at(dayOne, 9, 1)])
+        try session(db, "s2", repo: "me/acme", prompts: [at(dayOne, 11)])
+        let stretch = CatalogRuleMatcher.stretchMatch(from: at(dayOne, 9), to: at(dayOne, 9, 2))
+        let rules = [rule(.repo, "me/acme", .project("acme")), rule(.stretch, stretch, .project("acme"), negative: true)]
+        let activity = try ProjectActivityStore(db).activity(days: [dayOne], catalog: catalog, rules: rules, timeZone: utc)
+        #expect(activity["acme"] == [ProjectDayActivity(day: dayOne, frames: 2, agentSessions: 1)])
+    }
+
+    @Test("the curator's assignment never counts a frame a negative rule takes its project off; yours does")
+    func assignmentsAndNegatives() throws {
+        let db = try Database.inMemory()
+        try frames(db, dayOne, from: 9, [nil, nil, nil])
+        try frames(db, dayTwo, from: 9, [nil, nil, nil])
+        let assignments = ProjectAssignmentStore(db)
+        try assignments.insert(
+            from: at(dayOne, 9), to: at(dayOne, 9, 3), projectKey: "beta", createdAt: at(dayOne, 8), createdBy: .curator
+        )
+        try assignments.insert(
+            from: at(dayTwo, 9), to: at(dayTwo, 9, 3), projectKey: "beta", createdAt: at(dayTwo, 8), createdBy: .user
+        )
+        let rules = [rule(.title, "quarterly secret plan", .project("beta"), negative: true)]
+        let activity = try ProjectActivityStore(db).activity(
+            days: [dayOne, dayTwo], catalog: catalog, rules: rules, timeZone: utc
+        )
+        #expect(activity["beta"] == [ProjectDayActivity(day: dayTwo, frames: 3, agentSessions: 0)])
+    }
+
+    @Test("a negative repo rule keeps sessions off its target; a catalog domain rule on attendees counts")
+    func repoNegativesAndMeetingRules() throws {
+        let db = try Database.inMemory()
+        try session(db, "s1", repo: "me/gamma-tool", prompts: [at(dayOne, 9)])
+        let event = ContextEvent(
+            id: "m1", source: .calendar, externalId: "m1", startAt: at(dayOne, 10), endAt: at(dayOne, 10, 30),
+            title: "Weekly sync",
+            participantsJson: ContextEvent.encodeParticipants(["ana@globex.example", "you@halyard.example"]),
+            isMeeting: true, rawJson: #"{"attendees":[{"email":"you@halyard.example","self":true}]}"#
+        )
+        try ContextEventStore(db).upsert(event)
+        let rules = [
+            rule(.repo, "me/gamma-tool", .project("gamma"), negative: true),
+            rule(.domain, "globex.example", .project("beta")),
+        ]
+        let activity = try ProjectActivityStore(db).activity(
+            days: [dayOne], catalog: catalog, rules: rules, tick: 60, now: at(dayTwo, 0), timeZone: utc
+        )
+        #expect(activity["gamma"] == nil)
+        #expect(activity["beta"] == [ProjectDayActivity(day: dayOne, frames: 30, agentSessions: 0)])
     }
 }

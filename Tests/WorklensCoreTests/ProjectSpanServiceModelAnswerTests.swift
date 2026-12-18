@@ -34,7 +34,9 @@ private struct Store {
 
     init() throws { db = try Database.inMemory() }
 
-    func screen(from hour: Int, _ minute: Int, details: [String?], title: String = "Quarterly plan") throws {
+    func screen(
+        from hour: Int, _ minute: Int, details: [String?], title: String = "Quarterly plan", raw: [String?] = []
+    ) throws {
         for (offset, json) in details.enumerated() {
             let capture = Capture(
                 capturedAt: at(hour, minute + offset), appName: "Xcode", windowTitle: title,
@@ -44,7 +46,8 @@ private struct Store {
             try CaptureStore(db).insert(capture)
             try DescriptionStore(db).insert(Description(
                 captureId: capture.id, provider: "gemini", model: "test", appKey: "xcode",
-                taskKey: "coding", summaryMd: "Edits code.", detailsJson: json
+                taskKey: "coding", summaryMd: "Edits code.", detailsJson: json,
+                rawJson: offset < raw.count ? raw[offset] : nil
             ))
         }
         try ActivityBlockStore(db).upsert(ActivityBlock(
@@ -152,6 +155,47 @@ struct ProjectSpanServiceModelAnswerTests {
         #expect(spans.map(\.rule) == [.projectHint, .projectKey])
         #expect(spans.allSatisfy { $0.alsoAbout == nil })
         #expect(spans.map(\.group) == [nil, "work"])
+    }
+
+    @Test("a key written before d7 stays below your rules; a d7 key, by its fields or its prompt version, beats them")
+    func preD7KeyBelowRules() throws {
+        var store = try Store()
+        store.rules = [rule(.url, "example.com/private", .project("beta"))]
+        let key = #"{"project_key":"acme"}"#
+        try store.screen(
+            from: 9, 0,
+            details: [key, key, key, #"{"project_key":"acme","activity":"coding"}"#],
+            raw: [nil, #"{"prompt_version":"d5","output":{}}"#, #"{"prompt_version":"d7","output":not json"#, nil]
+        )
+        let spans = try store.spans()
+        #expect(spans.map(\.project) == ["beta", "acme"])
+        #expect(spans.map(\.rule) == [.ruleUrlPrefix, .projectKey])
+        #expect(spans.map(\.seconds) == [120, 120])
+        #expect(spans.first?.overridden == ["acme"])
+        #expect(spans.last?.overridden == ["beta"])
+    }
+
+    @Test("the prompt version is read from the head of raw_json, valid JSON or not")
+    func promptVersionFromRawHead() {
+        #expect(TimelineFrame.promptVersion(rawHead: #"{"prompt_version":"d7","output":{"#) == "d7")
+        #expect(TimelineFrame.promptVersion(rawHead: #"{"prompt_version":"d12","outp"#) == "d12")
+        #expect(TimelineFrame.promptVersion(rawHead: #"{"output":{}}"#) == nil)
+        #expect(TimelineFrame.promptVersion(rawHead: nil) == nil)
+        #expect(TimelineFrame.isD7OrLater("d7") && TimelineFrame.isD7OrLater("d12"))
+        #expect(!TimelineFrame.isD7OrLater("d6") && !TimelineFrame.isD7OrLater("v7") && !TimelineFrame.isD7OrLater(nil))
+    }
+
+    @Test("of two nested catalog domain rules, a meeting takes the most specific, as a frame does")
+    func meetingNestedDomainRules() throws {
+        var store = try Store()
+        store.rules = [
+            rule(.domain, "acme.example", .project("acme")),
+            rule(.domain, "eng.acme.example", .project("beta")),
+        ]
+        try store.meeting(from: 10, 0, minutes: 30, participants: ["ana@eng.acme.example", "you@halyard.example"])
+        let spans = try store.spans()
+        #expect(spans.map(\.project) == ["beta"])
+        #expect(spans.map(\.rule) == [.ruleDomain])
     }
 
     @Test("your assignment beats the model and a newer curator assignment, whatever its age")

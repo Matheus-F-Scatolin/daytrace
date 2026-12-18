@@ -57,7 +57,7 @@ private struct Harness {
 
     /// The same frame at an arbitrary moment — what the tools that read *recent* data need.
     func frame(
-        at: Date, summary: String, title: String = "#general", projectHint: String? = nil
+        at: Date, summary: String, title: String = "#general", projectHint: String? = nil, details: String? = nil
     ) throws {
         let capture = Capture(
             capturedAt: at,
@@ -70,7 +70,7 @@ private struct Harness {
         try DescriptionStore(db).insert(Description(
             captureId: capture.id, provider: "gemini", model: "gemini-3.5-flash-lite",
             appKey: "slack", taskKey: "reading_messages", summaryMd: summary,
-            detailsJson: projectHint.map { #"{"project_hint":"\#($0)"}"# }, createdAt: at
+            detailsJson: details ?? projectHint.map { #"{"project_hint":"\#($0)"}"# }, createdAt: at
         ))
     }
 
@@ -190,6 +190,18 @@ struct MCPToolsTests {
         )
         #expect(nothing.contains("No screenshots match"))
         #expect(nothing.contains("2 other matching screenshot(s)"))
+    }
+
+    @Test("now names no project from a d7 none row's hint, the curator's and not a project (#51)")
+    func nowSkipsNoneHint() throws {
+        let harness = try Harness()
+        let none = #"{"project_none":true,"project_hint":"Acme newsletter"}"#
+        try harness.frame(at: nine, summary: "Reading the newsletter.", details: none)
+        try harness.frame(at: nine.addingTimeInterval(5 * 60), summary: "Still reading.", details: none)
+        try harness.block(fromMinute: 0, toMinute: 6)
+        let answer = try harness.now(at: nine.addingTimeInterval(8 * 60))
+        #expect(answer["appKey"]?.stringValue == "slack")
+        #expect(answer["project"]?.stringValue == nil)
     }
 
     @Test("now names the app in front, the minutes in the window and the last screenshot")
