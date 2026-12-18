@@ -116,11 +116,17 @@ public struct ProjectCatalog: Sendable {
             events, catalog: projects, ignoredDomains: taxonomy.current.ignoredDomains ?? []
         )
         let keys = Set(answers.values.filter { $0.rule == .domain }.compactMap(\.key))
+        // #52: a domain an organisation already lists is that organisation's, never a new entry.
+        let organisations = Set(
+            taxonomy.current.entityList.filter { $0.kind == .organisation }.flatMap { $0.domains ?? [] }
+                .map { MeetingAttribution.registrableDomain(MeetingAttribution.normalized($0)) }
+        )
         var added: [ProjectEntry] = []
         var suggested: [SuggestedMerge] = []
         for key in keys.sorted() {
             guard let domain = MeetingAttribution.companyDomain(ofKey: key),
-                  ProjectEntry.lookup(key: key, in: projects + added) == nil
+                  ProjectEntry.lookup(key: key, in: projects + added) == nil,
+                  !organisations.contains(MeetingAttribution.registrableDomain(domain))
             else { continue }
             let name = MeetingAttribution.companyName(domain: domain)
             if let owner = Self.existingOwner(name: name, in: projects + added) {

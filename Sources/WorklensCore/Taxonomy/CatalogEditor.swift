@@ -72,6 +72,9 @@ public struct CatalogEditor: Sendable {
         let planned = try draft.apply(operation, actor: actor, today: DayBoundaries.dayString(at, timeZone: timeZone))
         let next = draft.taxonomy(over: base)
         try Self.validate(next)
+        for key in planned.removes {
+            if try !ProjectAssignmentStore.rows(db, projectKey: key).isEmpty { throw CatalogEditorError.projectHasTime(key) }
+        }
 
         var rowsBefore: [ProjectAssignment] = []
         var rowsAfter: [ProjectAssignment] = []

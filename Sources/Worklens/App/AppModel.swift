@@ -520,6 +520,9 @@ final class AppModel: ObservableObject {
                 Log.describe.warn("could not add the new seed apps to taxonomy.json")
                 Log.describe.debug("taxonomy merge failed: \(error)")
             }
+            // #52: the one-time move of an older catalog onto groups, organisations and merged
+            // spellings. Never throws; a failure undoes itself and tries again next launch.
+            CatalogMigration(db: db, taxonomy: taxonomy).runIfDue(planConnected: CuratorModels.canRun(config))
             let capture = ScreenCaptureService()
             let timeline = TimelineWriter(config: config, db: db, taxonomy: taxonomy)
 

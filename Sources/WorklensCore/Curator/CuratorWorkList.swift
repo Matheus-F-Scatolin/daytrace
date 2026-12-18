@@ -49,6 +49,9 @@ public struct CuratorWorkList: Sendable, Equatable {
     public var weakRules: [WeakRule] = []
     /// Entity keys with no `whoToYou` line.
     public var entitiesWithoutLine: [String] = []
+    /// #52: projects the migration placed in a group by their old kind, for a first grouping
+    /// pass; `CuratorRunner` fills it from `CuratorRunner.groupingDueKey`.
+    public var groupingReview: [String] = []
 
     /// The items that do not belong to the curated days (look-alike pairs, entities with no
     /// line), as stable ids, so a run can remember it offered them and leave them out for a while.
@@ -70,6 +73,7 @@ public struct CuratorWorkList: Sendable, Equatable {
     /// Nothing worth a model call.
     public var isEmpty: Bool {
         stretches.isEmpty && hints.isEmpty && nearDuplicates.isEmpty && weakRules.isEmpty && entitiesWithoutLine.isEmpty
+            && groupingReview.isEmpty
     }
 
     // MARK: Limits
@@ -85,6 +89,8 @@ public struct CuratorWorkList: Sendable, Equatable {
     static let maxPairs = 10
     static let maxWeakRules = 10
     static let maxEntities = 15
+    /// Projects offered to one run's grouping pass (#52); the rest wait for the next run.
+    static let maxGroupingReview = 40
     static let maxSummaries = 3
     static let summaryLength = 140
 
@@ -369,6 +375,18 @@ public struct CuratorWorkList: Sendable, Equatable {
                     line += ", made by \(rule.createdBy.rawValue)"
                 }
                 lines.append(line)
+            }
+        }
+        if !groupingReview.isEmpty {
+            lines.append("")
+            lines.append(
+                "Projects placed in a group by their old kind and not checked yet (key: name [group]). Move one with "
+                    + "set_group when another group fits it better, or gather 3 or more that share a clear theme with "
+                    + "create_group. Leave the rest where they are:"
+            )
+            for key in groupingReview {
+                guard let project = projects.first(where: { $0.key == key }) else { continue }
+                lines.append("- \(key): \(project.name) [\(project.group ?? "no group")]")
             }
         }
         if !entitiesWithoutLine.isEmpty {

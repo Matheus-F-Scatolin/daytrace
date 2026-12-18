@@ -398,6 +398,8 @@ public enum CatalogAction: String, Codable, Sendable, Equatable, CaseIterable {
     case entityUpdate = "entity_update"
     /// A project's one-line description, recurring flag or end date.
     case update
+    /// A project taken out of the catalog (#52): the migration's company and app-named entries.
+    case remove
     /// The line written by undoing another; `undoes` names it.
     case undo
 }
@@ -434,6 +436,13 @@ public enum CatalogOperation: Sendable, Equatable {
     case forgetEntity(key: String)
     /// `update`.
     case updateProject(key: String, ProjectPatch)
+    /// `remove` (#52): takes the project out of the catalog. Refused while time is filed under it
+    /// (merge it instead) or a positive rule still points at it.
+    case removeProject(key: String)
+    /// Several operations as one line (#52), applied in order to one working copy: all of them or
+    /// none. `action` and `summary` are the line's. None of them may file or move time (`assign`,
+    /// `merge`), and undoing the line teaches nothing.
+    indirect case batch([CatalogOperation], action: CatalogAction, summary: String)
 }
 
 /// One line of the change log.
@@ -496,6 +505,10 @@ public enum CatalogEditorError: Error, Equatable, CustomStringConvertible {
     /// Something touched by that line has changed since, so undoing it would lose the later change.
     case changedSince(Int64)
     case invalidTaxonomy([String])
+    /// Time is filed under the project, so it is not removed (#52).
+    case projectHasTime(String)
+    /// A batch line may not file or move time (#52).
+    case batchMovesTime
 
     public var description: String {
         switch self {
@@ -519,6 +532,8 @@ public enum CatalogEditorError: Error, Equatable, CustomStringConvertible {
         case let .cannotUndoUndo(id): "Change \(id) is itself an undo."
         case let .changedSince(id): "Something change \(id) touched has changed since, so it is not undone."
         case let .invalidTaxonomy(problems): "The catalog would not be valid: " + problems.joined(separator: "; ")
+        case let .projectHasTime(key): "Time is filed under \"\(key)\"; merge it into another project instead."
+        case .batchMovesTime: "Several changes as one line cannot file or move time."
         }
     }
 }
