@@ -186,6 +186,28 @@ struct DescribeClampTests {
         frame.alsoAbout = many.map { "project:\($0.key)" }
         #expect(DescribeWorker.clamped(frame, taxonomy: big).alsoAbout.count == 5)
     }
+
+    @Test("a project the catalog does not know reads as none, its name kept as the hint")
+    func unknownProjectBecomesHint() {
+        let catalog = taxonomy(projects: [ProjectEntry(key: "acme", name: "Acme")])
+        // Claude's schema has no enum, so it can answer a free-text name instead of none.
+        let frame = FrameDescription(appKey: "chrome", taskKey: "reading", summary: "Reads.", projectKey: "Stripe")
+        let clamped = DescribeWorker.clamped(frame, taxonomy: catalog)
+        #expect(clamped.projectKey == nil)
+        #expect(clamped.projectNone)
+        #expect(clamped.projectHint == "Stripe")
+
+        // A hint the model gave stays; the unknown name does not replace it.
+        var hinted = frame
+        hinted.projectHint = "Stripe Atlas"
+        #expect(DescribeWorker.clamped(hinted, taxonomy: catalog).projectHint == "Stripe Atlas")
+
+        // So a rule that pointed elsewhere gets its disagree vote.
+        let hints = DescribeHints(ruleHits: [.init(ruleID: "r1", target: .project("acme"))], projectKeys: ["acme"])
+        let votes = hints.votes(for: clamped)
+        #expect(votes.count == 1)
+        #expect(votes.first?.agreed == false)
+    }
 }
 
 @Suite("d7 schema through the summarizers (#51)")

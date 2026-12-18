@@ -190,10 +190,15 @@ public struct CuratorRunner: Sendable {
     public func curate(days: [String]) async throws -> RunOutcome {
         var outcome = RunOutcome(days: days)
         guard let model else { return outcome }
-        let dropped = try dropOverruledRules()
+        let dropped = try dropOverruledRules(limit: settings.writeCap)
         outcome.rulesDropped = dropped.count
         outcome.changes += dropped
-        outcome.writes += dropped.count
+        // The drops count toward the run's cap like the model's own writes.
+        outcome.writes = dropped.count
+        if dropped.count >= settings.writeCap {
+            outcome.capReached = true
+            return outcome
+        }
 
         let offered = try recentlyOffered()
         guard let built = try workList(days: days)?.excluding(Set(offered.keys)), !built.isEmpty else { return outcome }
@@ -206,7 +211,7 @@ public struct CuratorRunner: Sendable {
         let tools = CuratorTools(db: db, taxonomy: taxonomy, scope: scope, timeZone: timeZone, tick: tick, now: now)
         let ledger = LLMCallStore(db)
         var transcript: [String] = []
-        var writes = 0
+        var writes = dropped.count
 
         for round in 1...max(1, settings.roundLimit) {
             let prompt = Self.prompt(
@@ -266,7 +271,7 @@ public struct CuratorRunner: Sendable {
             transcript.append("Round \(round) results:\n" + results.joined(separator: "\n"))
             if reply.done || outcome.capReached { break }
         }
-        outcome.writes += writes
+        outcome.writes = writes
         if !settings.dryRun, outcome.rounds > 0 { try remember(offered: offered, adding: built.offeredItems) }
         Log.curator.debug("curator run: \(outcome.rounds) rounds, \(outcome.calls) calls, \(writes) writes, \(outcome.refused) refused")
         return outcome
@@ -318,14 +323,16 @@ public struct CuratorRunner: Sendable {
 
     /// Drops every rule the describer overruled over enough answers, through the editor (one
     /// change line each), and clears its votes. In a dry run, plans the drops and keeps the votes.
-    func dropOverruledRules() throws -> [CatalogChange] {
+    func dropOverruledRules(limit: Int = .max) throws -> [CatalogChange] {
         let votes = try RuleVoteStore(db).totals()
         guard !votes.isEmpty else { return [] }
         let editor = CatalogEditor(db: db, taxonomy: taxonomy, timeZone: timeZone, now: now)
         var changes: [CatalogChange] = []
         // A rule you wrote stays whatever the describer says: your word wins, as an assignment does.
+        // So does the "never again" rule an undo leaves.
         for rule in taxonomy.current.catalogRuleList
-        where rule.createdBy != .user && votes[rule.id]?.isOverruled() == true {
+        where CuratorTools.mayDrop(rule) && votes[rule.id]?.isOverruled() == true {
+            guard changes.count < limit else { break }
             do {
                 changes.append(try editor.apply(.dropRule(id: rule.id), actor: .curator, dryRun: settings.dryRun))
                 if !settings.dryRun { try RuleVoteStore(db).clear(ruleID: rule.id) }

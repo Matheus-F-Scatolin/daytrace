@@ -25,7 +25,7 @@ struct CuratorTests {
             _ day: String, hour: Double = 9, minutes: Int, hint: String? = nil, projectKey: String? = nil,
             none: Bool = false, summary: String = "Edits the launch checklist.", status: DescribeStatus = .described,
             title: String = "Secret window title", url: String = "https://secret.example/path", alsoAbout: [String] = [],
-            interval: Int = 60
+            interval: Int = 60, sensitive: Bool = false
         ) throws {
             let start = CuratorTests.day(day).addingTimeInterval(hour * 3600)
             var details: [String: Any] = [:]
@@ -52,7 +52,7 @@ struct CuratorTests {
                 guard status == .described else { continue }
                 try DescriptionStore(db).insert(Description(
                     captureId: capture.id, provider: "fake", model: "fake", appKey: "textedit", taskKey: "writing",
-                    summaryMd: summary, detailsJson: json
+                    summaryMd: summary, detailsJson: json, isSensitive: sensitive
                 ))
             }
         }
@@ -66,9 +66,12 @@ struct CuratorTests {
             )
         }
 
-        func tools(days: [String], stretches: [String: (from: Date, to: Date)] = [:], dryRun: Bool = false) -> CuratorTools {
+        func tools(
+            days: [String], stretches: [String: (from: Date, to: Date)] = [:], rules: [String: String] = [:],
+            dryRun: Bool = false
+        ) -> CuratorTools {
             CuratorTools(
-                db: db, taxonomy: store, scope: .init(days: days, stretches: stretches, dryRun: dryRun),
+                db: db, taxonomy: store, scope: .init(days: days, stretches: stretches, rules: rules, dryRun: dryRun),
                 timeZone: CuratorTests.utc, tick: 60, now: { CuratorTests.now }
             )
         }
@@ -485,7 +488,8 @@ struct CuratorTests {
         }
         defer { f.cleanUp() }
         try f.frames("2026-12-13", minutes: 5, projectKey: "acme", url: "https://www.figma.com/file/abc")
-        let tools = f.tools(days: ["2026-12-13"])
+        let ruleIDs = f.taxonomy.catalogRuleList.map(\.id)
+        let tools = f.tools(days: ["2026-12-13"], rules: ["R1": ruleIDs[0], "R2": ruleIDs[1]])
 
         // An entity with another name, a repo and a domain never on screen, a rule for another name.
         let unrelated = try tools.run(CuratorCall(.createProject, CuratorArgs(name: "Zephyr Initiative", entity: "org:globex")))
@@ -496,9 +500,7 @@ struct CuratorTests {
         #expect(madeUpRepo.text.contains("not on screen"))
         let madeUpDomain = try tools.run(CuratorCall(.createProject, CuratorArgs(name: "Zephyr Initiative", domain: "zephyr.io")))
         #expect(!madeUpDomain.ok)
-        let otherRule = try tools.run(CuratorCall(.createProject, CuratorArgs(
-            name: "Zephyr Initiative", ruleId: f.taxonomy.catalogRuleList[0].id
-        )))
+        let otherRule = try tools.run(CuratorCall(.createProject, CuratorArgs(name: "Zephyr Initiative", ruleId: "R1")))
         #expect(!otherRule.ok)
         #expect(f.taxonomy.projectList.count == 2)
         #expect(try CatalogChangeStore(f.db).recent(limit: 5).isEmpty)
@@ -508,9 +510,11 @@ struct CuratorTests {
         #expect(named.ok, "\(named.text)")
         let seen = try tools.run(CuratorCall(.createProject, CuratorArgs(name: "Figma rebrand", domain: "figma.com")))
         #expect(seen.ok, "\(seen.text)")
-        let ruled = try tools.run(CuratorCall(.createProject, CuratorArgs(
-            name: "Quill", ruleId: f.taxonomy.catalogRuleList[1].id
-        )))
+        // A raw rule id is never taken, only a handle the work list showed.
+        let rawID = try tools.run(CuratorCall(.createProject, CuratorArgs(name: "Quill", ruleId: ruleIDs[1])))
+        #expect(!rawID.ok)
+        #expect(rawID.text.contains("R number"))
+        let ruled = try tools.run(CuratorCall(.createProject, CuratorArgs(name: "Quill", ruleId: "R2")))
         #expect(ruled.ok, "\(ruled.text)")
     }
 
@@ -646,5 +650,152 @@ struct CuratorTests {
         let dropped = try tools.run(CuratorCall(.dropRule, CuratorArgs(ruleId: "R2")))
         #expect(dropped.ok, "\(dropped.text)")
         #expect(f.taxonomy.catalogRuleList.map(\.id) == [title.id])
+    }
+
+    // MARK: Second review fixes
+
+    @Test("drop_rule refuses a rule you wrote, a never-again rule an undo left, and a raw rule id")
+    func dropRuleKeepsYourRules() async throws {
+        let stamp = "2026-12-01T00:00:00Z"
+        let yours = CatalogRule(kind: .title, match: "q3 plan", target: .project("acme"), createdBy: .user, createdAt: stamp)
+        let neverAgain = CatalogRule(
+            kind: .keyword, match: "habit tracker", target: .project("daytrace"), negative: true,
+            createdBy: .agent("claude"), createdAt: stamp
+        )
+        let learned = CatalogRule(kind: .title, match: "harbor", target: .project("acme"), createdBy: .learner, createdAt: stamp)
+        let f = try fixture { $0.catalogRules = [yours, neverAgain, learned] }
+        defer { f.cleanUp() }
+        let votes = RuleVoteStore(f.db)
+        for index in 0..<10 {
+            for rule in [yours, learned] { try votes.record(ruleID: rule.id, day: "2026-12-12", agreed: index < 5) }
+        }
+        // Weak, but only the learner's rule is offered.
+        let weak = CuratorWorkList.weakRules(f.taxonomy.catalogRuleList, votes: try votes.totals())
+        #expect(weak.map(\.id) == [learned.id])
+
+        // Even if a handle reached one of yours, or the model named a rule by its id.
+        let tools = f.tools(days: ["2026-12-13"], rules: ["R1": yours.id, "R2": neverAgain.id, "R3": learned.id])
+        let refusedYours = try tools.run(CuratorCall(.dropRule, CuratorArgs(ruleId: "R1")))
+        #expect(!refusedYours.ok)
+        #expect(refusedYours.text.contains("wrote"))
+        let refusedUndo = try tools.run(CuratorCall(.dropRule, CuratorArgs(ruleId: "R2")))
+        #expect(!refusedUndo.ok)
+        let rawID = try f.tools(days: ["2026-12-13"]).run(CuratorCall(.dropRule, CuratorArgs(ruleId: neverAgain.id)))
+        #expect(!rawID.ok)
+        #expect(Set(f.taxonomy.catalogRuleList.map(\.id)) == [yours.id, neverAgain.id, learned.id])
+        #expect(try votes.totals()[yours.id]?.total == 10)
+        #expect(try CatalogChangeStore(f.db).recent(limit: 5).isEmpty)
+
+        let dropped = try tools.run(CuratorCall(.dropRule, CuratorArgs(ruleId: "R3")))
+        #expect(dropped.ok, "\(dropped.text)")
+        #expect(Set(f.taxonomy.catalogRuleList.map(\.id)) == [yours.id, neverAgain.id])
+
+        // The runner keeps the never-again rule however often the describer overrules it.
+        for _ in 0..<20 { try votes.record(ruleID: neverAgain.id, day: "2026-12-12", agreed: false) }
+        let outcome = try await f.runner(FakeCuratorModel()).curate(days: ["2026-12-13"])
+        #expect(outcome.rulesDropped == 0)
+        #expect(f.taxonomy.catalogRuleList.contains { $0.id == neverAgain.id })
+    }
+
+    @Test("an anchor the curator made in the same run does not clear the bar")
+    func sameRunAnchorRefused() throws {
+        let f = try fixture { $0.entities = [CatalogEntity(key: "org:globex", kind: .organisation, name: "Globex")] }
+        defer { f.cleanUp() }
+        let tools = f.tools(days: ["2026-12-13"])
+        let spelled = try tools.run(CuratorCall(.updateEntity, CuratorArgs(entity: "org:globex", spellings: ["Lighthouse Plan"])))
+        #expect(spelled.ok, "\(spelled.text)")
+        let viaEntity = try tools.run(CuratorCall(.createProject, CuratorArgs(name: "Lighthouse Plan", entity: "org:globex")))
+        #expect(!viaEntity.ok)
+        #expect(viaEntity.text.contains("named otherwise"))
+
+        let ruled = try tools.run(CuratorCall(.addRule, CuratorArgs(
+            project: "acme", ruleKind: "keyword", match: "Lighthouse Plan"
+        )))
+        #expect(ruled.ok, "\(ruled.text)")
+        let ruleID = try #require(f.taxonomy.catalogRuleList.first?.id)
+        let viaRule = try tools.run(CuratorCall(.createProject, CuratorArgs(name: "Lighthouse Plan", ruleId: ruleID)))
+        #expect(!viaRule.ok)
+        #expect(!f.taxonomy.projectList.contains { $0.name == "Lighthouse Plan" })
+    }
+
+    @Test("an entity named only in also_about reaches the list of entities with no line")
+    func alsoAboutEntityListed() throws {
+        let f = try fixture {
+            $0.entities = [
+                // Last seen long before the curated day, so only also_about can bring it in.
+                CatalogEntity(key: "org:globex", kind: .organisation, name: "Globex", lastSeen: "2026-11-02"),
+                CatalogEntity(key: "org:initech", kind: .organisation, name: "Initech", lastSeen: "2026-11-02"),
+            ]
+        }
+        defer { f.cleanUp() }
+        try f.frames("2026-12-13", minutes: 5, projectKey: "acme", alsoAbout: ["entity:org:globex"])
+        let runner = f.runner(FakeCuratorModel())
+        let list = try #require(try runner.workList(days: ["2026-12-13"]))
+        #expect(list.entitiesWithoutLine == ["org:globex"])
+    }
+
+    @Test("rule drops count toward the write cap")
+    func dropsCountTowardCap() async throws {
+        let stamp = "2026-12-01T00:00:00Z"
+        let rules = ["harbor", "beacon", "quill"].map {
+            CatalogRule(kind: .title, match: $0, target: .project("acme"), createdBy: .curator, createdAt: stamp)
+        }
+        let f = try fixture { $0.catalogRules = rules }
+        defer { f.cleanUp() }
+        try f.frames("2026-12-13", minutes: 20, none: true)
+        for rule in rules {
+            for _ in 0..<20 { try RuleVoteStore(f.db).record(ruleID: rule.id, day: "2026-12-12", agreed: false) }
+        }
+        let model = FakeCuratorModel()
+        let full = try await f.runner(model, settings: .init(writeCap: 2)).curate(days: ["2026-12-13"])
+        #expect(full.rulesDropped == 2)
+        #expect(full.writes == 2)
+        #expect(full.capReached)
+        #expect(model.requests.isEmpty)
+
+        let next = try await f.runner(model, settings: .init(writeCap: 3)).curate(days: ["2026-12-13"])
+        #expect(next.rulesDropped == 1)
+        #expect(next.writes == 1)
+        #expect(model.requests.first?.userPrompt.contains("You may make 2 more changes") == true)
+    }
+
+    @Test("a sensitive frame's hint stays out of the prompt like its summary")
+    func sensitiveHintsStayOut() async throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        try f.frames("2026-12-13", minutes: 10, hint: "Lighthouse", none: true)
+        try f.frames(
+            "2026-12-13", hour: 9 + 10.0 / 60, minutes: 10, hint: "Dr Silva lab results", none: true,
+            summary: "Reads lab results.", sensitive: true
+        )
+        let model = FakeCuratorModel()
+        _ = try await f.runner(model).curate(days: ["2026-12-13"])
+        let prompt = try #require(model.requests.first?.userPrompt)
+        #expect(prompt.contains("Lighthouse"))
+        #expect(!prompt.contains("Dr Silva"))
+        #expect(!prompt.contains("lab results"))
+    }
+
+    @Test("assign previews as the curator, so a negative rule over the stretch means no time moves")
+    func assignPreviewMeetsNegatives() throws {
+        let match = try #require(CatalogRuleMatcher.normalized("Secret window title", kind: .title))
+        let f = try fixture {
+            $0.catalogRules = [CatalogRule(
+                kind: .title, match: match, target: .project("daytrace"), negative: true, createdBy: .user,
+                createdAt: "2026-12-01T00:00:00Z"
+            )]
+        }
+        defer { f.cleanUp() }
+        try f.frames("2026-12-13", minutes: 30, none: true)
+        let morning = (Self.day("2026-12-13").addingTimeInterval(9 * 3600), Self.day("2026-12-13").addingTimeInterval(9.5 * 3600))
+        let tools = f.tools(days: ["2026-12-13"], stretches: ["S1": morning])
+        let refused = try tools.run(CuratorCall(.assign, CuratorArgs(project: "daytrace", stretch: "S1")))
+        #expect(!refused.ok)
+        #expect(refused.text.contains("no time"))
+        #expect(try ProjectAssignmentStore(f.db).all().isEmpty)
+        #expect(try CatalogChangeStore(f.db).recent(limit: 5).isEmpty)
+        // Acme is not ruled out there, so filing under it goes through.
+        let filed = try tools.run(CuratorCall(.assign, CuratorArgs(project: "acme", stretch: "S1")))
+        #expect(filed.ok, "\(filed.text)")
     }
 }

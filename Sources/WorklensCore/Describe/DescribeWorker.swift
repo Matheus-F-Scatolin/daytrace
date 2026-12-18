@@ -1021,9 +1021,10 @@ public actor DescribeWorker {
 
     /// One answer held to what the catalog knows (#51):
     /// - `group`: an enabled group's key, else nil.
-    /// - `project`: a project of any status (an alias is stored under the entry's own key), else
-    ///   nil with the hint kept. A key the catalog no longer has was edited away between prompt
-    ///   and answer.
+    /// - `project`: a project of any status (an alias is stored under the entry's own key). A name
+    ///   the catalog does not know (Claude's schema has no enum, so it can answer free text; or a
+    ///   key edited away between prompt and answer) reads as `none` with that name as the hint
+    ///   when there is none, so the curator still sees it and the hinted rules get their vote.
     /// - `activity`: a vocabulary key, else what the task key maps to (`ActivityVocabulary`).
     /// - `also_about`: `project:` and `entity:` refs the catalog knows, projects under their own
     ///   key, without the frame's own project, at most `alsoAboutLimit`.
@@ -1032,7 +1033,13 @@ public actor DescribeWorker {
         frame.groupKey = frame.groupKey.flatMap { key in
             taxonomy.groupList.first { $0.key == key && $0.enabled }?.key
         }
-        frame.projectKey = frame.projectKey.flatMap { taxonomy.project(forKey: $0)?.key }
+        if let answered = frame.projectKey {
+            frame.projectKey = taxonomy.project(forKey: answered)?.key
+            if frame.projectKey == nil {
+                frame.projectNone = true
+                if frame.projectHint == nil { frame.projectHint = answered.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty }
+            }
+        }
         if frame.projectKey != nil { frame.projectNone = false }
         if !(frame.activity.map(ActivityVocabulary.isKnown(key:)) ?? false) {
             frame.activity = ActivityVocabulary.activity(forTaskKey: frame.taskKey, appKey: frame.appKey)

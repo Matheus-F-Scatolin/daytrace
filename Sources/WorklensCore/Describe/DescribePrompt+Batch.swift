@@ -103,7 +103,9 @@ extension DescribePrompt {
         lines.append("Known tasks, by app:")
         lines.append(taxonomy.promptFragment(forApps: items.map(\.resolved)))
         let listed = projects ?? promptProjects(taxonomy.current)
-        lines += catalogBlocks(taxonomy: taxonomy.current, projects: listed)
+        lines += catalogBlocks(
+            taxonomy: taxonomy.current, projects: listed, hinted: items.contains { !$0.hints.projectKeys.isEmpty }
+        )
 
         var imageNumber = 0
         for (index, item) in items.enumerated() {

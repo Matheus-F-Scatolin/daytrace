@@ -1308,14 +1308,21 @@ struct DescribeWorkerD7Tests {
         #expect(details.projectHint == "Budget app")
     }
 
-    @Test("no project answer, no vote")
-    func noAnswerNoVote() async throws {
-        let harness = try Harness(describer: StubDescriber(json: d7JSON(project: "gone")))
+    @Test("a project the catalog does not know reads as none: the rules vote and the name is the hint")
+    func unknownAnswerVotesAsNone() async throws {
+        let harness = try Harness(describer: StubDescriber(json: d7JSON(project: "Stripe")))
         defer { harness.cleanUp() }
         try catalog(harness)
         let capture = try harness.addCapture(windowTitle: "Habit Tracker")
         _ = try await harness.worker.processOne(captureId: capture.id)
-        #expect(try RuleVoteStore(harness.db).totals().isEmpty)
+        let totals = try RuleVoteStore(harness.db).totals()
+        #expect(totals[Self.titleRule.id] == RuleVoteStore.Totals(agreed: 0, disagreed: 1))
+        #expect(totals[Self.notRule.id] == RuleVoteStore.Totals(agreed: 1, disagreed: 0))
+        let stored = try #require(try harness.descriptions.fetch(captureId: capture.id))
+        let details = TimelineFrame.details(json: stored.detailsJson)
+        #expect(details.projectKey == nil)
+        #expect(details.projectNone)
+        #expect(details.projectHint == "Stripe")
     }
 
     @Test("the offline fake's answers cast no vote, though its project is none")

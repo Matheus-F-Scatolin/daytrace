@@ -367,10 +367,9 @@ struct ProjectsList: View {
         problem = nil
         Task {
             do {
-                // #51: without a plan, learning by hand adds spellings but creates nothing new.
-                let change = try catalog.learn(
-                    upTo: DayBoundaries.dayString(Date()), mode: ProjectCatalog.learnMode(model.config) ?? .full
-                )
+                // #51: learning by hand adds spellings and creates nothing new. With a plan the
+                // curator creates projects, behind its bar and its change log; without one, nothing does.
+                let change = try catalog.learn(upTo: DayBoundaries.dayString(Date()), mode: .aliasesOnly)
                 let names = change.addedProjects.map(\.name)
                 let spellings = change.addedAliases.values.reduce(0) { $0 + $1.count }
                 if change.isEmpty {

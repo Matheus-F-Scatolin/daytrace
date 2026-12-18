@@ -319,7 +319,7 @@ public enum DescribePrompt {
 
         // d7 (#51): groups, the active projects by key, the activities, then this frame's hints.
         let listed = projects ?? promptProjects(taxonomy.current)
-        lines += catalogBlocks(taxonomy: taxonomy.current, projects: listed)
+        lines += catalogBlocks(taxonomy: taxonomy.current, projects: listed, hinted: !hints.projectKeys.isEmpty)
         if let block = hintBlock(hints) { lines.append(block) }
 
         if let context = contextBlock(input.context, timeZone: timeZone) { lines.append(context) }
@@ -365,12 +365,13 @@ public enum DescribePrompt {
         + "with no company, deal or repo on screen."
 
     /// What d7 says about the catalog, said once per request: the groups, the active projects
-    /// and the activity vocabulary.
-    static func catalogBlocks(taxonomy: Taxonomy, projects: [ProjectEntry]) -> [String] {
+    /// and the activity vocabulary. `hinted` is true when a hint below names a project by key,
+    /// which `project` may then answer with too (the schema enumerates it).
+    static func catalogBlocks(taxonomy: Taxonomy, projects: [ProjectEntry], hinted: Bool = false) -> [String] {
         let groups = promptGroups(taxonomy)
         var lines: [String] = []
         if let block = groupsBlock(groups) { lines.append(block) }
-        lines.append(knownProjects(projects, groups: groups))
+        lines.append(knownProjects(projects, groups: groups, hinted: hinted))
         lines.append(activityBlock())
         lines.append(alsoAboutLine)
         return lines
@@ -393,17 +394,26 @@ public enum DescribePrompt {
     ///     - no group: "p9" (Project 9)
     ///     Use the key of the project on screen. When no listed project fits, set project to
     ///     "none" and put a short name for what it is about in hint.
-    static func knownProjects(_ projects: [ProjectEntry], groups: [ProjectGroup]) -> String {
-        let noneRule = "When no listed project fits, set project to \"none\" and put a short name "
+    ///
+    /// When `hinted`, a key a hint names is allowed too, so a dormant or archived project a rule
+    /// points at can still be answered (and revived) when the list is empty.
+    static func knownProjects(_ projects: [ProjectEntry], groups: [ProjectGroup], hinted: Bool = false) -> String {
+        let noneRule = "When no \(hinted ? "listed or hinted" : "listed") project fits, set project to \"none\" and put a short name "
             + "for what it is about (a company, a deal, a product, a course) in hint."
         guard !projects.isEmpty else {
+            if hinted {
+                return "No projects are listed yet. When a project the hints below name by key is on screen, "
+                    + "set project to that key. Otherwise set project to \"none\" and put a short name for what "
+                    + "it is about (a company, a deal, a product, a course) in hint, or null when nothing is."
+            }
             return "No projects are listed yet: set project to \"none\" and put a short name for what "
                 + "it is about (a company, a deal, a product, a course) in hint, or null when nothing is."
         }
         func entry(_ project: ProjectEntry) -> String {
             "\"\(project.key)\" (\(project.name))"
         }
-        var lines = ["Active projects, by key (project is one of these keys, or \"none\"):"]
+        let choices = hinted ? "one of these keys, a key the hints below name, or \"none\"" : "one of these keys, or \"none\""
+        var lines = ["Active projects, by key (project is \(choices)):"]
         let house = projects.first { $0.kind == .house }
         if let house { lines.append("- house: \(entry(house)). \(houseRule)") }
         let rest = projects.filter { $0.key != house?.key }

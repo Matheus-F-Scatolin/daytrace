@@ -109,15 +109,16 @@ public struct CuratorWorkList: Sendable, Equatable {
         list.nearDuplicates = nearDuplicates(projects, neverMerge: taxonomy.neverMergeList)
         list.weakRules = weakRules(taxonomy.catalogRuleList, votes: votes)
         // Only those met on these days: seen on one of them, or named in what a frame was also about.
-        let mentioned = Set(frames.flatMap(\.details.alsoAbout).map(ProjectEntry.fold))
+        // `also_about` holds refs (`entity:<key>`), as `DescribeWorker.clamped` stores them.
+        let mentioned = Set(
+            frames.flatMap(\.details.alsoAbout).compactMap(CatalogRef.init(rawValue:)).filter { $0.kind == .entity }.map(\.key)
+        )
         let daySet = Set(days)
         list.entitiesWithoutLine = Array(
             taxonomy.entityList
                 .filter { entity in
                     entity.whoToYou == nil
-                        && (entity.lastSeen.map(daySet.contains) == true
-                            || mentioned.contains(ProjectEntry.fold(entity.key))
-                            || entity.allSpellings.contains { mentioned.contains(ProjectEntry.fold($0)) })
+                        && (entity.lastSeen.map(daySet.contains) == true || mentioned.contains(entity.key))
                 }
                 .sorted { ($0.lastSeen ?? "", $0.key) > ($1.lastSeen ?? "", $1.key) }
                 .prefix(maxEntities)
@@ -177,7 +178,8 @@ public struct CuratorWorkList: Sendable, Equatable {
             }
             return Stretch(
                 id: "", from: first.at, to: min(last.end, dayEnd, now), minutes: minutes,
-                hints: distinct(run.compactMap(\.details.projectHint)),
+                // A sensitive frame's hint can name what was on screen, so it stays out like its summary.
+                hints: distinct(run.filter { !$0.isSensitive }.compactMap(\.details.projectHint)),
                 summaries: summaries,
                 groups: distinct(run.compactMap(\.details.groupKey)),
                 activities: distinct(run.compactMap(\.details.activity)),
@@ -197,7 +199,7 @@ public struct CuratorWorkList: Sendable, Equatable {
         let projects = taxonomy.projectList
         let entities = taxonomy.entityList
         var today: [String: (spellings: [String: Int], minutes: Double)] = [:]
-        for frame in frames {
+        for frame in frames where !frame.isSensitive {
             guard let hint = frame.details.projectHint?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !hint.isEmpty else { continue }
             let folded = ProjectEntry.fold(hint)
@@ -264,10 +266,12 @@ public struct CuratorWorkList: Sendable, Equatable {
     }
 
     /// Rules the describer disagreed with at least as often as it agreed, over at least four
-    /// answers, that are not yet overruled (those the runner drops on its own).
+    /// answers, that are not yet overruled (those the runner drops on its own). Only rules the
+    /// curator may drop: one you wrote is never offered.
     static func weakRules(_ rules: [CatalogRule], votes: [String: RuleVoteStore.Totals]) -> [WeakRule] {
         let weak = rules.compactMap { rule -> WeakRule? in
-            guard !rule.isNegative, rule.kind != .stretch, let totals = votes[rule.id], totals.total >= 4,
+            guard !rule.isNegative, rule.kind != .stretch, CuratorTools.mayDrop(rule),
+                  let totals = votes[rule.id], totals.total >= 4,
                   totals.disagreed >= totals.agreed, !totals.isOverruled() else { return nil }
             return WeakRule(id: rule.id, agreed: totals.agreed, disagreed: totals.disagreed)
         }

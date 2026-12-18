@@ -538,6 +538,47 @@ struct DescribePromptProjectTests {
         ))
     }
 
+    @Test("an empty list with a hinted project: the prompt lets the model answer the hinted key")
+    func emptyListHintedProject() throws {
+        let harness = try PromptHarness()
+        defer { harness.cleanUp() }
+        // Back after weeks away: every project has cooled to dormant, so none is listed.
+        try save(harness) { taxonomy in
+            taxonomy.projects = [ProjectEntry(key: "habit tracker", name: "Habit Tracker", status: .dormant)]
+        }
+        #expect(DescribePrompt.promptProjects(harness.taxonomy.current).isEmpty)
+        let hints = DescribeHints(
+            lines: ["likely Habit Tracker (key \"habit tracker\", dormant, title rule)"],
+            ruleHits: [.init(ruleID: "r1", target: .project("habit tracker"))],
+            projectKeys: ["habit tracker"]
+        )
+        let request = DescribePrompt.request(
+            imageJPEG: nil, resolved: harness.resolved, taxonomy: harness.taxonomy,
+            input: input(mode: .text), timeZone: TimeZone(identifier: "UTC")!, hints: hints
+        )
+        #expect(!request.userPrompt.contains("No projects are listed yet: set project to \"none\""))
+        #expect(request.userPrompt.contains("When a project the hints below name by key is on screen, set project to that key."))
+        #expect(request.schema["properties"]?["project"]?["enum"] == .array(
+            ["habit tracker", "none"].map(JSONValue.string)
+        ))
+
+        // With a list, a hinted key is named as an answer too; without hints the wording is as before.
+        try save(harness) { taxonomy in
+            taxonomy.projects = [
+                ProjectEntry(key: "acme", name: "Acme", status: .active),
+                ProjectEntry(key: "habit tracker", name: "Habit Tracker", status: .dormant),
+            ]
+        }
+        let listed = DescribePrompt.request(
+            imageJPEG: nil, resolved: harness.resolved, taxonomy: harness.taxonomy,
+            input: input(mode: .text), timeZone: TimeZone(identifier: "UTC")!, hints: hints
+        )
+        #expect(listed.userPrompt.contains(
+            "Active projects, by key (project is one of these keys, a key the hints below name, or \"none\"):"
+        ))
+        #expect(harness.prompt(input(mode: .text)).contains("Active projects, by key (project is one of these keys, or \"none\"):"))
+    }
+
     @Test("no enabled group: no group property and none required")
     func noGroups() throws {
         let harness = try PromptHarness()

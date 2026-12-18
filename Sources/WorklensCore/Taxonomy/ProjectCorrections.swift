@@ -272,7 +272,12 @@ public struct ProjectCorrector: Sendable {
 
     /// An assignment reaches its own days. `to` may not be in the future, and must come after
     /// `from`.
-    public func assign(from: Date, to: Date, project: String, dryRun: Bool) throws -> ProjectCorrections.Report {
+    /// `createdBy` decides how the allocator ranks the row: one of yours beats every other filing
+    /// and ignores negative rules, a curator's does neither, so a preview for the curator has to
+    /// be built as the curator's.
+    public func assign(
+        from: Date, to: Date, project: String, dryRun: Bool, createdBy: CatalogActor = .user
+    ) throws -> ProjectCorrections.Report {
         guard to > from else { throw ProjectCorrectionError.emptyRange }
         guard to <= now() else { throw ProjectCorrectionError.futureEnd }
         guard let entry = ProjectEntry.lookup(key: project, in: taxonomy.projects) else {
@@ -281,13 +286,17 @@ public struct ProjectCorrector: Sendable {
         let store = ProjectAssignmentStore(db)
         let existing = try store.all()
         let pending = ProjectAssignment(
-            id: (existing.map(\.id).max() ?? 0) + 1, from: from, to: to, projectKey: entry.key, createdAt: now()
+            id: (existing.map(\.id).max() ?? 0) + 1, from: from, to: to, projectKey: entry.key, createdAt: now(),
+            createdBy: createdBy
         )
         let preview = try previewing(
             days: service.days(from: from, to: to), assignments: existing + [pending]
         )
         let saved = dryRun
-            ? pending : try store.insert(from: from, to: to, projectKey: entry.key, createdAt: pending.createdAt)
+            ? pending
+            : try store.insert(
+                from: from, to: to, projectKey: entry.key, createdAt: pending.createdAt, createdBy: createdBy
+            )
         return ProjectCorrections.Report(
             change: .init(action: "assign", project: entry.key, assignment: saved),
             preview: preview, saved: !dryRun

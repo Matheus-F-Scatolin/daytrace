@@ -100,10 +100,15 @@ public struct CuratorTools: Sendable {
                 && lhs.stretches.keys.sorted() == rhs.stretches.keys.sorted()
         }
 
-        /// The rule id a `rule_id` argument names: a handle from the prompt, or an id itself.
-        func ruleID(_ value: String) -> String {
+        /// The rule id a `rule_id` argument names: only a handle the prompt listed. A raw id is
+        /// never taken, so the model cannot reach a rule it was not shown (one of yours, or a
+        /// "never again" rule an undo left).
+        func ruleID(_ value: String) throws -> String {
             let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            return rules[trimmed] ?? rules[trimmed.uppercased()] ?? trimmed
+            guard let id = rules[trimmed] ?? rules[trimmed.uppercased()] else {
+                throw CuratorToolError.invalid("rule_id", "use an R number from the work list")
+            }
+            return id
         }
     }
 
@@ -117,6 +122,16 @@ public struct CuratorTools: Sendable {
     private let now: @Sendable () -> Date
     private let tick: TimeInterval
     public let scope: Scope
+    /// The catalog as it was when the run began. An entity counts as an anchor only as it stood
+    /// then, so a spelling the curator adds in this run cannot anchor a project it creates.
+    private let baseline: Taxonomy
+
+    /// Whether the curator may drop `rule`: never one you wrote, and never a negative rule it did
+    /// not write itself (the "never again" rule an undo leaves is yours to drop).
+    public static func mayDrop(_ rule: CatalogRule) -> Bool {
+        guard rule.createdBy != .user else { return false }
+        return !rule.isNegative || rule.createdBy == .curator
+    }
 
     public init(
         db: Database, taxonomy: TaxonomyStore, scope: Scope, timeZone: TimeZone = .current,
@@ -131,6 +146,7 @@ public struct CuratorTools: Sendable {
         self.now = now
         self.editor = CatalogEditor(db: db, taxonomy: taxonomy, timeZone: timeZone, now: now)
         self.evidence = CuratorEvidence(db: db, timeZone: timeZone, tick: tick)
+        self.baseline = taxonomy.current
     }
 
     /// The refusal a write gets once the run's cap is reached.
@@ -262,17 +278,18 @@ public struct CuratorTools: Sendable {
             anchored = true
         }
         if let key = args.entity, !key.isEmpty {
-            guard let entity = current.entity(key: key) else { throw CatalogEditorError.unknownEntity(key) }
+            guard current.entity(key: key) != nil else { throw CatalogEditorError.unknownEntity(key) }
             // The project answers to the entity's name, which is the link `search_projects` follows.
-            guard spellings.contains(where: entity.matches) else {
+            // Only the names the entity had before this run count.
+            guard let entity = baseline.entity(key: key), spellings.contains(where: entity.matches) else {
                 return .refused("\(key) is named otherwise; an entity anchors only a project named after it")
             }
             anchored = true
         }
         if let handle = args.ruleId, !handle.isEmpty {
-            let id = scope.ruleID(handle)
+            let id = try scope.ruleID(handle)
             guard let rule = current.catalogRuleList.first(where: { $0.id == id }) else {
-                throw CatalogEditorError.unknownRule(id)
+                throw CatalogEditorError.unknownRule(handle)
             }
             guard !rule.isNegative, Self.ruleNames(rule, oneOf: folded) else {
                 return .refused("rule \(handle) does not match the project's name, so it is no anchor for it")
@@ -402,7 +419,13 @@ public struct CuratorTools: Sendable {
 
     private func dropRule(_ args: CuratorArgs) throws -> CuratorToolResult {
         guard let handle = args.ruleId, !handle.isEmpty else { throw CuratorToolError.missing("rule_id") }
-        let id = scope.ruleID(handle)
+        let id = try scope.ruleID(handle)
+        guard let rule = taxonomy.current.catalogRuleList.first(where: { $0.id == id }) else {
+            throw CatalogEditorError.unknownRule(handle)
+        }
+        guard Self.mayDrop(rule) else {
+            return .refused(rule.createdBy == .user ? "the person wrote that rule" : "an undo left that rule, so only the person drops it")
+        }
         let result = try write(.dropRule(id: id))
         if !scope.dryRun { try RuleVoteStore(db).clear(ruleID: id) }
         return result
@@ -438,7 +461,10 @@ public struct CuratorTools: Sendable {
         if blocked { return .refused("that time was taken off this project before") }
 
         let corrector = ProjectCorrector(db: db, taxonomy: taxonomy, timeZone: timeZone, now: now)
-        let preview = try corrector.assign(from: range.from, to: range.to, project: project, dryRun: true).preview
+        // Previewed as the curator's row, so it meets the same negative rules the saved one will.
+        let preview = try corrector.assign(
+            from: range.from, to: range.to, project: project, dryRun: true, createdBy: .curator
+        ).preview
         guard preview.minutesMoved > 0 else { return .refused("that would move no time") }
         var result = try write(.assign(from: range.from, to: range.to, project: project))
         result.text += " (\(preview.minutesMoved) min)"

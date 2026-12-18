@@ -132,8 +132,8 @@ struct ProjectsCommand: ParsableCommand {
         var dryRun = false
 
         @Flag(help: ArgumentHelp(
-            "Also create new projects and company entries when no Claude or ChatGPT plan is "
-                + "connected. Without a plan, learn only adds spellings to projects you already have."
+            "Also create new projects and company entries. Without it, learn only adds spellings to "
+                + "projects you already have; with a Claude or ChatGPT plan connected, the curator creates new ones."
         ))
         var full = false
 
@@ -141,8 +141,9 @@ struct ProjectsCommand: ParsableCommand {
             let (catalog, store) = try ProjectsCommand.catalog()
             let day = (date ?? .today()).string
             let before = store.projects
-            // #51: with no plan connected the learner creates nothing new unless asked to.
-            let mode: ProjectCatalog.LearnMode = full ? .full : (ProjectCatalog.learnMode(try CLIConfig.load()) ?? .full)
+            // #51: learning by hand creates nothing new unless asked to. With a plan the curator
+            // creates projects behind its bar and its change log, so `--full` is the only way here.
+            let mode: ProjectCatalog.LearnMode = full ? .full : .aliasesOnly
 
             let change: ProjectCatalog.Change
             if dryRun {
