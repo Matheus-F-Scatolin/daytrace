@@ -11,14 +11,14 @@ struct ProjectAssignmentStoreTests {
     @Test("the migration adds the table, its columns and the range index")
     func schema() throws {
         let db = try Database.inMemory()
-        #expect(Migrations.tableNames.last == "project_assignments")
+        #expect(Migrations.tableNames.contains("project_assignments"))
         let (columns, indexes) = try db.writer.read { db in
             (
                 try db.columns(in: "project_assignments").map(\.name),
                 try db.indexes(on: "project_assignments").map(\.name)
             )
         }
-        #expect(columns == ["id", "from_at", "to_at", "project_key", "created_at"])
+        #expect(columns == ["id", "from_at", "to_at", "project_key", "created_at", "created_by"])
         #expect(indexes.contains("idx_project_assignments_range"))
     }
 

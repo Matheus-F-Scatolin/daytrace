@@ -12,6 +12,7 @@ public enum Migrations {
         "outputs",
         "agent_sessions", "agent_prompts", "agent_turns", "agent_session_prs", "agent_source_files",
         "project_assignments",
+        "catalog_changes",
     ]
 
     public static var migrator: DatabaseMigrator {
@@ -439,6 +440,32 @@ public enum Migrations {
         // this one covered exactly one; an older build ignores the column.
         migrator.registerMigration("llm-calls-frames") { db in
             try db.execute(sql: "ALTER TABLE llm_calls ADD COLUMN frames INTEGER NOT NULL DEFAULT 1")
+        }
+
+        // #50: the catalog's change log (every write by the learner, the curator, an agent or you,
+        // with what it touched before and after, so any line can be undone), and who filed each
+        // assigned stretch. Written to be infallible on a database of any size: the table is new,
+        // and the column is added only when it is missing, because a migration that throws makes
+        // `Database` move the whole file aside.
+        migrator.registerMigration("projects-50-catalog-changes") { db in
+            try db.execute(sql: """
+                CREATE TABLE IF NOT EXISTS catalog_changes (
+                  id INTEGER PRIMARY KEY,
+                  at DATETIME NOT NULL,
+                  actor TEXT NOT NULL,
+                  action TEXT NOT NULL,
+                  summary TEXT NOT NULL,
+                  before_json TEXT NOT NULL,
+                  after_json TEXT NOT NULL,
+                  undone_at DATETIME,
+                  undoes_id INTEGER
+                );
+                CREATE INDEX IF NOT EXISTS idx_catalog_changes_at ON catalog_changes(at);
+                """)
+            let columns = try db.columns(in: "project_assignments").map(\.name)
+            if !columns.contains("created_by") {
+                try db.execute(sql: "ALTER TABLE project_assignments ADD COLUMN created_by TEXT NOT NULL DEFAULT 'user'")
+            }
         }
 
         return migrator
