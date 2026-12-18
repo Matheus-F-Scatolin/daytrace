@@ -342,6 +342,9 @@
 "Daytrace paused" = "Daytrace paused";
 "Daytrace records on its own from now on. Your first summary shows up here in about a minute." = "Daytrace records on its own from now on. Your first summary shows up here in about a minute.";
 "Daytrace restarts tonight, the next time your Mac is idle or locked." = "Daytrace restarts tonight, the next time your Mac is idle or locked.";
+"Daytrace stopped unexpectedly" = "Daytrace stopped unexpectedly";
+"Daytrace stopped without shutting down last time, but nothing was deleted and screenshots it had not summarized yet are still waiting." = "Daytrace stopped without shutting down last time, but nothing was deleted and screenshots it had not summarized yet are still waiting.";
+"Daytrace stopped without shutting down last time, in a run that started %@, but nothing was deleted and screenshots it had not summarized yet are still waiting." = "Daytrace stopped without shutting down last time, in a run that started %@, but nothing was deleted and screenshots it had not summarized yet are still waiting.";
 "Daytrace summarized your first screenshot: “%@” Click to open the Today page." = "Daytrace summarized your first screenshot: “%@” Click to open the Today page.";
 "Daytrace switches this folder to main, builds the latest version and restarts. Your branch stays as it is." = "Daytrace switches this folder to main, builds the latest version and restarts. Your branch stays as it is.";
 "Daytrace takes no screenshot and reads no text while any of these is in front." = "Daytrace takes no screenshot and reads no text while any of these is in front.";
@@ -608,6 +611,7 @@
 "Nothing was captured in the last hour." = "Nothing was captured in the last hour.";
 "Nothing was captured on %@." = "Nothing was captured on %@.";
 "Nothing was captured today." = "Nothing was captured today.";
+"Nothing was deleted, and the log says what happened" = "Nothing was deleted, and the log says what happened";
 "Nothing was written. Quit Claude Desktop first: while it is open, it puts its old settings back." = "Nothing was written. Quit Claude Desktop first: while it is open, it puts its old settings back.";
 "Notifications" = "Notifications";
 "Notifications are off for Daytrace. You can turn them on in System Settings." = "Notifications are off for Daytrace. You can turn them on in System Settings.";
