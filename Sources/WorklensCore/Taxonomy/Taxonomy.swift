@@ -412,7 +412,96 @@ public extension Taxonomy {
 
         problems += duplicateTaskProblems(universalTasks, in: "universal_tasks")
         problems += projectProblems()
+        problems += catalogProblems()
         return problems
+    }
+
+    /// The schema v4 catalog (#50): groups, the project fields that point at them, entities,
+    /// catalog rules and never-merge pairs. A v3 file has none of these and passes untouched.
+    private func catalogProblems() -> [String] {
+        var problems: [String] = []
+
+        var groupKeys: Set<String> = []
+        for group in groupList {
+            if group.key.isEmpty { problems.append("a group has an empty key") }
+            if group.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                problems.append("group \"\(group.key)\" has an empty name")
+            }
+            if !groupKeys.insert(group.key).inserted { problems.append("duplicate group key \"\(group.key)\"") }
+        }
+
+        for project in projectList {
+            if let group = project.group, !groupKeys.contains(group) {
+                problems.append("project \"\(project.key)\" is in group \"\(group)\", which does not exist")
+            }
+            let days = [("ends_on", project.endsOn), ("archived_on", project.archivedOn),
+                        ("revived_on", project.revivedOn), ("last_seen", project.lastSeen)]
+            for (field, day) in days {
+                if let day, !Self.isDay(day) {
+                    problems.append("project \"\(project.key)\" has \(field) \"\(day)\", which is not YYYY-MM-DD")
+                }
+            }
+        }
+
+        var entityKeys: Set<String> = []
+        for entity in entityList {
+            if entity.key.isEmpty { problems.append("an organisation or person has an empty key") }
+            if entity.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                problems.append("entity \"\(entity.key)\" has an empty name")
+            }
+            if !entityKeys.insert(entity.key).inserted { problems.append("duplicate entity key \"\(entity.key)\"") }
+            for (field, day) in [("first_seen", entity.firstSeen), ("last_seen", entity.lastSeen)] {
+                if let day, !Self.isDay(day) {
+                    problems.append("entity \"\(entity.key)\" has \(field) \"\(day)\", which is not YYYY-MM-DD")
+                }
+            }
+        }
+        let organisations = Set(entityList.filter { $0.kind == .organisation }.map(\.key))
+        for person in entityList where person.kind == .person {
+            if let organisation = person.organisation, !organisations.contains(organisation) {
+                problems.append(
+                    "person \"\(person.key)\" is with \"\(organisation)\", which is not an organisation"
+                )
+            }
+        }
+
+        let projectKeys = Set(projectList.map(\.key))
+        var ruleIDs: Set<String> = []
+        for rule in catalogRuleList {
+            if !ruleIDs.insert(rule.id).inserted { problems.append("duplicate rule id \"\(rule.id)\"") }
+            let expected = CatalogRule.id(kind: rule.kind, match: rule.match, target: rule.target, negative: rule.isNegative)
+            if rule.id != expected {
+                problems.append("rule \"\(rule.id)\" should have the id \"\(expected)\"")
+            }
+            if CatalogRuleMatcher.normalized(rule.match, kind: rule.kind) == nil {
+                problems.append("rule \"\(rule.id)\" has an unusable \(rule.kind.rawValue) \"\(rule.match)\"")
+            }
+            if rule.kind == .stretch && !rule.isNegative {
+                problems.append("rule \"\(rule.id)\" is a stretch rule but not a negative one")
+            }
+            // A negative rule may name anything, a forgotten or merged key included.
+            guard !rule.isNegative else { continue }
+            let exists = switch rule.target.kind {
+            case .project: projectKeys.contains(rule.target.key)
+            case .entity: entityKeys.contains(rule.target.key)
+            case .group: groupKeys.contains(rule.target.key)
+            }
+            if !exists { problems.append("rule \"\(rule.id)\" points at \(rule.target.rawValue), which does not exist") }
+        }
+
+        for pair in neverMergeList {
+            if pair.a.isEmpty || pair.b.isEmpty { problems.append("a never-merge pair has an empty key") }
+            if pair.a == pair.b { problems.append("never-merge pair \"\(pair.a)\" names the same key twice") }
+        }
+        return problems
+    }
+
+    /// `YYYY-MM-DD`, a real calendar day. Read in UTC, where every day has a midnight; a local
+    /// zone that skips midnight for daylight saving would refuse a real day.
+    private static func isDay(_ text: String) -> Bool {
+        guard text.count == 10, let utc = TimeZone(identifier: "UTC"),
+              let range = DayBoundaries.range(day: text, timeZone: utc) else { return false }
+        return DayBoundaries.dayString(range.start, timeZone: utc) == text
     }
 
     /// A project list is unusable when two entries answer to the same spelling: resolution would
