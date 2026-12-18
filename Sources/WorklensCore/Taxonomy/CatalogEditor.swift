@@ -72,6 +72,11 @@ public struct CatalogEditor: Sendable {
         let planned = try draft.apply(operation, actor: actor, today: DayBoundaries.dayString(at, timeZone: timeZone))
         let next = draft.taxonomy(over: base)
         try Self.validate(next)
+        if let key = planned.requiresNoStretches {
+            // An assignment names its project by key; forgetting the key would orphan it.
+            let filed = try ProjectAssignmentStore.rows(db, projectKey: key).count
+            guard filed == 0 else { throw CatalogEditorError.stretchesFiled(key, filed) }
+        }
 
         var rowsBefore: [ProjectAssignment] = []
         var rowsAfter: [ProjectAssignment] = []

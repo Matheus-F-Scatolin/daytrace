@@ -19,6 +19,9 @@ struct PlannedChange: Equatable {
     var summary: String
     var op: CatalogPayload.Op?
     var assignments: AssignmentWork = .none
+    /// Forget: the project no stretch may be filed under by hand, checked against
+    /// `project_assignments` inside the transaction.
+    var requiresNoStretches: String?
 }
 
 extension CatalogDraft {
@@ -38,6 +41,7 @@ extension CatalogDraft {
         case let .updateEntity(key, patch): try updateEntity(key, patch, actor: actor)
         case let .forgetEntity(key): try forgetEntity(key)
         case let .updateProject(key, patch): try updateProject(key, patch)
+        case let .forgetProject(key): try forgetProject(key)
         }
     }
 
@@ -61,12 +65,16 @@ extension CatalogDraft {
                 throw CatalogEditorError.spellingTaken(spelling, owner: owner.key)
             }
         }
-        // Undoing a create writes this rule, so the curator does not bring the project back.
+        // Undoing a create writes this rule, so the curator does not bring the project back. You
+        // adding it yourself is the one thing that lifts it: the rule goes in the same change, so
+        // undoing your add puts it back.
         let folded = ProjectEntry.fold(entry.name)
-        if rules.contains(where: {
+        let neverAgain: (CatalogRule) -> Bool = {
             $0.isNegative && $0.kind == .keyword && $0.target == .project(entry.key) && ProjectEntry.fold($0.match) == folded
-        }) {
-            throw CatalogEditorError.negativeRuleBlocks(entry.key)
+        }
+        if rules.contains(where: neverAgain) {
+            guard actor == .user else { throw CatalogEditorError.negativeRuleBlocks(entry.key) }
+            rules.removeAll(where: neverAgain)
         }
         if entry.createdBy == nil { entry.createdBy = actor }
         // A new project has just been seen; without this the next status pass files it as dormant.
@@ -355,7 +363,51 @@ extension CatalogDraft {
         if let about = patch.about { projects[index].about = Self.nonEmpty(about) }
         if let recurring = patch.recurring { projects[index].recurring = recurring ? true : nil }
         if let endsOn = patch.endsOn { projects[index].endsOn = Self.nonEmpty(endsOn) }
+        if patch.addAliases != nil || patch.removeAliases != nil {
+            // Changes, not a whole list: applied to the draft read inside the write lock, so an
+            // alias the learner, the curator or an agent added since the caller looked is kept.
+            let name = projects[index].name
+            let old = projects[index].aliases ?? []
+            let dropping = Set((patch.removeAliases ?? []).map(ProjectEntry.fold))
+            var aliases = old.filter { !dropping.contains(ProjectEntry.fold($0)) }
+            for alias in (patch.addAliases ?? []).map(Self.trimmed) where !alias.isEmpty {
+                let folded = ProjectEntry.fold(alias)
+                guard folded != ProjectEntry.fold(name), !aliases.contains(where: { ProjectEntry.fold($0) == folded }) else { continue }
+                if let owner = projects.first(where: { $0.key != key && $0.matches(alias) }) {
+                    throw CatalogEditorError.spellingTaken(alias, owner: owner.key)
+                }
+                aliases.append(alias)
+            }
+            projects[index].aliases = aliases.isEmpty ? nil : aliases
+            let added = aliases.filter { new in !old.contains { ProjectEntry.fold($0) == ProjectEntry.fold(new) } }
+            let removed = old.filter { was in !aliases.contains { ProjectEntry.fold($0) == ProjectEntry.fold(was) } }
+            if patch.about == nil, patch.recurring == nil, patch.endsOn == nil {
+                if added.count == 1, removed.isEmpty {
+                    return PlannedChange(action: .update, summary: "Added the alias \u{201C}\(added[0])\u{201D} to \(name)")
+                }
+                if removed.count == 1, added.isEmpty {
+                    return PlannedChange(action: .update, summary: "Removed the alias \u{201C}\(removed[0])\u{201D} from \(name)")
+                }
+            }
+        }
         return PlannedChange(action: .update, summary: "Updated \(projects[index].name)")
+    }
+
+    /// Takes the project out, with every positive rule that points at it; a negative rule may name
+    /// a key that is gone. A `company:<domain>` entry's domain joins `ignored_domains`, so its
+    /// meetings stop counting and the learner does not bring it back. `CatalogEditor` refuses it
+    /// while stretches are filed under the project by hand.
+    private mutating func forgetProject(_ key: String) throws -> PlannedChange {
+        let index = try projectIndex(key)
+        let entry = projects.remove(at: index)
+        rules.removeAll { $0.target == .project(key) && !$0.isNegative }
+        if let domain = MeetingAttribution.companyDomain(ofKey: key) {
+            let normalized = MeetingAttribution.normalized(domain)
+            if !normalized.isEmpty, !ignoredDomains.contains(where: { MeetingAttribution.normalized($0) == normalized }) {
+                ignoredDomains.append(normalized)
+            }
+        }
+        return PlannedChange(action: .forget, summary: "Removed project \(entry.name)", requiresNoStretches: key)
     }
 
     // MARK: Helpers
