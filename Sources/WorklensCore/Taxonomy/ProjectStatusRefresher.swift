@@ -29,22 +29,31 @@ public struct ProjectStatusRefresher: Sendable {
     private let settings: LifecycleSettings
     private let timeZone: TimeZone
     private let now: @Sendable () -> Date
+    /// The capture interval, so meeting minutes count as the frames they stand for.
+    private let tick: TimeInterval
+    /// Tests only: runs between the activity read and the save, to land an edit in that window.
+    var afterActivityRead: (@Sendable () throws -> Void)?
 
     public init(
         db: Database, taxonomy: TaxonomyStore, config: Config, timeZone: TimeZone = .current,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
-        self.init(db: db, taxonomy: taxonomy, settings: LifecycleSettings(config: config), timeZone: timeZone, now: now)
+        self.init(
+            db: db, taxonomy: taxonomy, settings: LifecycleSettings(config: config), timeZone: timeZone,
+            tick: TimeInterval(config.captureIntervalSeconds), now: now
+        )
     }
 
     public init(
         db: Database, taxonomy: TaxonomyStore, settings: LifecycleSettings, timeZone: TimeZone = .current,
+        tick: TimeInterval = TimeInterval(DayAccounting.BaseIntervals.shipped.capture),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.db = db
         self.taxonomy = taxonomy
         self.settings = settings
         self.timeZone = timeZone
+        self.tick = tick
         self.now = now
     }
 
@@ -73,10 +82,16 @@ public struct ProjectStatusRefresher: Sendable {
         let windowDays = max(1, settings.dormantQuietDays + Self.extraWindowDays)
         let days = ProjectCatalog.window(endingAt: today, days: windowDays, timeZone: timeZone)
 
-        let current = taxonomy.current
+        // The slow part reads a snapshot; the result is laid over a fresh read of the file right
+        // before saving, so an edit saved meanwhile (by the curator, the user or the CLI) stands.
+        let snapshot = taxonomy.current
         let activity = try ProjectActivityStore(db).activity(
-            days: days, catalog: current.projectList, rules: current.catalogRuleList, timeZone: timeZone
+            days: days, catalog: snapshot.projectList, rules: snapshot.catalogRuleList,
+            ignoredDomains: snapshot.ignoredDomains ?? [], tick: tick, now: instant, timeZone: timeZone
         )
+        try afterActivityRead?()
+        let current = freshTaxonomy()
+        // Only the computed fields move, so recomputing the fresh copy keeps every edit in it.
         let next = ProjectLifecycle.recompute(current, activity: activity, today: today, settings: settings)
 
         let before = Dictionary(current.projectList.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
@@ -101,5 +116,15 @@ public struct ProjectStatusRefresher: Sendable {
                 + (saved ? ", saved" : ", unchanged")
         )
         return outcome
+    }
+
+    /// The file as it is on disk now, so an edit another process saved (the CLI) within the
+    /// store's 30-second reload check is seen too; the store's copy when the file does not read
+    /// or is older.
+    private func freshTaxonomy() -> Taxonomy {
+        let cached = taxonomy.current
+        guard let data = try? Data(contentsOf: taxonomy.fileURL),
+              let disk = try? Taxonomy.decode(data), disk.version >= cached.version else { return cached }
+        return disk
     }
 }

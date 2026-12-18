@@ -20,11 +20,13 @@ private let catalog = [
 ]
 
 /// Described frames, one a minute from `hour`, each with `details` as its details JSON.
-private func frames(_ db: WorklensCore.Database, _ day: String, from hour: Int, _ details: [String?]) throws {
+private func frames(
+    _ db: WorklensCore.Database, _ day: String, from hour: Int, _ details: [String?], url: String? = nil
+) throws {
     for (offset, json) in details.enumerated() {
         let capture = Capture(
             capturedAt: at(day, hour, offset), appName: "Xcode", windowTitle: "Quarterly secret plan",
-            intervalSeconds: 60, describeStatus: .described
+            browserUrl: url, intervalSeconds: 60, describeStatus: .described
         )
         try CaptureStore(db).insert(capture)
         try DescriptionStore(db).insert(Description(
@@ -107,6 +109,54 @@ struct ProjectActivityStoreTests {
         ])
         #expect(activity["beta"] == [ProjectDayActivity(day: dayOne, frames: 0, agentSessions: 1)])
         #expect(activity["gamma"] == [ProjectDayActivity(day: dayTwo, frames: 0, agentSessions: 1)])
+    }
+
+    @Test("a project the timeline bills through an assignment or a URL rule has evidence")
+    func assignmentsAndRules() throws {
+        let db = try Database.inMemory()
+        let ruled = catalog + [
+            ProjectEntry(key: "delta", name: "Delta", rules: ProjectRules(urlPrefixes: ["docs.example.com/delta"])),
+        ]
+        // No hint anywhere: three frames on a page a URL rule claims, two more under an assignment.
+        try frames(db, dayOne, from: 9, [nil, nil, nil], url: "https://docs.example.com/delta/plan")
+        try frames(db, dayOne, from: 14, [nil, nil], url: "https://example.org/elsewhere")
+        _ = try ProjectAssignmentStore(db).insert(from: at(dayOne, 14), to: at(dayOne, 15), projectKey: "beta")
+        // An assignment over a stretch with no frame under it still counts once.
+        _ = try ProjectAssignmentStore(db).insert(from: at(dayTwo, 8), to: at(dayTwo, 9), projectKey: "acme")
+
+        let activity = try ProjectActivityStore(db).activity(days: [dayOne, dayTwo], catalog: ruled, timeZone: utc)
+        #expect(activity["delta"] == [ProjectDayActivity(day: dayOne, frames: 3, agentSessions: 0)])
+        #expect(activity["beta"] == [ProjectDayActivity(day: dayOne, frames: 2, agentSessions: 0)])
+        #expect(activity["acme"] == [ProjectDayActivity(day: dayTwo, frames: 1, agentSessions: 0)])
+    }
+
+    @Test("a frame named by a hint and a rule for the same project counts once")
+    func frameCountsOnce() throws {
+        let db = try Database.inMemory()
+        let ruled = [ProjectEntry(key: "delta", name: "Delta", rules: ProjectRules(urlPrefixes: ["docs.example.com/delta"]))]
+        try frames(db, dayOne, from: 9, [hint("Delta"), hint("Delta")], url: "https://docs.example.com/delta/plan")
+        _ = try ProjectAssignmentStore(db).insert(from: at(dayOne, 9), to: at(dayOne, 10), projectKey: "delta")
+        let activity = try ProjectActivityStore(db).activity(days: [dayOne], catalog: ruled, timeZone: utc)
+        #expect(activity == ["delta": [ProjectDayActivity(day: dayOne, frames: 2, agentSessions: 0)]])
+    }
+
+    @Test("a repo credits the project named like it and the one its rule names, and an orphan consult keeps its repo")
+    func repoUnionAndOrphanConsult() throws {
+        let db = try Database.inMemory()
+        let both = [
+            ProjectEntry(key: "acme", name: "Acme Secret", rules: ProjectRules(repos: ["me/beta-hidden"])),
+            ProjectEntry(key: "beta", name: "Beta Hidden"),
+        ]
+        try session(db, "s1", repo: "me/beta-hidden", prompts: [at(dayOne, 9)])
+        // A consult whose parent session was never stored.
+        try session(db, "c1", repo: "me/beta-hidden", parent: "gone", prompts: [at(dayTwo, 9)])
+        let activity = try ProjectActivityStore(db).activity(days: [dayOne, dayTwo], catalog: both, timeZone: utc)
+        let expected = [
+            ProjectDayActivity(day: dayOne, frames: 0, agentSessions: 1),
+            ProjectDayActivity(day: dayTwo, frames: 0, agentSessions: 1),
+        ]
+        #expect(activity["acme"] == expected)
+        #expect(activity["beta"] == expected)
     }
 
     @Test("frames and sessions on the same day land in one row")

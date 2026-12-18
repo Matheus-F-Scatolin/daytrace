@@ -176,6 +176,24 @@ struct ProjectLifecycleTests {
         #expect(ProjectLifecycle.recompute(taxonomy, activity: activity, today: "soon") == taxonomy)
     }
 
+    @Test("a revival is not stored as the last day, so undoing it archives the project again")
+    func undoRevival() {
+        var taxonomy = Taxonomy.seed
+        taxonomy.projects = [entry("acme", archivedOn: ago(30), lastSeen: ago(40))]
+        // Revived three days ago: archivedOn cleared, revivedOn set, then a refresh.
+        taxonomy.projects?[0].archivedOn = nil
+        taxonomy.projects?[0].revivedOn = ago(3)
+        let revived = ProjectLifecycle.recompute(taxonomy, activity: [:], today: today)
+        #expect(revived.projectList[0].status == .active)
+        #expect(revived.projectList[0].lastSeen == ago(40))
+        // Undo: the revival goes, the archive comes back, and the next refresh agrees.
+        var undone = revived
+        undone.projects?[0].revivedOn = nil
+        undone.projects?[0].archivedOn = ago(30)
+        let after = ProjectLifecycle.recompute(undone, activity: [:], today: today)
+        #expect(after.projectList[0].status == .archived)
+    }
+
     @Test("the model's list is active and cooling projects, the workplace first and always")
     func modelList() {
         var taxonomy = Taxonomy.seed

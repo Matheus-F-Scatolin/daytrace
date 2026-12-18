@@ -62,9 +62,13 @@ private struct Fixture {
 
     func project(_ key: String) -> ProjectEntry? { taxonomy.current.project(key: key) }
 
-    /// Rows in any change-log table, so a refresh that wrote one fails here.
-    func changeLogRows() throws -> Int {
-        try db.tableCounts().filter { $0.table.contains("change") }.reduce(0) { $0 + $1.rows }
+    /// Row counts of every table but `app_state` (where the refresh instant goes), so a refresh
+    /// that wrote a change-log line, whatever its table is called, shows up as a difference.
+    func rowCounts() throws -> [String: Int] {
+        Dictionary(
+            try db.tableCounts().filter { $0.table != "app_state" }.map { ($0.table, $0.rows) },
+            uniquingKeysWith: { first, _ in first }
+        )
     }
 }
 
@@ -75,6 +79,8 @@ struct ProjectStatusRefresherTests {
         let fixture = try Fixture()
         defer { try? FileManager.default.removeItem(at: fixture.dir) }
         let versionBefore = fixture.taxonomy.current.version
+        let rowsBefore = try fixture.rowCounts()
+        #expect(!rowsBefore.isEmpty)
 
         #expect(try fixture.refresher.isDue())
         #expect(try fixture.refresher.refreshIfDue())
@@ -85,7 +91,7 @@ struct ProjectStatusRefresherTests {
         #expect(fixture.project("beta")?.status == .archived)
         #expect(fixture.project("beta")?.lastSeen == "2026-06-01")
         #expect(fixture.taxonomy.current.version == versionBefore + 1)
-        #expect(try fixture.changeLogRows() == 0)
+        #expect(try fixture.rowCounts() == rowsBefore)
 
         fixture.clock.now = at(17, 59)
         #expect(try !fixture.refresher.isDue())
@@ -99,6 +105,7 @@ struct ProjectStatusRefresherTests {
         defer { try? FileManager.default.removeItem(at: fixture.dir) }
         try fixture.refresher.refresh()
         let version = fixture.taxonomy.current.version
+        let rowsBefore = try fixture.rowCounts()
 
         fixture.clock.now = at(18)
         #expect(try fixture.refresher.isDue())
@@ -107,7 +114,49 @@ struct ProjectStatusRefresherTests {
         #expect(outcome.changed == 0)
         #expect(outcome.byStatus == [.active: 1, .archived: 1])
         #expect(fixture.taxonomy.current.version == version)
-        #expect(try fixture.changeLogRows() == 0)
+        #expect(try fixture.rowCounts() == rowsBefore)
+    }
+
+    @Test("an edit saved while the activity is read survives the refresh")
+    func editDuringRefreshSurvives() throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.dir) }
+        let taxonomy = fixture.taxonomy
+        var refresher = fixture.refresher
+        refresher.afterActivityRead = {
+            var edited = taxonomy.current
+            edited.projects = edited.projectList.map { entry in
+                var entry = entry
+                if entry.key == "acme" { entry.name = "Acme Renamed" }
+                return entry
+            }
+            edited.projects?.append(ProjectEntry(key: "gamma", name: "Gamma"))
+            try taxonomy.save(edited)
+        }
+        let outcome = try refresher.refresh()
+        #expect(outcome.saved)
+        #expect(fixture.project("acme")?.name == "Acme Renamed")
+        #expect(fixture.project("acme")?.status == .active)
+        #expect(fixture.project("gamma") != nil)
+        #expect(fixture.project("beta")?.status == .archived)
+    }
+
+    @Test("an edit another process wrote to the file is seen before the store reloads it")
+    func fileEditFromAnotherProcessSurvives() throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.dir) }
+        let taxonomy = fixture.taxonomy
+        var refresher = fixture.refresher
+        refresher.afterActivityRead = {
+            var edited = taxonomy.current
+            edited.version += 5
+            edited.projects?.append(ProjectEntry(key: "gamma", name: "Gamma"))
+            try Taxonomy.encoder().encode(edited).write(to: taxonomy.fileURL, options: .atomic)
+        }
+        try refresher.refresh()
+        let saved = try Taxonomy.decode(Data(contentsOf: taxonomy.fileURL))
+        #expect(saved.project(key: "gamma") != nil)
+        #expect(saved.project(key: "acme")?.status == .active)
     }
 
     @Test("a new local day is due even within six hours, and heat cools the next day")

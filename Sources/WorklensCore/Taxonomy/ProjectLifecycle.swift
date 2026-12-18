@@ -135,7 +135,8 @@ public enum ProjectLifecycle {
     // MARK: - Recompute
 
     /// Every project's `status`, `heat` (rounded to three decimals, so an unchanged day writes an
-    /// unchanged file) and `lastSeen` (the later of its last evidence day and the stored one), and
+    /// unchanged file) and `lastSeen` (the later of its last screenshot or session day and the
+    /// stored one; never the revival day), and
     /// every entity's status from its `lastSeen`: active within `coolingQuietDays`, else dormant.
     /// `activity` is keyed by project key; a project with no entry has no evidence in the window.
     /// Nothing else changes. An unreadable `today` leaves the taxonomy as it is.
@@ -152,7 +153,9 @@ public enum ProjectLifecycle {
                 updated.status = status(for: entry, activity: rows, today: today, settings: settings)
                 let rawHeat = heat(activity: rows, today: today, settings: settings, revivedOn: entry.revivedOn)
                 updated.heat = (rawHeat * 1000).rounded() / 1000
-                let evidence = lastEvidenceDay(activity: rows, today: today, revivedOn: entry.revivedOn)
+                // Screenshots and sessions only: a revival is read live from `revivedOn`, so
+                // undoing one (clearing it, restoring `archivedOn`) archives the project again.
+                let evidence = lastEvidenceDay(activity: rows, today: today)
                 updated.lastSeen = later(evidence, entry.lastSeen)
                 return updated
             }
