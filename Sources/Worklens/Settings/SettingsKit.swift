@@ -326,15 +326,31 @@ struct SettingsSegmented<Value: Hashable>: View {
         }
         // D3: the fill is one view that always exists and follows the chosen segment's frame, so
         // a change never shows two pills (a fill per segment faded one in while the other left).
-        // Under Reduce Motion it takes a new identity per segment instead, so the old fill fades
-        // out where it was and the new one fades in where it lands: a crossfade, no slide.
-        .background {
+        // It carries its own white copy of every title, clipped to the pill: the segments below
+        // stay muted, so white text is only ever drawn where the pill is, and a title turns white
+        // exactly as the sliding pill reaches it rather than before. Under Reduce Motion it takes
+        // a new identity per segment instead, so the old fill fades out where it was and the new
+        // one fades in where it lands: a crossfade, no slide.
+        .overlay {
             if let index = selectedIndex {
-                RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
-                    .fill(ReaderTheme.accent)
-                    .matchedGeometryEffect(id: index, in: highlight, properties: .frame, isSource: false)
-                    .id(reduceMotion ? index : 0)
-                    .transition(.opacity)
+                ZStack {
+                    pill(at: index, ReaderTheme.accent)
+                    ZStack {
+                        ForEach(Array(options.enumerated()), id: \.offset) { segment, option in
+                            Text(option.title)
+                                .font(ReaderTheme.Size.control)
+                                .foregroundStyle(Color.white)
+                                .lineLimit(1)
+                                .matchedGeometryEffect(
+                                    id: segment, in: highlight, properties: .frame, isSource: false)
+                        }
+                    }
+                    .mask { pill(at: index, .black) }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .id(reduceMotion ? index : 0)
+                .transition(.opacity)
             }
         }
         .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: selection)
@@ -345,10 +361,17 @@ struct SettingsSegmented<Value: Hashable>: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
     }
+
+    /// The pill at the segment at `index`, on the frame the segment reports.
+    private func pill(at index: Int, _ color: Color) -> some View {
+        RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
+            .fill(color)
+            .matchedGeometryEffect(id: index, in: highlight, properties: .frame, isSource: false)
+    }
 }
 
-/// One segment: its text darkens from muted under the pointer, it dips while held, and the shared
-/// fill `SettingsSegmented` draws slides behind it when it is chosen (D3).
+/// One segment: its text darkens from muted under the pointer and dips while held. The shared
+/// fill `SettingsSegmented` draws slides over it when it is chosen, with the white title (D3).
 private struct SettingsSegment: View {
     let title: String
     let selected: Bool
@@ -361,7 +384,9 @@ private struct SettingsSegment: View {
         Button(action: action) {
             Text(title)
                 .font(ReaderTheme.Size.control)
-                .foregroundStyle(selected ? Color.white : hovered && isEnabled ? ReaderTheme.text : ReaderTheme.muted)
+                // Never white here: the pill above draws the chosen title white, clipped to itself,
+                // so a title flipping colour before the pill reaches it cannot show on the track.
+                .foregroundStyle(hovered && isEnabled ? ReaderTheme.text : ReaderTheme.muted)
                 .lineLimit(1)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 4)
