@@ -414,6 +414,8 @@ public enum TimelineRenderer {
     static func projectNames(
         frames: [TimelineFrame], projects: [ProjectEntry]
     ) -> [String: ProjectNames.Project] {
+        // #51: a d7 `none` frame's hint is the curator's, not a project's.
+        let frames = frames.filter { !$0.projectNone }
         guard frames.contains(where: { $0.projectHint?.nonEmpty != nil || $0.projectKey != nil })
         else { return [:] }
         return ProjectNames.resolve(

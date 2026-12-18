@@ -124,8 +124,9 @@ public struct DescriptionStore: Sendable {
     /// for a table of project minutes. Inherited rows carry a copy of `details_json`, so a frame
     /// that inherited its description carries its hint too. The JSON itself is decoded by #69's
     /// `TimelineFrame.details`, the one place that knows the shape of `details_json`.
+    /// A d7 row that answered `none` (#51) has none: its hint is the curator's, not a project's.
     public func projectHints(day: String, timeZone: TimeZone = .current) throws -> [String: String] {
-        try detailsField(day: day, timeZone: timeZone) { $0.projectHint }
+        try detailsField(day: day, timeZone: timeZone) { $0.projectNone ? nil : $0.projectHint }
     }
 
     /// `capture_id` → the catalog `project_key` a d5 frame picked (#315), for one local day. Rows
@@ -198,7 +199,8 @@ public struct DescriptionStore: Sendable {
                 """, arguments: [range.start, range.end])
             for row in rows {
                 let details = TimelineFrame.details(json: row["details_json"])
-                guard details.projectHint != nil || details.projectKey != nil else { continue }
+                // #51: a d7 `none` row's hint is the curator's, never a project to learn.
+                guard !details.projectNone, details.projectHint != nil || details.projectKey != nil else { continue }
                 observations[row["capture_id"]] = ProjectNames.Observation(
                     hint: details.projectHint, appName: row["app_name"],
                     windowTitle: row["window_title"], projectKey: details.projectKey

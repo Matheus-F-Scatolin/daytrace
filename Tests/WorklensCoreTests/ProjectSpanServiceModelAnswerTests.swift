@@ -14,7 +14,7 @@ private func at(_ hour: Int, _ minute: Int) -> Date {
 
 private let catalog = [
     ProjectEntry(key: "acme", name: "Acme Secret", group: "work"),
-    ProjectEntry(key: "beta", name: "Beta Hidden"),
+    ProjectEntry(key: "beta", name: "Beta Hidden", domains: ["partner.example"]),
     ProjectEntry(key: "halyard", name: "Halyard", kind: .house, domains: ["halyard.example"]),
 ]
 
@@ -194,5 +194,57 @@ struct ProjectSpanServiceModelAnswerTests {
         let spans = try store.spans().filter { $0.start < at(10, 0) }
         #expect(spans.map(\.project) == ["beta", "halyard"])
         #expect(spans.map(\.rule) == [.ruleUrlPrefix, .curatorAssignment])
+    }
+
+    @Test("the model's group beats a catalog rule on another group; a group rule decides where the model gave none")
+    func modelGroupBeatsGroupRule() throws {
+        var store = try Store()
+        store.rules = [rule(.title, "Quarterly plan", .group("work"))]
+        let side = #"{"project_none":true,"group":"side"}"#
+        try store.screen(from: 9, 0, details: [side, side, side])
+        try store.screen(from: 11, 0, details: [nil, nil, nil])
+        let spans = try store.spans()
+        #expect(spans.map(\.project) == ["group:side", "group:work"])
+        #expect(spans.map(\.rule) == [.group, .group])
+    }
+
+    @Test("a longer URL rule on an entity never hides a project's shorter one")
+    func entityURLRuleDoesNotPrune() throws {
+        var store = try Store()
+        store.rules = [
+            rule(.url, "example.com/private", .entity("person-bob")),
+            rule(.url, "example.com", .project("acme")),
+        ]
+        try store.screen(from: 9, 0, details: [nil, nil, nil])
+        let spans = try store.spans()
+        #expect(spans.map(\.project) == ["acme"])
+        #expect(spans.map(\.rule) == [.ruleUrlPrefix])
+    }
+
+    @Test("a negative domain rule keeps a meeting off its project, by company and by domain rule")
+    func negativeDomainRuleOnMeeting() throws {
+        var store = try Store()
+        try store.meeting(from: 10, 0, minutes: 30, participants: ["ana@partner.example", "you@halyard.example"])
+        #expect(try store.spans().map(\.project) == ["beta"])
+        store.rules = [rule(.domain, "partner.example", .project("beta"), negative: true)]
+        let spans = try store.spans()
+        #expect(spans.map(\.project) == [nil])
+        #expect(spans.first?.unattributed == .meetingWithoutCompany)
+    }
+
+    @Test("a none row's hint is neither learned nor read as a project name")
+    func noneHintIsNotAProject() throws {
+        let store = try Store()
+        try store.screen(from: 9, 0, details: [
+            #"{"project_none":true,"project_hint":"some new thing"}"#, #"{"project_hint":"Beta Hidden"}"#,
+        ])
+        let descriptions = DescriptionStore(store.db)
+        #expect(Array(try descriptions.projectHints(day: day, timeZone: utc).values) == ["Beta Hidden"])
+        let observations = try descriptions.projectObservations(day: day, timeZone: utc)
+        #expect(observations.values.map(\.hint) == ["Beta Hidden"])
+        let frames = try TimelineQueries(store.db).frames(day: day, timeZone: utc)
+        let named = TimelineRenderer.projectNames(frames: frames, projects: catalog)
+        #expect(Set(named.values.map(\.key)) == ["beta"])
+        #expect(named.count == 1)
     }
 }
