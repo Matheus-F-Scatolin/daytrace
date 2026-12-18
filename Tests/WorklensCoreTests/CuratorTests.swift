@@ -308,6 +308,20 @@ struct CuratorTests {
         #expect(model.requests.isEmpty)
     }
 
+    @Test("a rule you wrote stays however often the describer overrules it")
+    func yourOverruledRuleStays() async throws {
+        let rule = CatalogRule(
+            kind: .title, match: "harbor", target: .project("acme"), createdBy: .user, createdAt: "2026-12-01T00:00:00Z"
+        )
+        let f = try fixture { $0.catalogRules = [rule] }
+        defer { f.cleanUp() }
+        let votes = RuleVoteStore(f.db)
+        for _ in 0..<20 { try votes.record(ruleID: rule.id, day: "2026-12-12", agreed: false) }
+        let outcome = try await f.runner(FakeCuratorModel()).curate(days: ["2026-12-13"])
+        #expect(outcome.rulesDropped == 0)
+        #expect(f.taxonomy.catalogRuleList.map(\.id) == [rule.id])
+    }
+
     // MARK: Guardrails
 
     @Test("the write cap stops a run, and a dry run plans every write and saves nothing")

@@ -31,7 +31,8 @@ public struct ProjectActivityStore: Sendable {
         guard !catalog.isEmpty else { return [:] }
         let wanted = Set(days)
         let frames = try frameCounts(
-            days: wanted, catalog: catalog, ignoredDomains: ignoredDomains, tick: tick, now: now, timeZone: timeZone
+            days: wanted, catalog: catalog, rules: rules, ignoredDomains: ignoredDomains, tick: tick, now: now,
+            timeZone: timeZone
         )
         let sessions = try agentSessions(days: wanted, catalog: catalog, rules: rules, timeZone: timeZone)
 
@@ -50,9 +51,13 @@ public struct ProjectActivityStore: Sendable {
     /// day -> key -> frames, from the per-frame evidence, assignments and meetings. A few
     /// queries per day, plus one for the assignments of the whole range.
     private func frameCounts(
-        days: Set<String>, catalog: [ProjectEntry], ignoredDomains: [String], tick: TimeInterval,
-        now: Date?, timeZone: TimeZone
+        days: Set<String>, catalog: [ProjectEntry], rules: [CatalogRule], ignoredDomains: [String],
+        tick: TimeInterval, now: Date?, timeZone: TimeZone
     ) throws -> [String: [String: Int]] {
+        // #51: positive catalog rules count like the legacy ones, and a negative rule keeps a
+        // meeting off the project it rules out, as on the timeline.
+        let catalogMatcher = CatalogRuleMatcher(rules: rules.filter { !$0.isNegative && $0.target.kind == .project })
+        let negativeMatcher = ProjectSpanService.negativeMatcher(rules)
         let ranges = Dictionary(
             days.compactMap { day in DayBoundaries.range(day: day, timeZone: timeZone).map { (day, $0) } },
             uniquingKeysWith: { first, _ in first }
@@ -76,10 +81,14 @@ public struct ProjectActivityStore: Sendable {
             var evidence = ProjectSpanService.frameEvidence(frames, catalog: catalog)
             evidence += ProjectSpanService.resourceEvidence(frames, documentURLs: documentURLs, claims: [:], catalog: catalog)
             evidence += ProjectSpanService.ruleEvidence(frames, documentURLs: documentURLs, matcher: matcher)
+            evidence += ProjectSpanService.catalogRuleEvidence(
+                frames, documentURLs: documentURLs, matcher: catalogMatcher, catalog: catalog, groups: []
+            )
             // A meeting counts only up to `now`, as the timeline clips it.
             let meetingEnd = now.map { min(range.end, max(range.start, $0)) } ?? range.end
             evidence += ProjectSpanService.meetingEvidence(
-                events, catalog: catalog, ignoredDomains: ignoredDomains, range: (range.start, meetingEnd), matcher: matcher
+                events, catalog: catalog, ignoredDomains: ignoredDomains, range: (range.start, meetingEnd), matcher: matcher,
+                negativeMatcher: negativeMatcher
             )
             for row in evidence {
                 guard let key = canonical(row.project) else { continue }

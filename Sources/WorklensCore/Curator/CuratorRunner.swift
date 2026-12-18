@@ -323,7 +323,9 @@ public struct CuratorRunner: Sendable {
         guard !votes.isEmpty else { return [] }
         let editor = CatalogEditor(db: db, taxonomy: taxonomy, timeZone: timeZone, now: now)
         var changes: [CatalogChange] = []
-        for rule in taxonomy.current.catalogRuleList where votes[rule.id]?.isOverruled() == true {
+        // A rule you wrote stays whatever the describer says: your word wins, as an assignment does.
+        for rule in taxonomy.current.catalogRuleList
+        where rule.createdBy != .user && votes[rule.id]?.isOverruled() == true {
             do {
                 changes.append(try editor.apply(.dropRule(id: rule.id), actor: .curator, dryRun: settings.dryRun))
                 if !settings.dryRun { try RuleVoteStore(db).clear(ruleID: rule.id) }
