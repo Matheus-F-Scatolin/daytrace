@@ -6,8 +6,8 @@ import WorklensCore
 /// the menu-bar menu has.
 ///
 /// Pausing and resuming is a calm crossfade, as the owner asked in round 2: the ring's colour
-/// eases to grey, the dot fades out as two pause bars fade in, and the caption eases open
-/// beneath. Nothing scales, wobbles or flashes; under Reduce Motion the dot holds still and
+/// eases to grey, the dot fades out as two pause bars fade in, and the caption fades in
+/// beneath, in a slot the rail keeps for it. Nothing scales, wobbles or flashes; under Reduce Motion the dot holds still and
 /// every change is the short crossfade.
 struct ReaderLensControl: View {
     @ObservedObject var model: AppModel
@@ -15,11 +15,14 @@ struct ReaderLensControl: View {
     @State private var hovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// One line of `.caption2`, kept whether or not there is a caption.
+    static let captionHeight: CGFloat = 14
+
     var body: some View {
-        // The countdown in the caption ("12 minutes left") moves on by itself.
+        // Read again every half minute, so a timed pause ends here on its own.
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let lens = ReaderLens.of(model.state.scheduler, now: context.date)
-            VStack(spacing: 4) {
+            VStack(spacing: 2) {
                 Button { isOpen.toggle() } label: {
                     ReaderLensMark(lens: lens)
                         .frame(width: 34, height: 34)
@@ -32,32 +35,31 @@ struct ReaderLensControl: View {
                 }
                 .buttonStyle(ReaderPressStyle(scale: MotionToken.railPressScale))
                 .onHover { hovered = $0 }
+                // The whole state, until when included, is the hover help and what VoiceOver
+                // reads; the caption under the ring is one word of it.
+                .help(model.menu.iconLabel)
                 .accessibilityLabel(model.menu.iconLabel)
                 .accessibilityAddTraits(.isButton)
                 .popover(isPresented: $isOpen, arrowEdge: .trailing) {
                     ReaderLensPanel(model: model) { isOpen = false }
                 }
-                if !lens.caption.isEmpty {
-                    VStack(spacing: 0) {
-                        ForEach(lens.caption, id: \.self) { Text($0) }
-                    }
+                // One short line ("Paused", "Stopped") in a slot that is there in every state, so
+                // the rail's icons never move. "Paused / until you resume" wrapped to three lines
+                // in the rail and pushed every icon under it down.
+                Text(lens.caption.first ?? "")
                     .font(.caption2)
                     .foregroundStyle(ReaderTheme.muted)
-                    .multilineTextAlignment(.center)
-                    // pt-BR's "faltam 12 minutos" is wider than the rail at caption size: it
-                    // wraps to a second line rather than being cut.
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .minimumScaleFactor(0.9)
-                    .frame(maxWidth: ReaderRail.width - 8)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(width: ReaderRail.width - 8, height: Self.captionHeight)
+                    .opacity(lens.caption.isEmpty ? 0 : 1)
                     .accessibilityHidden(true)
-                    // The caption eases open beneath the ring, a beat after the ring turns.
-                    .transition(.opacity.animation(
-                        reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: 0.22).delay(0.09)
-                    ))
-                }
+                    // The caption fades in beneath the ring, a beat after the ring turns.
+                    .animation(
+                        reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: 0.22).delay(0.09),
+                        value: lens.caption
+                    )
             }
-            .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: lens.caption)
         }
     }
 }

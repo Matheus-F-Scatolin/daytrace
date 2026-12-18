@@ -25,8 +25,9 @@ struct ReaderRail: View {
         VStack(spacing: 6) {
             // E8: live, and a button: capturing, paused or stopped, with Pause, Resume and
             // Capture now behind a click.
+            // Its caption has a slot of its own, so pausing never moves the items under it.
             ReaderLensControl(model: model)
-                .padding(.bottom, 8)
+                .padding(.bottom, 4)
             ForEach(ReaderPlace.allCases) { place in
                 ReaderRailItem(
                     symbolName: place.symbolName,
@@ -67,11 +68,6 @@ struct ReaderRail: View {
             .tourAnchor(.askClaude)
         }
         .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: lit)
-        // E8: the lens's caption opening or closing moves the items under it, together.
-        .animation(
-            Theme.Motion.animation(.layout, reduceMotion: reduceMotion),
-            value: ReaderLens.of(model.state.scheduler).mode
-        )
         .padding(.top, Self.topInset)
         .padding(.bottom, 14)
         .frame(width: Self.width)
