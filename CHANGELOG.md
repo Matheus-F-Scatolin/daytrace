@@ -161,6 +161,8 @@ and opening a fresh empty one above it.
   never for the sample week or an install that was already running.
 
 ### Fixed
+- The menu-bar menu opens over a full-screen app while a Daytrace window is open. It used to
+  highlight the icon and show nothing, or switch you to the Space where the window was.
 - Daytrace no longer crashes when one of its own windows is in front at a screenshot. It used to
   read its own window's text off the main thread, which SwiftUI does not survive; it now skips
   its own windows' text and keeps the screenshot.
