@@ -285,17 +285,22 @@ public struct CatalogEntityPatch: Codable, Sendable, Equatable {
     }
 }
 
-/// The project fields an `update` may change (one-line description, recurring, end date). Nil
-/// leaves a field alone; an empty `about` or `endsOn` clears it.
+/// The project fields an `update` may change (one-line description, recurring, end date, the
+/// other names it goes by). Nil leaves a field alone; an empty `about` or `endsOn` clears it, and
+/// an empty `aliases` list removes every alias.
 public struct ProjectPatch: Codable, Sendable, Equatable {
     public var about: String?
     public var recurring: Bool?
     public var endsOn: String?
+    /// #52: the whole alias list, as Settings → Projects edits it. Refused when one is another
+    /// project's spelling.
+    public var aliases: [String]?
 
-    public init(about: String? = nil, recurring: Bool? = nil, endsOn: String? = nil) {
+    public init(about: String? = nil, recurring: Bool? = nil, endsOn: String? = nil, aliases: [String]? = nil) {
         self.about = about
         self.recurring = recurring
         self.endsOn = endsOn
+        self.aliases = aliases
     }
 }
 

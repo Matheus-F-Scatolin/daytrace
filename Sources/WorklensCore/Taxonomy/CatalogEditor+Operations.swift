@@ -355,6 +355,29 @@ extension CatalogDraft {
         if let about = patch.about { projects[index].about = Self.nonEmpty(about) }
         if let recurring = patch.recurring { projects[index].recurring = recurring ? true : nil }
         if let endsOn = patch.endsOn { projects[index].endsOn = Self.nonEmpty(endsOn) }
+        if let proposed = patch.aliases {
+            let name = projects[index].name
+            let aliases = Self.uniqued(proposed.map(Self.trimmed).filter {
+                !$0.isEmpty && ProjectEntry.fold($0) != ProjectEntry.fold(name)
+            })
+            for alias in aliases {
+                if let owner = projects.first(where: { $0.key != key && $0.matches(alias) }) {
+                    throw CatalogEditorError.spellingTaken(alias, owner: owner.key)
+                }
+            }
+            let old = projects[index].aliases ?? []
+            projects[index].aliases = aliases.isEmpty ? nil : aliases
+            let added = aliases.filter { new in !old.contains { ProjectEntry.fold($0) == ProjectEntry.fold(new) } }
+            let removed = old.filter { was in !aliases.contains { ProjectEntry.fold($0) == ProjectEntry.fold(was) } }
+            if patch.about == nil, patch.recurring == nil, patch.endsOn == nil {
+                if added.count == 1, removed.isEmpty {
+                    return PlannedChange(action: .update, summary: "Added the alias \u{201C}\(added[0])\u{201D} to \(name)")
+                }
+                if removed.count == 1, added.isEmpty {
+                    return PlannedChange(action: .update, summary: "Removed the alias \u{201C}\(removed[0])\u{201D} from \(name)")
+                }
+            }
+        }
         return PlannedChange(action: .update, summary: "Updated \(projects[index].name)")
     }
 
