@@ -436,6 +436,27 @@ struct TourLayoutTests {
         #expect(overlap.width * overlap.height < card.width * card.height / 10)
     }
 
+    /// Tour step 3 covered the Wednesday-to-Friday day names: the week's grid fills the page, and
+    /// the least-covered spot was a band pushed over its top.
+    @Test("the week's card sits in the grid's bottom-trailing corner, clear of the day names")
+    func weekKeepsHeadersClear() {
+        let grid = CGRect(x: 60, y: 132, width: 920, height: 562)
+        let headers = CGRect(x: grid.minX, y: grid.minY, width: grid.width, height: 60)
+        let crowded = CGRect(
+            origin: TourLayout.cardOrigin(card: card, hole: grid, in: window), size: card)
+        #expect(crowded.intersects(headers))
+
+        let frame = CGRect(
+            origin: TourLayout.cardOrigin(
+                card: card, hole: grid, in: window, whenCrowded: TourStop.week.cardFallback),
+            size: card)
+        #expect(window.insetBy(dx: TourLayout.edgeMargin, dy: TourLayout.edgeMargin).contains(frame))
+        #expect(!frame.intersects(headers))
+        #expect(frame.maxX == grid.maxX - TourLayout.gap)
+        #expect(frame.maxY <= grid.maxY)
+        #expect(TourStop.allCases.filter { $0.cardFallback == .bottomTrailing } == [.week])
+    }
+
     @Test("a hole that fills the window still leaves the card on screen")
     func fullHole() {
         let full = window.insetBy(dx: 10, dy: 10)
