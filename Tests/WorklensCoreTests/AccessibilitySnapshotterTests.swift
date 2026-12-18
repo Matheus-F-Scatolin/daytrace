@@ -550,3 +550,22 @@ struct AXHeaderTests {
         #expect(shared.focused.reads == 1)
     }
 }
+
+// MARK: - Never Daytrace's own process
+
+@Suite("AX walk target")
+struct AXWalkTargetTests {
+    @Test("the walk skips Daytrace's own pid, whose AX requests AppKit answers on the calling thread")
+    func skipsOwnProcess() async {
+        let own = ProcessInfo.processInfo.processIdentifier
+        #expect(!AccessibilitySnapshotter.walks(pid: own))
+        #expect(!AccessibilitySnapshotter.walks(pid: 4242, own: 4242))
+        #expect(await AccessibilitySnapshotter().snapshot(pid: own, header: nil) == nil)
+    }
+
+    @Test("every other pid is walked")
+    func walksOtherProcesses() {
+        #expect(AccessibilitySnapshotter.walks(pid: 4243, own: 4242))
+        #expect(AccessibilitySnapshotter.walks(pid: 1))
+    }
+}

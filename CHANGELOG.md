@@ -161,6 +161,9 @@ and opening a fresh empty one above it.
   never for the sample week or an install that was already running.
 
 ### Fixed
+- Daytrace no longer crashes when one of its own windows is in front at a screenshot. It used to
+  read its own window's text off the main thread, which SwiftUI does not survive; it now skips
+  its own windows' text and keeps the screenshot.
 - The daily budget now stops only Gemini. A Claude or ChatGPT plan summarizes past it, its calls
   are recorded at $0, and they never count toward the budget or toward the estimate of a call.
 - Screenshots that waited because nothing could summarize them (every plan signed out or at its

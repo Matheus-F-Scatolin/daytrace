@@ -217,7 +217,7 @@ public struct AccessibilitySnapshotter: AccessibilitySnapshotting {
     }
 
     public func snapshot(pid: pid_t, header: AXHeader?) async -> AXSnapshot? {
-        guard AccessibilityPermission.isTrusted else { return nil }
+        guard AccessibilitySnapshotter.walks(pid: pid), AccessibilityPermission.isTrusted else { return nil }
         let limits = self.limits
         // Only this pid's elements are reusable — the frontmost app may have changed since.
         let reusable = header?.pid == pid ? header : nil
@@ -248,8 +248,21 @@ public struct AccessibilitySnapshotter: AccessibilitySnapshotting {
         )
     }
 
+    /// Whether `snapshot` walks this pid at all: never Daytrace's own process.
+    ///
+    /// An AX request to your own pid is not a message to another process. AppKit answers it in
+    /// process, on the calling thread, so the detached walk would run SwiftUI's accessibility code
+    /// (`NSHostingView.accessibilityChildren`, `AccessibilityNode`) on a cooperative thread while
+    /// the main thread updates the same view graph. That segfaulted the app whenever one of its own
+    /// windows was frontmost at a capture tick (`swift_beginAccess` in `GraphHost.environment` or
+    /// `AccessibilityNode.visibility`, 2026-12-17 and 2026-12-18). The header read stays allowed:
+    /// the scheduler takes it on the main actor, where an in-process answer is safe.
+    static func walks(pid: pid_t, own: pid_t = ProcessInfo.processInfo.processIdentifier) -> Bool {
+        pid != own
+    }
+
     public func resetEnhancedUserInterface(pid: pid_t) async {
-        guard AccessibilityPermission.isTrusted else { return }
+        guard AccessibilitySnapshotter.walks(pid: pid), AccessibilityPermission.isTrusted else { return }
         _ = await Task.detached(priority: .utility) {
             AccessibilitySnapshotter.set(AXUIElementCreateApplication(pid), "AXEnhancedUserInterface", false)
         }.value
