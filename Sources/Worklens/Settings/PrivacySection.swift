@@ -437,6 +437,9 @@ struct NeverLookAtList: View {
     @State private var installed: [NeverLookAt.App] = []
     /// Bundle identifier → the app's own name, for the rows.
     @State private var names: [String: String] = [:]
+    /// App rows whose identifier no installed app answers to: drawn in the secondary colour,
+    /// under a known name or the identifier, with the generic app icon.
+    @State private var missing: Set<String> = []
     /// Bundle identifier → the app's icon, resolved off the main actor like the names.
     @State private var icons: [String: NSImage] = [:]
     @State private var highlighted = 0
@@ -498,6 +501,7 @@ struct NeverLookAtList: View {
                         kind: NeverLookAt.chip(entry.list),
                         glyph: glyph(entry.list, entry.row.value),
                         help: entry.list == .apps ? entry.row.value : nil,
+                        secondary: entry.list == .apps && missing.contains(entry.row.value),
                         remove: { remove(entry) }
                     )
                     .settingsFlash(justAdded == entry.id ? flash : 0)
@@ -540,7 +544,7 @@ struct NeverLookAtList: View {
     }
 
     private func title(_ list: Blocklist, _ value: String) -> String {
-        list == .apps ? (names[value] ?? value) : value
+        list == .apps ? NeverLookAt.appTitle(bundleID: value, installedName: names[value]) : value
     }
 
     private func glyph(_ list: Blocklist, _ value: String) -> NeverLookAtGlyph {
@@ -739,7 +743,7 @@ struct NeverLookAtList: View {
             problemShakes += 1
             return
         }
-        let name = FileManager.default.displayName(atPath: url.path)
+        let name = NeverLookAt.appTitle(bundleID: identifier, installedName: FileManager.default.displayName(atPath: url.path))
         let ok = act {
             try model.block(identifier, in: .apps)
             model.settingsToast(L10n.format("Chose %@ · Saved", name))
@@ -771,12 +775,16 @@ struct NeverLookAtList: View {
         var ids: [String] = []
         for entry in entries where entry.list == .apps { ids.append(entry.row.value) }
         for (list, value) in removed where list == .apps { ids.append(value) }
+        var absent: Set<String> = []
         for id in ids {
             if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
                 found[id] = FileManager.default.displayName(atPath: url.path)
+            } else {
+                absent.insert(id)
             }
         }
         names = found
+        missing = absent
         resolveIcons(ids)
     }
 
@@ -793,8 +801,10 @@ struct NeverLookAtList: View {
     nonisolated private static func lookUpIcons(_ ids: [String]) -> AppIcons {
         var icons: [String: NSImage] = [:]
         for id in ids {
-            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { continue }
-            let icon = NSWorkspace.shared.icon(forFile: url.path)
+            // An app not installed here gets the generic app icon rather than an empty outline.
+            let icon = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+                .map { NSWorkspace.shared.icon(forFile: $0.path) }
+                ?? (NSWorkspace.shared.icon(for: .application).copy() as? NSImage ?? NSImage())
             icon.size = NSSize(width: 36, height: 36)
             icons[id] = icon
         }
@@ -868,6 +878,8 @@ private struct NeverLookAtRow: View {
     let kind: String
     let glyph: NeverLookAtGlyph
     let help: String?
+    /// An app that is not installed here: its name in the secondary colour.
+    var secondary = false
     let remove: () -> Void
     @State private var hovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -877,6 +889,7 @@ private struct NeverLookAtRow: View {
             NeverLookAtGlyphView(glyph: glyph)
             Text(title)
                 .font(ReaderTheme.Size.rowTitle)
+                .foregroundStyle(secondary ? AnyShapeStyle(ReaderTheme.muted) : AnyShapeStyle(.primary))
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .help(help ?? "")

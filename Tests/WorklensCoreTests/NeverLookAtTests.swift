@@ -19,6 +19,17 @@ struct NeverLookAtTests {
         #expect(NeverLookAt.guess("  Messages ", apps: apps).value == "com.apple.MobileSMS")
     }
 
+    @Test("an app row shows the app's name, a known name when it is not installed, else the identifier")
+    func appTitles() {
+        #expect(NeverLookAt.appTitle(bundleID: "com.apple.keychainaccess", installedName: "Keychain Access.app")
+            == "Keychain Access")
+        #expect(NeverLookAt.appTitle(bundleID: "com.apple.Safari", installedName: "Safari") == "Safari")
+        #expect(NeverLookAt.appTitle(bundleID: "com.1password.1password", installedName: nil) == "1Password")
+        #expect(NeverLookAt.appTitle(bundleID: "COM.1Password.1Password", installedName: nil) == "1Password")
+        #expect(NeverLookAt.appTitle(bundleID: "com.example.Gone", installedName: nil) == "com.example.Gone")
+        #expect(NeverLookAt.appTitle(bundleID: "com.example.Odd", installedName: ".app") == "com.example.Odd")
+    }
+
     @Test("a bundle identifier goes on the apps list as typed")
     func bundleIdentifiers() {
         for id in ["com.apple.Safari", "org.mozilla.firefox", "com.tinyspeck.slackmacgap", "com.1password.1password"] {
