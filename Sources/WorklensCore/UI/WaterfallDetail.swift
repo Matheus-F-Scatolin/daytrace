@@ -5,7 +5,7 @@ import Foundation
 /// rather than unfolding all of it inside the tooltip.
 ///
 /// An app bar is its own app; Others is every app no bar names; Total is every app; Meetings is
-/// calendar time with no app on screen, so it has stretches of nothing and no moments.
+/// meeting time with no app on screen: its stretches are those, and its moments the day's meetings.
 public struct WaterfallDetail: Sendable, Equatable {
     /// A stretch drawn on the strip. `key` is the app's, so Total can colour each one as its app.
     public struct Segment: Sendable, Equatable {
@@ -32,6 +32,9 @@ public struct WaterfallDetail: Sendable, Equatable {
     /// Two stretches of one app this close are one on the strip and in the count.
     public static let joinGap: TimeInterval = 60
 
+    /// The key the Meetings bar's stretches and moments carry: it is not an app.
+    public static let meetingsKey = "meetings"
+
     /// Nil for an index the chart has no bar at.
     public init?(chart: Waterfall, index: Int) {
         guard chart.steps.indices.contains(index) else { return nil }
@@ -55,6 +58,19 @@ public struct WaterfallDetail: Sendable, Equatable {
                     moments.append(Moment(id: 0, start: stretch.start, text: text, key: key, app: app))
                 }
                 lastText = text
+            }
+        }
+        if step.kind == .meetings {
+            for stretch in chart.offScreen {
+                if let previous = segments.last, stretch.start.timeIntervalSince(previous.end) <= Self.joinGap {
+                    segments[segments.count - 1].end = max(previous.end, stretch.end)
+                } else {
+                    segments.append(Segment(start: stretch.start, end: stretch.end, key: Self.meetingsKey))
+                }
+            }
+            for meeting in chart.meetings {
+                guard let text = meeting.text else { continue }
+                moments.append(Moment(id: 0, start: meeting.start, text: text, key: Self.meetingsKey, app: step.name))
             }
         }
         self.segments = segments.sorted { $0.start < $1.start }
@@ -89,7 +105,9 @@ public struct WaterfallDetail: Sendable, Equatable {
         guard let first = segments.first, let last = segments.map(\.end).max() else { return nil }
         return L10n.format(
             "%1$@ in %2$@, from %3$@ to %4$@",
-            L10n.plural(count: moments.count, one: "%lld moment", other: "%lld moments"),
+            step.kind == .meetings
+                ? L10n.plural(count: moments.count, one: "%lld meeting", other: "%lld meetings")
+                : L10n.plural(count: moments.count, one: "%lld moment", other: "%lld moments"),
             L10n.plural(count: segments.count, one: "%lld stretch", other: "%lld stretches"),
             Format.clock(first.start, timeZone: timeZone, locale: locale),
             Format.clock(last, timeZone: timeZone, locale: locale)
@@ -115,7 +133,7 @@ public struct DayStrip: Sendable, Equatable {
     /// The whole day's stretches, every app, so each bar's strip is drawn to the same scale.
     /// Nil with none.
     public init?(chart: Waterfall, timeZone: TimeZone) {
-        let all = chart.stretches.values.flatMap { $0 }
+        let all = chart.stretches.values.flatMap { $0 } + chart.offScreen
         guard let first = all.map(\.start).min(), let last = all.map(\.end).max() else { return nil }
         self.init(from: first, to: last, timeZone: timeZone)
     }

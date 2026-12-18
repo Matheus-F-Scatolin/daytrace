@@ -446,7 +446,9 @@ struct WaterfallChart: View {
             if let index = tipBar, steps.indices.contains(index) {
                 let step = steps[index]
                 let flip = index >= steps.count - 2
-                ReaderMorphingTooltip(id: index, pinned: pinned != nil && !tourOpens) { tooltip(step) }
+                // A bar Weeks pinned wears the hover card, held still: the same lines, cut the
+                // same way, with no ring or footer. The detail window is where the rest is read.
+                ReaderMorphingTooltip(id: index, pinned: false) { tooltip(step) }
                     // #351, G1: the opened bar's tooltip is part of the day's stop, so the cut-out
                     // takes it in too rather than leaving it under the dim. One view throughout,
                     // so the anchor the tour measures never comes and goes under it.
@@ -606,12 +608,7 @@ struct WaterfallChart: View {
                 (Format.clock($0.start, timeZone: .current, locale: .autoupdatingCurrent), $0.text)
             },
             highlightedRow: step.kind == .others ? highlight : nil,
-            pinned: pinned != nil && !tourOpens,
             showsWholeDetail: tourOpens,
-            footer: String(
-                localized: "Pinned. Esc or a click elsewhere closes it.",
-                comment: "Foot of a pinned chart tooltip on Today"
-            ),
             // The card around it is the morphing one, which crossfades this content between bars.
             chrome: false
         )

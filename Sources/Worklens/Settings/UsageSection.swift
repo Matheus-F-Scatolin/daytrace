@@ -467,13 +467,16 @@ private struct ProviderCardView: View {
 
 /// C4: thirty bars in screenshots, tokens or dollars, stacked by the way each day was summarized,
 /// today brightened. Switching the unit morphs the bars in a quick left-to-right wave; hovering
-/// dims the other days and the tooltip glides from bar to bar. Report spend from before the
+/// dims the other days and the tooltip follows the pointer. Report spend from before the
 /// reports were cut (2026-10-05) still shows in dollars, for the days it was spent on.
 private struct SpendChart: View {
     @ObservedObject var model: AppModel
     @State private var metric: UsageSummary.Metric = .screenshots
     @State private var hovered: Int?
     @State private var tipIndex = 0
+    /// Where the pointer is over the plot. A reference the chart does not observe, so moving the
+    /// pointer redraws only the card that follows it.
+    @State private var pointer = ChartPointer()
     /// False until the first frame, so the bars grow in once when the page opens.
     @State private var grown = false
     /// True once the opening sweep has finished; later changes use the layout spring.
@@ -633,6 +636,7 @@ private struct SpendChart: View {
                     .onContinuousHover(coordinateSpace: .named(Self.plotSpace)) { phase in
                         switch phase {
                         case let .active(location):
+                            pointer.location = location
                             hover(UsageSummary.barIndex(
                                 atX: Double(location.x), leading: Double(axis),
                                 step: Double(step), count: days.count))
@@ -644,38 +648,20 @@ private struct SpendChart: View {
             }
             .coordinateSpace(name: Self.plotSpace)
             // C4: the tooltip floats in an overlay, so showing it never moves the plot, the
-            // legend or the date axis. It sits at the top of the plot beside the hovered bar,
-            // on whichever side has room, and never covers that bar.
+            // legend or the date axis. It follows the pointer, beside it on whichever side has
+            // room. Only the card reads the pointer, so a move redraws the card and not the bars.
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             .overlay(alignment: .topLeading) {
                 if hovered != nil, days.indices.contains(tipIndex) {
                     let tip = UsageSummary.tooltip(days[tipIndex], metric: metric, order: order, today: today)
-                    let barLeading = axis + CGFloat(tipIndex) * step + (step - barWidth) / 2
-                    let barTop = plotHeight - (grown
-                        ? height(UsageSummary.total(days[tipIndex], metric: metric), top: top, plot: plotHeight) : 0)
-                    // Usage hover A: one card that glides from day to day and morphs into each
-                    // day's figures, level with the bar's top, beside it, on whichever side has room.
-                    ReaderMorphingTooltip(id: tipIndex, pinned: false) {
+                    PointerTooltip(pointer: pointer, bounds: proxy.size, floor: axis) {
                         ReaderTooltip(
                             title: tip.title,
                             value: tip.value,
                             rows: tip.rows.map { (label: $0.label, value: $0.value) },
-                            sentences: tip.empty.map { [$0] } ?? [],
-                            chrome: false
+                            sentences: tip.empty.map { [$0] } ?? []
                         )
                     }
-                    .alignmentGuide(.leading) { size in
-                        -ChartTooltipPlacement.x(
-                            barLeading: Double(barLeading), barWidth: Double(barWidth), cardWidth: Double(size.width),
-                            gap: 10, limit: Double(proxy.size.width), floor: Double(axis)
-                        ).x
-                    }
-                    .alignmentGuide(.top) { size in
-                        -ChartTooltipPlacement.y(
-                            barTop: Double(barTop), cardHeight: Double(size.height), minY: -10, maxY: Double(plotHeight)
-                        )
-                    }
-                    .allowsHitTesting(false)
                     .transition(.opacity)
                 }
             }
@@ -721,17 +707,14 @@ private struct SpendChart: View {
     /// The whole sweep: the last bar's delay and its rise, and a little to spare.
     private static let sweepLength = sweepDelay + 30 * sweepStagger + 0.6
 
-    /// A tooltip arriving appears where it is; one already showing glides to the next bar.
+    /// The band and the card's figures move to the day under the pointer at once: a glide behind
+    /// the pointer read as lag.
     private func hover(_ index: Int?) {
         guard index != hovered else { return }
         if let index {
-            if hovered != nil, !reduceMotion {
-                withAnimation(Theme.Motion.select) { tipIndex = index }
-            } else {
-                var instant = Transaction()
-                instant.disablesAnimations = true
-                withTransaction(instant) { tipIndex = index }
-            }
+            var instant = Transaction()
+            instant.disablesAnimations = true
+            withTransaction(instant) { tipIndex = index }
         }
         hovered = index
     }
@@ -784,5 +767,41 @@ private struct SpendChart: View {
     private func shortDay(_ day: String) -> String {
         guard let date = DayBoundaries.range(day: day)?.start else { return day }
         return Format.shortDate(date, timeZone: .current, locale: .autoupdatingCurrent)
+    }
+}
+
+/// Where the pointer is over the Usage chart, published only to the card that follows it.
+private final class ChartPointer: ObservableObject {
+    @Published var location: CGPoint = .zero
+}
+
+/// A card that sits beside the pointer, below and to the right of it, or to the left when the
+/// right has no room, and always inside `bounds`.
+private struct PointerTooltip<Content: View>: View {
+    @ObservedObject var pointer: ChartPointer
+    let bounds: CGSize
+    /// The leftmost the card may go: past the axis labels.
+    let floor: CGFloat
+    @ViewBuilder let content: Content
+    @State private var size: CGSize = .zero
+
+    private var gap: CGFloat { 14 }
+
+    var body: some View {
+        content
+            .fixedSize()
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .offset(x: x, y: y)
+            .allowsHitTesting(false)
+    }
+
+    private var x: CGFloat {
+        let right = pointer.location.x + gap
+        if right + size.width <= bounds.width { return right }
+        return max(floor, pointer.location.x - gap - size.width)
+    }
+
+    private var y: CGFloat {
+        max(-10, min(pointer.location.y + gap, bounds.height - size.height))
     }
 }

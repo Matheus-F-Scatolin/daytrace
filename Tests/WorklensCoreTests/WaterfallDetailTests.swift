@@ -93,6 +93,42 @@ struct WaterfallDetailTests {
         #expect(DayStrip(from: at(0), to: at(14 * 60), timeZone: utc).every == 3)
     }
 
+    @Test("Meetings is meeting time with no app on screen, and lists each meeting once by its title")
+    func meetingsBar() throws {
+        func block(_ from: Int, _ to: Int, _ source: ActivitySource, app: String = "meet", title: String? = nil) -> ActivityBlock {
+            ActivityBlock(
+                day: "2026-12-12", startAt: at(from), endAt: at(to), appKey: app, taskKey: "meeting",
+                title: title, source: source
+            )
+        }
+        let blocks = [
+            block(60, 105, .calendar, app: "calendar", title: "Valor <> Adalink"),
+            block(60, 105, .granola, app: "granola", title: "Valor <> Adalink"),
+            block(67, 88, .screen, app: "claude"),
+            block(88, 89, .screen, app: "idle"),
+            block(120, 165, .calendar, app: "calendar", title: "Matheus <> Aboda"),
+            block(144, 161, .screen, app: "chrome"),
+        ]
+        var chart = Waterfall(
+            apps: [.init(name: "Claude", minutes: 21, key: "claude"), .init(name: "Chrome", minutes: 17, key: "chrome")],
+            activeMinutes: 90, longestFocusMinutes: 21, contextSwitches: 4
+        )
+        chart.stretches = Waterfall.stretches(of: blocks)
+        (chart.meetings, chart.offScreen) = Waterfall.meetingStretches(of: blocks)
+        #expect(chart.offScreen.map(\.start) == [at(60), at(88), at(120), at(161)])
+        #expect(chart.offScreen.map(\.end) == [at(67), at(105), at(144), at(165)])
+
+        let index = try #require(chart.steps.firstIndex { $0.kind == .meetings })
+        let detail = try #require(WaterfallDetail(chart: chart, index: index))
+        #expect(detail.segments.map(\.start) == [at(60), at(88), at(120), at(161)])
+        #expect(detail.moments.map(\.text) == ["Valor <> Adalink", "Matheus <> Aboda"])
+        #expect(detail.moments.map(\.start) == [at(60), at(120)])
+        #expect(detail.subtitle(timeZone: utc) == "2 meetings in 4 stretches, from 10:00 to 11:45")
+        let strip = try #require(DayStrip(chart: chart, timeZone: utc))
+        #expect(strip.start == at(60))
+        #expect(strip.end >= at(165))
+    }
+
     @Test("previous and next go round the ends")
     func stepping() {
         let chart = chart()

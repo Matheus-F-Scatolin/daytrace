@@ -2,8 +2,9 @@ import SwiftUI
 import WorklensCore
 
 /// E8: the lens at the top of the rail, live. It breathes while Daytrace captures, turns grey
-/// with a caption when paused, and a click opens Pause, Resume and Capture now, the same rows
-/// the menu-bar menu has.
+/// with a caption when paused, and a click is the switch: it pauses until you resume, and a
+/// second click resumes. The caption under it says which; timed pauses and Capture now stay in
+/// the menu-bar menu.
 ///
 /// Pausing and resuming is a calm crossfade, as the owner asked in round 2: the ring's colour
 /// eases to grey, the dot fades out as two pause bars fade in, and the caption fades in
@@ -11,7 +12,6 @@ import WorklensCore
 /// every change is the short crossfade.
 struct ReaderLensControl: View {
     @ObservedObject var model: AppModel
-    @State private var isOpen = false
     @State private var hovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -23,12 +23,12 @@ struct ReaderLensControl: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let lens = ReaderLens.of(model.state.scheduler, now: context.date)
             VStack(spacing: 2) {
-                Button { isOpen.toggle() } label: {
+                Button(action: toggle) {
                     ReaderLensMark(lens: lens)
                         .frame(width: 34, height: 34)
                         .background {
                             RoundedRectangle(cornerRadius: ReaderTheme.Radius.railItem)
-                                .fill(ReaderTheme.active.opacity(hovered || isOpen ? 0.7 : 0))
+                                .fill(ReaderTheme.active.opacity(hovered ? 0.7 : 0))
                                 .animation(Theme.Motion.wash(entering: hovered, reduceMotion: reduceMotion), value: hovered)
                         }
                         .contentShape(Rectangle())
@@ -40,9 +40,6 @@ struct ReaderLensControl: View {
                 .help(model.menu.iconLabel)
                 .accessibilityLabel(model.menu.iconLabel)
                 .accessibilityAddTraits(.isButton)
-                .popover(isPresented: $isOpen, arrowEdge: .trailing) {
-                    ReaderLensPanel(model: model) { isOpen = false }
-                }
                 // One short line ("Paused", "Stopped") in a slot that is there in every state, so
                 // the rail's icons never move. "Paused / until you resume" wrapped to three lines
                 // in the rail and pushed every icon under it down.
@@ -60,6 +57,15 @@ struct ReaderLensControl: View {
                         value: lens.caption
                     )
             }
+        }
+    }
+
+    /// Capturing pauses until you resume; paused or stopped starts again, as the menu's first
+    /// capture row would.
+    private func toggle() {
+        switch model.menu.captureRow {
+        case .pause: model.pause(.untilResumed)
+        case .resume, .start: model.startOrResume()
         }
     }
 }
@@ -112,75 +118,5 @@ struct ReaderLensMark: View {
         } else {
             dot()
         }
-    }
-}
-
-/// What the lens opens: the status, then Resume (or Start capturing) or the four pauses, then
-/// Capture now. Each row does what the menu-bar menu's row does and closes the panel.
-private struct ReaderLensPanel: View {
-    @ObservedObject var model: AppModel
-    let close: () -> Void
-
-    var body: some View {
-        let menu = model.menu
-        let lens = ReaderLens.of(model.state.scheduler)
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 7) {
-                Circle()
-                    .fill(lens.mode == .capturing || lens.mode == .resting ? ReaderTheme.ok : ReaderTheme.faint)
-                    .frame(width: 7, height: 7)
-                Text(menu.statusRow.text)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(ReaderTheme.text)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityElement(children: .combine)
-            if menu.canResume {
-                Button(String(localized: "Resume", comment: "Menu row")) { act { model.startOrResume() } }
-                    .buttonStyle(.settingsPrimary)
-                    .frame(maxWidth: .infinity)
-            } else if menu.canPause {
-                Divider()
-                Text(String(localized: "Pause", comment: "Menu"))
-                    .font(ReaderTheme.Size.chip.weight(.semibold))
-                    .foregroundStyle(ReaderTheme.muted)
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
-                    ForEach(PauseChoice.allCases, id: \.self) { choice in
-                        Button(choice.label) { act { model.pause(choice) } }
-                            .buttonStyle(.settings)
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-            } else if model.state.scheduler == .stopped {
-                Button(String(localized: "Start capturing", comment: "Menu row")) {
-                    act { model.startOrResume() }
-                }
-                .buttonStyle(.settingsPrimary)
-                .frame(maxWidth: .infinity)
-            }
-            Button { act { model.captureNow() } } label: {
-                HStack {
-                    Text(String(localized: "Capture now", comment: "Menu row"))
-                    Spacer(minLength: 8)
-                    Text("\u{2318}N").foregroundStyle(ReaderTheme.muted)
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.settings)
-            // The ⌘N the row shows works here too, as it does in the menu-bar menu; without it
-            // the hint would name a key the reader window does not answer.
-            .keyboardShortcut("n")
-            .disabled(!menu.canCaptureNow)
-        }
-        .font(ReaderTheme.Size.small)
-        .padding(10)
-        .frame(width: 236)
-        .presentationBackground(ReaderTheme.surface)
-    }
-
-    /// Closes the panel first, so the lens shows the change it made rather than the panel.
-    private func act(_ action: @escaping () -> Void) {
-        close()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { action() }
     }
 }
