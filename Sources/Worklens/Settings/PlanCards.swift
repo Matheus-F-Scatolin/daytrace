@@ -15,7 +15,9 @@ import WorklensCore
 struct ClaudePlanCard: View {
     @ObservedObject var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The handle's stop while it is held, before it is saved.
+    /// The handle's stop while it is held, and after it is let go until the saved value comes
+    /// back from the reload. Dropping it at once showed the old value for the length of the
+    /// reload, so the knob sprang back to it and then forward again.
     @State private var draft: Int?
 
     private static let headroomKey = "SUBSCRIPTION_HEADROOM_PERCENT"
@@ -78,14 +80,32 @@ struct ClaudePlanCard: View {
             }
             .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: strip)
         }
+        // The reload that follows a save lands a moment later; the held stop gives way only then.
+        .onChange(of: model.config.subscriptionHeadroomPercent) { _, saved in
+            if draft == saved { draft = nil }
+        }
     }
+
+    /// How long a saved stop is held if the reload never brings it back (a refused reload).
+    private static let draftHold: Duration = .seconds(5)
 
     /// Saves the handle's stop, once, as it is let go: the save rebuilds the summarizers, which
     /// is why nothing is written while it is still moving. Says "Saved" like every Settings change.
+    /// The stop stays drawn until the reload brings the saved value back.
     private func commit(_ value: Int) {
-        defer { draft = nil }
-        guard value != model.config.subscriptionHeadroomPercent else { return }
-        model.saveSetting(Self.headroomKey, String(value), as: nil)
+        guard value != model.config.subscriptionHeadroomPercent else {
+            draft = nil
+            return
+        }
+        draft = value
+        guard model.saveSetting(Self.headroomKey, String(value), as: nil) else {
+            draft = nil
+            return
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: Self.draftHold)
+            if draft == value, value != model.config.subscriptionHeadroomPercent { draft = nil }
+        }
     }
 
     /// Screenshots summarized today, every way: what makes "Live" beat.
@@ -508,6 +528,8 @@ private struct PlanThresholdScale: View {
                         .offset(y: Self.labelHeight + Self.knob)
                 }
                 Text(PlanThreshold.handleLabel(value, locale: .autoupdatingCurrent))
+                    // The words swap in place, so they never drift out of the pill as it moves.
+                    .contentTransition(.identity)
                     .font(ReaderTheme.Size.chip.weight(.semibold))
                     .foregroundStyle(ReaderTheme.canvas)
                     .monospacedDigit()
