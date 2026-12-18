@@ -234,6 +234,9 @@ public final class TaxonomyStore: @unchecked Sendable {
 
         var next = taxonomy
         next.version = max(taxonomy.version, current.version) + 1
+        // #50: every save writes schema v4, with the preset groups when the file had none.
+        next.schemaVersion = Taxonomy.currentSchemaVersion
+        if next.groups?.isEmpty ?? true { next.groups = ProjectGroup.presets }
 
         let data = try Taxonomy.encoder().encode(next)
         try FileManager.default.createDirectory(

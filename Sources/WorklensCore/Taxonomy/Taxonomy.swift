@@ -16,19 +16,45 @@ public struct Taxonomy: Codable, Sendable, Equatable {
     /// Email domains a meeting never counts toward (#318): `projects forget company:<domain>`
     /// adds one, and the hand edit is the way to take it back. Nil in every older file.
     public var ignoredDomains: [String]?
+    /// The catalog schema (#50): nil in every file written before v4, which reads unchanged.
+    /// `TaxonomyStore.save` stamps `Taxonomy.currentSchemaVersion`. Not `version`, which counts saves.
+    public var schemaVersion: Int?
+    /// Who the work is for (#50); nil until the first v4 save writes the presets.
+    public var groups: [ProjectGroup]?
+    /// Organisations and people (#50). Never projects.
+    public var entities: [CatalogEntity]?
+    /// Title, keyword, app, URL, domain and repo rules, negative ones included (#50). The older
+    /// per-project `domains` and `rules` still count.
+    public var catalogRules: [CatalogRule]?
+    /// Pairs an undone merge said to keep apart (#50).
+    public var neverMerge: [NeverMergePair]?
+    /// Folded spellings of forgotten entities: never learned again (#50).
+    public var forgottenEntities: [String]?
 
     public init(
         version: Int,
         apps: [AppEntry],
         universalTasks: [TaskEntry],
         projects: [ProjectEntry]? = nil,
-        ignoredDomains: [String]? = nil
+        ignoredDomains: [String]? = nil,
+        schemaVersion: Int? = nil,
+        groups: [ProjectGroup]? = nil,
+        entities: [CatalogEntity]? = nil,
+        catalogRules: [CatalogRule]? = nil,
+        neverMerge: [NeverMergePair]? = nil,
+        forgottenEntities: [String]? = nil
     ) {
         self.version = version
         self.apps = apps
         self.universalTasks = universalTasks
         self.projects = projects
         self.ignoredDomains = ignoredDomains
+        self.schemaVersion = schemaVersion
+        self.groups = groups
+        self.entities = entities
+        self.catalogRules = catalogRules
+        self.neverMerge = neverMerge
+        self.forgottenEntities = forgottenEntities
     }
 }
 
@@ -55,10 +81,32 @@ public struct ProjectEntry: Codable, Sendable, Equatable {
     /// Repo and URL-prefix rules you wrote (#324); a domain rule is a row in `domains`. Nil on
     /// every older entry.
     public var rules: ProjectRules?
+    /// The group this project is in (#50), by `ProjectGroup.key`. Nil: not placed yet.
+    public var group: String?
+    /// Recomputed in housekeeping by `ProjectLifecycle` (#50); nil until the first recompute.
+    public var status: ProjectStatus?
+    /// A recurring project never goes stale while its rhythm holds (#50).
+    public var recurring: Bool?
+    /// For events: the local day (`YYYY-MM-DD`) after which it is archived (#50).
+    public var endsOn: String?
+    /// `learner`, `curator`, `agent:<name>`, `user` or `migration` (#50). Nil on older entries.
+    public var createdBy: CatalogActor?
+    /// A one-line description, for an agent's brief (#52).
+    public var about: String?
+    /// The local day it was archived by hand; any later evidence revives it (#50).
+    public var archivedOn: String?
+    /// The local day it was last revived; counts as a full day of evidence (#50).
+    public var revivedOn: String?
+    /// Computed with `status`: the last local day with any evidence, and the decayed heat.
+    public var lastSeen: String?
+    public var heat: Double?
 
     public init(
         key: String, name: String, aliases: [String]? = nil, kind: ProjectKind? = nil,
-        domains: [String]? = nil, rules: ProjectRules? = nil
+        domains: [String]? = nil, rules: ProjectRules? = nil, group: String? = nil,
+        status: ProjectStatus? = nil, recurring: Bool? = nil, endsOn: String? = nil,
+        createdBy: CatalogActor? = nil, about: String? = nil, archivedOn: String? = nil,
+        revivedOn: String? = nil, lastSeen: String? = nil, heat: Double? = nil
     ) {
         self.key = key
         self.name = name
@@ -66,6 +114,16 @@ public struct ProjectEntry: Codable, Sendable, Equatable {
         self.kind = kind
         self.domains = domains
         self.rules = rules
+        self.group = group
+        self.status = status
+        self.recurring = recurring
+        self.endsOn = endsOn
+        self.createdBy = createdBy
+        self.about = about
+        self.archivedOn = archivedOn
+        self.revivedOn = revivedOn
+        self.lastSeen = lastSeen
+        self.heat = heat
     }
 
     /// The entry a describer's `project_key` names: the key itself, then any entry that answers
