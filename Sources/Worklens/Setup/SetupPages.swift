@@ -40,7 +40,12 @@ struct SetupWelcomePage: View {
                 }
 
                 VStack(alignment: .leading, spacing: Theme.Space.row) {
-                    ForEach(SetupCopy.Welcome.lines, id: \.self) { line in
+                    ForEach(
+                        SetupCopy.Welcome.lines(
+                            deletesAfterSummary: model.config.deleteScreenshotsAfterDescribe,
+                            retentionDays: model.config.retentionDays),
+                        id: \.self
+                    ) { line in
                         Text(line)
                             .font(Theme.Text.rowBody)
                             .fixedSize(horizontal: false, vertical: true)
@@ -557,7 +562,7 @@ struct SetupSummaryTile: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(SummaryConnection.name(provider))
                                 .font(Theme.Text.statusTitle)
-                            Text(SetupSummaryChoice.priceLine(provider))
+                            Text(SetupSummaryChoice.line(connection))
                                 .font(Theme.Text.metadata)
                                 .foregroundStyle(ReaderTheme.muted)
                         }
@@ -781,7 +786,14 @@ struct SetupReadyPage: View {
     }
 
     private var rows: [SetupChecklistRow] {
-        model.setupProgress.readyChecklist(order: SummaryProviders.effective(model.config))
+        model.setupProgress.readyChecklist(
+            order: SummaryProviders.effective(model.config), claudeDesktopConnected: claudeConnected)
+    }
+
+    /// Claude Desktop's configuration points at this app: its row is done, not optional.
+    private var claudeConnected: Bool {
+        if case .pointsHere = claude.health { return true }
+        return false
     }
 
     var body: some View {

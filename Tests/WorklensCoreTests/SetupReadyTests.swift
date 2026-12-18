@@ -58,7 +58,7 @@ struct SetupReadyTests {
 
     // MARK: The checklist
 
-    @Test("the checklist shows which step is off, and Claude Desktop is always optional")
+    @Test("the checklist shows which step is off, and Claude Desktop is optional until connected")
     func checklist() {
         let skipped = SetupProgress(screenRecording: false, summaries: false)
         let rows = skipped.readyChecklist(order: [])
@@ -73,6 +73,12 @@ struct SetupReadyTests {
         #expect(on.map(\.kind) == [.on, .on, .optional])
         #expect(on[0].detail == "On")
         #expect(on[1].detail == "Your Claude plan")
+
+        // Ready: a Claude Desktop already pointed at this app is a check, not an optional plus
+        // beside a Connected pill.
+        let desktop = set.readyChecklist(order: [.claude], claudeDesktopConnected: true)
+        #expect(desktop.map(\.kind) == [.on, .on, .on])
+        #expect(desktop[2].detail == "Ask Claude about your days.")
     }
 
     @Test("Continue setting up opens the first step still off (I1)")

@@ -357,7 +357,10 @@ struct SetupCopyTests {
             SetupCopy.Privacy.footer,
             SetupCopy.tourPreviewLabel, SetupCopy.showMeAround, SetupCopy.skipTour,
         ])
-        sentences.append(contentsOf: SetupCopy.Welcome.lines)
+        for (deletes, days) in [(false, 0), (false, 90), (false, 1), (true, 0)] {
+            sentences.append(
+                contentsOf: SetupCopy.Welcome.lines(deletesAfterSummary: deletes, retentionDays: days))
+        }
         sentences.append(
             contentsOf: [SetupCopy.Welcome.privacyLink, SetupCopy.Welcome.fullDetail]
         )
@@ -371,6 +374,21 @@ struct SetupCopyTests {
             }
             #expect(offenders.isEmpty, "\"\(sentence)\" carries \(Array(offenders))")
         }
+    }
+
+    /// G6: page 1 said every screenshot "is deleted afterwards" on an install that keeps them.
+    @Test("page 1 says a screenshot is deleted only when the setting deletes it")
+    func welcomeRetentionIsTrue() {
+        let shipped = SetupCopy.Welcome.stays(deletesAfterSummary: false, retentionDays: 0)
+        #expect(!shipped.contains("deleted"))
+        #expect(shipped.contains("kept here"))
+        #expect(shipped.contains("Settings \u{2192} Privacy"))
+        let ninety = SetupCopy.Welcome.stays(deletesAfterSummary: false, retentionDays: 90)
+        #expect(ninety.hasSuffix("kept here for 90 days."))
+        #expect(SetupCopy.Welcome.stays(deletesAfterSummary: false, retentionDays: 1).hasSuffix("for 1 day."))
+        let deletes = SetupCopy.Welcome.stays(deletesAfterSummary: true, retentionDays: 90)
+        #expect(deletes.hasSuffix("deleted once it is summarized."))
+        #expect(SetupCopy.Welcome.lines(deletesAfterSummary: false, retentionDays: 0).count == 3)
     }
 
     /// Page 1 has four bulleted lists and no table. The wording it shares with `PRIVACY.md`

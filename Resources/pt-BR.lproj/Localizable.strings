@@ -165,6 +165,8 @@
 "%@ first, then %@, then %@" = "%@ primeiro, depois %@, depois %@";
 "Claude Desktop" = "Claude Desktop";
 "Optional: ask Claude about your days." = "Opcional: pergunte ao Claude sobre os seus dias.";
+"Ask Claude about your days." = "Pergunte ao Claude sobre os seus dias.";
+"Calendar" = "Agenda";
 "The reader opens from the ring in your menu bar." = "O leitor abre pelo anel na barra de menus.";
 "Welcome to Daytrace" = "Boas-vindas ao Daytrace";
 "Set up Daytrace…" = "Configurar o Daytrace…";
@@ -373,7 +375,8 @@
 "Connected. Daytrace summarizes with your Gemini key." = "Conectado. O Daytrace resume com a sua chave do Gemini.";
 "Copy" = "Copiar";
 "Copy sign-in command" = "Copiar comando de login";
-"Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is deleted afterwards." = "Tudo fica em uma pasta neste Mac. Uma captura vai para o serviço que você conectar (Claude, ChatGPT ou Gemini) para um resumo de uma linha, e é apagada depois.";
+"Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is deleted once it is summarized." = "Tudo fica em uma pasta neste Mac. Uma captura vai para o serviço que você conectar (Claude, ChatGPT ou Gemini) para um resumo de uma linha, e é apagada assim que é resumida.";
+"Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is kept here. Settings → Privacy sets for how long." = "Tudo fica em uma pasta neste Mac. Uma captura vai para o serviço que você conectar (Claude, ChatGPT ou Gemini) para um resumo de uma linha, e fica guardada aqui. Ajustes → Privacidade define por quanto tempo.";
 "Gemini API key" = "Chave de API do Gemini";
 "Google did not take the last summary request. Daytrace tries again in a few minutes." = "O Google não aceitou o último pedido de resumo. O Daytrace tenta de novo em alguns minutos.";
 "How each screenshot gets its one-line summary. Daytrace tries the connected ones in this order." = "Como cada captura ganha o seu resumo de uma linha. O Daytrace tenta os conectados nesta ordem.";
@@ -567,13 +570,6 @@
 "Uses your ChatGPT plan" = "Usa o seu plano do ChatGPT";
 "Checking…" = "Verificando…";
 "Not installed" = "Não instalado";
-"Not signed in" = "Sem login";
-"Signed in" = "Com login";
-"Signed in · %@ plan" = "Com login · plano %@";
-"Signed in with an API key" = "Login com chave de API";
-"Connected · %@ plan" = "Conectado · plano %@";
-"No key" = "Sem chave";
-"Key saved" = "Chave salva";
 "Use my Claude plan" = "Usar meu plano do Claude";
 "Use my ChatGPT plan" = "Usar meu plano do ChatGPT";
 "Use Gemini" = "Usar o Gemini";

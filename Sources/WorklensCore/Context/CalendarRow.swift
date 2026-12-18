@@ -48,6 +48,11 @@ public struct CalendarRow: Equatable, Sendable {
     /// its action until the answer comes.
     public let waiting: Bool
 
+    /// The row's name, whichever way it reads. The source's own name is "Google Calendar", which
+    /// was wrong above "This Mac's calendars · Synced just now": the line says where the events
+    /// come from, so the name above it names neither.
+    public static var title: String { L10n.string("Calendar") }
+
     /// The words the row and the Calendar sheet both show while the browser is open.
     public static var waitingLine: String { L10n.string("Waiting for you in the browser") }
     /// The one thing to know on Google's side, under it.

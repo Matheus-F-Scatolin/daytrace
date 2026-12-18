@@ -100,7 +100,12 @@ extension SetupProgress {
     ///
     /// - Parameter order: the ways to summarize that are connected, first first
     ///   (`SummaryProviders.effective`). Empty when none is.
-    public func readyChecklist(order: [SummaryProvider]) -> [SetupChecklistRow] {
+    /// - Parameter claudeDesktopConnected: Claude Desktop's configuration already points at this
+    ///   app. The row then reads as done, a check, rather than as an optional extra beside a
+    ///   Connected pill.
+    public func readyChecklist(
+        order: [SummaryProvider], claudeDesktopConnected: Bool = false
+    ) -> [SetupChecklistRow] {
         [
             SetupChecklistRow(
                 item: .screenRecording,
@@ -117,9 +122,11 @@ extension SetupProgress {
                     : L10n.string("None yet. Settings \u{2192} Connections has them.")),
             SetupChecklistRow(
                 item: .claudeDesktop,
-                kind: .optional,
+                kind: claudeDesktopConnected ? .on : .optional,
                 title: L10n.string("Claude Desktop"),
-                detail: L10n.string("Optional: ask Claude about your days.")),
+                detail: claudeDesktopConnected
+                    ? L10n.string("Ask Claude about your days.")
+                    : L10n.string("Optional: ask Claude about your days.")),
         ]
     }
 }
