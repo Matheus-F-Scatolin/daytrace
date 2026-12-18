@@ -21,25 +21,12 @@ struct TourMotionTests {
         #expect(bar.filter { $0 }.count == 2)
     }
 
-    @Test("forward nudges right, back nudges left")
-    func direction() {
-        #expect(TourMotion.direction(from: 1, to: 2) == 1)
-        #expect(TourMotion.direction(from: 3, to: 2) == -1)
-        #expect(TourMotion.direction(from: 2, to: 2) == 0)
-    }
-
-    @Test("the lines come in 40 ms apart, the title first")
-    func stagger() {
-        #expect(TourMotion.fadeInDelay(0) == 0)
-        #expect(abs(TourMotion.fadeInDelay(1) - 0.04) < 1e-9)
-        #expect(abs(TourMotion.fadeInDelay(3) - 0.12) < 1e-9)
-        #expect(TourMotion.fadeInDelay(-1) == 0)
-    }
-
-    @Test("the old words are gone before the new ones arrive, and nothing lingers")
+    @Test("the words fade through while the card is still travelling, and nothing lingers")
     func order() {
-        #expect(TourMotion.contentFadeOut < TourMotion.settle)
-        #expect(TourMotion.settle + TourMotion.fadeInDelay(4) + TourMotion.contentFadeIn < 1)
+        // Out and back in within the card's own spring (about 0.4 s), so the card never
+        // arrives blank and never carries the old words to the new stop.
+        #expect(TourMotion.contentFadeOut < TourMotion.contentFadeIn)
+        #expect(TourMotion.contentFadeOut + TourMotion.contentFadeIn <= 0.4)
         #expect(TourMotion.panelFade <= 0.25 && TourMotion.panelDrop == 6)
     }
 }
