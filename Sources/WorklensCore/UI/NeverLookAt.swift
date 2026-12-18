@@ -31,6 +31,26 @@ public enum NeverLookAt {
         }
     }
 
+    /// Apps Daytrace blocks out of the box, by name, for a row whose app is not installed here:
+    /// `com.1password.1password` reads "1Password" even on a Mac without it. Keys are lowercased,
+    /// since a bundle identifier matches without regard to case.
+    static let knownAppNames: [String: String] = [
+        "com.1password.1password": "1Password",
+        "com.apple.keychainaccess": "Keychain Access",
+    ]
+
+    /// The name an app row shows: the installed app's own name without its `.app` (which Finder
+    /// shows when every extension is on), else a name Daytrace knows for the identifier, else the
+    /// identifier itself.
+    public static func appTitle(bundleID: String, installedName: String?) -> String {
+        if let installedName {
+            var name = installedName.trimmingCharacters(in: .whitespaces)
+            if name.lowercased().hasSuffix(".app") { name = String(name.dropLast(4)) }
+            if !name.isEmpty { return name }
+        }
+        return knownAppNames[bundleID.lowercased()] ?? bundleID
+    }
+
     /// The chip on a row, and on the field while you type.
     public static func chip(_ list: Blocklist) -> String {
         switch list {
