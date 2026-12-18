@@ -16,6 +16,9 @@ public enum LLMPurpose: String, Codable, Sendable, CaseIterable, DatabaseValueCo
     /// case needs no migration; an older build reading a newer database simply skips rows whose
     /// purpose it does not know (`LLMCallStore.summary`).
     case verify
+    /// #51: one round of the curator, the agent that keeps the project list right on the
+    /// person's Claude or ChatGPT plan. Always `$0`: it never runs on a per-token key.
+    case curator
 }
 
 /// One row per LLM call — successful or not — so spend is always auditable.
@@ -144,7 +147,7 @@ public struct DailySpend: Sendable, Equatable, Identifiable {
     /// `verify` (#124) is in here for the same reason: it is always $0, so it moves no number,
     /// and leaving it out of every column would be the one way the three could stop summing.
     public var otherUSD: Double {
-        usd(.taxonomy) + usd(.chat) + usd(.rangeResolve) + usd(.verify)
+        usd(.taxonomy) + usd(.chat) + usd(.rangeResolve) + usd(.verify) + usd(.curator)
     }
 }
 

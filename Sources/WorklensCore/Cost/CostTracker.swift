@@ -194,6 +194,8 @@ public actor CostTracker: CostGate {
         case .taxonomy: return 0.04
         // A models-list GET bills nothing, so this is not a guess (#124).
         case .verify: return 0
+        // #51: the curator runs only on a Claude or ChatGPT plan, which bills nothing per call.
+        case .curator: return 0
         }
     }
 

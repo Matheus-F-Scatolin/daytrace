@@ -60,6 +60,9 @@ public enum CostPolicy {
             // #124: free, and always a button somebody just pressed. A budget that stopped you
             // checking why nothing is being described would be the budget causing the outage.
             return true
+        case .curator:
+            // #51: a plan call, always $0, so the budget has nothing to hold back.
+            return true
         case .reportDaily, .reportWeekly, .chat, .rangeResolve, .taxonomy:
             // None of these has a caller left: `chat`, `rangeResolve` and `taxonomy` went with
             // #95 and #86, the two report purposes with the reports (2026-10-05). The cases stay

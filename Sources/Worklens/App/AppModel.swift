@@ -2417,6 +2417,7 @@ final class AppModel: ObservableObject {
         await sweepScreenshots()
         await ageOutHistory()
         learnProjectsIfDue()
+        curateProjectsIfDue()
         await refreshProjectStatusIfDue()
         await relabelAppsIfDue()
         await vacuumIfIdle()
@@ -2426,10 +2427,13 @@ final class AppModel: ObservableObject {
     /// (`ProjectCatalog.learnIfDue`). It ran before each daily report until the reports were cut
     /// (2026-10-05); Settings → Projects' "Learn from recent days" still runs it by hand. A failure
     /// is logged and tried again on the next pass.
+    ///
+    /// #51: with a Claude or ChatGPT plan connected the curator replaces it; without one it still
+    /// adds spellings to existing projects but creates nothing new.
     private func learnProjectsIfDue() {
-        guard let catalog = projectCatalog else { return }
+        guard let catalog = projectCatalog, let mode = ProjectCatalog.learnMode(config) else { return }
         do {
-            guard let change = try catalog.learnIfDue(), !change.isEmpty else { return }
+            guard let change = try catalog.learnIfDue(mode: mode), !change.isEmpty else { return }
             Log.ui.info(
                 "projects: +\(change.addedProjects.count) new, "
                     + "+\(change.addedAliases.values.reduce(0) { $0 + $1.count }) aliases"
@@ -2438,6 +2442,34 @@ final class AppModel: ObservableObject {
             // The error can name project keys and aliases, so only its kind goes above debug.
             Log.ui.warn("could not update the project list (\(type(of: error)))")
             Log.ui.debug("could not update the project list: \(error)")
+        }
+    }
+
+    /// #51: whether a curator run is under way, so a slow one is never started twice.
+    private var curatorRunning = false
+
+    /// #51: the curator, on the person's Claude or ChatGPT plan: catches up on every ended day not
+    /// yet curated once it is described, then a light pass on today every few hours
+    /// (`CuratorRunner.runIfDue`). Without a plan it does nothing. A run can take minutes of
+    /// command calls, so it runs detached and the pass does not wait for it. Counts only in the log.
+    private func curateProjectsIfDue() {
+        guard !curatorRunning, let db, let taxonomy, CuratorModels.canRun(config) else { return }
+        let runner = CuratorRunner(db: db, taxonomy: taxonomy, config: config)
+        curatorRunning = true
+        Task { [weak self] in
+            await Task.detached(priority: .utility) {
+                do {
+                    let outcome = try await runner.runIfDue()
+                    if outcome.ran, outcome.writes > 0 || !outcome.daysCurated.isEmpty {
+                        Log.ui.info("projects: curated \(outcome.daysCurated.count) days, \(outcome.writes) changes")
+                    }
+                } catch {
+                    // The error can name projects or rules, so only its kind goes above debug.
+                    Log.ui.warn("the curator could not finish (\(type(of: error))); trying again later")
+                    Log.ui.debug("the curator could not finish: \(error)")
+                }
+            }.value
+            self?.curatorRunning = false
         }
     }
 
