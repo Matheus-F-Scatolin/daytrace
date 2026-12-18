@@ -483,19 +483,10 @@ private struct SpendChart: View {
     @State private var swept = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var today: String { DayBoundaries.dayString(Date()) }
-
     var body: some View {
-        let days = UsageSummary.days(model.spendHistory, providers: model.providerDays, today: today)
-        let order = UsageSummary.stackOrder(days)
-        let peak = days.map { UsageSummary.total($0, metric: metric) }.max() ?? 0
-        let ticks = UsageSummary.ticks(peak: peak, metric: metric)
-        // Usage hover A: every unit's axis is drawn at once, the one in use showing, so switching
-        // slides the old labels out and the new ones in rather than swapping them.
-        let axes = Dictionary(uniqueKeysWithValues: UsageSummary.Metric.allCases.map { unit in
-            (unit, UsageSummary.ticks(peak: days.map { UsageSummary.total($0, metric: unit) }.max() ?? 0, metric: unit))
-        })
-        let legend = UsageSummary.legend(days, order: SummaryProviders.effective(model.config))
+        // Worked out when the ledger was read (`AppModel.refreshSpendHistory`): nothing here or
+        // in the hover computes a day, a segment, a label or a card.
+        let chart = model.usageChart
         SettingsGroup(
             String(localized: "Last 30 days", comment: "Settings group"),
             trailing: {
@@ -516,10 +507,10 @@ private struct SpendChart: View {
             }
         ) {
             VStack(alignment: .leading, spacing: 8) {
-                chart(days, order: order, ticks: ticks, axes: axes)
+                plot(chart)
                     .padding(.top, 10)
                     .frame(height: 190)
-                if !legend.isEmpty { legendRow(legend) }
+                if !chart.legend.isEmpty { legendRow(chart.legend) }
             }
         }
         .onAppear {
@@ -535,9 +526,9 @@ private struct SpendChart: View {
         }
     }
 
-    private func chart(
-        _ days: [UsageSummary.Day], order: [String], ticks: [Double], axes: [UsageSummary.Metric: [Double]]
-    ) -> some View {
+    private func plot(_ chart: UsageChart) -> some View {
+        let bars = chart.bars
+        let ticks = chart.ticks[metric] ?? [0, 1]
         let top = ticks.last ?? 1
         // Wide enough for `US$ 1,50`, the longest a region writes a tick.
         let axis: CGFloat = 56
@@ -545,7 +536,7 @@ private struct SpendChart: View {
         return GeometryReader { proxy in
             let plotHeight = proxy.size.height - bottom
             let plotWidth = proxy.size.width - axis
-            let step = plotWidth / CGFloat(max(days.count, 1))
+            let step = plotWidth / CGFloat(max(bars.count, 1))
             let barWidth = step * 0.62
             ZStack(alignment: .topLeading) {
                 // The gridlines glide to the new unit's places; a line the new axis does not
@@ -562,18 +553,19 @@ private struct SpendChart: View {
                 // up; switching, the old slides away and the new slides in from the other side,
                 // the way the unit picker moved (a plain crossfade under Reduce Motion).
                 ForEach(UsageSummary.Metric.allCases, id: \.self) { unit in
-                    let unitTicks = axes[unit] ?? []
+                    let unitTicks = chart.ticks[unit] ?? []
+                    let unitLabels = chart.tickLabels[unit] ?? []
                     let unitTop = unitTicks.last ?? 1
                     ZStack(alignment: .topLeading) {
-                        ForEach(Array(unitTicks.enumerated()), id: \.offset) { _, tick in
-                            Text(UsageSummary.tickLabel(tick, metric: unit))
+                        ForEach(Array(zip(unitTicks, unitLabels).enumerated()), id: \.offset) { _, pair in
+                            Text(pair.1)
                                 .font(ReaderTheme.Size.chip)
                                 .foregroundStyle(ReaderTheme.faint)
                                 .monospacedDigit()
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                                 .frame(width: axis - 8, alignment: .trailing)
-                                .offset(y: plotHeight * (1 - CGFloat(tick / unitTop)) - 7)
+                                .offset(y: plotHeight * (1 - CGFloat(pair.0 / unitTop)) - 7)
                         }
                     }
                     .opacity(unit == metric ? 1 : 0)
@@ -581,8 +573,7 @@ private struct SpendChart: View {
                     .animation(reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: 0.26), value: metric)
                     .accessibilityHidden(true)
                 }
-                // Usage hover A: a soft band behind the day being read, gliding with the card,
-                // as the Today chart's does.
+                // Usage hover A: a soft band behind the day being read.
                 RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
                     .fill(ReaderTheme.active)
                     .frame(width: step, height: plotHeight + 12)
@@ -590,22 +581,21 @@ private struct SpendChart: View {
                     .opacity(hovered != nil ? 0.55 : 0)
                     .animation(Theme.Motion.wash(entering: hovered != nil, reduceMotion: reduceMotion), value: hovered == nil)
                     .accessibilityHidden(true)
-                ForEach(Array(days.enumerated()), id: \.element.day) { index, day in
-                    let isToday = day.day == today
-                    let segments = UsageSummary.segments(day, metric: metric, order: order)
-                    VStack(spacing: 0) {
-                        ForEach(segments.reversed()) { segment in
-                            Rectangle()
-                                .fill(color(segment.key, today: isToday))
-                                .frame(width: barWidth, height: grown ? height(segment.value, top: top, plot: plotHeight) : 0)
-                        }
-                    }
-                    .clipShape(UnevenRoundedRectangle(
-                        topLeadingRadius: ReaderTheme.Radius.bar, topTrailingRadius: ReaderTheme.Radius.bar))
-                    .frame(width: barWidth, height: plotHeight, alignment: .bottom)
-                    .opacity(hovered != nil && hovered != index ? 0.42 : 1)
-                    .animation(Theme.Motion.wash(entering: hovered != nil, reduceMotion: reduceMotion), value: hovered)
-                    .animation(barAnimation(index), value: BarState(metric: metric, grown: grown, segments: segments))
+                // Each bar is a view of its own with plain values in, so a hover that moves from
+                // one day to the next redraws the two bars whose dimming changed, not thirty.
+                ForEach(Array(bars.enumerated()), id: \.element.id) { index, bar in
+                    UsageBarView(
+                        segments: bar.segments(metric),
+                        isToday: bar.isToday,
+                        top: top,
+                        plotHeight: plotHeight,
+                        barWidth: barWidth,
+                        grown: grown,
+                        dimmed: hovered != nil && hovered != index,
+                        hovering: hovered != nil,
+                        animation: barAnimation(index)
+                    )
+                    .equatable()
                     .offset(x: axis + CGFloat(index) * step + (step - barWidth) / 2)
                     // One VoiceOver stop per day.
                     Rectangle()
@@ -613,12 +603,12 @@ private struct SpendChart: View {
                         .frame(width: step, height: plotHeight)
                         .offset(x: axis + CGFloat(index) * step)
                         .accessibilityElement()
-                        .accessibilityLabel(UsageSummary.label(day: day.day, today: today))
-                        .accessibilityValue(spokenValue(day, order: order))
-                    if index % 7 == 1 || isToday {
-                        Text(isToday ? String(localized: "Today", comment: "Chart") : shortDay(day.day))
+                        .accessibilityLabel(bar.spokenDay)
+                        .accessibilityValue(bar.spokenValue(metric))
+                    if let label = bar.axisLabel {
+                        Text(label)
                             .font(ReaderTheme.Size.chip)
-                            .foregroundStyle(isToday ? ReaderTheme.muted : ReaderTheme.faint)
+                            .foregroundStyle(bar.isToday ? ReaderTheme.muted : ReaderTheme.faint)
                             .fixedSize()
                             .frame(width: 60)
                             .offset(x: axis + CGFloat(index) * step + step / 2 - 30, y: plotHeight + 6)
@@ -639,7 +629,7 @@ private struct SpendChart: View {
                             pointer.location = location
                             hover(UsageSummary.barIndex(
                                 atX: Double(location.x), leading: Double(axis),
-                                step: Double(step), count: days.count))
+                                step: Double(step), count: bars.count))
                         case .ended:
                             hover(nil)
                         }
@@ -652,8 +642,7 @@ private struct SpendChart: View {
             // room. Only the card reads the pointer, so a move redraws the card and not the bars.
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             .overlay(alignment: .topLeading) {
-                if hovered != nil, days.indices.contains(tipIndex) {
-                    let tip = UsageSummary.tooltip(days[tipIndex], metric: metric, order: order, today: today)
+                if hovered != nil, bars.indices.contains(tipIndex), let tip = bars[tipIndex].tooltips[metric] {
                     PointerTooltip(pointer: pointer, bounds: proxy.size, floor: axis) {
                         ReaderTooltip(
                             title: tip.title,
@@ -669,13 +658,6 @@ private struct SpendChart: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(String(localized: "Summaries for the last 30 days", comment: "VoiceOver"))
-    }
-
-    /// What animates a bar: the unit, the first grow-in, and a new reading while the page is open.
-    private struct BarState: Equatable {
-        let metric: UsageSummary.Metric
-        let grown: Bool
-        let segments: [UsageSummary.Segment]
     }
 
     /// D5: as the page opens the bars rise left to right in one sweep, on the curve Today's
@@ -719,32 +701,10 @@ private struct SpendChart: View {
         hovered = index
     }
 
-    private func height(_ value: Double, top: Double, plot: CGFloat) -> CGFloat {
-        guard value > 0, top > 0 else { return 0 }
-        return max(2, plot * CGFloat(min(1, value / top)))
-    }
-
-    private func spokenValue(_ day: UsageSummary.Day, order: [String]) -> String {
-        let tip = UsageSummary.tooltip(day, metric: metric, order: order, today: today)
-        if let empty = tip.empty { return empty }
-        return ([tip.value] + tip.rows.map { "\($0.label) \($0.value)" }).joined(separator: ", ")
-    }
-
-    /// Each summarizer's shade, today's brightened: Claude a soft terracotta with today in full
-    /// terracotta, ChatGPT the dark total bar, Gemini the plain bar with today a shade darker.
-    private func color(_ key: String, today: Bool) -> Color {
-        switch SummaryProvider(rawValue: key) {
-        case .claude: return today ? ReaderTheme.accent : ReaderTheme.accent.opacity(0.52)
-        case .codex: return ReaderTheme.totalBar
-        case .gemini: return today ? ReaderTheme.faint : ReaderTheme.bar
-        case nil: return today ? ReaderTheme.muted : ReaderTheme.active
-        }
-    }
-
     private func legendRow(_ keys: [String]) -> some View {
         HStack(spacing: 12) {
             ForEach(keys, id: \.self) { key in
-                legendItem(UsageSummary.providerTitle(key), color: color(key, today: false))
+                legendItem(UsageSummary.providerTitle(key), color: UsageBarView.color(key, today: false))
             }
             if keys.contains(SummaryProvider.claude.rawValue) {
                 legendItem(
@@ -763,10 +723,67 @@ private struct SpendChart: View {
             Text(title)
         }
     }
+}
 
-    private func shortDay(_ day: String) -> String {
-        guard let date = DayBoundaries.range(day: day)?.start else { return day }
-        return Format.shortDate(date, timeZone: .current, locale: .autoupdatingCurrent)
+/// One day's bar: its segments stacked, rounded on top, dimmed while another day is read. Equal
+/// inputs skip the redraw, so only the bars whose dimming or figures changed are drawn again.
+private struct UsageBarView: View, Equatable {
+    let segments: [UsageSummary.Segment]
+    let isToday: Bool
+    let top: Double
+    let plotHeight: CGFloat
+    let barWidth: CGFloat
+    let grown: Bool
+    let dimmed: Bool
+    /// Whether any day is being read: the dimming fades in quicker than it fades out.
+    let hovering: Bool
+    let animation: Animation?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.segments == rhs.segments && lhs.isToday == rhs.isToday && lhs.top == rhs.top
+            && lhs.plotHeight == rhs.plotHeight && lhs.barWidth == rhs.barWidth && lhs.grown == rhs.grown
+            && lhs.dimmed == rhs.dimmed && lhs.hovering == rhs.hovering
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(segments.reversed()) { segment in
+                Rectangle()
+                    .fill(Self.color(segment.key, today: isToday))
+                    .frame(width: barWidth, height: grown ? height(segment.value) : 0)
+            }
+        }
+        .clipShape(UnevenRoundedRectangle(
+            topLeadingRadius: ReaderTheme.Radius.bar, topTrailingRadius: ReaderTheme.Radius.bar))
+        .frame(width: barWidth, height: plotHeight, alignment: .bottom)
+        .opacity(dimmed ? 0.42 : 1)
+        .animation(Theme.Motion.wash(entering: hovering, reduceMotion: reduceMotion), value: dimmed)
+        .animation(animation, value: Shape(segments: segments, top: top, grown: grown))
+    }
+
+    /// What animates the bar's height: the unit (through its segments and the axis top), the
+    /// first grow-in, and a new reading while the page is open.
+    private struct Shape: Equatable {
+        let segments: [UsageSummary.Segment]
+        let top: Double
+        let grown: Bool
+    }
+
+    private func height(_ value: Double) -> CGFloat {
+        guard value > 0, top > 0 else { return 0 }
+        return max(2, plotHeight * CGFloat(min(1, value / top)))
+    }
+
+    /// Each summarizer's shade, today's brightened: Claude a soft terracotta with today in full
+    /// terracotta, ChatGPT the dark total bar, Gemini the plain bar with today a shade darker.
+    static func color(_ key: String, today: Bool) -> Color {
+        switch SummaryProvider(rawValue: key) {
+        case .claude: return today ? ReaderTheme.accent : ReaderTheme.accent.opacity(0.52)
+        case .codex: return ReaderTheme.totalBar
+        case .gemini: return today ? ReaderTheme.faint : ReaderTheme.bar
+        case nil: return today ? ReaderTheme.muted : ReaderTheme.active
+        }
     }
 }
 
