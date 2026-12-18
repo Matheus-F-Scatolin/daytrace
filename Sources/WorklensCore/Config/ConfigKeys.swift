@@ -184,6 +184,122 @@ private extension Config {
             },
             read: { String($0.subscriptionHeadroomPercent) }
         ),
+        // #50: how projects warm up and go quiet. The active and cooling ones are the list the
+        // screenshot model is offered, so these sit with the rest of the summarizing settings.
+        ConfigKey(
+            name: "PROJECT_HEAT_HALF_LIFE_DAYS",
+            section: .describe,
+            kind: .double,
+            default: "14",
+            help: "A project's heat halves every this many days. 1 to 365.",
+            docs: """
+                A project's heat halves every this many days. Each day counts up to one for
+                screenshots filed under it (30 or more) and a half for agent sessions in its repo
+                (4 or more), and older days weigh less. 1 to 365.
+                """,
+            minimum: 1,
+            maximum: 365,
+            apply: { c, v, _ in
+                c.projectHeatHalfLifeDays = try Config.double(
+                    "PROJECT_HEAT_HALF_LIFE_DAYS", v, default: c.projectHeatHalfLifeDays
+                )
+            },
+            read: { String($0.projectHeatHalfLifeDays) }
+        ),
+        ConfigKey(
+            name: "PROJECT_ACTIVE_HEAT",
+            section: .describe,
+            kind: .double,
+            default: "0.6",
+            help: "A recently seen project with at least this much heat is active. 0 to 100.",
+            docs: """
+                A project with at least this much heat, seen within PROJECT_ACTIVE_QUIET_DAYS, is
+                active. One full day of screenshots right now is a heat of 1. 0 to 100.
+                """,
+            minimum: 0,
+            maximum: 100,
+            apply: { c, v, _ in
+                c.projectActiveHeat = try Config.double("PROJECT_ACTIVE_HEAT", v, default: c.projectActiveHeat)
+            },
+            read: { String($0.projectActiveHeat) }
+        ),
+        ConfigKey(
+            name: "PROJECT_ACTIVE_QUIET_DAYS",
+            section: .describe,
+            kind: .int,
+            default: "14",
+            help: "An active project was seen within fewer than this many days. 1 to 365.",
+            docs: """
+                An active project was last seen fewer than this many days ago (and has enough heat).
+                1 to 365.
+                """,
+            minimum: 1,
+            maximum: 365,
+            apply: { c, v, _ in
+                c.projectActiveQuietDays = try Config.int(
+                    "PROJECT_ACTIVE_QUIET_DAYS", v, default: c.projectActiveQuietDays
+                )
+            },
+            read: { String($0.projectActiveQuietDays) }
+        ),
+        ConfigKey(
+            name: "PROJECT_COOLING_QUIET_DAYS",
+            section: .describe,
+            kind: .int,
+            default: "21",
+            help: "A project quiet for fewer than this many days is cooling. 1 to 365.",
+            docs: """
+                A project that is not active but was last seen fewer than this many days ago is
+                cooling, and still offered to the screenshot model. 1 to 365.
+                """,
+            minimum: 1,
+            maximum: 365,
+            apply: { c, v, _ in
+                c.projectCoolingQuietDays = try Config.int(
+                    "PROJECT_COOLING_QUIET_DAYS", v, default: c.projectCoolingQuietDays
+                )
+            },
+            read: { String($0.projectCoolingQuietDays) }
+        ),
+        ConfigKey(
+            name: "PROJECT_DORMANT_QUIET_DAYS",
+            section: .describe,
+            kind: .int,
+            default: "60",
+            help: "A project quiet for this many days or more is archived. 1 to 3650.",
+            docs: """
+                A project last seen fewer than this many days ago, and not cooling, is dormant: it is
+                left out of the screenshot model's list, but a matching hint still finds it. Quiet for
+                this many days or more, it is archived. Any new evidence brings it back. 1 to 3650.
+                """,
+            minimum: 1,
+            maximum: 3650,
+            apply: { c, v, _ in
+                c.projectDormantQuietDays = try Config.int(
+                    "PROJECT_DORMANT_QUIET_DAYS", v, default: c.projectDormantQuietDays
+                )
+            },
+            read: { String($0.projectDormantQuietDays) }
+        ),
+        ConfigKey(
+            name: "PROJECT_RECURRING_GAP_FACTOR",
+            section: .describe,
+            kind: .double,
+            default: "1.5",
+            help: "A recurring project stays active until a gap this many times its usual one. 1 to 10.",
+            docs: """
+                A project marked recurring stays active while its current quiet stretch is at most
+                this many times its usual interval between days. 1 to 10.
+                """,
+            minimum: 1,
+            maximum: 10,
+            apply: { c, v, _ in
+                c.projectRecurringGapFactor = try Config.double(
+                    "PROJECT_RECURRING_GAP_FACTOR", v, default: c.projectRecurringGapFactor
+                )
+            },
+            read: { String($0.projectRecurringGapFactor) }
+        ),
     ]
 }
 
