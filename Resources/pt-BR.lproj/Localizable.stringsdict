@@ -375,5 +375,21 @@
 			<string>faltam %lld minutos</string>
 		</dict>
 	</dict>
+	<key>Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is kept here for %lld days.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Tudo fica em uma pasta neste Mac. Uma captura vai para o serviço que você conectar (Claude, ChatGPT ou Gemini) para um resumo de uma linha, e fica guardada aqui por %lld dia.</string>
+			<key>other</key>
+			<string>Tudo fica em uma pasta neste Mac. Uma captura vai para o serviço que você conectar (Claude, ChatGPT ou Gemini) para um resumo de uma linha, e fica guardada aqui por %lld dias.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

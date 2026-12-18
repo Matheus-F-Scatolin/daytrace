@@ -64,15 +64,17 @@ struct SetupSummaryChoiceTests {
             let p = SetupSummaryChoice.pill(SummaryConnection(provider: provider, state: state, listed: listed))
             return (p.text, p.tone)
         }
-        #expect(pill(.claude, .ready(plan: "max")) == ("Signed in \u{00B7} Max plan", .ok))
-        #expect(pill(.claude, .ready(plan: nil)) == ("Signed in", .ok))
-        #expect(pill(.claude, .connected(plan: "max"), listed: true) == ("Connected \u{00B7} Max plan", .ok))
-        #expect(pill(.claude, .signedOut) == ("Not signed in", .off))
-        #expect(pill(.claude, .signedOut, listed: true) == ("Not signed in", .need))
+        // F6/G3: a plan signed in on this Mac but not used by Daytrace is Not connected, as in
+        // Settings → Connections; only a connected tile is green, and the pill names no plan.
+        #expect(pill(.claude, .ready(plan: "max")) == ("Not connected", .off))
+        #expect(pill(.codex, .ready(plan: nil)) == ("Not connected", .off))
+        #expect(pill(.claude, .connected(plan: "max"), listed: true) == ("Connected", .ok))
+        #expect(pill(.claude, .signedOut) == ("Not connected", .off))
+        #expect(pill(.claude, .signedOut, listed: true) == ("Needs reconnecting", .need))
         #expect(pill(.codex, .notInstalled) == ("Not installed", .off))
-        #expect(pill(.codex, .notSubscription) == ("Signed in with an API key", .need))
-        #expect(pill(.gemini, .needsKey) == ("No key", .off))
-        #expect(pill(.gemini, .ready(plan: nil)) == ("Key saved", .off))
+        #expect(pill(.codex, .notSubscription) == ("Not connected", .off))
+        #expect(pill(.gemini, .needsKey) == ("Not connected", .off))
+        #expect(pill(.gemini, .ready(plan: nil)) == ("Not connected", .off))
         #expect(pill(.gemini, .connected(plan: nil), listed: true) == ("Connected", .ok))
     }
 
@@ -85,9 +87,9 @@ struct SetupSummaryChoiceTests {
         #expect(pill.tone == .need)
         // Only the Gemini tile takes the flag, and no key means nothing was refused.
         let claude = SummaryConnection(provider: .claude, state: .ready(plan: "max"), listed: false)
-        #expect(SetupSummaryChoice.pill(claude, refused: true).text == "Signed in \u{00B7} Max plan")
+        #expect(SetupSummaryChoice.pill(claude, refused: true).text == "Not connected")
         let empty = SummaryConnection(provider: .gemini, state: .needsKey, listed: false)
-        #expect(SetupSummaryChoice.pill(empty, refused: true).text == "No key")
+        #expect(SetupSummaryChoice.pill(empty, refused: true).text == "Not connected")
 
         let connections = [claude, gemini]
         let anyConnected = SetupSummaryChoice.anyConnected(connections, geminiRefused: true)
@@ -109,10 +111,27 @@ struct SetupSummaryChoiceTests {
     func summary() {
         #expect(SetupSummaryChoice.summary(three(claude: .ready(plan: "max")))
             == "Your Claude plan is signed in on this Mac.")
-        #expect(SetupSummaryChoice.summary(three(claude: .signedOut, codex: .connected(plan: nil)))
+        #expect(SetupSummaryChoice.summary(three(claude: .signedOut, codex: .ready(plan: nil)))
             == "Your ChatGPT plan is signed in on this Mac.")
+        // Connected is said as connected, not as merely signed in.
+        #expect(SetupSummaryChoice.summary(three(claude: .connected(plan: "team"), codex: .ready(plan: nil)))
+            == "Connected. Daytrace summarizes with your Claude plan.")
         #expect(SetupSummaryChoice.summary(three(claude: .notInstalled, gemini: .connected(plan: nil)))
             == "Pick one. You can add others later in Settings.")
+    }
+
+    /// F6/G3: the welcome window and Settings → Connections say the same thing about a tile.
+    @Test("a signed-in tile's line is the one Settings shows under the same row")
+    func tileLine() {
+        let codex = SummaryConnection(provider: .codex, state: .ready(plan: "plus"), listed: false)
+        #expect(SetupSummaryChoice.line(codex) == codex.shortStateLine())
+        #expect(SetupSummaryChoice.line(codex) == "Signed in with your ChatGPT Plus plan")
+        let claude = SummaryConnection(provider: .claude, state: .connected(plan: "team"), listed: true)
+        #expect(SetupSummaryChoice.line(claude) == "Claude Team plan")
+        let out = SummaryConnection(provider: .claude, state: .signedOut, listed: false)
+        #expect(SetupSummaryChoice.line(out) == SetupSummaryChoice.priceLine(.claude))
+        let gemini = SummaryConnection(provider: .gemini, state: .needsKey, listed: false)
+        #expect(SetupSummaryChoice.line(gemini) == "About $3 a month")
     }
 
     @Test("the tiles' words keep the copy rules: no dashes, no emoji")

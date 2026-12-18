@@ -835,7 +835,9 @@ private struct SourcesGroup: View {
         let calendar = card.source == .calendar ? calendarRow(card) : nil
         return ConnectionRowStack {
             SettingsRow(
-                card.displayName,
+                // B5: "Calendar" above a line that names where it reads, not "Google Calendar"
+                // above "This Mac's calendars".
+                rowName(card),
                 detail: calendar?.detail ?? detail(card),
                 note: calendar.map { row in row.note.map { SettingsRowNote(text: $0, tone: .attention) } ?? note(card) } ?? note(card),
                 detailTone: justWorked(card) ? .ok : .muted,
@@ -978,7 +980,7 @@ private struct SourcesGroup: View {
             more(card)
         } else if row.action != .setUp {
             // Signed out of Google Cloud: the sheet is still where this Mac's calendars are offered.
-            ConnectionMoreMenu(name: card.displayName) {
+            ConnectionMoreMenu(name: CalendarRow.title) {
                 Button(card.setUpTitle) { setupSource = card.source }
             }
         }
@@ -1115,13 +1117,18 @@ private struct SourcesGroup: View {
 
     private var syncWaitReason: String {
         guard let source = integrations.syncingSource,
-              let name = integrations.cards.first(where: { $0.source == source })?.displayName
+              let name = integrations.cards.first(where: { $0.source == source }).map(rowName)
         else { return String(localized: "Waits for the sync that is running to finish", comment: "Tooltip") }
         return L10n.format("Waits for %@ to finish syncing", name)
     }
 
+    /// The name a source's row goes by: the Calendar row's own (B5), the source's for the rest.
+    private func rowName(_ card: IntegrationCard) -> String {
+        card.source == .calendar ? CalendarRow.title : card.displayName
+    }
+
     private func more(_ card: IntegrationCard) -> some View {
-        ConnectionMoreMenu(name: card.displayName) {
+        ConnectionMoreMenu(name: rowName(card)) {
             if IntegrationSetup.isTestable(card.source), card.isConfigured {
                 Button(String(localized: "Test key", comment: "Menu item")) { Task { await testKey(card) } }
                     .disabled(testingKey != nil)

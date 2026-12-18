@@ -16,6 +16,8 @@ struct CalendarRowTests {
             #expect(row.action == .none)
             #expect(row.note == nil)
         }
+        // The name above the line names neither way, so it never says Google over this Mac.
+        #expect(CalendarRow.title == "Calendar")
     }
 
     @Test("nothing set up: Connect… opens the sheet")

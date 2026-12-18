@@ -38,7 +38,22 @@ public enum SetupSummaryChoice {
         }
     }
 
+    /// The line under the tile's name. Once the tile is signed in or connected it is the same
+    /// fact Settings → Connections puts under the row (`shortStateLine`), "Signed in with your
+    /// ChatGPT plan" beside Not connected; before that, what it would cost.
+    public static func line(_ connection: SummaryConnection) -> String {
+        switch connection.state {
+        case .ready, .connected: connection.shortStateLine()
+        default: priceLine(connection.provider)
+        }
+    }
+
     /// The tile's status pill: its words, and whether it is working, off, or needs you.
+    ///
+    /// The same words, for the same state, as the row in Settings → Connections (F6): an account
+    /// is Connected, Not connected or Needs reconnecting. A plan signed in on this Mac that
+    /// Daytrace does not use yet is Not connected, as it is there, and its line says it is
+    /// signed in: green "Signed in" here beside "Not connected" there read as two answers.
     ///
     /// `refused`: Google turned down the Gemini key just pasted. The key stays saved (so its
     /// connection alone would still read as connected), but the tile says it does not work.
@@ -46,29 +61,22 @@ public enum SetupSummaryChoice {
         if refused, connection.provider.tool == nil, connection.state != .needsKey {
             return (L10n.string("Key refused"), .need)
         }
+        let word: StatusWord
         switch connection.state {
         case .checking:
             return (L10n.string("Checking\u{2026}"), .off)
         case .notInstalled:
             return (L10n.string("Not installed"), .off)
-        case .signedOut:
-            return (L10n.string("Not signed in"), connection.listed ? .need : .off)
-        case .notSubscription:
-            return (L10n.string("Signed in with an API key"), .need)
-        case .needsKey:
-            return (L10n.string("No key"), .off)
-        case let .ready(plan):
-            guard connection.provider.tool != nil else { return (L10n.string("Key saved"), .off) }
-            if let label = SummaryConnection.planLabel(plan) {
-                return (L10n.format("Signed in \u{00B7} %@ plan", label), .ok)
-            }
-            return (L10n.string("Signed in"), .ok)
-        case let .connected(plan):
-            if let label = SummaryConnection.planLabel(plan) {
-                return (L10n.format("Connected \u{00B7} %@ plan", label), .ok)
-            }
-            return (StatusWord.connected.text, .ok)
+        case .signedOut, .notSubscription:
+            // A provider Daytrace still tries has lapsed and needs you; one it does not is
+            // simply not connected yet.
+            word = StatusWord.account(connected: false, lapsed: connection.listed)
+        case .needsKey, .ready:
+            word = .notConnected
+        case .connected:
+            word = .connected
         }
+        return (word.text, word.tone)
     }
 
     /// The footer's primary button on this page.
@@ -127,8 +135,14 @@ public enum SetupSummaryChoice {
     /// The button's words while the press connects, until the page moves on.
     public static var connecting: String { L10n.string("Connecting\u{2026}") }
 
-    /// The page's line under its heading: the plan found signed in, or what to do.
+    /// The page's line under its heading: the plan Daytrace already summarizes with, the plan
+    /// found signed in, or what to do.
     public static func summary(_ connections: [SummaryConnection]) -> String {
+        if let connected = connections.first(where: { $0.provider.tool != nil && $0.isConnected }),
+            let tool = connected.provider.tool
+        {
+            return SummaryConnection.planSentence(tool, plan: nil, connected: true)
+        }
         let signedIn = connections.first { $0.provider.tool != nil && isUsable($0) }
         switch signedIn?.provider {
         case .claude?: return L10n.string("Your Claude plan is signed in on this Mac.")

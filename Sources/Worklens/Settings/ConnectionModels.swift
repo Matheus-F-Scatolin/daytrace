@@ -706,7 +706,8 @@ final class MCPClientModel: ObservableObject {
         case .notInstalled:
             return String(localized: "Not connected", comment: "Status")
         case .pointsHere:
-            return String(localized: "Connected to this app", comment: "Status")
+            // F6: the account word every pill uses; "to this app" was a second way to say it.
+            return StatusWord.connected.text
         case .pointsElsewhere:
             return String(localized: "Connected to another build", comment: "Status")
         case .outOfDate:

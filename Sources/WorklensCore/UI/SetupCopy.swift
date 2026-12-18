@@ -55,13 +55,30 @@ public enum SetupCopy {
     public enum Welcome {
         public static let records = L10n.string(
             "It takes a screenshot of the window you are in, about once a minute.")
-        public static let stays = L10n.string(
-            "Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is deleted afterwards.")
+        /// Where a screenshot goes and how long it stays, as this install is set (G6). A new
+        /// install keeps them (`DELETE_SCREENSHOTS_AFTER_DESCRIBE` and `RETENTION_DAYS` both ship
+        /// off), so the page must not say they are deleted unless the setting says so.
+        public static func stays(deletesAfterSummary: Bool, retentionDays: Int) -> String {
+            if deletesAfterSummary {
+                return L10n.string(
+                    "Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is deleted once it is summarized.")
+            }
+            if retentionDays > 0 {
+                return L10n.plural(
+                    count: retentionDays,
+                    one: "Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is kept here for %lld day.",
+                    other: "Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is kept here for %lld days.")
+            }
+            return L10n.string(
+                "Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is kept here. Settings \u{2192} Privacy sets for how long.")
+        }
         public static let get = L10n.string(
             "You get your day, searchable, here and in Claude Desktop.")
 
-        /// In the order the page reads them.
-        public static var lines: [String] { [records, stays, get] }
+        /// In the order the page reads them, for this install's screenshot settings.
+        public static func lines(deletesAfterSummary: Bool, retentionDays: Int) -> [String] {
+            [records, stays(deletesAfterSummary: deletesAfterSummary, retentionDays: retentionDays), get]
+        }
 
         /// Opens `PRIVACY.md` the way the Help menu does. The whole document, for somebody who
         /// wants more than the four lists under it.

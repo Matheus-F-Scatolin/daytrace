@@ -66,6 +66,13 @@ public enum TourStop: String, Sendable, CaseIterable, Equatable, Hashable, Ident
         }
     }
 
+    /// Where the card goes when the stop's view leaves it room on no side. The week's grid
+    /// fills the page and starts with the day names, which a card pushed to the top would sit
+    /// on; its bottom-trailing corner, the weekend's evening, is where a week is emptiest.
+    public var cardFallback: TourCardFallback {
+        self == .week ? .bottomTrailing : .leastCovered
+    }
+
     /// Whether the stop is explained inside the reader window. The menu-bar ring is the one
     /// that is not, unless its status item cannot be found.
     public var isInsideWindow: Bool { self != .menuBar }

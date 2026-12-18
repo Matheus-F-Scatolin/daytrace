@@ -199,8 +199,10 @@ it. Four pages:
    that picks the grant up (**Not now** holds it). **Trouble?** has **Open System Settings** and
    **Check again**. **Skip for now** leaves it for later; the menu keeps offering the grant.
 3. **How Daytrace summarizes.** Three tiles: **Claude**, **ChatGPT** and **Gemini**, each with
-   one line of price and a pill that says where it stands (**Signed in · Max plan**, **Not signed
-   in**, **Not installed**, **No key**). A plan already signed in on this Mac is ringed and open,
+   one line and a pill with the same words Settings → Connections uses (**Connected**, **Not
+   connected**, **Needs reconnecting**, **Not installed**). The line is the price until the tile
+   is signed in, then the plan ("Signed in with your Claude Max plan" beside **Not connected**:
+   signed in on this Mac, not yet used by Daytrace). A plan already signed in is ringed and open,
    and the footer's button says **Use my Claude plan**: one press connects it and moves on. Click
    another tile to open it: a plan not signed in shows its sign-in command with **Copy** and
    **Open Terminal** (you sign in there, come back, and the tile checks again), and Gemini opens
