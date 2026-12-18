@@ -169,7 +169,8 @@ build if a new host appears in `Sources/` without a row here
   window only, capped at `AX_MAX_TEXT_CHARS`. It is redacted before it is written, and the
   redacted text — never the raw walk — is what goes to the describer in place of a picture. It
   is also what lets the app stop paying for a fresh look at a screen that has not really changed.
-  Without the grant nothing about this happens.
+  Without the grant nothing about this happens. Daytrace's own windows are never read this way:
+  when one is in front, only the screenshot is kept.
   (`Capture/AccessibilitySnapshotter.swift`, `Describe/DescribeWorker.swift`)
 - **A short text description** of each frame: one or two sentences, an app label and a task
   label from your own taxonomy. (`Describe/DescribeWorker.swift`)
