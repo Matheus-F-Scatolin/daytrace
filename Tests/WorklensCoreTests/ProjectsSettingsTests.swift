@@ -148,8 +148,7 @@ struct ProjectsSettingsTests {
             .addRule(CatalogRule(kind: .title, match: "Launch", target: .project("daytrace"), createdBy: .user, createdAt: "")),
             actor: .user
         )
-        let aliases = f.store.current.projectList.first { $0.key == "daytrace" }?.aliases ?? []
-        try f.editor.apply(.updateProject(key: "daytrace", ProjectPatch(aliases: aliases + ["dt"])), actor: .user)
+        try f.editor.apply(.updateProject(key: "daytrace", ProjectPatch(addAliases: ["dt"])), actor: .user)
         try f.editor.apply(.setGroup(project: "paper", group: nil), actor: .user)
         try f.editor.apply(.assign(from: Self.now.addingTimeInterval(-3_600), to: Self.now, project: "acme"), actor: .user)
         try f.editor.apply(.createGroup(ProjectGroup(key: "", name: "Clients", enabled: true)), actor: .user)
@@ -204,6 +203,9 @@ struct ProjectsSettingsTests {
         #expect(CatalogChangeLines.who(.curator) == "The curator")
         #expect(CatalogChangeLines.who(.agent("Claude Desktop")) == "Claude Desktop")
         #expect(CatalogChangeLines.who(.migration) == "The move to groups")
+        // A nameless agent is stored as `agent:unknown`; that placeholder is never shown.
+        #expect(CatalogChangeLines.who(.agent("")) == "An agent")
+        #expect(CatalogChangeLines.who(.agent("  ")) == "An agent")
     }
 
     @Test("when: the time today, the day this year, the day with its year before that")
@@ -218,23 +220,125 @@ struct ProjectsSettingsTests {
 
     // MARK: Aliases through the editor
 
-    @Test("aliases are edited through the editor: one line each, a taken spelling refused")
+    @Test("aliases are edited through the editor as changes: one line each, a taken spelling refused")
     func aliases() throws {
         let f = try fixture()
         defer { f.cleanUp() }
-        let added = try f.editor.apply(.updateProject(key: "daytrace", ProjectPatch(aliases: ["worklens", "dt"])), actor: .user)
+        let added = try f.editor.apply(.updateProject(key: "daytrace", ProjectPatch(addAliases: ["dt"])), actor: .user)
         #expect(added.summary == "Added the alias “dt” to Daytrace")
         #expect(f.store.current.projectList.first { $0.key == "daytrace" }?.aliases == ["worklens", "dt"])
-        let removed = try f.editor.apply(.updateProject(key: "daytrace", ProjectPatch(aliases: ["dt"])), actor: .user)
+        let removed = try f.editor.apply(.updateProject(key: "daytrace", ProjectPatch(removeAliases: ["Worklens"])), actor: .user)
         #expect(removed.summary == "Removed the alias “worklens” from Daytrace")
         #expect(throws: CatalogEditorError.spellingTaken("Acme", owner: "acme")) {
-            try f.editor.apply(.updateProject(key: "daytrace", ProjectPatch(aliases: ["dt", "Acme"])), actor: .user)
+            try f.editor.apply(.updateProject(key: "daytrace", ProjectPatch(addAliases: ["Acme"])), actor: .user)
         }
         try f.editor.undo(removed.id, actor: .user)
         #expect(f.store.current.projectList.first { $0.key == "daytrace" }?.aliases == ["worklens", "dt"])
-        // The name itself and repeats are dropped rather than stored.
-        try f.editor.apply(.updateProject(key: "daytrace", ProjectPatch(aliases: ["Daytrace", "dt", "DT"])), actor: .user)
-        #expect(f.store.current.projectList.first { $0.key == "daytrace" }?.aliases == ["dt"])
+        // The name itself and an alias it already has change nothing, so no line is written.
+        let same = try f.editor.apply(.updateProject(key: "daytrace", ProjectPatch(addAliases: ["Daytrace", "DT"])), actor: .user)
+        #expect(same.id == 0)
+        #expect(f.store.current.projectList.first { $0.key == "daytrace" }?.aliases == ["worklens", "dt"])
+    }
+
+    @Test("an alias another writer added after Settings read the list survives your alias edits")
+    func aliasesKeepOtherWriters() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        // Settings read the row with ["worklens"]; then the curator adds one.
+        try f.editor.apply(.updateProject(key: "daytrace", ProjectPatch(addAliases: ["dtrace"])), actor: .curator)
+        try f.editor.apply(.updateProject(key: "daytrace", ProjectPatch(addAliases: ["dt"])), actor: .user)
+        try f.editor.apply(.updateProject(key: "daytrace", ProjectPatch(removeAliases: ["worklens"])), actor: .user)
+        #expect(f.store.current.projectList.first { $0.key == "daytrace" }?.aliases == ["dtrace", "dt"])
+    }
+
+    // MARK: Create, undo, create again
+
+    @Test("a project you add, undo and add again comes back; the curator stays blocked")
+    func createUndoCreate() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        let entry = ProjectEntry(key: "", name: "Acme Web", group: ProjectGroup.workKey)
+        let first = try f.editor.apply(.createProject(entry), actor: .user)
+        try f.editor.undo(first.id, actor: .user)
+        // The undo wrote the never-again rule, which keeps the curator from bringing it back.
+        #expect(f.store.current.catalogRuleList.contains { $0.isNegative && $0.target == .project("acme web") })
+        #expect(throws: CatalogEditorError.negativeRuleBlocks("acme web")) {
+            try f.editor.apply(.createProject(entry), actor: .curator)
+        }
+        // You adding it lifts the rule, in the same line.
+        let again = try f.editor.apply(.createProject(entry), actor: .user)
+        #expect(f.store.current.projectList.contains { $0.key == "acme web" })
+        #expect(!f.store.current.catalogRuleList.contains { $0.target == .project("acme web") })
+        // Undoing that puts the rule back with the project gone, and adding it once more works.
+        try f.editor.undo(again.id, actor: .user)
+        #expect(f.store.current.catalogRuleList.filter { $0.target == .project("acme web") }.count == 1)
+        try f.editor.apply(.createProject(entry), actor: .user)
+        #expect(f.store.current.projectList.contains { $0.key == "acme web" })
+    }
+
+    @Test("a blocked name with no project left to name reads without a key")
+    func negativeRuleSentence() {
+        let sentence = ProjectsCopy.sentence(for: CatalogEditorError.negativeRuleBlocks("acme web"), names: ["acme": "Acme"])
+        #expect(sentence == "That project was taken back before, so Daytrace does not bring it back under that name.")
+        #expect(ProjectsCopy.sentence(for: CatalogEditorError.negativeRuleBlocks("acme"), names: ["acme": "Acme"])
+            == "Acme was taken back before, so Daytrace does not bring it back under that name.")
+    }
+
+    // MARK: Delete
+
+    @Test("delete takes the project and its rules out, reads as a line, and Undo puts it back where it was")
+    func forgetProject() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        try f.editor.apply(
+            .addRule(CatalogRule(kind: .title, match: "launch", target: .project("dt video"), createdBy: .user, createdAt: "")),
+            actor: .user
+        )
+        let before = f.store.current.projectList.map(\.key)
+        let forget = try f.editor.apply(.forgetProject(key: "dt video"), actor: .user)
+        #expect(forget.action == .forget)
+        #expect(!f.store.current.projectList.contains { $0.key == "dt video" })
+        #expect(!f.store.current.catalogRuleList.contains { $0.target == .project("dt video") })
+        #expect(try lines(f).first?.sentence == "Removed Daytrace video")
+        try f.editor.undo(forget.id, actor: .user)
+        #expect(f.store.current.projectList.map(\.key) == before)
+        #expect(f.store.current.catalogRuleList.contains { $0.target == .project("dt video") })
+        // Delete is a correction, not a block list: the learner may find it again.
+        try f.editor.apply(.forgetProject(key: "dt video"), actor: .user)
+        try f.editor.apply(.createProject(ProjectEntry(key: "dt video", name: "Daytrace video")), actor: .learner)
+    }
+
+    @Test("deleting a company entry ignores its domain, and Undo takes that back too")
+    func forgetCompany() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        try f.editor.apply(.createProject(ProjectEntry(key: "company:globex.com", name: "Globex")), actor: .learner)
+        let forget = try f.editor.apply(.forgetProject(key: "company:globex.com"), actor: .user)
+        #expect(f.store.current.ignoredDomains == ["globex.com"])
+        try f.editor.undo(forget.id, actor: .user)
+        #expect(f.store.current.ignoredDomains == nil)
+        #expect(f.store.current.projectList.contains { $0.key == "company:globex.com" })
+    }
+
+    @Test("delete is refused while stretches are filed under the project, and offers Merge into")
+    func forgetRefusedWithStretches() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        try f.editor.apply(.assign(from: Self.now.addingTimeInterval(-3_600), to: Self.now, project: "dt video"), actor: .user)
+        let error = #expect(throws: CatalogEditorError.self) {
+            try f.editor.apply(.forgetProject(key: "dt video"), actor: .user)
+        }
+        #expect(error == .stretchesFiled("dt video", 1))
+        #expect(f.store.current.projectList.contains { $0.key == "dt video" })
+        #expect(ProjectsCopy.fix(for: CatalogEditorError.stretchesFiled("dt video", 1)) == .mergeInto)
+        #expect(ProjectsCopy.sentence(for: CatalogEditorError.stretchesFiled("dt video", 1), names: ["dt video": "Daytrace video"])
+            == "You filed 1 stretch of your timeline under Daytrace video by hand. Merge Daytrace video into another project to keep it; it goes away with the merge.")
+    }
+
+    @Test("an alias a project already goes by is answered in a sentence; so is an edit that changes nothing")
+    func nothingChangedCopy() {
+        #expect(ProjectsCopy.alreadyGoesBy(project: "Daytrace", alias: "dt") == "Daytrace already goes by “dt”.")
+        #expect(!ProjectsCopy.nothingChanged.contains("—") && ProjectsCopy.nothingChanged.hasSuffix("."))
     }
 
     // MARK: Refusals
@@ -248,7 +352,7 @@ struct ProjectsSettingsTests {
             .cannotMergeIntoItself("acme"), .mergeWouldDropHouse("acme"), .neverMerge("acme", "daytrace"),
             .negativeRuleBlocks("daytrace"), .forgottenEntity("Globex"), .invalidRule("the match is empty"),
             .ruleTaken("title|x|project:acme|+"), .emptyRange, .alreadyUndone(12), .cannotUndoUndo(12),
-            .changedSince(12), .invalidTaxonomy(["duplicate key acme"]),
+            .changedSince(12), .invalidTaxonomy(["duplicate key acme"]), .stretchesFiled("acme", 3),
         ]
         for error in errors {
             let sentence = ProjectsCopy.sentence(for: error, names: names)

@@ -14,6 +14,7 @@
 "%@ GB" = "%@ GB";
 "%@ active" = "%@ active";
 "%@ aliases" = "%@ aliases";
+"%@ already goes by “%@”." = "%@ already goes by “%@”.";
 "%@ already opens Daytrace." = "%@ already opens Daytrace.";
 "%@ already pauses and resumes Daytrace." = "%@ already pauses and resumes Daytrace.";
 "%@ an hour" = "%@ an hour";
@@ -433,6 +434,7 @@
 "Delete synced data…" = "Delete synced data…";
 "Delete the last hour?" = "Delete the last hour?";
 "Delete your data too?" = "Delete your data too?";
+"Deleted %@" = "Deleted %@";
 "Deleted synced data" = "Deleted synced data";
 "Delete…" = "Delete…";
 "Descriptions and timelines are untouched" = "Descriptions and timelines are untouched";
@@ -651,6 +653,7 @@
 "Not set up" = "Not set up";
 "Not shared" = "Not shared";
 "Not synced yet" = "Not synced yet";
+"Nothing changed: it was already that way." = "Nothing changed: it was already that way.";
 "Nothing else" = "Nothing else";
 "Nothing else is tried." = "Nothing else is tried.";
 "Nothing goes out for a summary" = "Nothing goes out for a summary";
@@ -817,6 +820,7 @@
 "Remove Daytrace" = "Remove Daytrace";
 "Remove a rule" = "Remove a rule";
 "Remove an alias" = "Remove an alias";
+"Removed %@" = "Removed %@";
 "Removed a rule for %@: %@" = "Removed a rule for %@: %@";
 "Removed alias %@" = "Removed alias %@";
 "Removed the alias “%@” from %@" = "Removed the alias “%@” from %@";
@@ -968,6 +972,7 @@
 "That line is itself an undo. Make the change again instead." = "That line is itself an undo. Make the change again instead.";
 "That organisation or person is gone." = "That organisation or person is gone.";
 "That project is gone. The list now shows what is left." = "That project is gone. The list now shows what is left.";
+"That project was taken back before, so Daytrace does not bring it back under that name." = "That project was taken back before, so Daytrace does not bring it back under that name.";
 "That rule is already there." = "That rule is already there.";
 "That rule is gone already." = "That rule is gone already.";
 "That stretch is empty. Its start has to come before its end." = "That stretch is empty. Its start has to come before its end.";

@@ -22,7 +22,7 @@ public enum ProjectsCopy {
         for error: Error, names: [String: String], locale: Locale = .autoupdatingCurrent
     ) -> String {
         func name(_ key: String) -> String { names[key] ?? key }
-        if let error = error as? CatalogEditorError { return editorSentence(error, name: name) }
+        if let error = error as? CatalogEditorError { return editorSentence(error, names: names, locale: locale) }
         if let error = error as? TaxonomyError {
             switch error {
             case .invalidFile:
@@ -58,20 +58,37 @@ public enum ProjectsCopy {
         case let .unknownRule(_, value):
             return L10n.format("No project files time by “%@” any more.", value)
         case let .assignmentsPointAt(key, count):
-            return count == 1
-                ? L10n.format(
-                    "You filed 1 stretch of your timeline under %@ by hand. Merge %@ into another project to keep it; it goes away with the merge.",
-                    name(key), name(key))
-                : L10n.format(
-                    "You filed %@ stretches of your timeline under %@ by hand. Merge %@ into another project to keep them; it goes away with the merge.",
-                    Format.count(count, locale: locale), name(key), name(key))
+            return stretchesFiled(name(key), count: count, locale: locale)
         }
+    }
+
+    /// Delete refused while stretches are filed under the project by hand.
+    private static func stretchesFiled(_ name: String, count: Int, locale: Locale) -> String {
+        count == 1
+            ? L10n.format(
+                "You filed 1 stretch of your timeline under %@ by hand. Merge %@ into another project to keep it; it goes away with the merge.",
+                name, name)
+            : L10n.format(
+                "You filed %@ stretches of your timeline under %@ by hand. Merge %@ into another project to keep them; it goes away with the merge.",
+                Format.count(count, locale: locale), name, name)
+    }
+
+    /// An alias the project already goes by, or its own name: the editor would change nothing, so
+    /// Settings says so on the row instead of closing the field without a word.
+    public static func alreadyGoesBy(project: String, alias: String) -> String {
+        L10n.format("%@ already goes by “%@”.", project, alias)
+    }
+
+    /// An edit that went through but changed nothing, because the catalog was already that way.
+    public static var nothingChanged: String {
+        L10n.string("Nothing changed: it was already that way.")
     }
 
     /// #52: a refusal from `CatalogEditor`, the one writer every Settings edit and Undo goes
     /// through. `description` stays the CLI's and the agents' wording; this one names projects by
     /// their names and never shows a key, a rule id or a change number.
-    private static func editorSentence(_ error: CatalogEditorError, name: (String) -> String) -> String {
+    private static func editorSentence(_ error: CatalogEditorError, names: [String: String], locale: Locale) -> String {
+        func name(_ key: String) -> String { names[key] ?? key }
         switch error {
         case .unknownProject:
             return L10n.string("That project is gone. The list now shows what is left.")
@@ -96,7 +113,11 @@ public enum ProjectsCopy {
         case let .neverMerge(a, b):
             return L10n.format("%@ and %@ were kept apart before, so Daytrace does not merge them.", name(a), name(b))
         case let .negativeRuleBlocks(key):
-            return L10n.format("%@ was taken back before, so Daytrace does not bring it back under that name.", name(key))
+            // The project is gone, so `names` rarely has it; never show its key instead.
+            guard let known = names[key] else {
+                return L10n.string("That project was taken back before, so Daytrace does not bring it back under that name.")
+            }
+            return L10n.format("%@ was taken back before, so Daytrace does not bring it back under that name.", known)
         case let .forgottenEntity(spelling):
             return L10n.format("“%@” was forgotten, so Daytrace does not learn it again.", spelling)
         case .invalidRule:
@@ -113,6 +134,8 @@ public enum ProjectsCopy {
             return L10n.string("Something this change touched has changed since. Undo the later change first, so it is not lost.")
         case .invalidTaxonomy:
             return L10n.string("Daytrace did not save that change: your project list would not have been valid.")
+        case let .stretchesFiled(key, count):
+            return stretchesFiled(name(key), count: count, locale: locale)
         }
     }
 
@@ -150,6 +173,7 @@ public enum ProjectsCopy {
             switch error {
             case let .spellingTaken(_, owner): return .show(projectKey: owner)
             case let .keyTaken(key): return .show(projectKey: key)
+            case .stretchesFiled: return .mergeInto
             default: return nil
             }
         }

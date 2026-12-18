@@ -78,7 +78,8 @@ public enum CatalogChangeLines {
 
     /// Who made a change, as a person reads it.
     public static func who(_ actor: CatalogActor) -> String {
-        if let name = actor.agentName { return name.isEmpty ? L10n.string("An agent") : name }
+        // `CatalogActor.agent` stores a blank name as `unknown`; never show that placeholder.
+        if let name = actor.agentName { return name.isEmpty || name == "unknown" ? L10n.string("An agent") : name }
         switch actor {
         case .user: return L10n.string("You")
         case .learner: return L10n.string("Daytrace")
@@ -194,6 +195,8 @@ public enum CatalogChangeLines {
                 if removed.count == 1, added.isEmpty { return L10n.format("Removed the alias “%@” from %@", removed[0], new.name) }
                 return L10n.format("Updated %@", new.name)
             }
+        case .forget:
+            if let project = read.deleted(\.projects) { return L10n.format("Removed %@", project.name) }
         case .undo:
             break
         }

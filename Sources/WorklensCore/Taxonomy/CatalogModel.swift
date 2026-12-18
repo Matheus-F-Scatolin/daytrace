@@ -286,21 +286,27 @@ public struct CatalogEntityPatch: Codable, Sendable, Equatable {
 }
 
 /// The project fields an `update` may change (one-line description, recurring, end date, the
-/// other names it goes by). Nil leaves a field alone; an empty `about` or `endsOn` clears it, and
-/// an empty `aliases` list removes every alias.
+/// other names it goes by). Nil leaves a field alone; an empty `about` or `endsOn` clears it.
 public struct ProjectPatch: Codable, Sendable, Equatable {
     public var about: String?
     public var recurring: Bool?
     public var endsOn: String?
-    /// #52: the whole alias list, as Settings → Projects edits it. Refused when one is another
-    /// project's spelling.
-    public var aliases: [String]?
+    /// #52: aliases to add. Applied to the catalog as it is when the edit runs, so an alias another
+    /// writer added in between is kept. One the project already goes by is skipped; one that is
+    /// another project's spelling refuses the edit.
+    public var addAliases: [String]?
+    /// #52: aliases to take away, matched folded. One the project does not have is skipped.
+    public var removeAliases: [String]?
 
-    public init(about: String? = nil, recurring: Bool? = nil, endsOn: String? = nil, aliases: [String]? = nil) {
+    public init(
+        about: String? = nil, recurring: Bool? = nil, endsOn: String? = nil,
+        addAliases: [String]? = nil, removeAliases: [String]? = nil
+    ) {
         self.about = about
         self.recurring = recurring
         self.endsOn = endsOn
-        self.aliases = aliases
+        self.addAliases = addAliases
+        self.removeAliases = removeAliases
     }
 }
 
@@ -401,15 +407,18 @@ public enum CatalogAction: String, Codable, Sendable, Equatable, CaseIterable {
     case dropRule = "drop_rule"
     case assign
     case entityUpdate = "entity_update"
-    /// A project's one-line description, recurring flag or end date.
+    /// A project's one-line description, recurring flag, end date or aliases.
     case update
+    /// #52: a project taken out of the catalog (`forgetProject`).
+    case forget
     /// The line written by undoing another; `undoes` names it.
     case undo
 }
 
 /// Every write to the catalog, by anyone, is one of these, applied by `CatalogEditor.apply`.
 public enum CatalogOperation: Sendable, Equatable {
-    /// `create`. Refused when the key or a spelling is taken, or a negative rule names it.
+    /// `create`. Refused when the key or a spelling is taken, or a negative rule names it; as
+    /// `.user`, that rule is lifted in the same change instead (#52).
     case createProject(ProjectEntry)
     /// `create`. Refused when the key is taken.
     case createGroup(ProjectGroup)
@@ -439,6 +448,11 @@ public enum CatalogOperation: Sendable, Equatable {
     case forgetEntity(key: String)
     /// `update`.
     case updateProject(key: String, ProjectPatch)
+    /// `forget` (#52): takes a project out, with the positive rules that point at it. A correction,
+    /// not a block list: it can be learned again, except a `company:<domain>` entry, whose domain
+    /// joins `ignored_domains` so its meetings stop counting. Refused while stretches are filed
+    /// under it by hand; merging keeps those.
+    case forgetProject(key: String)
 }
 
 /// One line of the change log.
@@ -501,6 +515,8 @@ public enum CatalogEditorError: Error, Equatable, CustomStringConvertible {
     /// Something touched by that line has changed since, so undoing it would lose the later change.
     case changedSince(Int64)
     case invalidTaxonomy([String])
+    /// #52: `forgetProject` while stretches are filed under the project by hand (key, how many).
+    case stretchesFiled(String, Int)
 
     public var description: String {
         switch self {
@@ -524,6 +540,8 @@ public enum CatalogEditorError: Error, Equatable, CustomStringConvertible {
         case let .cannotUndoUndo(id): "Change \(id) is itself an undo."
         case let .changedSince(id): "Something change \(id) touched has changed since, so it is not undone."
         case let .invalidTaxonomy(problems): "The catalog would not be valid: " + problems.joined(separator: "; ")
+        case let .stretchesFiled(key, count):
+            "\(count) stretch\(count == 1 ? " is" : "es are") filed under \"\(key)\" by hand; merge it into another project to keep them."
         }
     }
 }

@@ -33,7 +33,7 @@ extension AppModel {
 /// The catalog as a tree (#52): each group, then its projects with their status (active, cooling,
 /// dormant, archived), then the group's "<Group> · general" line. Dormant and archived projects
 /// are hidden until the switch at the top shows them. One ••• menu per project: Rename…, Add an
-/// alias…, Remove an alias, Move to, Merge into, Remove a rule, Revive, Archive.
+/// alias…, Remove an alias, Move to, Merge into, Remove a rule, Revive, Archive, Delete.
 ///
 /// Every edit goes through `CatalogEditor` as you, so each one is a line in What changed below,
 /// and its toast offers Undo for five seconds. Renaming and adding an alias edit in place: Return
@@ -44,7 +44,9 @@ extension AppModel {
 /// it (Show it, for a name another project already has). Aliases are chips; a project with none
 /// shows nothing.
 ///
-/// D7: Merge into asks first, under the row, with what moves.
+/// D7: Merge into asks first, under the row, with what moves. Delete takes effect at once, with
+/// Undo in its toast; it is refused while stretches are filed under the project by hand, and the
+/// refusal offers Merge into, which keeps them.
 struct ProjectsList: View {
     @ObservedObject var model: AppModel
     @Binding var revision: Int
@@ -301,6 +303,7 @@ struct ProjectsList: View {
             if row.status != .archived {
                 Button(String(localized: "Archive", comment: "Menu")) { archive(project) }
             }
+            Button(String(localized: "Delete", comment: "Menu"), role: .destructive) { delete(project) }
         } label: {
             Image(systemName: "ellipsis")
                 .foregroundStyle(ReaderTheme.muted)
@@ -376,6 +379,18 @@ struct ProjectsList: View {
                     Button(String(localized: "Show it", comment: "Button")) { show(owner) }
                         .buttonStyle(.settings)
                 }
+                if refusal.fix == .mergeInto, let project = allProjects.first(where: { $0.key == key }) {
+                    let others = allProjects.filter { $0.key != key }
+                    if !others.isEmpty {
+                        Menu(String(localized: "Merge into", comment: "Menu")) {
+                            ForEach(others, id: \.key) { other in
+                                Button(other.name) { merge(project, into: other) }
+                            }
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                    }
+                }
                 Button(String(localized: "Dismiss", comment: "Button")) { self.refusal = nil }
                     .buttonStyle(.settingsMutedLink)
             }
@@ -411,17 +426,28 @@ struct ProjectsList: View {
         if editing.isRename {
             guard value != project.name else { return }
             edit(project.key, .rename(.project(project.key), to: value), toast: String(localized: "Project renamed", comment: "Toast"))
+        } else if project.matches(value) {
+            // Its own name or an alias it has: the editor would change nothing, so say so here.
+            refuse(project.key, ProjectsCopy.alreadyGoesBy(project: project.name, alias: value))
         } else {
+            // Only the change goes to the editor, so an alias another writer added since this list
+            // was read is kept.
             edit(
-                project.key, .updateProject(key: project.key, ProjectPatch(aliases: (project.aliases ?? []) + [value])),
+                project.key, .updateProject(key: project.key, ProjectPatch(addAliases: [value])),
                 toast: String(localized: "Alias added", comment: "Toast")
             )
         }
     }
 
     private func removeAlias(_ alias: String, from project: ProjectEntry) {
-        let rest = (project.aliases ?? []).filter { $0 != alias }
-        edit(project.key, .updateProject(key: project.key, ProjectPatch(aliases: rest)), toast: L10n.format("Removed alias %@", alias))
+        edit(project.key, .updateProject(key: project.key, ProjectPatch(removeAliases: [alias])), toast: L10n.format("Removed alias %@", alias))
+    }
+
+    /// Takes the project out at once; its toast offers Undo. Refused, with Merge into offered, while
+    /// stretches are filed under it by hand.
+    private func delete(_ project: ProjectEntry) {
+        merging = nil
+        edit(project.key, .forgetProject(key: project.key), toast: L10n.format("Deleted %@", project.name))
     }
 
     private func move(_ project: ProjectEntry, to group: ProjectGroup?) {
@@ -498,16 +524,24 @@ struct ProjectsList: View {
         defer { changed() }
         do {
             let change = try editor.apply(operation, actor: .user)
-            refusal = nil
-            if change.id != 0 {
-                model.settingsToast(toast) { undo(change.id, key: key) }
+            // Id 0: the catalog was already that way, so no line was written. Say so on the row.
+            guard change.id != 0 else {
+                refuse(key, ProjectsCopy.nothingChanged)
+                return nil
             }
+            refusal = nil
+            model.settingsToast(toast) { undo(change.id, key: key) }
             return change
         } catch {
-            refusal = Refusal(key: key, sentence: ProjectsCopy.sentence(for: error, names: names), fix: ProjectsCopy.fix(for: error))
-            shakes[key, default: 0] += 1
+            refuse(key, ProjectsCopy.sentence(for: error, names: names), fix: ProjectsCopy.fix(for: error))
             return nil
         }
+    }
+
+    /// A refusal on `key`'s row, which shakes.
+    private func refuse(_ key: String, _ sentence: String, fix: ProjectsCopy.Fix? = nil) {
+        refusal = Refusal(key: key, sentence: sentence, fix: fix)
+        shakes[key, default: 0] += 1
     }
 
     /// The toast's Undo: the same `CatalogEditor.undo` What changed runs. A refusal lands on the
