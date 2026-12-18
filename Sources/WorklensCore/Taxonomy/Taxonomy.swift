@@ -16,19 +16,45 @@ public struct Taxonomy: Codable, Sendable, Equatable {
     /// Email domains a meeting never counts toward (#318): `projects forget company:<domain>`
     /// adds one, and the hand edit is the way to take it back. Nil in every older file.
     public var ignoredDomains: [String]?
+    /// The catalog schema (#50): nil in every file written before v4, which reads unchanged.
+    /// `TaxonomyStore.save` stamps `Taxonomy.currentSchemaVersion`. Not `version`, which counts saves.
+    public var schemaVersion: Int?
+    /// Who the work is for (#50); nil until the first v4 save writes the presets.
+    public var groups: [ProjectGroup]?
+    /// Organisations and people (#50). Never projects.
+    public var entities: [CatalogEntity]?
+    /// Title, keyword, app, URL, domain and repo rules, negative ones included (#50). The older
+    /// per-project `domains` and `rules` still count.
+    public var catalogRules: [CatalogRule]?
+    /// Pairs an undone merge said to keep apart (#50).
+    public var neverMerge: [NeverMergePair]?
+    /// Folded spellings of forgotten entities: never learned again (#50).
+    public var forgottenEntities: [String]?
 
     public init(
         version: Int,
         apps: [AppEntry],
         universalTasks: [TaskEntry],
         projects: [ProjectEntry]? = nil,
-        ignoredDomains: [String]? = nil
+        ignoredDomains: [String]? = nil,
+        schemaVersion: Int? = nil,
+        groups: [ProjectGroup]? = nil,
+        entities: [CatalogEntity]? = nil,
+        catalogRules: [CatalogRule]? = nil,
+        neverMerge: [NeverMergePair]? = nil,
+        forgottenEntities: [String]? = nil
     ) {
         self.version = version
         self.apps = apps
         self.universalTasks = universalTasks
         self.projects = projects
         self.ignoredDomains = ignoredDomains
+        self.schemaVersion = schemaVersion
+        self.groups = groups
+        self.entities = entities
+        self.catalogRules = catalogRules
+        self.neverMerge = neverMerge
+        self.forgottenEntities = forgottenEntities
     }
 }
 
@@ -55,10 +81,32 @@ public struct ProjectEntry: Codable, Sendable, Equatable {
     /// Repo and URL-prefix rules you wrote (#324); a domain rule is a row in `domains`. Nil on
     /// every older entry.
     public var rules: ProjectRules?
+    /// The group this project is in (#50), by `ProjectGroup.key`. Nil: not placed yet.
+    public var group: String?
+    /// Recomputed in housekeeping by `ProjectLifecycle` (#50); nil until the first recompute.
+    public var status: ProjectStatus?
+    /// A recurring project never goes stale while its rhythm holds (#50).
+    public var recurring: Bool?
+    /// For events: the local day (`YYYY-MM-DD`) after which it is archived (#50).
+    public var endsOn: String?
+    /// `learner`, `curator`, `agent:<name>`, `user` or `migration` (#50). Nil on older entries.
+    public var createdBy: CatalogActor?
+    /// A one-line description, for an agent's brief (#52).
+    public var about: String?
+    /// The local day it was archived by hand; any later evidence revives it (#50).
+    public var archivedOn: String?
+    /// The local day it was last revived; counts as a full day of evidence (#50).
+    public var revivedOn: String?
+    /// Computed with `status`: the last local day with any evidence, and the decayed heat.
+    public var lastSeen: String?
+    public var heat: Double?
 
     public init(
         key: String, name: String, aliases: [String]? = nil, kind: ProjectKind? = nil,
-        domains: [String]? = nil, rules: ProjectRules? = nil
+        domains: [String]? = nil, rules: ProjectRules? = nil, group: String? = nil,
+        status: ProjectStatus? = nil, recurring: Bool? = nil, endsOn: String? = nil,
+        createdBy: CatalogActor? = nil, about: String? = nil, archivedOn: String? = nil,
+        revivedOn: String? = nil, lastSeen: String? = nil, heat: Double? = nil
     ) {
         self.key = key
         self.name = name
@@ -66,6 +114,16 @@ public struct ProjectEntry: Codable, Sendable, Equatable {
         self.kind = kind
         self.domains = domains
         self.rules = rules
+        self.group = group
+        self.status = status
+        self.recurring = recurring
+        self.endsOn = endsOn
+        self.createdBy = createdBy
+        self.about = about
+        self.archivedOn = archivedOn
+        self.revivedOn = revivedOn
+        self.lastSeen = lastSeen
+        self.heat = heat
     }
 
     /// The entry a describer's `project_key` names: the key itself, then any entry that answers
@@ -354,7 +412,118 @@ public extension Taxonomy {
 
         problems += duplicateTaskProblems(universalTasks, in: "universal_tasks")
         problems += projectProblems()
+        problems += catalogProblems()
         return problems
+    }
+
+    /// The schema v4 catalog (#50): groups, the project fields that point at them, entities,
+    /// catalog rules and never-merge pairs. A v3 file has none of these and passes untouched.
+    private func catalogProblems() -> [String] {
+        var problems: [String] = []
+
+        var groupKeys: Set<String> = []
+        for group in groupList {
+            if group.key.isEmpty { problems.append("a group has an empty key") }
+            if group.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                problems.append("group \"\(group.key)\" has an empty name")
+            }
+            if !groupKeys.insert(group.key).inserted { problems.append("duplicate group key \"\(group.key)\"") }
+        }
+
+        for project in projectList {
+            if let group = project.group, !groupKeys.contains(group) {
+                problems.append("project \"\(project.key)\" is in group \"\(group)\", which does not exist")
+            }
+            let days = [("ends_on", project.endsOn), ("archived_on", project.archivedOn),
+                        ("revived_on", project.revivedOn), ("last_seen", project.lastSeen)]
+            for (field, day) in days {
+                if let day, !Self.isDay(day) {
+                    problems.append("project \"\(project.key)\" has \(field) \"\(day)\", which is not YYYY-MM-DD")
+                }
+            }
+        }
+
+        // Entities and rules are named by their position, never by key, match or id: a key is
+        // a person or an organisation and a match is a URL, a host or a title fragment, and these
+        // messages reach a log line (#50).
+        var entityKeys: Set<String> = []
+        for (index, entity) in entityList.enumerated() {
+            let label = "entity #\(index + 1)"
+            if entity.key.isEmpty { problems.append("\(label) has an empty key") }
+            if entity.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                problems.append("\(label) has an empty name")
+            }
+            if !entity.key.isEmpty, !entityKeys.insert(entity.key).inserted {
+                problems.append("\(label) has the same key as an earlier entity")
+            }
+            for (field, day) in [("first_seen", entity.firstSeen), ("last_seen", entity.lastSeen)] {
+                if let day, !Self.isDay(day) {
+                    problems.append("\(label) has a \(field) that is not a YYYY-MM-DD day")
+                }
+            }
+        }
+        let organisations = Set(entityList.filter { $0.kind == .organisation }.map(\.key))
+        for (index, person) in entityList.enumerated() where person.kind == .person {
+            if let organisation = person.organisation, !organisations.contains(organisation) {
+                problems.append("entity #\(index + 1) is with an organisation the catalog does not have")
+            }
+        }
+
+        let projectKeys = Set(projectList.map(\.key))
+        var ruleIDs: Set<String> = []
+        for (index, rule) in catalogRuleList.enumerated() {
+            let label = "rule #\(index + 1)"
+            if !ruleIDs.insert(rule.id).inserted { problems.append("\(label) has the same id as an earlier rule") }
+            let expected = CatalogRule.id(kind: rule.kind, match: rule.match, target: rule.target, negative: rule.isNegative)
+            if rule.id != expected {
+                problems.append("\(label) should have the id its kind, match, target and sign spell")
+            }
+            let normalized = CatalogRuleMatcher.normalized(rule.match, kind: rule.kind)
+                ?? (Self.isNeverAgain(rule) ? ProjectEntry.fold(rule.match) : nil)
+            if let normalized {
+                // Stored normalized, so two spellings of one rule share one id and one counter.
+                if normalized != rule.match {
+                    problems.append("\(label) has a \(rule.kind.rawValue) match that is not stored normalized")
+                }
+            } else {
+                problems.append("\(label) has an unusable \(rule.kind.rawValue) match")
+            }
+            if rule.kind == .stretch && !rule.isNegative {
+                problems.append("\(label) is a stretch rule but not a negative one")
+            }
+            // A negative rule may name anything, a forgotten or merged key included.
+            guard !rule.isNegative else { continue }
+            let exists = switch rule.target.kind {
+            case .project: projectKeys.contains(rule.target.key)
+            case .entity: entityKeys.contains(rule.target.key)
+            case .group: groupKeys.contains(rule.target.key)
+            }
+            if !exists { problems.append("\(label) points at a missing \(rule.target.kind.rawValue)") }
+        }
+
+        for (index, pair) in neverMergeList.enumerated() {
+            let label = "never-merge pair #\(index + 1)"
+            if pair.a.isEmpty || pair.b.isEmpty { problems.append("\(label) has an empty key") }
+            if pair.a == pair.b { problems.append("\(label) names the same key twice") }
+        }
+        return problems
+    }
+
+    /// The never-again record undoing a `create` writes: a negative keyword rule on a project whose
+    /// match is the folded project name. A name may fold to fewer than the 3 characters a keyword
+    /// rule needs ("AI", "Q4"); the matcher skips such a rule, but `CatalogRuleMatcher.blocks`
+    /// reads it, so it is valid as long as the folded name is not empty.
+    private static func isNeverAgain(_ rule: CatalogRule) -> Bool {
+        rule.isNegative && rule.kind == .keyword && rule.target.kind == .project
+            && !ProjectEntry.fold(rule.match).isEmpty
+    }
+
+    /// `YYYY-MM-DD`, a real calendar day. Read in UTC, where every day has a midnight; a local
+    /// zone that skips midnight for daylight saving would refuse a real day.
+    private static func isDay(_ text: String) -> Bool {
+        guard text.count == 10, let utc = TimeZone(identifier: "UTC"),
+              let range = DayBoundaries.range(day: text, timeZone: utc) else { return false }
+        return DayBoundaries.dayString(range.start, timeZone: utc) == text
     }
 
     /// A project list is unusable when two entries answer to the same spelling: resolution would

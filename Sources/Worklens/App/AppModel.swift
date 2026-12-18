@@ -2417,6 +2417,7 @@ final class AppModel: ObservableObject {
         await sweepScreenshots()
         await ageOutHistory()
         learnProjectsIfDue()
+        await refreshProjectStatusIfDue()
         await relabelAppsIfDue()
         await vacuumIfIdle()
     }
@@ -2434,7 +2435,27 @@ final class AppModel: ObservableObject {
                     + "+\(change.addedAliases.values.reduce(0) { $0 + $1.count }) aliases"
             )
         } catch {
-            Log.ui.warn("could not update the project list: \(error)")
+            // The error can name project keys and aliases, so only its kind goes above debug.
+            Log.ui.warn("could not update the project list (\(type(of: error)))")
+            Log.ui.debug("could not update the project list: \(error)")
+        }
+    }
+
+    /// #50: recomputes each project's heat and status (active, cooling, dormant) and each
+    /// entity's last-seen day, at most every six hours (`ProjectStatusRefresher`). It reads weeks of
+    /// frames, so it runs off the main actor. Counts only in the log.
+    private func refreshProjectStatusIfDue() async {
+        guard let db, let taxonomy else { return }
+        let refresher = ProjectStatusRefresher(db: db, taxonomy: taxonomy, config: config)
+        let result: Result<Bool, Error> = await Task.detached(priority: .utility) {
+            Result { try refresher.refreshIfDue() }
+        }.value
+        switch result {
+        case .success(true): Log.ui.info("projects: statuses refreshed")
+        case .success(false): break
+        case let .failure(error):
+            Log.ui.warn("could not refresh project statuses (\(type(of: error)))")
+            Log.ui.debug("could not refresh project statuses: \(error)")
         }
     }
 

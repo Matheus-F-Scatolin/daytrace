@@ -449,6 +449,19 @@ public struct Config: Sendable, Equatable {
     /// `SUBSCRIPTION_HEADROOM_PERCENT`: how full a Claude plan window may get before Daytrace
     /// leaves the rest to the person, 10 to 100 (`PlanHeadroom`).
     public var subscriptionHeadroomPercent: Int = PlanHeadroom.defaultPercent
+    /// #50: `PROJECT_HEAT_HALF_LIFE_DAYS`, a project's heat halves every this many days.
+    public var projectHeatHalfLifeDays: Double = LifecycleSettings.default.halfLifeDays
+    /// #50: `PROJECT_ACTIVE_HEAT`, the heat at which a recently seen project is active.
+    public var projectActiveHeat: Double = LifecycleSettings.default.activeHeat
+    /// #50: `PROJECT_ACTIVE_QUIET_DAYS`, an active project was seen within fewer quiet days than this.
+    public var projectActiveQuietDays: Int = LifecycleSettings.default.activeQuietDays
+    /// #50: `PROJECT_COOLING_QUIET_DAYS`, quiet for fewer days than this is cooling.
+    public var projectCoolingQuietDays: Int = LifecycleSettings.default.coolingQuietDays
+    /// #50: `PROJECT_DORMANT_QUIET_DAYS`, quiet for fewer days than this is dormant; more is archived.
+    public var projectDormantQuietDays: Int = LifecycleSettings.default.dormantQuietDays
+    /// #50: `PROJECT_RECURRING_GAP_FACTOR`, how much longer than its usual interval a recurring
+    /// project may go quiet before its rhythm stops holding.
+    public var projectRecurringGapFactor: Double = LifecycleSettings.default.recurringGapFactor
 
     // Capture
     public var captureIntervalSeconds: Int

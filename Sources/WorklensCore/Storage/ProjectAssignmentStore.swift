@@ -8,13 +8,17 @@ public struct ProjectAssignment: Sendable, Equatable, Codable {
     public var to: Date
     public var projectKey: String
     public var createdAt: Date
+    /// Who filed it (#50): `user` for every row written before the change log, or the actor
+    /// whose `assign` wrote it.
+    public var createdBy: CatalogActor
 
-    public init(id: Int64, from: Date, to: Date, projectKey: String, createdAt: Date) {
+    public init(id: Int64, from: Date, to: Date, projectKey: String, createdAt: Date, createdBy: CatalogActor = .user) {
         self.id = id
         self.from = from
         self.to = to
         self.projectKey = projectKey
         self.createdAt = createdAt
+        self.createdBy = createdBy
     }
 
     /// Does `self` win an overlap with `other`? The newest does; the higher id breaks a tie.
@@ -26,6 +30,17 @@ public struct ProjectAssignment: Sendable, Equatable, Codable {
         case id, from, to
         case projectKey = "project"
         case createdAt = "created_at"
+        case createdBy = "created_by"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int64.self, forKey: .id)
+        from = try container.decode(Date.self, forKey: .from)
+        to = try container.decode(Date.self, forKey: .to)
+        projectKey = try container.decode(String.self, forKey: .projectKey)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        createdBy = try container.decodeIfPresent(CatalogActor.self, forKey: .createdBy) ?? .user
     }
 }
 
@@ -36,15 +51,11 @@ public struct ProjectAssignmentStore: Sendable {
     public init(_ db: Database) { self.db = db }
 
     @discardableResult
-    public func insert(from: Date, to: Date, projectKey: String, createdAt: Date = Date()) throws -> ProjectAssignment {
+    public func insert(
+        from: Date, to: Date, projectKey: String, createdAt: Date = Date(), createdBy: CatalogActor = .user
+    ) throws -> ProjectAssignment {
         try db.writer.write { db in
-            try db.execute(
-                sql: "INSERT INTO project_assignments (from_at, to_at, project_key, created_at) VALUES (?, ?, ?, ?)",
-                arguments: [from, to, projectKey, createdAt]
-            )
-            return ProjectAssignment(
-                id: db.lastInsertedRowID, from: from, to: to, projectKey: projectKey, createdAt: createdAt
-            )
+            try Self.insert(db, from: from, to: to, projectKey: projectKey, createdAt: createdAt, createdBy: createdBy)
         }
     }
 
@@ -96,14 +107,66 @@ public struct ProjectAssignmentStore: Sendable {
 
     /// A read-only database an older app has not migrated has no table yet: no rows, not an error.
     private func fetch(_ sql: String, _ arguments: StatementArguments) throws -> [ProjectAssignment] {
-        try db.writer.read { db in
-            guard try db.tableExists("project_assignments") else { return [] }
-            return try Row.fetchAll(db, sql: sql, arguments: arguments).map { row in
-                ProjectAssignment(
-                    id: row["id"], from: row["from_at"], to: row["to_at"],
-                    projectKey: row["project_key"], createdAt: row["created_at"]
-                )
-            }
+        try db.writer.read { db in try Self.fetch(db, sql, arguments) }
+    }
+
+    // MARK: Inside a transaction (#50)
+
+    // `CatalogEditor` writes rows, its change-log line and `taxonomy.json` in one transaction, so
+    // it works on the open connection rather than through `db.writer`, which is not reentrant.
+
+    static func insert(
+        _ db: GRDB.Database, id: Int64? = nil, from: Date, to: Date, projectKey: String, createdAt: Date,
+        createdBy: CatalogActor
+    ) throws -> ProjectAssignment {
+        try db.execute(
+            sql: """
+                INSERT INTO project_assignments (id, from_at, to_at, project_key, created_at, created_by)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+            arguments: [id, from, to, projectKey, createdAt, createdBy.rawValue]
+        )
+        return ProjectAssignment(
+            id: db.lastInsertedRowID, from: from, to: to, projectKey: projectKey, createdAt: createdAt,
+            createdBy: createdBy
+        )
+    }
+
+    static func rows(_ db: GRDB.Database, projectKey: String) throws -> [ProjectAssignment] {
+        try fetch(db, "SELECT * FROM project_assignments WHERE project_key = ? ORDER BY id", [projectKey])
+    }
+
+    static func rows(_ db: GRDB.Database, ids: [Int64]) throws -> [ProjectAssignment] {
+        guard !ids.isEmpty else { return [] }
+        let marks = Array(repeating: "?", count: ids.count).joined(separator: ", ")
+        return try fetch(
+            db, "SELECT * FROM project_assignments WHERE id IN (\(marks)) ORDER BY id", StatementArguments(ids)
+        )
+    }
+
+    static func delete(_ db: GRDB.Database, ids: [Int64]) throws {
+        for id in ids {
+            try db.execute(sql: "DELETE FROM project_assignments WHERE id = ?", arguments: [id])
+        }
+    }
+
+    static func reassign(_ db: GRDB.Database, projectKey key: String, to target: String) throws {
+        try db.execute(
+            sql: "UPDATE project_assignments SET project_key = ? WHERE project_key = ?", arguments: [target, key]
+        )
+    }
+
+    private static func fetch(
+        _ db: GRDB.Database, _ sql: String, _ arguments: StatementArguments
+    ) throws -> [ProjectAssignment] {
+        guard try db.tableExists("project_assignments") else { return [] }
+        let hasActor = try db.columns(in: "project_assignments").contains { $0.name == "created_by" }
+        return try Row.fetchAll(db, sql: sql, arguments: arguments).map { row in
+            ProjectAssignment(
+                id: row["id"], from: row["from_at"], to: row["to_at"],
+                projectKey: row["project_key"], createdAt: row["created_at"],
+                createdBy: hasActor ? CatalogActor(rawValue: row["created_by"]) : .user
+            )
         }
     }
 }
