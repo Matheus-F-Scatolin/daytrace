@@ -258,19 +258,16 @@ struct MenuContent: View {
     @ViewBuilder
     private func captureRows(_ menu: MenuModel) -> some View {
         Group {
-            if menu.canPause {
-                Menu(String(localized: "Pause", comment: "Menu"), systemImage: "pause") {
-                    ForEach(PauseChoice.allCases, id: \.self) { choice in
-                        Button(choice.label) { model.pause(choice) }
-                            // While capturing, ⌘P is "pause until I resume" — the mirror of the
-                            // ⌘P that resumes, so neither state has to hunt for it.
-                            .keyboardShortcut(choice == .untilResumed ? KeyboardShortcut("p") : nil)
-                    }
-                }
-            } else if menu.canResume {
+            switch menu.captureRow {
+            case .resume:
                 Button(String(localized: "Resume", comment: "Menu row"), systemImage: "play") { model.startOrResume() }
                     .keyboardShortcut("p")
-            } else {
+                // Still offered while paused (#136): a new duration replaces the deadline. ⌘P
+                // belongs to Resume here, so no choice carries it.
+                if menu.canPause { pauseMenu(shortcut: false) }
+            case .pause:
+                pauseMenu(shortcut: true)
+            case .start:
                 Button(String(localized: "Start capturing", comment: "Menu row"), systemImage: "play") {
                     model.startOrResume()
                 }
@@ -279,6 +276,17 @@ struct MenuContent: View {
             Button(String(localized: "Capture now", comment: "Menu row"), systemImage: "camera") { model.captureNow() }
                 .keyboardShortcut("n")
                 .disabled(!menu.canCaptureNow)
+        }
+    }
+
+    private func pauseMenu(shortcut: Bool) -> some View {
+        Menu(String(localized: "Pause", comment: "Menu"), systemImage: "pause") {
+            ForEach(PauseChoice.allCases, id: \.self) { choice in
+                Button(choice.label) { model.pause(choice) }
+                    // While capturing, ⌘P is "pause until I resume" — the mirror of the ⌘P that
+                    // resumes, so neither state has to hunt for it.
+                    .keyboardShortcut(shortcut && choice == .untilResumed ? KeyboardShortcut("p") : nil)
+            }
         }
     }
 
