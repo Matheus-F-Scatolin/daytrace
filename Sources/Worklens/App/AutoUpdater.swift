@@ -185,6 +185,16 @@ final class AutoUpdater {
         }.value
     }
 
+    /// The folder that has `main` checked out, which may be this one, or nil when none has
+    /// (`MainCheckout`). For **Switch to main…**.
+    nonisolated static func mainCheckout(repo: URL) async -> URL? {
+        await Task.detached(priority: .userInitiated) {
+            git(["worktree", "list", "--porcelain"], in: repo)
+                .flatMap { MainCheckout.holder(porcelain: $0.output) }
+                .map { URL(fileURLWithPath: $0, isDirectory: true) }
+        }.value
+    }
+
     // MARK: - Reading the world
 
     /// Six short commands, once per interval. Runs off the main actor: `Process` blocks.

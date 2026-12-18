@@ -343,6 +343,7 @@
 "Daytrace records on its own from now on. Your first summary shows up here in about a minute." = "Daytrace records on its own from now on. Your first summary shows up here in about a minute.";
 "Daytrace restarts tonight, the next time your Mac is idle or locked." = "Daytrace restarts tonight, the next time your Mac is idle or locked.";
 "Daytrace summarized your first screenshot: “%@” Click to open the Today page." = "Daytrace summarized your first screenshot: “%@” Click to open the Today page.";
+"Daytrace switches this folder to main, builds the latest version and restarts. Your branch stays as it is." = "Daytrace switches this folder to main, builds the latest version and restarts. Your branch stays as it is.";
 "Daytrace takes no screenshot and reads no text while any of these is in front." = "Daytrace takes no screenshot and reads no text while any of these is in front.";
 "Daytrace tries %@ first, then %@, then %@. Settings → Connections changes the order." = "Daytrace tries %@ first, then %@, then %@. Settings → Connections changes the order.";
 "Daytrace tries %@ first, then %@. Settings → Connections changes the order." = "Daytrace tries %@ first, then %@. Settings → Connections changes the order.";
@@ -845,6 +846,9 @@
 "Summarizing is on hold for today" = "Summarizing is on hold for today";
 "Summary language" = "Summary language";
 "Summary order" = "Summary order";
+"Switch Daytrace to main?" = "Switch Daytrace to main?";
+"Switch and update" = "Switch and update";
+"Switch to main…" = "Switch to main…";
 "Sync integrations now" = "Sync integrations now";
 "Sync interval" = "Sync interval";
 "Sync now" = "Sync now";
@@ -876,6 +880,7 @@
 "The entries in %@" = "The entries in %@";
 "The entry in %@" = "The entry in %@";
 "The focused window's text, but only if you grant Accessibility" = "The focused window's text, but only if you grant Accessibility";
+"The folder %@ already has main, so Daytrace builds from there and restarts in its place. Your branch stays as it is." = "The folder %@ already has main, so Daytrace builds from there and restarts in its place. Your branch stays as it is.";
 "The folder is gone" = "The folder is gone";
 "The last summary through %@ did not work. Daytrace tries again in a few minutes." = "The last summary through %@ did not work. Daytrace tries again in a few minutes.";
 "The next summary through your Claude plan shows how full it is." = "The next summary through your Claude plan shows how full it is.";

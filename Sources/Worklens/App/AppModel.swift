@@ -2860,6 +2860,44 @@ final class AppModel: ObservableObject {
         runUpdateScript(arguments: ["--gui"], announce: true)
     }
 
+    /// Settings' **Switch to main…**, beside a line that says this copy is on another branch.
+    /// Git lets `main` be checked out in one folder only, so the answer depends on where it is:
+    /// nowhere, and this folder switches to it (`update.sh --switch-to-main`); in another folder,
+    /// and that folder rebuilds and takes this app's place (`update.sh --take-over`). Either way
+    /// the branch this copy was on stays as it is.
+    func switchToMainAndRestart() {
+        guard let repo = AppModel.updateRepoRoot, !updateFlow.isRunning else { return }
+        Task {
+            let holder = await AutoUpdater.mainCheckout(repo: repo)
+            let elsewhere = holder.map { $0.standardizedFileURL.resolvingSymlinksInPath() }
+                .flatMap { $0 == repo.standardizedFileURL.resolvingSymlinksInPath() ? nil : $0 }
+            guard confirmSwitchToMain(elsewhere: elsewhere) else { return }
+            if let elsewhere {
+                runUpdateScript(
+                    arguments: ["--gui", "--take-over", Bundle.main.bundleURL.path],
+                    announce: true, in: elsewhere
+                )
+            } else {
+                runUpdateScript(arguments: ["--gui", "--switch-to-main"], announce: true)
+            }
+        }
+    }
+
+    private func confirmSwitchToMain(elsewhere: URL?) -> Bool {
+        let message = elsewhere.map {
+            L10n.format(
+                "The folder %@ already has main, so Daytrace builds from there and restarts in its place. Your branch stays as it is.",
+                $0.lastPathComponent)
+        } ?? String(
+            localized: "Daytrace switches this folder to main, builds the latest version and restarts. Your branch stays as it is.",
+            comment: "Alert body")
+        return confirm(
+            title: String(localized: "Switch Daytrace to main?", comment: "Alert"),
+            message: message,
+            confirmTitle: String(localized: "Switch and update", comment: "Alert button")
+        )
+    }
+
     /// Hands the whole pull → build → sign → relaunch round trip to `scripts/update.sh` and gets
     /// out of its way. The script builds first and only then quits this app, so a compile error
     /// leaves the running build alone.
@@ -2867,8 +2905,9 @@ final class AppModel: ObservableObject {
     /// H5: `UpdateFlow` reads the script's stage line from here on, for the pill, the menu row
     /// and the busy glyph, and reports a failure itself. `announce` is a run somebody asked for —
     /// only that one puts the failure sheet in front of them; the poller's (`--log`) never does.
-    func runUpdateScript(arguments: [String], announce: Bool) {
-        guard let repo = AppModel.updateRepoRoot, !updateFlow.isRunning else { return }
+    /// `repo` is another checkout only for **Switch to main…**, when that one has `main`.
+    func runUpdateScript(arguments: [String], announce: Bool, in otherRepo: URL? = nil) {
+        guard let repo = otherRepo ?? AppModel.updateRepoRoot, !updateFlow.isRunning else { return }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
         process.arguments = [repo.appendingPathComponent("scripts/update.sh").path] + arguments

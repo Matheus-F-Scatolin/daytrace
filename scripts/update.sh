@@ -4,6 +4,12 @@
 # the rail's "Update ready" pill, which run it with --gui, or from the app's own auto-update poll,
 # which runs it with --log. Both write the output to build/update.log and nothing to the screen.
 #
+# Settings' "Switch to main…" adds one of two flags. --switch-to-main moves this checkout onto
+# main first (refusing local changes, and refusing when another worktree has main). When another
+# worktree does have main, the app runs that worktree's copy of this script instead, with
+# --take-over <bundle>: the running app, built from somewhere else, is quit like this checkout's
+# own, and an installed copy is replaced by this checkout's build, so it follows main from then on.
+#
 # H5: the stage goes to build/update-state as one line — `pulling`, `packages`, `compiling 62`,
 # `installing`, `done` or `failed 1` — which the app reads once a second for its popover, its
 # menu row and its busy glyph. A failure is the app's to report, in a sheet with the last errors;
@@ -30,6 +36,8 @@ main() {
   GUI=0
   LOG_TO_FILE=0
   PULL=1
+  SWITCH_MAIN=0
+  TAKE_OVER=""
 
   # LaunchServices hands a GUI app a minimal environment; everything used below lives in
   # /usr/bin, appended rather than prepended so a shell that already has its own toolchain wins.
@@ -40,7 +48,9 @@ main() {
       --gui) GUI=1; LOG_TO_FILE=1 ;;
       --log) LOG_TO_FILE=1 ;;
       --no-pull) PULL=0 ;;
-      -h|--help) echo "usage: $0 [--gui] [--log] [--no-pull]"; exit 0 ;;
+      --switch-to-main) SWITCH_MAIN=1 ;;
+      --take-over) TAKE_OVER="${2:?--take-over needs the path of an app bundle}"; shift ;;
+      -h|--help) echo "usage: $0 [--gui] [--log] [--no-pull] [--switch-to-main] [--take-over <app>]"; exit 0 ;;
       *) echo "error: unknown argument $1" >&2; exit 2 ;;
     esac
     shift
@@ -53,6 +63,11 @@ main() {
 
   echo "Daytrace update — $(date '+%Y-%m-%d %H:%M:%S')"
   echo "checkout: $REPO"
+
+  if (( SWITCH_MAIN )); then
+    step "Switching to main"
+    switch_to_main
+  fi
 
   if (( PULL )); then
     step "Pulling"
@@ -102,6 +117,8 @@ main() {
   # into the directory it is already in, so an app installed to ~/Applications (because
   # /Applications was not writable that day) is replaced rather than duplicated.
   local installed_app; installed_app="$(scripts/installed-app.sh || true)"
+  # Taking over from another checkout: its installed copy becomes this checkout's.
+  if [[ -z "$installed_app" ]] && taken_over_installed; then installed_app="$TAKE_OVER"; fi
   if [[ -n "$installed_app" ]]; then
     step "Re-installing"
     APPS_DIR="$(dirname "$installed_app")" scripts/install.sh
@@ -120,6 +137,38 @@ main() {
 }
 
 step() { echo; echo "==> $*"; }
+
+# --switch-to-main: put this checkout on main, tracking origin/main, so the pull below follows it.
+# The branch it was on is left exactly as it is. Local changes and a main held by another worktree
+# are refusals, said in one line each, because either would need a choice that is the user's.
+switch_to_main() {
+  if [[ "$(git branch --show-current)" == main ]]; then echo "already on main"; return 0; fi
+  local holder
+  holder="$(git worktree list --porcelain | awk '/^worktree /{w=substr($0,10)} $0=="branch refs/heads/main"{print w}')"
+  if [[ -n "$holder" ]]; then
+    echo "error: main is checked out in $holder; update from there instead" >&2
+    return 1
+  fi
+  if [[ -n "$(git status --porcelain)" ]]; then
+    echo "error: this checkout has local changes; commit them or set them aside, then switch to main" >&2
+    return 1
+  fi
+  git fetch origin main
+  if git show-ref --verify --quiet refs/heads/main; then
+    git switch main
+  else
+    git switch --track -c main origin/main
+  fi
+  git rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1 || git branch --set-upstream-to=origin/main main
+}
+
+# Whether --take-over named an installed copy (not another checkout's build/ bundle, which is that
+# checkout's own and only gets quit).
+taken_over_installed() {
+  [[ -n "$TAKE_OVER" && -d "$TAKE_OVER" ]] || return 1
+  local folder; folder="$(dirname "$TAKE_OVER")"
+  [[ "$folder" == /Applications || "$folder" == "$HOME/Applications" ]]
+}
 
 # The one line the app reads. Written beside it and moved, so a reader never sees half a line.
 state() {
@@ -184,6 +233,9 @@ quit_running_app() {
   # would trip `set -e` before the loop ever ran.
   if [[ -n "$installed" ]]; then
     binaries+=("$installed/Contents/MacOS/Worklens")
+  fi
+  if [[ -n "$TAKE_OVER" ]]; then
+    binaries+=("$TAKE_OVER/Contents/MacOS/Worklens")
   fi
 
   for binary in "${binaries[@]}"; do
