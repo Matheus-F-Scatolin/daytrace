@@ -17,7 +17,7 @@ public struct TimelineQueries: Sendable {
                        c.app_bundle_id AS bundle_id, c.app_name AS app_name,
                        c.browser_url AS url, c.interval_seconds AS interval_seconds,
                        d.app_key AS app_key, d.task_key AS task_key, d.summary_md AS summary,
-                       d.details_json AS details_json,
+                       d.details_json AS details_json, substr(d.raw_json, 1, 48) AS raw_head,
                        d.is_inherited AS is_inherited, d.is_meeting AS is_meeting,
                        d.is_sensitive AS is_sensitive
                 FROM captures c
@@ -41,6 +41,7 @@ public struct TimelineQueries: Sendable {
                         projectNone: details.projectNone,
                         activity: details.activity,
                         alsoAbout: details.alsoAbout,
+                        promptVersion: TimelineFrame.promptVersion(rawHead: row["raw_head"]),
                         bundleID: row["bundle_id"],
                         appName: row["app_name"],
                         url: row["url"],

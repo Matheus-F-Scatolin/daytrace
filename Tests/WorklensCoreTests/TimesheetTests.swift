@@ -300,4 +300,42 @@ struct TimesheetServiceTests {
         #expect(sheet.projects.first { $0.key == "beta" }?.agentMinutes == 25)
         #expect(sheet.unattributed.breakdown["agentNoProject"] ?? 0 == 0)
     }
+
+    @Test("the agent column reads catalog repo rules and their negatives, as the spans do (#51)")
+    func agentCatalogRepoRules() throws {
+        let store = try Store()
+        var write = AgentWrite()
+        write.sessions = [
+            AgentSession(
+                id: "w1", tool: AgentStoreParsers.claudeCode, host: "cli",
+                startAt: at(store.day, 10, 0), endAt: at(store.day, 11, 0), cwd: "/Users/me/code/widgets-api",
+                vcsRepo: "me/widgets-api"
+            ),
+            AgentSession(
+                id: "a1", tool: AgentStoreParsers.claudeCode, host: "cli",
+                startAt: at(store.day, 12, 0), endAt: at(store.day, 13, 0), cwd: "/Users/me/code/acme", vcsRepo: "me/acme"
+            ),
+        ]
+        write.turns = [
+            AgentTurn(sessionId: "w1", startAt: at(store.day, 10, 0), endAt: at(store.day, 10, 20)),
+            AgentTurn(sessionId: "a1", startAt: at(store.day, 12, 0), endAt: at(store.day, 12, 10)),
+        ]
+        _ = try AgentSessionStore(store.db).apply(write)
+        _ = try AgentSessionStore(store.db).resolveRepos()
+        func rule(_ match: String, _ key: String, negative: Bool = false) -> CatalogRule {
+            CatalogRule(
+                kind: .repo, match: CatalogRuleMatcher.normalized(match, kind: .repo) ?? match, target: .project(key),
+                negative: negative, createdBy: .user, createdAt: "2026-09-01T00:00:00Z"
+            )
+        }
+        let rules = [rule("me/widgets-api", "beta"), rule("me/acme", "acme", negative: true)]
+        let service = StatsService(
+            store.db, timeZone: utc, projects: { catalog }, now: { at(days[2], 23, 0) }, catalogRules: { rules }
+        )
+        let sheet = try service.timesheet(from: store.day, to: store.day)
+        #expect(sheet.projects.first { $0.key == "beta" }?.agentMinutes == 20)
+        // Named like the repo, but a negative rule rules Acme out.
+        #expect(sheet.projects.first { $0.key == "acme" } == nil)
+        #expect(sheet.unattributed.breakdown["agentNoProject"] == 10)
+    }
 }

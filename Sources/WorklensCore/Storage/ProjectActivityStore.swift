@@ -10,18 +10,20 @@ public struct ProjectActivityStore: Sendable {
 
     /// For each catalog key with any evidence on `days`, one row per such day, oldest first.
     ///
-    /// - Frames: what the timeline reads per frame (`ProjectSpanService`), one count per frame and
-    ///   project however many paths name it: `project_key` and folded `project_hint` (an alias
-    ///   counts under its canonical key, a label the catalog does not claim counts for nothing),
-    ///   a GitHub document of a repo named like a project, and the per-entry URL, repo and domain
-    ///   rules over the frame's URL and its document's.
+    /// - Frames: the rows the timeline reads per frame (`ProjectSpanService.dayEvidence`), less
+    ///   those it throws away (`ProjectSpans.surviving`): a negative rule takes its target off
+    ///   the frames it matches, and a d7 `none` takes the frame's rules, resource claims and hint
+    ///   (#51). One count per frame and project however many rows name it; an alias counts under
+    ///   its canonical key, a group or a label the catalog does not claim counts for nothing.
     /// - Stored assignments (a user's or the curator's `assign`): every frame inside one counts
-    ///   for its project, and an assignment with no frame under it still counts as one.
+    ///   for its project, except, for the curator's, a frame a negative rule takes its project
+    ///   off; an assignment with no frame under it still counts as one.
     /// - Meetings: the company a meeting resolves to, and the one project a domain rule names for
-    ///   its attendees, each counted as its minutes over `tick` (at least one).
+    ///   its attendees, each counted as its minutes over `tick` (at least one), less the time a
+    ///   negative stretch rule takes the project off.
     /// - Agent sessions: distinct sessions with a prompt typed on that day (a Codex consult counts
-    ///   under its parent), filed under the project named like the repo, the project a repo rule
-    ///   on an entry names, and every project a positive `repo` catalog rule points at.
+    ///   under its parent), filed under every project the timeline reads from its repo
+    ///   (`ProjectSpanService.repoEvidence`), unless a negative stretch rule covers the prompt.
     ///   One query for the prompts of the whole range.
     public func activity(
         days: [String], catalog: [ProjectEntry], rules: [CatalogRule] = [], ignoredDomains: [String] = [],
@@ -54,17 +56,14 @@ public struct ProjectActivityStore: Sendable {
         days: Set<String>, catalog: [ProjectEntry], rules: [CatalogRule], ignoredDomains: [String],
         tick: TimeInterval, now: Date?, timeZone: TimeZone
     ) throws -> [String: [String: Int]] {
-        // #51: positive catalog rules count like the legacy ones, and a negative rule keeps a
-        // meeting off the project it rules out, as on the timeline.
-        let catalogMatcher = CatalogRuleMatcher(rules: rules.filter { !$0.isNegative && $0.target.kind == .project })
-        let negativeMatcher = ProjectSpanService.negativeMatcher(rules)
+        let matchers = ProjectSpanService.Matchers(catalog: catalog, rules: rules)
         let ranges = Dictionary(
             days.compactMap { day in DayBoundaries.range(day: day, timeZone: timeZone).map { (day, $0) } },
             uniquingKeysWith: { first, _ in first }
         )
         guard let start = ranges.values.map(\.start).min(), let end = ranges.values.map(\.end).max() else { return [:] }
         let assignments = try ProjectAssignmentStore(db).overlapping(from: start, to: end)
-        let matcher = ProjectRuleMatcher(catalog: catalog)
+        let claims = try ProjectSpanService.resourceClaims(db, catalog: catalog)
         let tick = tick > 0 ? tick : TimeInterval(DayAccounting.BaseIntervals.shipped.capture)
         func canonical(_ key: String?) -> String? {
             key.flatMap { ProjectEntry.lookup(key: $0, in: catalog)?.key }
@@ -78,19 +77,18 @@ public struct ProjectActivityStore: Sendable {
             var named: [String: Set<String>] = [:]   // key -> frame ids
             var minutes: [String: Int] = [:]          // key -> frames worth of meeting time
 
-            var evidence = ProjectSpanService.frameEvidence(frames, catalog: catalog)
-            evidence += ProjectSpanService.resourceEvidence(frames, documentURLs: documentURLs, claims: [:], catalog: catalog)
-            evidence += ProjectSpanService.ruleEvidence(frames, documentURLs: documentURLs, matcher: matcher)
-            evidence += ProjectSpanService.catalogRuleEvidence(
-                frames, documentURLs: documentURLs, matcher: catalogMatcher, catalog: catalog, groups: []
+            // The timeline's own rows and filters, so heat never counts what the spans drop.
+            let read = ProjectSpanService.dayEvidence(
+                frames: frames, documentURLs: documentURLs, events: events, catalog: catalog, rules: rules,
+                matchers: matchers, groups: [], claims: claims, ignoredDomains: ignoredDomains, range: range,
+                meetingsUntil: now ?? range.end
             )
-            // A meeting counts only up to `now`, as the timeline clips it.
-            let meetingEnd = now.map { min(range.end, max(range.start, $0)) } ?? range.end
-            evidence += ProjectSpanService.meetingEvidence(
-                events, catalog: catalog, ignoredDomains: ignoredDomains, range: (range.start, meetingEnd), matcher: matcher,
-                negativeMatcher: negativeMatcher
+            let spanFrames = frames.map(ProjectSpanService.spanFrame)
+            let input = ProjectSpans.Input(
+                accounting: [], frames: spanFrames, evidence: read.evidence, suppressions: read.suppressions
             )
-            for row in evidence {
+            let suppressed = ProjectSpans.SuppressionIndex(read.suppressions)
+            for row in ProjectSpans.surviving(input) {
                 guard let key = canonical(row.project) else { continue }
                 switch row.scope {
                 case let .frame(id):
@@ -102,11 +100,15 @@ public struct ProjectActivityStore: Sendable {
             for assignment in assignments {
                 let from = max(assignment.from, range.start), to = min(assignment.to, range.end)
                 guard to > from, let key = canonical(assignment.projectKey) else { continue }
-                let inside = frames.filter { $0.at >= from && $0.at < to && !$0.isIdle && !$0.isRedacted }
+                let inside = spanFrames.filter { $0.at >= from && $0.at < to && !$0.isIdle && !$0.isRedacted }
                 if inside.isEmpty {
                     minutes[key, default: 0] += 1
                 } else {
-                    named[key, default: []].formUnion(inside.map(\.captureId))
+                    // The curator's never claims a frame a negative rule takes its project off.
+                    let claimed = inside.filter { frame in
+                        assignment.createdBy == .user || !suppressed.at(frame.at, frame: frame).contains(key)
+                    }
+                    named[key, default: []].formUnion(claimed.map(\.id))
                 }
             }
             for key in Set(named.keys).union(minutes.keys) {
@@ -128,23 +130,19 @@ public struct ProjectActivityStore: Sendable {
         guard !prompts.isEmpty else { return [:] }
         let sessions = Dictionary(try store.sessions().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
-        let matcher = ProjectRuleMatcher(catalog: catalog)
-        var ruleTargets: [String: Set<String>] = [:]   // normalized repo -> keys
-        for rule in rules where rule.kind == .repo && !rule.isNegative && rule.target.kind == .project {
-            guard let repo = ProjectRuleMatcher.normalizedRepo(rule.match),
-                  let key = ProjectEntry.lookup(key: rule.target.key, in: catalog)?.key else { continue }
-            ruleTargets[repo, default: []].insert(key)
-        }
+        let matchers = ProjectSpanService.Matchers(catalog: catalog, rules: rules)
+        // Negative stretch rules: a prompt typed inside one does not count for its project.
+        let stretches = ProjectSpans.SuppressionIndex(
+            ProjectSpanService.suppressions([], documentURLs: [:], rules: rules, range: (start, end))
+        )
         var projectsByRepo: [String: Set<String>] = [:]
         func projects(forRepo repo: String) -> Set<String> {
             if let cached = projectsByRepo[repo] { return cached }
-            var keys: Set<String> = []
-            // Both, as the timeline credits both (`ProjectSpanService.agentEvidence`).
-            if let entry = ProjectSpanService.project(forRepo: repo, in: catalog) { keys.insert(entry.key) }
-            if let entry = matcher.project(forRepo: repo) { keys.insert(entry.key) }
-            if let normalized = ProjectRuleMatcher.normalizedRepo(repo) {
-                keys.formUnion(ruleTargets[normalized] ?? [])
-            }
+            // Every project the timeline reads from the repo (`ProjectSpanService.agentEvidence`).
+            let rows = ProjectSpanService.repoEvidence(
+                repo, scope: .stretch(start: start, end: end), catalog: catalog, matchers: matchers
+            )
+            let keys = Set(rows.compactMap(\.project))
             projectsByRepo[repo] = keys
             return keys
         }
@@ -156,7 +154,8 @@ public struct ProjectActivityStore: Sendable {
             let counted = sessions[prompt.sessionId]?.parentId ?? prompt.sessionId
             // A consult whose parent is not stored (pruned, not synced yet) keeps its own repo.
             guard let repo = sessions[counted]?.repo ?? sessions[prompt.sessionId]?.repo, !repo.isEmpty else { continue }
-            for key in projects(forRepo: repo) {
+            let ruledOut = stretches.at(prompt.at, frame: nil)
+            for key in projects(forRepo: repo) where !ruledOut.contains(key) {
                 result[day, default: [:]][key, default: []].insert(counted)
             }
         }

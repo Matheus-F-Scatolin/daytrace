@@ -137,32 +137,14 @@ public struct ProjectSpanService: Sendable {
         let catalog = catalog ?? projects()
         let frames = try TimelineQueries(db).frames(day: day, timeZone: timeZone)
         let documentURLs = try AXSnapshotStore(db).documentURLs(day: day, timeZone: timeZone)
-        let matcher = ProjectRuleMatcher(catalog: catalog)
         let rules = catalogRules()
-        let catalogMatcher = CatalogRuleMatcher(rules: rules)
-        let negativeMatcher = Self.negativeMatcher(rules)
-        let groupList = groups()
-        var evidence = Self.frameEvidence(frames, catalog: catalog)
-        evidence += Self.catalogRuleEvidence(
-            frames, documentURLs: documentURLs, matcher: catalogMatcher, catalog: catalog, groups: groupList
+        let matchers = Matchers(catalog: catalog, rules: rules)
+        let read = Self.dayEvidence(
+            frames: frames, documentURLs: documentURLs, events: events, catalog: catalog, rules: rules,
+            matchers: matchers, groups: groups(), claims: try Self.resourceClaims(db, catalog: catalog),
+            ignoredDomains: ignoredDomains(), range: range, meetingsUntil: now()
         )
-        evidence += Self.groupEvidence(frames, groups: groupList)
-        evidence += Self.resourceEvidence(
-            frames,
-            documentURLs: documentURLs,
-            claims: try resourceClaims(catalog: catalog),
-            catalog: catalog
-        )
-        evidence += Self.ruleEvidence(frames, documentURLs: documentURLs, matcher: matcher)
-        evidence += Self.meetingEvidence(
-            events, catalog: catalog, ignoredDomains: ignoredDomains(),
-            range: (range.start, min(range.end, max(range.start, now()))), matcher: matcher,
-            catalogMatcher: catalogMatcher, negativeMatcher: negativeMatcher
-        )
-        evidence += try agentEvidence(
-            range: range, blocks: blocks, catalog: catalog, matcher: matcher, catalogMatcher: catalogMatcher,
-            negativeMatcher: negativeMatcher
-        )
+        let evidence = read.evidence + (try agentEvidence(range: range, blocks: blocks, catalog: catalog, matchers: matchers))
         let claimed = try assignments ?? ProjectAssignmentStore(db).overlapping(from: range.start, to: range.end)
         return ProjectSpans.Input(
             accounting: accounting.spans ?? [],
@@ -170,12 +152,51 @@ public struct ProjectSpanService: Sendable {
             evidence: evidence,
             tick: TimeInterval(baseIntervals.capture),
             assignments: Self.assignments(claimed, catalog: catalog, range: range),
-            suppressions: Self.suppressions(frames, documentURLs: documentURLs, rules: rules, range: range),
+            suppressions: read.suppressions,
             projectGroups: Dictionary(
                 catalog.compactMap { entry in entry.group.map { (entry.key, $0) } },
                 uniquingKeysWith: { first, _ in first }
             )
         )
+    }
+
+    /// The legacy per-entry rules, the catalog's rules (negatives inside, so they drop the
+    /// positives they name) and the negatives flipped positive, built once per read.
+    struct Matchers {
+        let legacy: ProjectRuleMatcher
+        let catalog: CatalogRuleMatcher
+        let negative: CatalogRuleMatcher
+
+        init(catalog entries: [ProjectEntry], rules: [CatalogRule]) {
+            legacy = ProjectRuleMatcher(catalog: entries)
+            catalog = CatalogRuleMatcher(rules: rules)
+            negative = ProjectSpanService.negativeMatcher(rules)
+        }
+    }
+
+    /// What a day's frames and meetings name, and what the negative rules rule out there (#51):
+    /// every row the spans decide from except the agent's, which needs the day's blocks. Heat
+    /// (`ProjectActivityStore`) reads the same rows through `ProjectSpans.surviving`, so the two
+    /// never count different evidence. A meeting counts up to `meetingsUntil`, as the timeline
+    /// clips it.
+    static func dayEvidence(
+        frames: [TimelineFrame], documentURLs: [String: String], events: [ContextEvent],
+        catalog: [ProjectEntry], rules: [CatalogRule], matchers: Matchers, groups: [ProjectGroup],
+        claims: [String: String], ignoredDomains: [String], range: (start: Date, end: Date), meetingsUntil: Date
+    ) -> (evidence: [ProjectSpans.Evidence], suppressions: [ProjectSpans.Suppression]) {
+        var evidence = frameEvidence(frames, catalog: catalog)
+        evidence += catalogRuleEvidence(
+            frames, documentURLs: documentURLs, matcher: matchers.catalog, catalog: catalog, groups: groups
+        )
+        evidence += groupEvidence(frames, groups: groups)
+        evidence += resourceEvidence(frames, documentURLs: documentURLs, claims: claims, catalog: catalog)
+        evidence += ruleEvidence(frames, documentURLs: documentURLs, matcher: matchers.legacy)
+        evidence += meetingEvidence(
+            events, catalog: catalog, ignoredDomains: ignoredDomains,
+            range: (range.start, min(range.end, max(range.start, meetingsUntil))), matcher: matchers.legacy,
+            catalogMatcher: matchers.catalog, negativeMatcher: matchers.negative
+        )
+        return (evidence, suppressions(frames, documentURLs: documentURLs, rules: rules, range: range))
     }
 
     /// A timeline frame as the allocator reads it: its flags and what d7 said besides the
@@ -186,7 +207,8 @@ public struct ProjectSpanService: Sendable {
         return ProjectSpans.Frame(
             id: frame.captureId, at: frame.at, interval: frame.intervalSeconds,
             isDescribed: frame.appKey != nil, isIdle: frame.isIdle, isRedacted: frame.isRedacted,
-            projectNone: frame.projectNone, group: frame.groupKey, activity: activity, alsoAbout: frame.alsoAbout
+            projectNone: frame.projectNone, group: frame.groupKey, activity: activity, alsoAbout: frame.alsoAbout,
+            modelSawHints: frame.modelSawHints
         )
     }
 
@@ -261,7 +283,7 @@ public struct ProjectSpanService: Sendable {
 
     /// Lowercased resource key → the project key a shipped row put it under. A resource two rows
     /// put under different projects is claimed by neither.
-    private func resourceClaims(catalog: [ProjectEntry]) throws -> [String: String] {
+    static func resourceClaims(_ db: Database, catalog: [ProjectEntry]) throws -> [String: String] {
         guard !catalog.isEmpty else { return [:] }
         return try db.writer.read { db in
             let rows = try Row.fetchAll(db, sql: """
@@ -312,15 +334,19 @@ public struct ProjectSpanService: Sendable {
             )]
             let domains = attendeeDomains(meeting, excluded: excluded)
             var named = matcher.map { $0.projects(forDomains: domains) } ?? []
-            // #50: a catalog domain rule on the attendees counts the same as one on a project.
-            if let catalogMatcher, !domains.isEmpty {
-                let hits = catalogMatcher.hits(CatalogRuleMatcher.Input(hosts: domains))
-                for hit in hits where hit.rule.kind == .domain {
-                    guard hit.target.kind == .project,
-                          let entry = ProjectEntry.lookup(key: hit.target.key, in: catalog),
-                          !named.contains(where: { $0.key == entry.key })
-                    else { continue }
-                    named.append(entry)
+            // #50: a catalog domain rule on the attendees counts the same as one on a project:
+            // per attendee domain, only the most specific rule, as on a frame.
+            if let catalogMatcher {
+                for domain in domains {
+                    let hits = catalogMatcher.hits(CatalogRuleMatcher.Input(hosts: [domain]))
+                        .filter { $0.rule.kind == .domain && $0.target.kind == .project }
+                    let longest = hits.map(\.rule.match.count).max()
+                    for hit in hits where hit.rule.match.count == longest {
+                        guard let entry = ProjectEntry.lookup(key: hit.target.key, in: catalog),
+                              !named.contains(where: { $0.key == entry.key })
+                        else { continue }
+                        named.append(entry)
+                    }
                 }
             }
             if named.count == 1 {
@@ -378,8 +404,7 @@ public struct ProjectSpanService: Sendable {
 
     /// Your prompt windows (#321) in repos the catalog claims, and in repos a rule names (#324).
     private func agentEvidence(
-        range: (start: Date, end: Date), blocks: [ActivityBlock], catalog: [ProjectEntry],
-        matcher: ProjectRuleMatcher, catalogMatcher: CatalogRuleMatcher, negativeMatcher: CatalogRuleMatcher
+        range: (start: Date, end: Date), blocks: [ActivityBlock], catalog: [ProjectEntry], matchers: Matchers
     ) throws -> [ProjectSpans.Evidence] {
         guard !catalog.isEmpty else { return [] }
         let store = AgentSessionStore(db)
@@ -404,23 +429,45 @@ public struct ProjectSpanService: Sendable {
                 let scope = ProjectSpans.Evidence.Scope.stretch(
                     start: max(piece.start, range.start), end: min(piece.end, range.end)
                 )
-                var rows: [ProjectSpans.Evidence] = []
-                if let entry = Self.project(forRepo: repo, in: catalog) {
-                    rows.append(ProjectSpans.Evidence(scope: scope, project: entry.key, name: entry.name, rule: .agentRepo))
-                }
-                if let entry = matcher.project(forRepo: repo) {
-                    rows.append(ProjectSpans.Evidence(scope: scope, project: entry.key, name: entry.name, rule: .ruleRepo))
-                }
-                // #50: a catalog repo rule names the session's repo too.
-                for hit in catalogMatcher.hits(CatalogRuleMatcher.Input(repo: repo)) where hit.rule.kind == .repo {
-                    guard hit.target.kind == .project,
-                          let entry = ProjectEntry.lookup(key: hit.target.key, in: catalog) else { continue }
-                    rows.append(ProjectSpans.Evidence(scope: scope, project: entry.key, name: entry.name, rule: .ruleRepo))
-                }
-                // #51: a negative repo rule keeps its target off the session, by name or by rule.
-                let ruledOut = Self.negated(CatalogRuleMatcher.Input(repo: repo), by: negativeMatcher)
-                return rows.filter { $0.project.map { !ruledOut.contains($0) } ?? true }
+                return Self.repoEvidence(repo, scope: scope, catalog: catalog, matchers: matchers)
             }
+    }
+
+    /// What an agent session's repo names: the project named like it, at `agent_repo`; the
+    /// project a repo rule on an entry names (#324) and every project a catalog repo rule names
+    /// (#50), at `rule_repo`; less every project a negative repo rule rules out (#51). What the
+    /// spans, heat and the timesheet's agent column all read.
+    static func repoEvidence(
+        _ repo: String, scope: ProjectSpans.Evidence.Scope, catalog: [ProjectEntry], matchers: Matchers
+    ) -> [ProjectSpans.Evidence] {
+        var rows: [ProjectSpans.Evidence] = []
+        if let entry = project(forRepo: repo, in: catalog) {
+            rows.append(ProjectSpans.Evidence(scope: scope, project: entry.key, name: entry.name, rule: .agentRepo))
+        }
+        if let entry = matchers.legacy.project(forRepo: repo) {
+            rows.append(ProjectSpans.Evidence(scope: scope, project: entry.key, name: entry.name, rule: .ruleRepo))
+        }
+        for hit in matchers.catalog.hits(CatalogRuleMatcher.Input(repo: repo)) where hit.rule.kind == .repo {
+            guard hit.target.kind == .project,
+                  let entry = ProjectEntry.lookup(key: hit.target.key, in: catalog) else { continue }
+            rows.append(ProjectSpans.Evidence(scope: scope, project: entry.key, name: entry.name, rule: .ruleRepo))
+        }
+        let ruledOut = negated(CatalogRuleMatcher.Input(repo: repo), by: matchers.negative)
+        return rows.filter { $0.project.map { !ruledOut.contains($0) } ?? true }
+    }
+
+    /// The one project an agent session's repo goes to, as the spans decide it: a repo rule over
+    /// the name match, and two rules that disagree give none.
+    static func project(forAgentRepo repo: String, catalog: [ProjectEntry], matchers: Matchers) -> String? {
+        let rows = repoEvidence(
+            repo, scope: .stretch(start: .distantPast, end: .distantFuture), catalog: catalog, matchers: matchers
+        )
+        for tier in [ProjectSpan.Rule.ruleRepo, .agentRepo] {
+            let keys = Set(rows.filter { $0.rule == tier }.compactMap(\.project))
+            if keys.count > 1 { return nil }
+            if let key = keys.first { return key }
+        }
+        return nil
     }
 
     /// The catalog's rules (#50) on what a frame shows: title, keyword, app, URL, domain and repo,
