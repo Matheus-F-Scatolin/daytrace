@@ -118,6 +118,21 @@ struct FakeDescriberTests {
         #expect(frame.projectKey == nil)
         #expect(frame.isSensitive == false)
     }
+
+    @Test("d7: every new field is in the answer, project none, group and hint null")
+    func d7Fields() async throws {
+        let response = try await FakeDescriber().describe(try request())
+        let raw = try JSONDecoder().decode(JSONValue.self, from: Data(response.json.utf8))
+        #expect(raw["project"] == .string("none"))
+        #expect(raw["group"] == .null)
+        #expect(raw["hint"] == .null)
+        #expect(raw["also_about"] == .array([]))
+        #expect(raw["activity"] != nil)
+        let frame = try FrameDescription.decoder().decode(FrameDescription.self, from: Data(response.json.utf8))
+        #expect(frame.projectNone)
+        #expect(frame.groupKey == nil)
+        #expect(frame.activity.map(ActivityVocabulary.isKnown(key:)) ?? true)
+    }
 }
 
 // MARK: - Nothing selects the fake by accident

@@ -62,7 +62,7 @@ public enum ProjectKeyCheck {
         public var side = 0
         /// A catalog entry nobody has marked with a kind.
         public var unmarked = 0
-        /// `project_key` null: none of the listed entries.
+        /// `project` none (d5: `project_key` null): none of the listed entries.
         public var none = 0
         public var failed = 0
         public var costUSD = 0.0

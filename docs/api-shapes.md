@@ -41,7 +41,38 @@ key fit, and the listed key when one did:
                 "description": "..."}
 ```
 `project_key` is optional (not in `required`) and is left out of the schema entirely when the
-catalog is empty.
+catalog is empty. Since `d7` the request no longer asks for it (see below); an older stored answer
+that carries it still decodes.
+
+**The `d7` request and answer** (#51; built here, not checked live). The request's shape is
+unchanged: only the prompt text and the `responseJsonSchema` moved. The user prompt adds, once
+per request, the enabled groups, the active projects (status active or cooling, a project with
+no status counting as active, the workplace first, then by heat, at most 60), the activity
+vocabulary by family and one line on `also_about`; and, per screenshot, the local hints, headed
+`Hints from local rules (evidence, not a verdict; overrule them when the screen says otherwise):`.
+One screenshot's schema properties are now:
+
+```json
+"app_key":    {"type": "string", "enum": ["<app>", "other"]},
+"task_key":   {"type": "string", "enum": ["<tasks>", "<universal tasks>"]},
+"summary":    {"type": "string"},
+"document":   {"type": ["string", "null"]},
+"group":      {"type": ["string", "null"], "enum": ["work", "side", "studies", "personal", null]},
+"project":    {"type": "string", "enum": ["<listed keys>", "<hinted keys>", "none"]},
+"activity":   {"type": "string", "enum": ["coding", "reviewing_code", "…19 keys"]},
+"also_about": {"type": "array", "items": {"type": "string"}},
+"hint":       {"type": ["string", "null"]},
+"is_meeting": {"type": "boolean"},
+"is_sensitive": {"type": "boolean"}
+```
+`required` is `app_key, task_key, summary, is_meeting, is_sensitive, group, project, activity,
+also_about`; `group` is left out of both when no group is enabled. `project` is a listed key, the
+key of a project a hint names (a dormant or archived one included), or `"none"`, and then `hint`
+carries a short free-text name for the curator. `also_about` entries are `project:<key>` or
+`entity:<key>`. `project_key` and `project_hint` are gone. `DescribeWorker` clamps the answer:
+a group that is not enabled, a project or ref the catalog does not know and an activity outside
+the vocabulary are dropped (the activity then comes from the task key), and `also_about` keeps
+at most 5.
 
 **A batch** (prompt `d6`, `SUMMARY_BATCH`; built here, not checked live): the same request, with
 `contents[0].parts` holding the prompt text first and then, for each picture, a `text` part with
@@ -108,8 +139,9 @@ LANG and TMPDIR only: without USER the command reads no sign-in and answers "Not
 - `claude auth status --json`: `loggedIn`, `authMethod` (`claude.ai` for a plan, `api_key`
   otherwise), `subscriptionType`, `loginExpiresAt` (ISO 8601). Daytrace reads nothing else from
   it, and never the keychain or a credentials file.
-- The `project_key` enum is stripped from the `--json-schema` argument, because argv is visible to
-  every process on the Mac; the descriptions name no project, and the taxonomy resolves the key.
+- The enums of `project`, `group` and `also_about` (and d5's `project_key`) are stripped from the
+  `--json-schema` argument, because argv is visible to every process on the Mac; the descriptions
+  name no project, the prompt on stdin lists the keys, and the worker clamps the answer.
 
 **`codex exec`, the ChatGPT summarizer** (`LLM/CodexDescriber.swift`). Checked against codex-cli
 0.159.3 on 2026-11-27. The sign-in on this Mac was stale, so a successful summary was **not**
@@ -125,7 +157,10 @@ codex exec --image=<screenshot.jpg> --json --ephemeral --ignore-user-config --ig
   --disable shell_tool --disable unified_exec … (15 features) --output-schema <file, 0600> -
 ```
 The trailing `-` reads the prompt from stdin. `--output-schema` needs a strict schema: every
-property in `required`, the optional ones nullable, `additionalProperties: false`.
+property in `required`, the optional ones nullable, `additionalProperties: false`. Under `d7`
+that makes `document` and `hint` required and nullable; `group` already is, and `project`,
+`activity` and `also_about` are required as they stand. The schema file keeps every enum: it is
+a 0600 file, not argv.
 
 - Events, one per line: `thread.started`, `turn.started`, `item.completed` (the answer is the last
   `item.type == "agent_message"`, in `item.text`), `turn.completed.usage.{input_tokens,

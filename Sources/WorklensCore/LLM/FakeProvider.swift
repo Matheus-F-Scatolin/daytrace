@@ -188,6 +188,10 @@ public struct FakeDescriber: VisionDescriber {
     /// `FrameDescription` decodes snake_case but encodes its own property names, and the worker
     /// re-decodes whatever a describer returns. Encoding the snake_case shape keeps the fake on
     /// exactly the round trip a real answer takes.
+    ///
+    /// d7 (#51): every new field is there, as a real answer has it. `project` is always `"none"`
+    /// and `group` and `hint` null: a made-up project or group would be a real-looking label on a
+    /// sample row. `activity` is what the task key maps to, null when it maps to none.
     private struct EncodableFrame: Encodable {
         let appKey: String
         let taskKey: String
@@ -195,6 +199,7 @@ public struct FakeDescriber: VisionDescriber {
         let document: String?
         let isMeeting: Bool
         let isSensitive: Bool
+        let activity: String?
 
         init(_ frame: FrameDescription) {
             appKey = frame.appKey
@@ -203,6 +208,7 @@ public struct FakeDescriber: VisionDescriber {
             document = frame.document
             isMeeting = frame.isMeeting
             isSensitive = frame.isSensitive
+            activity = frame.activity ?? ActivityVocabulary.activity(forTaskKey: frame.taskKey, appKey: frame.appKey)
         }
 
         enum CodingKeys: String, CodingKey {
@@ -211,6 +217,23 @@ public struct FakeDescriber: VisionDescriber {
             case summary, document
             case isMeeting = "is_meeting"
             case isSensitive = "is_sensitive"
+            case group, project, activity, hint
+            case alsoAbout = "also_about"
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(appKey, forKey: .appKey)
+            try container.encode(taskKey, forKey: .taskKey)
+            try container.encode(summary, forKey: .summary)
+            try container.encodeIfPresent(document, forKey: .document)
+            try container.encode(isMeeting, forKey: .isMeeting)
+            try container.encode(isSensitive, forKey: .isSensitive)
+            try container.encodeNil(forKey: .group)
+            try container.encode(FrameDescription.noProject, forKey: .project)
+            if let activity { try container.encode(activity, forKey: .activity) } else { try container.encodeNil(forKey: .activity) }
+            try container.encode([String](), forKey: .alsoAbout)
+            try container.encodeNil(forKey: .hint)
         }
     }
 }

@@ -1158,9 +1158,10 @@ struct DescribeWorkerProjectKeyTests {
         let stored = try #require(try harness.descriptions.fetch(captureId: capture.id))
         #expect(TimelineFrame.details(json: stored.detailsJson).projectKey == "acme")
         #expect(stored.confidence == nil)
+        // d7 (#51): the schema asks for `project`, listed keys plus "none"; a d5 answer still decodes.
         let schema = try #require(harness.describer.requests.first?.schema)
-        #expect(schema["properties"]?["project_key"]?["enum"]
-            == .array([.string("firm"), .string("acme"), .null]))
+        #expect(schema["properties"]?["project"]?["enum"]
+            == .array([.string("firm"), .string("acme"), .string("none")]))
     }
 
     @Test("an unknown key is dropped before it is stored, an alias is stored as its entry's key")
@@ -1219,6 +1220,141 @@ struct DescribeWorkerProjectKeyTests {
         #expect(try await harness.worker.probe(captureId: capture.id) == .overBudget)
         #expect(harness.describer.callCount == 0)
         #expect(try rowCount(harness.db, "llm_calls") == 0)
+    }
+}
+
+// MARK: - d7 answers, hints and rule votes (#51)
+
+private func d7JSON(group: String? = nil, project: String, activity: String = "coding", alsoAbout: [String] = [], hint: String? = nil) -> String {
+    let groupValue = group.map { "\"\($0)\"" } ?? "null"
+    let hintValue = hint.map { "\"\($0)\"" } ?? "null"
+    let about = alsoAbout.map { "\"\($0)\"" }.joined(separator: ",")
+    return """
+        {"app_key":"terminal","task_key":"coding_with_agent","summary":"Edits the tracker.",
+         "group":\(groupValue),"project":"\(project)","activity":"\(activity)","also_about":[\(about)],
+         "hint":\(hintValue),"is_meeting":false,"is_sensitive":false}
+        """
+}
+
+@Suite("DescribeWorker d7 hints and votes")
+struct DescribeWorkerD7Tests {
+    private static let titleRule = CatalogRule(
+        kind: .title, match: "habit tracker", target: .project("habit"), createdBy: .user,
+        createdAt: "2026-09-01T00:00:00Z"
+    )
+    private static let notRule = CatalogRule(
+        kind: .app, match: "terminal", target: .project("acme"), negative: true, createdBy: .user,
+        createdAt: "2026-09-01T00:00:00Z"
+    )
+
+    private func catalog(_ harness: Harness) throws {
+        var taxonomy = harness.taxonomy.current
+        taxonomy.projects = [
+            ProjectEntry(key: "acme", name: "Acme", group: "work", status: .active, heat: 2),
+            ProjectEntry(key: "habit", name: "Habit Tracker", group: "side", status: .archived),
+        ]
+        taxonomy.entities = [CatalogEntity(key: "org:acme", kind: .organisation, name: "Acme")]
+        taxonomy.catalogRules = [Self.titleRule, Self.notRule]
+        try harness.taxonomy.save(taxonomy)
+    }
+
+    @Test("an archived project a title rule names reaches the prompt and the schema")
+    func archivedHint() async throws {
+        let harness = try Harness(describer: StubDescriber(json: d7JSON(project: "habit")))
+        defer { harness.cleanUp() }
+        try catalog(harness)
+        let capture = try harness.addCapture(windowTitle: "Habit Tracker — ContentView.swift")
+
+        _ = try await harness.worker.processOne(captureId: capture.id)
+        let request = try #require(harness.describer.requests.first)
+        #expect(request.userPrompt.contains("- likely Habit Tracker (key \"habit\", archived, title rule)"))
+        #expect(request.schema["properties"]?["project"]?["enum"]?.arrayValue?.contains(.string("habit")) == true)
+        let stored = try #require(try harness.descriptions.fetch(captureId: capture.id))
+        #expect(TimelineFrame.details(json: stored.detailsJson).projectKey == "habit")
+    }
+
+    @Test("the answer agrees: the title rule and the negative rule each record an agreed vote")
+    func votesAgree() async throws {
+        let harness = try Harness(describer: StubDescriber(json: d7JSON(project: "habit")))
+        defer { harness.cleanUp() }
+        try catalog(harness)
+        let capture = try harness.addCapture(windowTitle: "Habit Tracker")
+        _ = try await harness.worker.processOne(captureId: capture.id)
+
+        let totals = try RuleVoteStore(harness.db).totals()
+        #expect(totals[Self.titleRule.id] == RuleVoteStore.Totals(agreed: 1, disagreed: 0))
+        #expect(totals[Self.notRule.id] == RuleVoteStore.Totals(agreed: 1, disagreed: 0))
+    }
+
+    @Test("the model overrules both rules: two disagreed votes; none answers vote too")
+    func votesDisagree() async throws {
+        let harness = try Harness(describer: StubDescriber(
+            json: d7JSON(project: "acme"), d7JSON(project: "none", hint: "Budget app")
+        ))
+        defer { harness.cleanUp() }
+        try catalog(harness)
+        let first = try harness.addCapture(windowTitle: "Habit Tracker")
+        let second = try harness.addCapture(at: noon.addingTimeInterval(60), windowTitle: "Habit Tracker")
+        _ = try await harness.worker.processOne(captureId: first.id)
+        _ = try await harness.worker.processOne(captureId: second.id)
+
+        let totals = try RuleVoteStore(harness.db).totals()
+        // acme then none: the title rule lost both; the negative rule lost the first, won the second.
+        #expect(totals[Self.titleRule.id] == RuleVoteStore.Totals(agreed: 0, disagreed: 2))
+        #expect(totals[Self.notRule.id] == RuleVoteStore.Totals(agreed: 1, disagreed: 1))
+        let stored = try #require(try harness.descriptions.fetch(captureId: second.id))
+        let details = TimelineFrame.details(json: stored.detailsJson)
+        #expect(details.projectKey == nil)
+        #expect(details.projectHint == "Budget app")
+    }
+
+    @Test("no project answer, no vote")
+    func noAnswerNoVote() async throws {
+        let harness = try Harness(describer: StubDescriber(json: d7JSON(project: "gone")))
+        defer { harness.cleanUp() }
+        try catalog(harness)
+        let capture = try harness.addCapture(windowTitle: "Habit Tracker")
+        _ = try await harness.worker.processOne(captureId: capture.id)
+        #expect(try RuleVoteStore(harness.db).totals().isEmpty)
+    }
+
+    @Test("the offline fake's answers cast no vote, though its project is none")
+    func fakeCastsNoVote() async throws {
+        let harness = try Harness(describer: StubDescriber(json: "{}"), chain: FakeDescriber())
+        defer { harness.cleanUp() }
+        try catalog(harness)
+        let capture = try harness.addCapture(windowTitle: "Habit Tracker")
+        let outcome = try await harness.worker.processOne(captureId: capture.id)
+        guard case .described = outcome else {
+            Issue.record("expected the fake to describe the frame, got \(outcome)")
+            return
+        }
+        let stored = try #require(try harness.descriptions.fetch(captureId: capture.id))
+        #expect(stored.provider == FakeProvider.name)
+        #expect(TimelineFrame.details(json: stored.detailsJson).projectNone)
+        #expect(try RuleVoteStore(harness.db).totals().isEmpty)
+    }
+
+    @Test("clamps: group, project, activity and also_about held to the catalog")
+    func clamps() async throws {
+        let harness = try Harness(describer: StubDescriber(json: d7JSON(
+            group: "research", project: "acme", activity: "juggling",
+            alsoAbout: ["project:habit", "project:acme", "entity:org:acme", "entity:org:nobody", "group:work", "nonsense",
+                        "project:habit"],
+            hint: nil
+        )))
+        defer { harness.cleanUp() }
+        try catalog(harness)
+        let capture = try harness.addCapture(windowTitle: "notes")
+        _ = try await harness.worker.processOne(captureId: capture.id)
+        let stored = try #require(try harness.descriptions.fetch(captureId: capture.id))
+        let details = try #require(try JSONDecoder().decode(JSONValue.self, from: Data(try #require(stored.detailsJson).utf8)))
+        // Research is a preset that starts off.
+        #expect(details["group"] == nil)
+        #expect(details["project_key"] == .string("acme"))
+        // Not a vocabulary key: the task key's activity instead.
+        #expect(details["activity"] == .string("coding"))
+        #expect(details["also_about"] == .array([.string("project:habit"), .string("entity:org:acme")]))
     }
 }
 
