@@ -290,7 +290,9 @@ struct WaterfallChart: View {
             pinned = nil
             if let request = openBar.wrappedValue, request.day != day { openBar.wrappedValue = nil }
         }
-        .onChange(of: opened) { old, new in present(new, from: old) }
+        // `initial`: a chart that arrives with a bar already open (the tour's "Your day" stop,
+        // reached before the chart was drawn) shows its card too; only a change used to.
+        .onChange(of: opened, initial: true) { old, new in present(new, from: old) }
         // An unpinned card lets the pointer through, so it never hears the pointer leave it.
         .onChange(of: pinned) { old, new in
             if new == nil { pointerOnTip = false }
@@ -365,6 +367,9 @@ struct WaterfallChart: View {
                 .fill(ReaderTheme.active)
                 .frame(width: gap, height: plotHeight + 10)
                 .offset(x: CGFloat(tipBar ?? 0) * gap, y: -6)
+                // It glides with the card; under Reduce Motion it jumps, as the card does, rather
+                // than taking the dimming's crossfade as a slide.
+                .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.select), value: tipBar)
                 .opacity(tipShows ? 0.55 : 0)
                 .accessibilityHidden(true)
             // E1: by slot, not by app, so slot i springs from yesterday's height to today's.
@@ -419,6 +424,11 @@ struct WaterfallChart: View {
                     // so the anchor the tour measures never comes and goes under it.
                     .tourAnchor(tourOpens && index == chart.momentIndex ? .timeline : nil)
                     .onHover { pointerOnTip = $0 }
+                    // Only a pinned card takes the pointer. Unpinned, the card's own hover area
+                    // sat over the next column, below its bar: the plot heard the pointer leave
+                    // there, so the card faded out and in between bars instead of gliding, and
+                    // cleared when the pointer stopped under the next bar.
+                    .allowsHitTesting(pinned != nil && !tourOpens)
                     .alignmentGuide(.leading) { flip ? $0.width : 0 }
                     .offset(
                         x: CGFloat(index) * gap + inset + (flip ? -12 : barWidth + 12),
@@ -485,14 +495,21 @@ struct WaterfallChart: View {
 
     /// E6: Weeks asked for a bar on this day. It opens once the bars have risen, so the card
     /// lands beside a bar that is already there.
+    ///
+    /// The request is cleared only after the pin. This task's id is the request, so clearing it
+    /// first cancelled the task during its wait, and the day opened with nothing pinned.
     private func pinFromWeeks() async {
         guard let request = openBar.wrappedValue, request.day == dayKey else { return }
-        openBar.wrappedValue = nil
-        guard let found = chart.bar(for: request.target) else { return }
-        if !reduceMotion { try? await Task.sleep(for: .milliseconds(420)) }
-        guard !Task.isCancelled else { return }
+        guard let found = chart.bar(for: request.target) else {
+            openBar.wrappedValue = nil
+            return
+        }
+        // After the rise has run (it clears any pin), and after the bars have stood up.
+        if reduceMotion { await Task.yield() } else { try? await Task.sleep(for: .milliseconds(420)) }
+        guard !Task.isCancelled, openBar.wrappedValue == request else { return }
         pin(found.index)
         highlight = found.highlight
+        openBar.wrappedValue = nil
     }
 
     private func unpin() {

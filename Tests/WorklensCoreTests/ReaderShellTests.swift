@@ -377,51 +377,125 @@ struct WeekCalendarTests {
             )
         }
         let standup = WeekCalendar.Meeting(title: "Team standup", start: h(9, 25), end: h(9, 40))
-        let pilot = WeekCalendar.Meeting(title: "Pilot customer call", start: h(10), end: h(10, 45))
-        let squeezed = block(h(9, 40), h(10))
-        let later = block(h(10, 45), h(12))
-        // A twenty-minute block after a fifteen-minute standup: the chip stops where the block
-        // keeps fifteen minutes, and takes the rest of its line from the empty time above.
-        let placed = WeekCalendar.placement(
-            day([squeezed, later], [standup, pilot]),
-            chipMinutes: 30, labelMinutes: 33, minimumBlockVisibleMinutes: 15
-        )
-        #expect(placed.meetings[standup.id] == .init(start: h(9, 15), end: h(9, 45)))
-        #expect(placed.blocks[squeezed.id] == .init(start: h(9, 45), end: h(10)))
+        // A block after the standup that keeps room for its name: the chip stops where the block
+        // keeps it, and takes the rest of its line from the empty time above.
+        let work = block(h(9, 40), h(10, 15))
+        let placed = WeekCalendar.placement(day([work], [standup]), chipMinutes: 30, labelMinutes: 33)
+        #expect(placed.meetings[standup.id] == .init(start: h(9, 12), end: h(9, 42)))
+        #expect(placed.blocks[work.id] == .init(start: h(9, 42), end: h(10, 15)))
+        #expect(placed.labels[work.id] == h(9, 42))
         #expect(placed.hidden.isEmpty)
-        #expect(placed.blocks[later.id] == .init(start: h(10, 45), end: h(12)))
-        #expect(placed.labels[later.id] == h(10, 45))
 
-        // A block just before the standup keeps its own fifteen minutes, so the chip grows up
-        // only as far as that allows.
-        let before = block(h(9, 10), h(9, 25))
-        let tight = WeekCalendar.placement(
-            day([before, squeezed], [standup]),
-            chipMinutes: 30, labelMinutes: 33, minimumBlockVisibleMinutes: 15
-        )
-        #expect(tight.meetings[standup.id] == .init(start: h(9, 25), end: h(9, 45)))
-        #expect(tight.blocks[before.id] == .init(start: h(9, 10), end: h(9, 25)))
-        #expect(tight.blocks[squeezed.id] == .init(start: h(9, 45), end: h(10)))
+        // A block before the standup gives the chip only what it can spare and keep its name.
+        let before = block(h(8, 30), h(9, 25))
+        let shared = WeekCalendar.placement(day([before, work], [standup]), chipMinutes: 30, labelMinutes: 33)
+        #expect(shared.meetings[standup.id] == .init(start: h(9, 12), end: h(9, 42)))
+        #expect(shared.blocks[before.id] == .init(start: h(8, 30), end: h(9, 12)))
+        #expect(shared.labels[before.id] == h(8, 30))
 
         // A block the meeting itself covers all but a sliver of is left out of the drawing,
         // and named in `hidden` so the grid still reads it out.
         let covered = block(h(9, 30), h(9, 50))
-        let lost = WeekCalendar.placement(
-            day([covered], [standup]), chipMinutes: 30, labelMinutes: 33, minimumBlockVisibleMinutes: 15
-        )
+        let lost = WeekCalendar.placement(day([covered], [standup]), chipMinutes: 30, labelMinutes: 33)
         #expect(lost.meetings[standup.id] == .init(start: h(9, 25), end: h(9, 55)))
         #expect(lost.blocks[covered.id] == nil)
         #expect(lost.labels[covered.id] == nil)
         #expect(lost.hidden == [covered.id])
 
-        let work = block(h(9, 40), h(10, 30))
-        let roomy = WeekCalendar.placement(
-            day([work], [standup]), chipMinutes: 30, labelMinutes: 33, minimumBlockVisibleMinutes: 15
+        // Twenty minutes after the standup is too short for a name next to the chip: the chip
+        // covers it, as far as the next meeting, rather than leave a nameless strip under it.
+        let short = block(h(9, 40), h(10))
+        let pilot = WeekCalendar.Meeting(title: "Pilot customer call", start: h(10), end: h(10, 45))
+        let later = block(h(10, 45), h(12))
+        let squeezed = WeekCalendar.placement(
+            day([short, later], [standup, pilot]), chipMinutes: 30, labelMinutes: 33
         )
-        let drawn = try #require(roomy.blocks[work.id])
+        #expect(squeezed.meetings[standup.id] == .init(start: h(9, 25), end: h(10)))
+        #expect(squeezed.meetings[pilot.id] == .init(start: h(10), end: h(10, 45)))
+        #expect(squeezed.hidden == [short.id])
+        #expect(squeezed.blocks[later.id] == .init(start: h(10, 45), end: h(12)))
+        #expect(squeezed.labels[later.id] == h(10, 45))
+
+        let roomy = block(h(9, 40), h(10, 30))
+        let spacious = WeekCalendar.placement(day([roomy], [standup]), chipMinutes: 30, labelMinutes: 33)
+        let drawn = try #require(spacious.blocks[roomy.id])
         #expect(drawn == .init(start: h(9, 55), end: h(10, 30)))
-        #expect(drawn.start >= roomy.meetings[standup.id]!.end)
-        #expect(roomy.labels[work.id] == h(9, 55))
+        #expect(drawn.start >= spacious.meetings[standup.id]!.end)
+        #expect(spacious.labels[roomy.id] == h(9, 55))
+    }
+
+    /// The Weeks grid's own scale: twenty points of a 480-point grid of twelve hours.
+    private static let gridMinutes = 20.0 / (480.0 / (12 * 60))
+
+    /// Every piece of a drawn block next to a chip has room for its name.
+    private func expectNoNamelessStrip(_ day: WeekCalendar.Day, _ placed: WeekCalendar.Placement) {
+        for block in day.blocks {
+            guard let span = placed.blocks[block.id] else {
+                #expect(placed.hidden.contains(block.id))
+                continue
+            }
+            for chip in placed.meetings.values {
+                if chip.start > span.start, chip.start < span.end {
+                    #expect(chip.start - span.start >= Self.gridMinutes - 0.001, "\(block.id) above a chip")
+                }
+                if chip.end > span.start, chip.end < span.end {
+                    #expect(span.end - chip.end >= Self.gridMinutes - 0.001, "\(block.id) below a chip")
+                }
+                if abs(chip.start - span.end) < 0.001 || abs(chip.end - span.start) < 0.001 {
+                    #expect(span.end - span.start >= Self.gridMinutes - 0.001, "\(block.id) against a chip")
+                }
+            }
+        }
+    }
+
+    /// The sample Monday: a standup at 09:20 inside a long Claude Desktop block. The twenty
+    /// minutes above the chip showed as a nameless strip with the name below the chip; the chip
+    /// now covers them, and the block is drawn from under it with its name.
+    @Test func aStandupInsideABlockCoversTheStripAboveIt() throws {
+        let claude = WeekCalendar.Block(category: .app("Claude Desktop"), start: h(9), end: h(11), apps: [])
+        let browser = WeekCalendar.Block(category: .app("Web browser"), start: h(11), end: h(12), apps: [])
+        let codex = WeekCalendar.Block(category: .app("Codex"), start: h(12, 30), end: h(14), apps: [])
+        let standup = WeekCalendar.Meeting(title: "Team standup", start: h(9, 20), end: h(9, 35))
+        let planning = WeekCalendar.Meeting(title: "Harbor planning", start: h(14), end: h(14, 45))
+        let monday = WeekCalendar.Day(
+            day: "2026-09-28", label: "Mon 28", activeMinutes: 400, isToday: false,
+            blocks: [claude, browser, codex], meetings: [standup, planning]
+        )
+        let placed = WeekCalendar.placement(monday, chipMinutes: Self.gridMinutes, labelMinutes: Self.gridMinutes)
+        #expect(placed.meetings[standup.id] == .init(start: h(9), end: h(9, 35)))
+        #expect(placed.blocks[claude.id] == .init(start: h(9, 35), end: h(11)))
+        #expect(placed.labels[claude.id] == h(9, 35))
+        #expect(placed.meetings[planning.id] == .init(start: h(14), end: h(14, 45)))
+        #expect(placed.blocks[codex.id] == .init(start: h(12, 30), end: h(14)))
+        #expect(placed.labels[codex.id] == h(12, 30))
+        #expect(placed.hidden.isEmpty)
+        expectNoNamelessStrip(monday, placed)
+    }
+
+    /// The sample Wednesday: twenty-five minutes of Claude Desktop, then a fifteen-minute
+    /// standup. The block was a nameless strip right on top of the chip's title; the chip now
+    /// covers it, and VoiceOver still reads it.
+    @Test func aShortBlockAgainstAStandupIsCoveredByIt() throws {
+        let claude = WeekCalendar.Block(category: .app("Claude Desktop"), start: h(9), end: h(9, 25), apps: [])
+        let browser = WeekCalendar.Block(category: .app("Web browser"), start: h(9, 40), end: h(10, 30), apps: [])
+        let later = WeekCalendar.Block(category: .app("Claude Desktop"), start: h(11, 30), end: h(11, 50), apps: [])
+        let standup = WeekCalendar.Meeting(title: "Team standup", start: h(9, 25), end: h(9, 40))
+        let pilot = WeekCalendar.Meeting(title: "Pilot customer call", start: h(10, 30), end: h(11, 15))
+        let wednesday = WeekCalendar.Day(
+            day: "2026-09-30", label: "Wed 30", activeMinutes: 400, isToday: false,
+            blocks: [claude, browser, later], meetings: [standup, pilot]
+        )
+        let placed = WeekCalendar.placement(wednesday, chipMinutes: Self.gridMinutes, labelMinutes: Self.gridMinutes)
+        #expect(placed.meetings[standup.id] == .init(start: h(9), end: h(9, 40)))
+        #expect(placed.blocks[claude.id] == nil)
+        #expect(placed.hidden == [claude.id])
+        #expect(placed.blocks[browser.id] == .init(start: h(9, 40), end: h(10, 30)))
+        #expect(placed.labels[browser.id] == h(9, 40))
+        #expect(placed.meetings[pilot.id] == .init(start: h(10, 30), end: h(11, 15)))
+        // Not against a chip, a block too short for its name is drawn as it was.
+        #expect(placed.blocks[later.id] == .init(start: h(11, 30), end: h(11, 50)))
+        #expect(placed.labels[later.id] == nil)
+        expectNoNamelessStrip(wednesday, placed)
     }
 
     /// #357 third pass: the palette is main's, byte for byte, so a real week draws exactly the

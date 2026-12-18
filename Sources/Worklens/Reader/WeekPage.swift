@@ -237,7 +237,9 @@ struct WeekGrid: View {
         }
         .frame(minWidth: hoursWidth + 7 * 84)
         .frame(height: headerHeight + gridHeight + 8)
-        .onChange(of: opened) { old, new in present(new, from: old) }
+        // `initial`: a grid that arrives with a block already open (the tour's "Your week" stop)
+        // shows its card too; only a change used to.
+        .onChange(of: opened, initial: true) { old, new in present(new, from: old) }
         .onChange(of: week.monday) { _, _ in
             hot = nil
             shownTip = nil
@@ -299,16 +301,11 @@ struct WeekGrid: View {
     /// The gap under every block, so two blocks one after the other read as two.
     private let blockGap: CGFloat = 3
 
-    /// The least of a block a stretched chip may leave showing: under this it is a sliver, and the
-    /// block is not drawn (#357 second pass).
-    private let blockVisibleHeight: CGFloat = 10
-
     private func placement(_ day: WeekCalendar.Day) -> WeekCalendar.Placement {
         WeekCalendar.placement(
             day,
             chipMinutes: Double(chipLabelHeight / perMinute),
             labelMinutes: Double((blockLabelHeight + blockGap) / perMinute),
-            minimumBlockVisibleMinutes: Double(blockVisibleHeight / perMinute),
             windowStart: week.windowStart,
             windowEnd: week.windowEnd
         )
