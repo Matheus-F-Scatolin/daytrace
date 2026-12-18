@@ -70,6 +70,11 @@ struct TourCard: View {
             RoundedRectangle(cornerRadius: ReaderTheme.Radius.card, style: .continuous)
                 .strokeBorder(ReaderTheme.line)
         )
+        // One position: SwiftUI hands a parent's move down to each leaf, and a leaf with its own
+        // `.animation(_:value:)` (the progress bar's fill, Next's press) would run that move on
+        // its own curve, so Next and the bar used to race ahead of the card. The group resolves
+        // the card's position as one, on the overlay's spring.
+        .geometryGroup()
         // One layer: the words, the fill and the border are drawn together and move together,
         // so no line can be left behind while the card glides to the next stop.
         .compositingGroup()
