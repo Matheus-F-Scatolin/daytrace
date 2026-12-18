@@ -351,16 +351,16 @@ private struct PlanWindowRow: View {
             // C5: the tick and the zone follow the handle with a small bounce; still under
             // Reduce Motion, where they move at once.
             .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.select), value: threshold)
-            .padding(.top, 6)
+            .padding(.top, 8)
             (Text(window.resetLine).foregroundStyle(ReaderTheme.muted)
                 + Text(window.note.map { window.resetLine.isEmpty ? $0 : " \u{00B7} \($0)" } ?? "")
                 .foregroundStyle(ReaderTheme.warn))
                 .font(ReaderTheme.Size.small)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 17, alignment: .topLeading)
-                .padding(.top, 5)
+                .padding(.top, 6)
         }
-        .padding(.top, 12)
+        .padding(.top, 14)
         .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: window)
         .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: shown)
         .accessibilityElement(children: .ignore)
@@ -389,6 +389,9 @@ private struct PlanWindowRow: View {
 
 /// An 8 pt track: terracotta up to the pause tick, hatched warn past it, and the tick itself. A
 /// stale window is an empty dashed outline: its use since the reset is unknown.
+///
+/// The tick is an overlay: inside the track's stack, any height of its own would set the stack's
+/// height, and the capsules would stretch to it.
 struct PlanMeterBar: View {
     let fraction: Double
     let threshold: Double?
@@ -406,15 +409,13 @@ struct PlanMeterBar: View {
             ZStack(alignment: .leading) {
                 if stale {
                     Capsule()
-                        .strokeBorder(ReaderTheme.faint, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                        .strokeBorder(ReaderTheme.faint, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                 } else {
                     Capsule().fill(ReaderTheme.line)
                     // C5: past the tick, faint stripes: the share left for your own work.
                     if let threshold {
                         ZoneHatch()
                             .frame(width: width * (1 - threshold))
-                            .clipShape(UnevenRoundedRectangle(
-                                bottomTrailingRadius: Self.height / 2, topTrailingRadius: Self.height / 2))
                             .offset(x: width * threshold)
                     }
                     // One clipped strip, so the fill and the hatch read as one bar with round ends.
@@ -427,10 +428,16 @@ struct PlanMeterBar: View {
                     .frame(width: width * (below + over), alignment: .leading)
                     .clipShape(Capsule())
                 }
+            }
+            .frame(width: width, height: Self.height, alignment: .leading)
+            // The track's own round end clips the stripes past the tick.
+            .clipShape(Capsule())
+            .overlay(alignment: .leading) {
+                // The tick spans the track's height and no more.
                 if let threshold {
-                    Capsule()
+                    Rectangle()
                         .fill(ReaderTheme.text.opacity(stale ? 0.25 : 0.55))
-                        .frame(width: 2, height: Self.height + 8)
+                        .frame(width: 2, height: Self.height)
                         .offset(x: width * threshold - 1)
                 }
             }
@@ -444,6 +451,9 @@ struct PlanMeterBar: View {
 private struct HatchFill: View {
     var body: some View {
         Canvas { context, size in
+            // The stripes start a height before the left edge to meet it at a slant; keep them
+            // inside, or they run over the fill and the tick beside this strip.
+            context.clip(to: Path(CGRect(origin: .zero, size: size)))
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(ReaderTheme.warn.opacity(0.62)))
             var stripes = Path()
             var x: CGFloat = -size.height
@@ -462,6 +472,9 @@ private struct HatchFill: View {
 private struct ZoneHatch: View {
     var body: some View {
         Canvas { context, size in
+            // The stripes start a height before the left edge to meet it at a slant; keep them
+            // inside, or they run over the fill and the tick beside this strip.
+            context.clip(to: Path(CGRect(origin: .zero, size: size)))
             var stripes = Path()
             var x: CGFloat = -size.height
             while x < size.width + size.height {
