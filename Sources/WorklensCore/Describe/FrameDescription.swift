@@ -22,6 +22,18 @@ public struct FrameDescription: Codable, Sendable, Equatable {
     public var isMeeting: Bool
     /// Passwords, banking, personal chats, medical, HR, private browsing.
     public var isSensitive: Bool
+    /// d7 (#51): the group key the frame belongs to (`work`, `side`, …), from the groups the
+    /// prompt listed. Nil on older answers and when the model could not tell.
+    public var groupKey: String?
+    /// d7: true when the model answered `project: "none"`, i.e. it looked and no listed project
+    /// fits (then `projectHint` carries its short free-text hint for the curator). False when the
+    /// answer predates d7 or picked a project.
+    public var projectNone: Bool
+    /// d7: one key of `ActivityVocabulary`, what the person was doing (reading, writing code, …).
+    public var activity: String?
+    /// d7: other catalog refs the frame touches (`project:<key>`, `entity:<key>`), stored on the
+    /// span without minutes.
+    public var alsoAbout: [String]
 
     public init(
         appKey: String,
@@ -31,7 +43,11 @@ public struct FrameDescription: Codable, Sendable, Equatable {
         projectHint: String? = nil,
         projectKey: String? = nil,
         isMeeting: Bool = false,
-        isSensitive: Bool = false
+        isSensitive: Bool = false,
+        groupKey: String? = nil,
+        projectNone: Bool = false,
+        activity: String? = nil,
+        alsoAbout: [String] = []
     ) {
         self.appKey = appKey
         self.taskKey = taskKey
@@ -41,7 +57,22 @@ public struct FrameDescription: Codable, Sendable, Equatable {
         self.projectKey = projectKey
         self.isMeeting = isMeeting
         self.isSensitive = isSensitive
+        self.groupKey = groupKey
+        self.projectNone = projectNone
+        self.activity = activity
+        self.alsoAbout = alsoAbout
     }
+
+    /// The wire names. d7 answers carry `project` (a listed key or `"none"`) and `hint`; d6 and
+    /// older carry `project_key` and `project_hint`. Both decode; `project` wins when both appear.
+    /// Spelled camelCase because `decoder()` converts from snake_case first.
+    enum CodingKeys: String, CodingKey {
+        case appKey, taskKey, summary, document, projectHint, projectKey, isMeeting, isSensitive
+        case group, project, activity, alsoAbout, hint
+    }
+
+    /// The literal a d7 answer uses for "no listed project fits".
+    public static let noProject = "none"
 
     /// Tolerates every optional field being absent, which some models do even when the schema
     /// marks it required. A `null` `project_key` is how the model says no listed project fits.
@@ -51,10 +82,39 @@ public struct FrameDescription: Codable, Sendable, Equatable {
         taskKey = try container.decode(String.self, forKey: .taskKey)
         summary = NoEmDash.replaced(try container.decode(String.self, forKey: .summary))
         document = try container.decodeIfPresent(String.self, forKey: .document)
-        projectHint = try container.decodeIfPresent(String.self, forKey: .projectHint)
-        projectKey = try container.decodeIfPresent(String.self, forKey: .projectKey)?.nonEmpty
+        projectHint = try container.decodeIfPresent(String.self, forKey: .hint)?.nonEmpty
+            ?? container.decodeIfPresent(String.self, forKey: .projectHint)
+        let project = try container.decodeIfPresent(String.self, forKey: .project)?.nonEmpty
+        projectNone = project?.lowercased() == Self.noProject
+        projectKey = projectNone ? nil
+            : try project ?? container.decodeIfPresent(String.self, forKey: .projectKey)?.nonEmpty
         isMeeting = try container.decodeIfPresent(Bool.self, forKey: .isMeeting) ?? false
         isSensitive = try container.decodeIfPresent(Bool.self, forKey: .isSensitive) ?? false
+        groupKey = try container.decodeIfPresent(String.self, forKey: .group)?.nonEmpty
+        activity = try container.decodeIfPresent(String.self, forKey: .activity)?.nonEmpty
+        let about = (try? container.decodeIfPresent([String].self, forKey: .alsoAbout)) ?? nil
+        alsoAbout = (about ?? []).compactMap(\.nonEmpty)
+    }
+
+    /// Encodes the d6 shape plus the d7 fields under their stored names (`project_key`,
+    /// `project_hint`), so a re-decode gives back the same value.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(appKey, forKey: .appKey)
+        try container.encode(taskKey, forKey: .taskKey)
+        try container.encode(summary, forKey: .summary)
+        try container.encodeIfPresent(document, forKey: .document)
+        try container.encodeIfPresent(projectHint, forKey: .projectHint)
+        if projectNone {
+            try container.encode(Self.noProject, forKey: .project)
+        } else {
+            try container.encodeIfPresent(projectKey, forKey: .projectKey)
+        }
+        try container.encode(isMeeting, forKey: .isMeeting)
+        try container.encode(isSensitive, forKey: .isSensitive)
+        try container.encodeIfPresent(groupKey, forKey: .group)
+        try container.encodeIfPresent(activity, forKey: .activity)
+        if !alsoAbout.isEmpty { try container.encode(alsoAbout, forKey: .alsoAbout) }
     }
 
     public static func decoder() -> JSONDecoder {
@@ -74,6 +134,10 @@ public struct FrameDescription: Codable, Sendable, Equatable {
         if let document { details["document"] = .string(document) }
         if let projectHint { details["project_hint"] = .string(projectHint) }
         if let projectKey { details["project_key"] = .string(projectKey) }
+        if projectNone { details["project_none"] = .bool(true) }
+        if let groupKey { details["group"] = .string(groupKey) }
+        if let activity { details["activity"] = .string(activity) }
+        if !alsoAbout.isEmpty { details["also_about"] = .array(alsoAbout.map { .string($0) }) }
         if !redactions.isEmpty {
             details["redactions"] = .object(redactions.mapValues { .number(Double($0)) })
         }

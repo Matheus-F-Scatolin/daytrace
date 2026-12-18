@@ -99,11 +99,24 @@ public extension TimelineFrame {
         public var document: String?
         public var projectHint: String?
         public var projectKey: String?
+        /// d7 (#51): the group the describer put the frame in, whether it said no listed project
+        /// fits, the activity, and the other refs it touches. Absent on older rows.
+        public var groupKey: String?
+        public var projectNone: Bool
+        public var activity: String?
+        public var alsoAbout: [String]
 
-        public init(document: String? = nil, projectHint: String? = nil, projectKey: String? = nil) {
+        public init(
+            document: String? = nil, projectHint: String? = nil, projectKey: String? = nil,
+            groupKey: String? = nil, projectNone: Bool = false, activity: String? = nil, alsoAbout: [String] = []
+        ) {
             self.document = document
             self.projectHint = projectHint
             self.projectKey = projectKey
+            self.groupKey = groupKey
+            self.projectNone = projectNone
+            self.activity = activity
+            self.alsoAbout = alsoAbout
         }
     }
 
@@ -118,7 +131,11 @@ public extension TimelineFrame {
         return Details(
             document: payload.document?.nonEmpty,
             projectHint: payload.projectHint?.nonEmpty,
-            projectKey: payload.projectKey?.nonEmpty
+            projectKey: payload.projectKey?.nonEmpty,
+            groupKey: payload.group?.nonEmpty,
+            projectNone: payload.projectNone ?? false,
+            activity: payload.activity?.nonEmpty,
+            alsoAbout: (payload.alsoAbout ?? []).compactMap(\.nonEmpty)
         )
     }
 }
@@ -128,4 +145,8 @@ private struct DetailsPayload: Decodable {
     var document: String?
     var projectHint: String?
     var projectKey: String?
+    var group: String?
+    var projectNone: Bool?
+    var activity: String?
+    var alsoAbout: [String]?
 }
