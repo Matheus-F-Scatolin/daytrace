@@ -93,6 +93,58 @@ struct DescribeHintsTests {
         #expect(none.map(\.agreed) == [false, true, true])
         #expect(hints.votes(for: frame(project: nil)).isEmpty)
     }
+
+    @Test("a rule whose target got no line and is not listed casts no vote: the seventh archived hit")
+    func pastTheCapNoVote() {
+        let words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf"]
+        let projects = words.map { ProjectEntry(key: $0, name: $0.capitalized + " App", group: "side", status: .archived) }
+        let rules = words.map { rule(.title, $0, .project($0)) }
+        let hinter = DescribeHinter(taxonomy: taxonomy(projects: projects, rules: rules))
+        let hints = hinter.hints(.init(title: words.joined(separator: " ")))
+        #expect(hints.lines.count == DescribeHinter.lineLimit)
+        #expect(hints.ruleHits.count == 7)
+        let dropped = hints.ruleHits.filter { !hints.projectKeys.contains($0.target.key) }
+        #expect(dropped.count == 1)
+        #expect(dropped.allSatisfy { !$0.offered })
+        let votes = hints.votes(for: FrameDescription(appKey: "x", taskKey: "y", summary: "z", projectNone: true))
+        #expect(votes.count == 6)
+        #expect(!votes.map(\.ruleID).contains(dropped.first?.ruleID ?? ""))
+    }
+
+    @Test("a listed project past the cap still votes: the schema offers it anyway")
+    func listedPastTheCapVotes() {
+        let words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf"]
+        let projects = words.map { ProjectEntry(key: $0, name: $0.capitalized + " App", group: "side", status: .active) }
+        let rules = words.map { rule(.title, $0, .project($0)) }
+        let hints = DescribeHinter(taxonomy: taxonomy(projects: projects, rules: rules))
+            .hints(.init(title: words.joined(separator: " ")))
+        #expect(hints.lines.count == DescribeHinter.lineLimit)
+        #expect(hints.ruleHits.allSatisfy { $0.offered })
+        #expect(hints.votes(for: FrameDescription(appKey: "x", taskKey: "y", summary: "z", projectNone: true)).count == 7)
+    }
+
+    @Test("a rule on a disabled group prints no line and casts no vote")
+    func disabledGroup() {
+        // Research is a preset that starts off; Side projects starts on.
+        let off = rule(.title, "thesis", .group("research"))
+        let on = rule(.title, "thesis", .group("side"))
+        let hints = DescribeHinter(taxonomy: taxonomy(rules: [off, on])).hints(.init(title: "Thesis draft"))
+        #expect(hints.lines == ["likely group Side projects (group \"side\", title rule)"])
+        #expect(hints.ruleHits.first { $0.ruleID == off.id }?.offered == false)
+        let votes = hints.votes(for: FrameDescription(appKey: "x", taskKey: "y", summary: "z", projectNone: true))
+        #expect(votes.map(\.ruleID) == [on.id])
+    }
+
+    @Test("a keyword rule fires on the window text alone, and the text never reaches a line")
+    func keywordOnWindowText() {
+        let keyword = rule(.keyword, "standup notes", .project("acme"))
+        let hinter = DescribeHinter(taxonomy: taxonomy(projects: [acme], rules: [keyword]))
+        #expect(hinter.hints(.init(title: "Notes")).isEmpty)
+        let hints = hinter.hints(.init(title: "Notes", text: ["[AXStaticText] Standup notes for Tuesday"]))
+        #expect(hints.lines == ["likely Acme (key \"acme\", keyword rule)"])
+        #expect(hints.ruleHits.map(\.ruleID) == [keyword.id])
+        #expect(!hints.lines.joined().contains("Tuesday"))
+    }
 }
 
 @Suite("DescribeWorker.clamped (#51)")

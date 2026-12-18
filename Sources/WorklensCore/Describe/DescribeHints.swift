@@ -16,11 +16,16 @@ public struct DescribeHints: Sendable, Equatable {
         public var target: CatalogRef
         /// A negative rule: it says the frame is *not* about `target`.
         public var negative: Bool
+        /// Whether the model could answer with `target`: a project the prompt lists or a hint
+        /// names (so it is in the `project` enum), or an enabled group. A rule on a target the
+        /// model was never offered casts no vote, since the answer cannot pick it either way.
+        public var offered: Bool
 
-        public init(ruleID: String, target: CatalogRef, negative: Bool = false) {
+        public init(ruleID: String, target: CatalogRef, negative: Bool = false, offered: Bool = true) {
             self.ruleID = ruleID
             self.target = target
             self.negative = negative
+            self.offered = offered
         }
     }
 
@@ -52,14 +57,15 @@ public struct DescribeHints: Sendable, Equatable {
     /// key or `none`). A positive rule agrees when the model picked its target: the project for a
     /// project rule; the group, or the picked project's group, for a group rule. A negative rule
     /// agrees when the model did not pick its target. Rules on an entity cast no vote: `also_about`
-    /// is optional, so silence there is no overruling.
+    /// is optional, so silence there is no overruling. Nor does a rule whose target the model was
+    /// not offered (`RuleHit.offered`): a project past the hint cap, or a disabled group.
     ///
     /// `projectGroup` is the group of the project the model picked, if any.
     public func votes(for frame: FrameDescription, projectGroup: String? = nil) -> [(ruleID: String, agreed: Bool)] {
         guard frame.projectKey != nil || frame.projectNone else { return [] }
         var seen: Set<String> = []
         var votes: [(ruleID: String, agreed: Bool)] = []
-        for hit in ruleHits where seen.insert(hit.ruleID).inserted {
+        for hit in ruleHits where hit.offered && seen.insert(hit.ruleID).inserted {
             let picked: Bool
             switch hit.target.kind {
             case .project:
@@ -88,11 +94,15 @@ public struct DescribeHinter: Sendable {
         /// `owner/repo`. When nil, a GitHub URL's first two path parts stand in.
         public var repo: String?
         public var documentName: String?
+        /// The window's text as the capture stored it (already redacted), for keyword rules. It
+        /// only decides which catalog names a hint prints; none of it is copied into a line.
+        public var text: [String]
         public var at: Date?
 
         public init(
             title: String? = nil, url: String? = nil, host: String? = nil, appKey: String? = nil,
-            bundleID: String? = nil, repo: String? = nil, documentName: String? = nil, at: Date? = nil
+            bundleID: String? = nil, repo: String? = nil, documentName: String? = nil, text: [String] = [],
+            at: Date? = nil
         ) {
             self.title = title
             self.url = url
@@ -101,16 +111,21 @@ public struct DescribeHinter: Sendable {
             self.bundleID = bundleID
             self.repo = repo
             self.documentName = documentName
+            self.text = text
             self.at = at
         }
     }
 
     /// The most hint lines one frame prints. A frame that hits more is unusual, and the rest are
-    /// the least specific; their rules still vote.
+    /// the least specific; their rules vote only when the prompt lists their target anyway.
     public static let lineLimit = 6
 
     private let projects: [String: ProjectEntry]
+    /// The enabled groups: the only ones the schema's `group` enum carries.
     private let groups: [String: ProjectGroup]
+    /// The project keys the prompt lists (`DescribePrompt.promptProjects`), in the `project` enum
+    /// whether or not a hint names them.
+    private let listed: Set<String>
     private let entities: [CatalogEntity]
     private let positives: CatalogRuleMatcher
     /// The negative rules turned positive, so the ones that match can be listed (and voted on).
@@ -120,7 +135,10 @@ public struct DescribeHinter: Sendable {
     public init(taxonomy: Taxonomy) {
         let catalog = taxonomy.projectList
         projects = Dictionary(catalog.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
-        groups = Dictionary(taxonomy.groupList.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+        groups = Dictionary(
+            DescribePrompt.promptGroups(taxonomy).map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first }
+        )
+        listed = Set(DescribePrompt.promptProjects(taxonomy).map(\.key))
         entities = taxonomy.entityList
         let rules = taxonomy.catalogRuleList
         positives = CatalogRuleMatcher(rules: rules)
@@ -142,7 +160,7 @@ public struct DescribeHinter: Sendable {
         let input = CatalogRuleMatcher.Input(
             title: evidence.title, url: evidence.url, appKey: evidence.appKey, bundleID: evidence.bundleID,
             documentName: evidence.documentName, repo: repo,
-            hosts: [evidence.host].compactMap { $0 }, at: evidence.at
+            hosts: [evidence.host].compactMap { $0 }, text: evidence.text, at: evidence.at
         )
         let negativeHits = negatives.hits(input)
         let suppressed = Set(negativeHits.map(\.target))
@@ -182,6 +200,15 @@ public struct DescribeHinter: Sendable {
             add(.entity(entity.key), because: because)
         }
 
+        let hinted = Set(result.projectKeys)
+        for index in result.ruleHits.indices {
+            let target = result.ruleHits[index].target
+            switch target.kind {
+            case .project: result.ruleHits[index].offered = listed.contains(target.key) || hinted.contains(target.key)
+            case .group: result.ruleHits[index].offered = groups[target.key] != nil
+            case .entity: break
+            }
+        }
         return result
     }
 

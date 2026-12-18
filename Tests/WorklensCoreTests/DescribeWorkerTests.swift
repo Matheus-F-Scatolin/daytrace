@@ -1318,6 +1318,23 @@ struct DescribeWorkerD7Tests {
         #expect(try RuleVoteStore(harness.db).totals().isEmpty)
     }
 
+    @Test("the offline fake's answers cast no vote, though its project is none")
+    func fakeCastsNoVote() async throws {
+        let harness = try Harness(describer: StubDescriber(json: "{}"), chain: FakeDescriber())
+        defer { harness.cleanUp() }
+        try catalog(harness)
+        let capture = try harness.addCapture(windowTitle: "Habit Tracker")
+        let outcome = try await harness.worker.processOne(captureId: capture.id)
+        guard case .described = outcome else {
+            Issue.record("expected the fake to describe the frame, got \(outcome)")
+            return
+        }
+        let stored = try #require(try harness.descriptions.fetch(captureId: capture.id))
+        #expect(stored.provider == FakeProvider.name)
+        #expect(TimelineFrame.details(json: stored.detailsJson).projectNone)
+        #expect(try RuleVoteStore(harness.db).totals().isEmpty)
+    }
+
     @Test("clamps: group, project, activity and also_about held to the catalog")
     func clamps() async throws {
         let harness = try Harness(describer: StubDescriber(json: d7JSON(

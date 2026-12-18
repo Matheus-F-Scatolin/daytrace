@@ -747,7 +747,7 @@ public actor DescribeWorker {
             repairNote: nil,
             withContext: withContext
         )
-        let hints = hints(for: capture, resolved: resolved)
+        let hints = hints(for: capture, resolved: resolved, windowText: windowText)
         let request = DescribePrompt.request(
             imageJPEG: jpeg,
             resolved: resolved,
@@ -765,9 +765,10 @@ public actor DescribeWorker {
     }
 
     /// The local hints for one capture (#51): its title, URL, host, app and the repo a GitHub URL
-    /// names, through the catalog's rules and entities. Read from the stored row, which
-    /// `CaptureStore` already redacted; the hints themselves never leave the prompt.
-    private func hints(for capture: Capture, resolved: ResolvedApp?) -> DescribeHints {
+    /// names, plus the stored window text for keyword rules, through the catalog's rules and
+    /// entities. Read from the stored rows, which `CaptureStore` and #53 already redacted; the
+    /// hints themselves never leave the prompt, and print catalog names only, never the text.
+    private func hints(for capture: Capture, resolved: ResolvedApp?, windowText: String?) -> DescribeHints {
         DescribeHinter(taxonomy: taxonomy.current).hints(DescribeHinter.Evidence(
             title: capture.windowTitle,
             url: capture.browserUrl,
@@ -775,6 +776,7 @@ public actor DescribeWorker {
             appKey: resolved?.appKey,
             bundleID: capture.appBundleId,
             repo: ArtifactKey.resolve(url: capture.browserUrl, documentURL: nil)?.githubReference?.repo,
+            text: [windowText].compactMap { $0 },
             at: capture.capturedAt
         ))
     }
@@ -812,7 +814,7 @@ public actor DescribeWorker {
             timeZone: timeZone,
             language: config.reportLanguage,
             projects: listedProjects(),
-            hints: hints(for: capture, resolved: resolved)
+            hints: hints(for: capture, resolved: resolved, windowText: windowText)
         )
         let response: DescribeResponse
         do {
@@ -1009,7 +1011,11 @@ public actor DescribeWorker {
         )
         try descriptions.insert(description)
         try captures.markDescribed(id: capture.id, status: .described)
-        recordVotes(hints: hints, frame: frame, capturedAt: capture.capturedAt)
+        // The offline fake answers `none` for every frame, which would read as every rule hit
+        // being overruled; its answers are not evidence, so they cast no vote.
+        if provider != FakeProvider.name {
+            recordVotes(hints: hints, frame: frame, capturedAt: capture.capturedAt)
+        }
         return description
     }
 
