@@ -15,6 +15,12 @@ and opening a fresh empty one above it.
 ## [Unreleased]
 
 ### Changed
+- **Meetings, the pause lens and the Usage hover behave as you would expect.** The Meetings
+  detail window draws the meeting time with no app on screen on its strip and lists each meeting
+  by its title, where it used to be empty. ← and → step through the bars in that window. A bar
+  opened from Week holds the same card hovering shows, still, rather than a longer one with a
+  ring. A click on the lens at the top of the rail pauses until you click it again, in place of
+  four pause buttons. The Usage chart's card follows the pointer and keeps up with it.
 - **Settings and the reader feel more finished.** Every Settings menu opens as a quiet value box
   with a floating menu, and a choice moves the moment you click it. Switches show the green saved
   tick only when turned on. Capture source reads "Text and picture" or "Picture only". Getting

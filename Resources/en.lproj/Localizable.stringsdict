@@ -523,6 +523,22 @@
 			<string>Everything stays in one folder on this Mac. A screenshot goes to the service you connect (Claude, ChatGPT or Gemini) for a one-line summary, and is kept here for %lld days.</string>
 		</dict>
 	</dict>
+	<key>%lld meetings</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld meeting</string>
+			<key>other</key>
+			<string>%lld meetings</string>
+		</dict>
+	</dict>
 	<key>%lld moments</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

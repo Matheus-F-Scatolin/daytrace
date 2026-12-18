@@ -67,6 +67,12 @@ public struct Waterfall: Sendable, Equatable {
     /// What the reader calls each app key in `stretches`, for the apps inside Others and the
     /// rows of Total, which no bar names.
     public var names: [String: String] = [:]
+    /// The detail window's Meetings bar: the day's meetings, oldest first, each with its title.
+    /// A meeting the calendar and Granola both have is listed once.
+    public var meetings: [Stretch] = []
+    /// The detail window's Meetings bar: the stretches of meetings no screen block covers, which
+    /// is the time the Meetings bar counts. Disjoint, oldest first.
+    public var offScreen: [Stretch] = []
 
     /// One screen block: when it ran and what it was summarized as.
     public struct Stretch: Sendable, Equatable {
@@ -171,7 +177,54 @@ public struct Waterfall: Sendable, Equatable {
         chart.moments = moments(of: blocks)
         chart.stretches = stretches(of: blocks)
         chart.names = Dictionary(uniqueKeysWithValues: chart.stretches.keys.map { ($0, labels.app($0)) })
+        (chart.meetings, chart.offScreen) = meetingStretches(of: blocks)
         return chart
+    }
+
+    /// The day's meetings and the part of them with no app on screen. A meeting block (calendar,
+    /// Granola) counts as active time; where no screen block sits under it, that time is the
+    /// Meetings bar's. Away and idle blocks are left out, as in `stretches(of:)`.
+    public static func meetingStretches(of blocks: [ActivityBlock]) -> (meetings: [Stretch], offScreen: [Stretch]) {
+        let active = blocks.filter { !StatsAggregator.isInactive($0) && $0.endAt > $0.startAt }
+        let meetingBlocks = active.filter { $0.source != .screen }.sorted { $0.startAt < $1.startAt }
+        var meetings: [Stretch] = []
+        var seen = Set<String>()
+        for block in meetingBlocks {
+            let title = block.title?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = title?.isEmpty == false ? title : nil
+            let id = "\(block.startAt.timeIntervalSince1970)|\(text?.lowercased() ?? "")"
+            guard seen.insert(id).inserted else { continue }
+            meetings.append(Stretch(start: block.startAt, end: block.endAt, text: text))
+        }
+        let covered = union(active.filter { $0.source == .screen }.map { Stretch(start: $0.startAt, end: $0.endAt) })
+        let offScreen = union(meetingBlocks.map { Stretch(start: $0.startAt, end: $0.endAt) })
+            .flatMap { subtract(covered, from: $0) }
+        return (meetings, offScreen)
+    }
+
+    /// Overlapping stretches merged into disjoint ones, in order.
+    static func union(_ stretches: [Stretch]) -> [Stretch] {
+        var merged: [Stretch] = []
+        for stretch in stretches.filter({ $0.end > $0.start }).sorted(by: { $0.start < $1.start }) {
+            if let last = merged.last, stretch.start <= last.end {
+                merged[merged.count - 1].end = max(last.end, stretch.end)
+            } else {
+                merged.append(Stretch(start: stretch.start, end: stretch.end))
+            }
+        }
+        return merged
+    }
+
+    /// What is left of `stretch` once the disjoint, ordered `holes` are cut out of it.
+    static func subtract(_ holes: [Stretch], from stretch: Stretch) -> [Stretch] {
+        var left: [Stretch] = []
+        var cursor = stretch.start
+        for hole in holes where hole.end > cursor && hole.start < stretch.end {
+            if hole.start > cursor { left.append(Stretch(start: cursor, end: hole.start)) }
+            cursor = max(cursor, hole.end)
+        }
+        if cursor < stretch.end { left.append(Stretch(start: cursor, end: stretch.end)) }
+        return left
     }
 
     /// Every screen block by app key, oldest first. A block's summary is kept only when it says

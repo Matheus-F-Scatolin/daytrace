@@ -5,8 +5,8 @@ import WorklensCore
 /// (`AppModel.openTodayDetail`); the tooltip stays a glance, and this is where every moment is.
 ///
 /// The app's name and time, a strip of the day with the stretches you were in it, then every
-/// moment, scrolling. Pointing at a moment marks it on the strip. ‹ › go to the bar before or
-/// after, round the ends; Done, Esc or the close button close it.
+/// moment, scrolling. Pointing at a moment marks it on the strip. ‹ › and the ← → keys go to the
+/// bar before or after, round the ends; Done, Esc or the close button close it.
 struct TodayDetailWindow: View {
     @ObservedObject var model: AppModel
     /// The moment under the pointer, marked on the strip.
@@ -150,15 +150,15 @@ struct TodayDetailWindow: View {
             DetailStepButton(title: previous, systemName: "chevron.left", leading: true) {
                 model.stepTodayDetail(by: -1)
             }
-            .keyboardShortcut(.leftArrow, modifiers: .command)
+            .keyboardShortcut(.leftArrow, modifiers: [])
             .accessibilityLabel(ReaderCopy.detailPrevious(previous))
-            .help("\(ReaderCopy.detailPrevious(previous))  \u{2318}\u{2190}")
+            .help("\(ReaderCopy.detailPrevious(previous))  \u{2190}")
             DetailStepButton(title: next, systemName: "chevron.right", leading: false) {
                 model.stepTodayDetail(by: 1)
             }
-            .keyboardShortcut(.rightArrow, modifiers: .command)
+            .keyboardShortcut(.rightArrow, modifiers: [])
             .accessibilityLabel(ReaderCopy.detailNext(next))
-            .help("\(ReaderCopy.detailNext(next))  \u{2318}\u{2192}")
+            .help("\(ReaderCopy.detailNext(next))  \u{2192}")
             Spacer(minLength: 12)
             Button(String(localized: "Done", comment: "Button"), action: close)
                 .buttonStyle(.settingsPrimary)
