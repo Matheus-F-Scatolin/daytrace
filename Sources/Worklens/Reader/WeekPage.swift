@@ -299,16 +299,11 @@ struct WeekGrid: View {
     /// The gap under every block, so two blocks one after the other read as two.
     private let blockGap: CGFloat = 3
 
-    /// The least of a block a stretched chip may leave showing: under this it is a sliver, and the
-    /// block is not drawn (#357 second pass).
-    private let blockVisibleHeight: CGFloat = 10
-
     private func placement(_ day: WeekCalendar.Day) -> WeekCalendar.Placement {
         WeekCalendar.placement(
             day,
             chipMinutes: Double(chipLabelHeight / perMinute),
             labelMinutes: Double((blockLabelHeight + blockGap) / perMinute),
-            minimumBlockVisibleMinutes: Double(blockVisibleHeight / perMinute),
             windowStart: week.windowStart,
             windowEnd: week.windowEnd
         )
