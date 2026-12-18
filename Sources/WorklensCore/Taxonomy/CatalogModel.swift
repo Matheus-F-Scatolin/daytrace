@@ -436,6 +436,8 @@ public enum CatalogAction: String, Codable, Sendable, Equatable, CaseIterable {
     case update
     /// #52: a project taken out of the catalog (`forgetProject`).
     case forget
+    /// A project taken out of the catalog (#52): the migration's company and app-named entries.
+    case remove
     /// The line written by undoing another; `undoes` names it.
     case undo
 }
@@ -478,6 +480,13 @@ public enum CatalogOperation: Sendable, Equatable {
     /// joins `ignored_domains` so its meetings stop counting. Refused while stretches are filed
     /// under it by hand; merging keeps those.
     case forgetProject(key: String)
+    /// `remove` (#52): takes the project out of the catalog. Refused while time is filed under it
+    /// (merge it instead) or a positive rule still points at it.
+    case removeProject(key: String)
+    /// Several operations as one line (#52), applied in order to one working copy: all of them or
+    /// none. `action` and `summary` are the line's. None of them may file or move time (`assign`,
+    /// `merge`), and undoing the line teaches nothing.
+    indirect case batch([CatalogOperation], action: CatalogAction, summary: String)
 }
 
 /// One line of the change log.
@@ -542,6 +551,10 @@ public enum CatalogEditorError: Error, Equatable, CustomStringConvertible {
     case invalidTaxonomy([String])
     /// #52: `forgetProject` while stretches are filed under the project by hand (key, how many).
     case stretchesFiled(String, Int)
+    /// Time is filed under the project, so it is not removed (#52).
+    case projectHasTime(String)
+    /// A batch line may not file or move time (#52).
+    case batchMovesTime
 
     public var description: String {
         switch self {
@@ -567,6 +580,8 @@ public enum CatalogEditorError: Error, Equatable, CustomStringConvertible {
         case let .invalidTaxonomy(problems): "The catalog would not be valid: " + problems.joined(separator: "; ")
         case let .stretchesFiled(key, count):
             "\(count) stretch\(count == 1 ? " is" : "es are") filed under \"\(key)\" by hand; merge it into another project to keep them."
+        case let .projectHasTime(key): "Time is filed under \"\(key)\"; merge it into another project instead."
+        case .batchMovesTime: "Several changes as one line cannot file or move time."
         }
     }
 }
@@ -628,6 +643,8 @@ public extension Taxonomy {
     var entityList: [CatalogEntity] { entities ?? [] }
     var catalogRuleList: [CatalogRule] { catalogRules ?? [] }
     var neverMergeList: [NeverMergePair] { neverMerge ?? [] }
+    /// #52: the organisations, whose domains put a meeting on the Work group's general time.
+    var organisationList: [CatalogEntity] { entityList.filter { $0.kind == .organisation } }
 
     func group(key: String) -> ProjectGroup? { groupList.first { $0.key == key } }
     func entity(key: String) -> CatalogEntity? { entityList.first { $0.key == key } }

@@ -114,7 +114,6 @@ public struct CuratorTools: Sendable {
             if let id = rules[trimmed] ?? rules[trimmed.uppercased()] { return id }
             if acceptsRuleIDs, !trimmed.isEmpty { return trimmed }
             throw CuratorToolError.invalid("rule_id", "use an R number from the work list")
-            return id
         }
     }
 

@@ -22,6 +22,9 @@ struct PlannedChange: Equatable {
     /// Forget: the project no stretch may be filed under by hand, checked against
     /// `project_assignments` inside the transaction.
     var requiresNoStretches: String?
+    /// Projects the change takes out of the catalog: `CatalogEditor` refuses while time is filed
+    /// under one (#52).
+    var removes: [String] = []
 }
 
 extension CatalogDraft {
@@ -42,7 +45,30 @@ extension CatalogDraft {
         case let .forgetEntity(key): try forgetEntity(key)
         case let .updateProject(key, patch): try updateProject(key, patch)
         case let .forgetProject(key): try forgetProject(key)
+        case let .removeProject(key): try removeProject(key)
+        case let .batch(operations, action, summary):
+            try batch(operations, action: action, summary: summary, actor: actor, today: today)
         }
+    }
+
+    // MARK: Remove and batch (#52)
+
+    private mutating func removeProject(_ key: String) throws -> PlannedChange {
+        let index = try projectIndex(key)
+        let removed = projects.remove(at: index)
+        return PlannedChange(action: .remove, summary: "Took \(removed.name) out of your projects", removes: [key])
+    }
+
+    private mutating func batch(
+        _ operations: [CatalogOperation], action: CatalogAction, summary: String, actor: CatalogActor, today: String
+    ) throws -> PlannedChange {
+        var removes: [String] = []
+        for operation in operations {
+            let planned = try apply(operation, actor: actor, today: today)
+            guard planned.assignments == .none else { throw CatalogEditorError.batchMovesTime }
+            removes += planned.removes
+        }
+        return PlannedChange(action: action, summary: summary, removes: removes)
     }
 
     // MARK: Create

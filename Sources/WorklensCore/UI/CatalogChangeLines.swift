@@ -132,6 +132,9 @@ public enum CatalogChangeLines {
         guard let before = try? CatalogPayload.decode(change.before), let after = try? CatalogPayload.decode(change.after) else {
             return change.summary
         }
+        // The move to groups writes its own sentence for each line: what moved and what that
+        // means for the time it shows.
+        if change.actor == .migration, !change.summary.isEmpty { return change.summary }
         let read = Reader(before: before, after: after, names: names)
         switch change.action {
         case .create:
@@ -195,7 +198,7 @@ public enum CatalogChangeLines {
                 if removed.count == 1, added.isEmpty { return L10n.format("Removed the alias “%@” from %@", removed[0], new.name) }
                 return L10n.format("Updated %@", new.name)
             }
-        case .forget:
+        case .forget, .remove:
             if let project = read.deleted(\.projects) { return L10n.format("Removed %@", project.name) }
         case .undo:
             break

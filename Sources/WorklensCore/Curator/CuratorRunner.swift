@@ -29,6 +29,10 @@ public struct CuratorRunner: Sendable {
     /// The `app_state` key holding the look-alike pairs and entities already offered to the
     /// model (item id → local day), so the same ones are not sent again every run.
     public static let offeredKey = "curator_offered"
+    /// The `app_state` key holding the project keys a first grouping pass is due for (#52): the
+    /// migration writes it when a plan is connected, each run offers up to
+    /// `CuratorWorkList.maxGroupingReview` of them and takes off those it saw through, and the last takes the key away.
+    public static let groupingDueKey = "curator_grouping_due"
     /// How long an offered item the model passed on is left out.
     public static let reofferDays = 7
     public static let lightInterval: TimeInterval = 4 * 60 * 60
@@ -213,6 +217,10 @@ public struct CuratorRunner: Sendable {
         var transcript: [String] = []
         var writes = dropped.count
 
+        // #52: where the projects up for a grouping check sat before the run, and whether the
+        // model got to the end of the list, so only the ones it saw through come off it.
+        let groupsBefore = groups(of: built.groupingReview)
+        var finished = false
         for round in 1...max(1, settings.roundLimit) {
             let prompt = Self.prompt(
                 workList: built.render(taxonomy: taxonomy.current, timeZone: timeZone), transcript: transcript,
@@ -251,7 +259,10 @@ public struct CuratorRunner: Sendable {
                 Log.curator.warn("curator answer did not decode; stopping this run")
                 break
             }
-            guard !reply.calls.isEmpty else { break }
+            guard !reply.calls.isEmpty else {
+                finished = true
+                break
+            }
 
             var results: [String] = []
             for (index, call) in reply.calls.prefix(settings.callsPerRound).enumerated() {
@@ -269,10 +280,14 @@ public struct CuratorRunner: Sendable {
             }
             if reply.unknownTools > 0 { results.append("\(reply.unknownTools) calls named no known tool and were skipped.") }
             transcript.append("Round \(round) results:\n" + results.joined(separator: "\n"))
+            if reply.done { finished = true }
             if reply.done || outcome.capReached { break }
         }
         outcome.writes = writes
-        if !settings.dryRun, outcome.rounds > 0 { try remember(offered: offered, adding: built.offeredItems) }
+        if !settings.dryRun, outcome.rounds > 0 {
+            try remember(offered: offered, adding: built.offeredItems)
+            try groupingReviewed(built.groupingReview, finished: finished, groupsBefore: groupsBefore)
+        }
         Log.curator.debug("curator run: \(outcome.rounds) rounds, \(outcome.calls) calls, \(writes) writes, \(outcome.refused) refused")
         return outcome
     }
@@ -298,11 +313,49 @@ public struct CuratorRunner: Sendable {
         else { return nil }
         let frames = try evidence.frames(from: start, to: min(end, now()))
         let tallies = try evidence.hintTallies(from: windowStart, to: end)
-        return CuratorWorkList.build(
+        var list = CuratorWorkList.build(
             days: days, frames: frames, tallies: tallies, taxonomy: taxonomy.current,
             assignments: try ProjectAssignmentStore(db).overlapping(from: start, to: end),
             votes: try RuleVoteStore(db).totals(), now: now(), timeZone: timeZone
         )
+        let known = Set(taxonomy.current.projectList.map(\.key))
+        list.groupingReview = Array(try groupingDue().filter(known.contains).prefix(CuratorWorkList.maxGroupingReview))
+        return list
+    }
+
+    /// The project keys a first grouping pass is still due for (#52), in the migration's order.
+    func groupingDue() throws -> [String] {
+        try AppStateStore(db).getCodable(Self.groupingDueKey) ?? []
+    }
+
+    /// Each project's group now, by key.
+    private func groups(of keys: [String]) -> [String: String] {
+        let wanted = Set(keys)
+        var result: [String: String] = [:]
+        for entry in taxonomy.current.projectList where wanted.contains(entry.key) {
+            result[entry.key] = entry.group ?? ""
+        }
+        return result
+    }
+
+    /// Takes the projects one run offered off the grouping list, with any the catalog no longer
+    /// has; the key goes when nothing is left. Only a run that ended on its own (the model said
+    /// done, or asked for nothing more) takes every offered project off: one that hit the write
+    /// cap or got an answer it could not read takes off only those the model moved, and the rest
+    /// wait for the next run.
+    private func groupingReviewed(_ offered: [String], finished: Bool, groupsBefore: [String: String]) throws {
+        let due = try groupingDue()
+        guard !due.isEmpty else { return }
+        let known = Set(taxonomy.current.projectList.map(\.key))
+        let groupsAfter = groups(of: offered)
+        let reviewed = finished ? Set(offered) : Set(offered.filter { groupsAfter[$0] != groupsBefore[$0] })
+        let left = due.filter { !reviewed.contains($0) && known.contains($0) }
+        let state = AppStateStore(db)
+        if left.isEmpty {
+            try state.delete(Self.groupingDueKey)
+        } else if left != due {
+            try state.setCodable(Self.groupingDueKey, left)
+        }
     }
 
     /// The items offered within the last `reofferDays` days.

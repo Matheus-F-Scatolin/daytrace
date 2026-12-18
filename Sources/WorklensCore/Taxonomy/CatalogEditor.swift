@@ -77,6 +77,9 @@ public struct CatalogEditor: Sendable {
             let filed = try ProjectAssignmentStore.rows(db, projectKey: key).count
             guard filed == 0 else { throw CatalogEditorError.stretchesFiled(key, filed) }
         }
+        for key in planned.removes {
+            if try !ProjectAssignmentStore.rows(db, projectKey: key).isEmpty { throw CatalogEditorError.projectHasTime(key) }
+        }
 
         var rowsBefore: [ProjectAssignment] = []
         var rowsAfter: [ProjectAssignment] = []

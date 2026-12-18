@@ -173,8 +173,9 @@ public enum CuratorPrompt {
 
         Each round you get a work list built from short text the screenshot describer wrote: \
         stretches it could not file under a project, free-text hints it left, names that look \
-        like duplicates, rules the describer often disagreed with, and people or organisations \
-        with no line saying who they are to the person. You never see screenshots, window \
+        like duplicates, rules the describer often disagreed with, people or organisations \
+        with no line saying who they are to the person, and, once, projects that were placed \
+        in a group by their old kind and wait for a check. You never see screenshots, window \
         titles or web addresses.
 
         Answer with JSON only: {"calls":[{"tool":"…","args":{…}}],"done":false}. The tools run in \

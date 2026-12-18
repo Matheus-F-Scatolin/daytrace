@@ -136,6 +136,10 @@ public enum ProjectsCopy {
             return L10n.string("Daytrace did not save that change: your project list would not have been valid.")
         case let .stretchesFiled(key, count):
             return stretchesFiled(name(key), count: count, locale: locale)
+        case let .projectHasTime(key):
+            return L10n.format("Time is filed under %@. Merge it into another project instead.", name(key))
+        case .batchMovesTime:
+            return L10n.string("Several changes as one line cannot file or move time.")
         }
     }
 
