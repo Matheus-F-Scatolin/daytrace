@@ -19,6 +19,9 @@ public struct StatsService: Sendable {
     private let now: @Sendable () -> Date
     /// The intervals a frame's own is compared with to find the battery cadence (#320).
     private let baseIntervals: DayAccounting.BaseIntervals
+    /// #51: the taxonomy's groups and catalog rules, for the project spans.
+    private let groups: @Sendable () -> [ProjectGroup]
+    private let catalogRules: @Sendable () -> [CatalogRule]
 
     public init(
         _ db: Database,
@@ -27,7 +30,9 @@ public struct StatsService: Sendable {
         projects: @escaping @Sendable () -> [ProjectEntry] = { [] },
         ignoredDomains: @escaping @Sendable () -> [String] = { [] },
         now: @escaping @Sendable () -> Date = { Date() },
-        baseIntervals: DayAccounting.BaseIntervals = .shipped
+        baseIntervals: DayAccounting.BaseIntervals = .shipped,
+        groups: @escaping @Sendable () -> [ProjectGroup] = { ProjectGroup.presets },
+        catalogRules: @escaping @Sendable () -> [CatalogRule] = { [] }
     ) {
         self.db = db
         self.timeZone = timeZone
@@ -36,6 +41,8 @@ public struct StatsService: Sendable {
         self.ignoredDomains = ignoredDomains
         self.now = now
         self.baseIntervals = baseIntervals
+        self.groups = groups
+        self.catalogRules = catalogRules
     }
 
     public func daily(day: String) throws -> DailyStats {
@@ -64,7 +71,7 @@ public struct StatsService: Sendable {
         let projectSpans = accounting.flatMap { accounting in
             try? ProjectSpanService(
                 db, timeZone: timeZone, projects: projects, ignoredDomains: ignoredDomains,
-                now: { moment }, baseIntervals: baseIntervals
+                now: { moment }, baseIntervals: baseIntervals, groups: groups, catalogRules: catalogRules
             ).spans(day: day, accounting: accounting, blocks: blocks, events: events)
         }
         var stats = StatsAggregator.daily(
@@ -159,11 +166,13 @@ public struct StatsService: Sendable {
         let days = Self.days(from: from, to: to, timeZone: timeZone)
         let moment = now()
         let catalog = projects()
+        let groupList = groups()
+        let rules = catalogRules()
         let spanService = ProjectSpanService(
             db, timeZone: timeZone, projects: { catalog }, ignoredDomains: ignoredDomains,
-            now: { moment }, baseIntervals: baseIntervals
+            now: { moment }, baseIntervals: baseIntervals, groups: { groupList }, catalogRules: { rules }
         )
-        let matcher = ProjectRuleMatcher(catalog: catalog)
+        let matchers = ProjectSpanService.Matchers(catalog: catalog, rules: rules)
         let agents = AgentSessionStore(db)
         let sessions = Dictionary(try agents.sessions().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var spans: [String: [ProjectSpan]] = [:]
@@ -173,7 +182,7 @@ public struct StatsService: Sendable {
             // One day that cannot be read is left out, as `daily` does, rather than failing the range.
             guard let range = DayBoundaries.range(day: day, timeZone: timeZone),
                   let read = try? timesheetDay(
-                      day, range: range, moment: moment, catalog: catalog, matcher: matcher,
+                      day, range: range, moment: moment, catalog: catalog, matchers: matchers,
                       spanService: spanService, agents: agents, sessions: sessions
                   )
             else { continue }
@@ -189,7 +198,8 @@ public struct StatsService: Sendable {
     /// One day of `timesheet`: its accounting, project spans and agent stretches; nil when the
     /// day has no accounting.
     private func timesheetDay(
-        _ day: String, range: (start: Date, end: Date), moment: Date, catalog: [ProjectEntry], matcher: ProjectRuleMatcher,
+        _ day: String, range: (start: Date, end: Date), moment: Date, catalog: [ProjectEntry],
+        matchers: ProjectSpanService.Matchers,
         spanService: ProjectSpanService, agents: AgentSessionStore, sessions: [String: AgentSession]
     ) throws -> (accounting: DayAccounting, spans: [ProjectSpan], agent: [Timesheet.Agent])? {
         let blocks = try ActivityBlockStore(db).fetch(day: day)
@@ -208,9 +218,10 @@ public struct StatsService: Sendable {
             let start = max(turn.startAt, range.start), end = min(turn.endAt, through)
             guard end > start else { return nil }
             let counted = sessions[turn.sessionId]?.parentId ?? turn.sessionId
-            // A repo rule you wrote (#324) outranks a catalog name or alias, as it does for spans.
+            // The project the spans give the session's repo: a repo rule (yours or the catalog's,
+            // less the negatives) over a name match.
             let project = sessions[counted]?.repo.flatMap {
-                (matcher.project(forRepo: $0) ?? ProjectSpanService.project(forRepo: $0, in: catalog))?.key
+                ProjectSpanService.project(forAgentRepo: $0, catalog: catalog, matchers: matchers)
             }
             return Timesheet.Agent(project: project, start: start, end: end)
         }

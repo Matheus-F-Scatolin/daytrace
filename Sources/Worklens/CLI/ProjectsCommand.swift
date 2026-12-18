@@ -131,17 +131,26 @@ struct ProjectsCommand: ParsableCommand {
         @Flag(help: "Show what would change without writing taxonomy.json.")
         var dryRun = false
 
+        @Flag(help: ArgumentHelp(
+            "Also create new projects and company entries. Without it, learn only adds spellings to "
+                + "projects you already have; with a Claude or ChatGPT plan connected, the curator creates new ones."
+        ))
+        var full = false
+
         func run() throws {
             let (catalog, store) = try ProjectsCommand.catalog()
             let day = (date ?? .today()).string
             let before = store.projects
+            // #51: learning by hand creates nothing new unless asked to. With a plan the curator
+            // creates projects behind its bar and its change log, so `--full` is the only way here.
+            let mode: ProjectCatalog.LearnMode = full ? .full : .aliasesOnly
 
             let change: ProjectCatalog.Change
             if dryRun {
                 // Same window, same rules, without the save: `learn` is the only writer.
-                change = try catalog.preview(upTo: day, days: days)
+                change = try catalog.preview(upTo: day, days: days, mode: mode)
             } else {
-                change = try catalog.learn(upTo: day, days: days)
+                change = try catalog.learn(upTo: day, days: days, mode: mode)
             }
 
             print("window    \(days) days ending \(day) (\(change.daysRead) with hints)")
@@ -363,9 +372,7 @@ extension ProjectsCommand {
 
             let taxonomy = try? TaxonomyStore(dataDir: config.dataDir)
             let service = ProjectSpanService(
-                try Database(dataDir: config.dataDir),
-                projects: { taxonomy?.projects ?? [] },
-                ignoredDomains: { taxonomy?.current.ignoredDomains ?? [] },
+                try Database(dataDir: config.dataDir), taxonomy: taxonomy,
                 baseIntervals: DayAccounting.BaseIntervals(config: config)
             )
             let payload = Payload(try service.coverage(from: fromDay, to: toDay))

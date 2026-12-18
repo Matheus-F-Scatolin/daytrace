@@ -7,9 +7,12 @@ import Foundation
 /// `version` is stored in `descriptions.raw_json`, so a day's rows can always
 /// be traced back to the wording that produced them.
 public enum DescribePrompt {
-    /// d6: the batch prompt (`SUMMARY_BATCH`) and its `screenshots` schema. A single-screenshot
-    /// request reads exactly as d5 did; only the stamp moved, so a row says which build wrote it.
-    public static let version = "d6"
+    /// d7 (#51): group · project · activity. The prompt lists the enabled groups, the active
+    /// projects (status active or cooling, by heat) in place of d5's top 40 by frames, the activity
+    /// vocabulary and the frame's local hints; the answer carries `group`, `project` (a key or
+    /// `"none"`), `activity`, `also_about` and `hint`, and no longer `project_key` or
+    /// `project_hint`. d6 added the batch prompt (`SUMMARY_BATCH`).
+    public static let version = "d7"
     public static let maxOutputTokens = 400
     /// How far back the run — and the one line before it — may reach (#65).
     public static let runContextWindow: TimeInterval = 90 * 60
@@ -294,14 +297,15 @@ public enum DescribePrompt {
 
     // MARK: - User prompt
 
-    /// `projects` is the catalog as the prompt lists it, `promptProjects(_:frameCounts:)` of the
-    /// whole list; nil lists every entry up to the cap with no frame counts to rank by.
+    /// `projects` is the catalog as the prompt lists it; nil means `promptProjects(_:)` of the
+    /// taxonomy. `hints` are this frame's local hints (`DescribeHinter`).
     public static func userPrompt(
         resolved: ResolvedApp?,
         taxonomy: TaxonomyStore,
         input: Input,
         timeZone: TimeZone = .current,
-        projects: [ProjectEntry]? = nil
+        projects: [ProjectEntry]? = nil,
+        hints: DescribeHints = .empty
     ) -> String {
         var lines = [
             "Time: \(timestamp(input.at, timeZone: timeZone))",
@@ -313,11 +317,10 @@ public enum DescribePrompt {
             taxonomy.promptFragment(for: resolved),
         ]
 
-        // #90: the canonical project list, so `project_hint` comes back spelled the way
-        // yesterday spelled it instead of the way this screen happens to. #315: by key, so the
-        // answer can name the entry itself in `project_key`.
-        let listed = projects ?? promptProjects(taxonomy.projects)
-        if let block = knownProjects(listed) { lines.append(block) }
+        // d7 (#51): groups, the active projects by key, the activities, then this frame's hints.
+        let listed = projects ?? promptProjects(taxonomy.current)
+        lines += catalogBlocks(taxonomy: taxonomy.current, projects: listed, hinted: !hints.projectKeys.isEmpty)
+        if let block = hintBlock(hints) { lines.append(block) }
 
         if let context = contextBlock(input.context, timeZone: timeZone) { lines.append(context) }
 
@@ -327,31 +330,33 @@ public enum DescribePrompt {
         return lines.joined(separator: "\n")
     }
 
-    /// How many catalog entries the prompt lists and `project_key` may name (#315). Up to it,
-    /// every entry; past it, `promptProjects` keeps the house entry and the most used.
-    public static let projectKeyLimit = 40
-    /// How far back `promptProjects` counts frames when the catalog is over the cap.
-    public static let projectCountDays = 14
+    /// The most projects the d7 prompt lists and `project` may name (#51). Active and cooling
+    /// projects only, so a catalog rarely gets near it; it is a safety cap for a catalog whose
+    /// statuses were never computed (a nil status counts as active), and keeps the list's prompt
+    /// cost near 600 tokens. The workplace always stays; past the cap the coldest go.
+    public static let projectListLimit = 60
 
-    /// The entries the prompt lists and the schema enumerates (#315). The whole catalog while it
-    /// fits under `limit`; past it, the house entry and then the entries with the most frames in
-    /// `frameCounts` (key → frames over `projectCountDays`), ties in file order. Pure, so the
-    /// worker's hourly count cache is the only state.
-    public static func promptProjects(
-        _ projects: [ProjectEntry], frameCounts: [String: Int] = [:], limit: Int = projectKeyLimit
-    ) -> [ProjectEntry] {
-        guard projects.count > limit else { return projects }
-        let house = projects.first { $0.kind == .house }
-        let ranked = projects.enumerated()
-            .filter { $0.element.key != house?.key }
+    /// The entries the prompt lists and the schema enumerates (#51): `ProjectLifecycle.modelList`
+    /// (active and cooling, a nil status counting as active, the workplace always), the workplace
+    /// first and then by heat, hottest first, ties in catalog order; at most `limit`. Dormant and
+    /// archived projects reach the model only through a hint.
+    public static func promptProjects(_ taxonomy: Taxonomy, limit: Int = projectListLimit) -> [ProjectEntry] {
+        let listed = ProjectLifecycle.modelList(taxonomy)
+        let house = listed.filter { $0.kind == .house }
+        let ranked = listed.enumerated()
+            .filter { $0.element.kind != .house }
             .sorted { lhs, rhs in
-                let left = frameCounts[lhs.element.key] ?? 0
-                let right = frameCounts[rhs.element.key] ?? 0
+                let left = lhs.element.heat ?? 0
+                let right = rhs.element.heat ?? 0
                 return left == right ? lhs.offset < rhs.offset : left > right
             }
             .map(\.element)
-        let kept = (house.map { [$0] } ?? []) + ranked
-        return Array(kept.prefix(limit))
+        return Array((house + ranked).prefix(max(limit, house.count)))
+    }
+
+    /// The groups the model may answer with: the enabled ones, in display order.
+    public static func promptGroups(_ taxonomy: Taxonomy) -> [ProjectGroup] {
+        taxonomy.groupList.filter(\.enabled)
     }
 
     /// The rule the house entry is listed with: the firm's key is for the firm's own work, not
@@ -359,39 +364,99 @@ public enum DescribePrompt {
     static let houseRule = "Use the house key only for firm-wide inbox, calendar or admin work "
         + "with no company, deal or repo on screen."
 
-    /// The catalog by key, house first with its rule, then the rest grouped by kind, or nil
-    /// while the list is empty — a fresh install's prompt has no project block at all.
+    /// What d7 says about the catalog, said once per request: the groups, the active projects
+    /// and the activity vocabulary. `hinted` is true when a hint below names a project by key,
+    /// which `project` may then answer with too (the schema enumerates it).
+    static func catalogBlocks(taxonomy: Taxonomy, projects: [ProjectEntry], hinted: Bool = false) -> [String] {
+        let groups = promptGroups(taxonomy)
+        var lines: [String] = []
+        if let block = groupsBlock(groups) { lines.append(block) }
+        lines.append(knownProjects(projects, groups: groups, hinted: hinted))
+        lines.append(activityBlock())
+        lines.append(alsoAboutLine)
+        return lines
+    }
+
+    ///     Groups, by key (group is one of these keys, or null when you cannot tell): "work" (Work), …
+    static func groupsBlock(_ groups: [ProjectGroup]) -> String? {
+        guard !groups.isEmpty else { return nil }
+        return "Groups, by key (group is one of these keys, or null when you cannot tell): "
+            + groups.map { "\"\($0.key)\" (\($0.name))" }.joined(separator: ", ")
+    }
+
+    /// The active projects by key, the workplace first with its rule, then by group in group
+    /// order, then those in no enabled group. With no project listed it says to answer `none`.
     ///
-    ///     Known projects, by key (project_key is one of these keys or null; reuse the name in project_hint):
+    ///     Active projects, by key (project is one of these keys, or "none"):
     ///     - house: "halyard" (Halyard). Use the house key only for firm-wide inbox, … on screen.
-    ///     - companies: "riverbend capital group" (Riverbend Capital Group), "acme" (Acme)
-    ///     - side projects: "worklens" (Daytrace)
-    ///     Otherwise, use the key of the entry on screen. When no listed entry fits, set
-    ///     project_key to null and name the project in project_hint.
-    static func knownProjects(_ projects: [ProjectEntry]) -> String? {
-        guard !projects.isEmpty else { return nil }
+    ///     - Work (work): "acme" (Acme), "beta" (Beta)
+    ///     - Side projects (side): "worklens" (Daytrace)
+    ///     - no group: "p9" (Project 9)
+    ///     Use the key of the project on screen. When no listed project fits, set project to
+    ///     "none" and put a short name for what it is about in hint.
+    ///
+    /// When `hinted`, a key a hint names is allowed too, so a dormant or archived project a rule
+    /// points at can still be answered (and revived) when the list is empty.
+    static func knownProjects(_ projects: [ProjectEntry], groups: [ProjectGroup], hinted: Bool = false) -> String {
+        let noneRule = "When no \(hinted ? "listed or hinted" : "listed") project fits, set project to \"none\" and put a short name "
+            + "for what it is about (a company, a deal, a product, a course) in hint."
+        guard !projects.isEmpty else {
+            if hinted {
+                return "No projects are listed yet. When a project the hints below name by key is on screen, "
+                    + "set project to that key. Otherwise set project to \"none\" and put a short name for what "
+                    + "it is about (a company, a deal, a product, a course) in hint, or null when nothing is."
+            }
+            return "No projects are listed yet: set project to \"none\" and put a short name for what "
+                + "it is about (a company, a deal, a product, a course) in hint, or null when nothing is."
+        }
         func entry(_ project: ProjectEntry) -> String {
             "\"\(project.key)\" (\(project.name))"
         }
-        var lines = [
-            "Known projects, by key (project_key is one of these keys or null; reuse the name "
-                + "in project_hint):"
-        ]
+        let choices = hinted ? "one of these keys, a key the hints below name, or \"none\"" : "one of these keys, or \"none\""
+        var lines = ["Active projects, by key (project is \(choices)):"]
         let house = projects.first { $0.kind == .house }
         if let house { lines.append("- house: \(entry(house)). \(houseRule)") }
-        let groups: [(label: String, kind: ProjectKind?)] = [
-            ("companies", .company), ("side projects", .side), ("other", nil),
-        ]
+        let rest = projects.filter { $0.key != house?.key }
+        var placed: Set<String> = []
         for group in groups {
-            let members = projects.filter { $0.kind == group.kind }
+            let members = rest.filter { $0.group == group.key }
             guard !members.isEmpty else { continue }
-            lines.append("- \(group.label): " + members.map(entry).joined(separator: ", "))
+            placed.formUnion(members.map(\.key))
+            lines.append("- \(group.name) (\(group.key)): " + members.map(entry).joined(separator: ", "))
         }
-        lines.append(
-            (house == nil ? "Use" : "Otherwise, use") + " the key of the entry on screen. When no "
-                + "listed entry fits, set project_key to null and name the project in project_hint."
-        )
+        let loose = rest.filter { !placed.contains($0.key) }
+        if !loose.isEmpty {
+            lines.append("- no group: " + loose.map(entry).joined(separator: ", "))
+        }
+        lines.append((house == nil ? "Use" : "Otherwise, use") + " the key of the project on screen. " + noneRule)
         return lines.joined(separator: "\n")
+    }
+
+    /// The vocabulary, one family a line.
+    ///
+    ///     Activities, by key (activity is one of these keys, whatever the app):
+    ///     - Building: coding, reviewing_code, debugging_ops, designing
+    static func activityBlock() -> String {
+        var lines = ["Activities, by key (activity is one of these keys, whatever the app):"]
+        for family in ActivityVocabulary.families {
+            let keys = ActivityVocabulary.activities(inFamily: family.key).map(\.key)
+            guard !keys.isEmpty else { continue }
+            lines.append("- \(family.name): " + keys.joined(separator: ", "))
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    static let alsoAboutLine = "also_about lists other listed projects or hinted entities this screen "
+        + "is also about, as project:<key> or entity:<key>; usually empty, at most 5."
+
+    /// What the rules said about one frame, or nil when they said nothing.
+    ///
+    ///     Hints from local rules (evidence, not a verdict; overrule them when the screen says otherwise):
+    ///     - likely Habit Tracker (key "habit tracker", archived, title rule)
+    static func hintBlock(_ hints: DescribeHints) -> String? {
+        guard !hints.isEmpty else { return nil }
+        return (["Hints from local rules (evidence, not a verdict; overrule them when the screen says otherwise):"]
+            + hints.lines.map { "- " + $0 }).joined(separator: "\n")
     }
 
     /// Where this frame sits, or nil when nothing earlier is known (#65). Rendered in every mode:
@@ -477,10 +542,12 @@ public enum DescribePrompt {
     /// Built per request so `app_key` and `task_key` are enums of exactly the keys this frame may
     /// use — the model cannot invent a label, it can only fall back to `other`.
     ///
-    /// `projects` is what the prompt listed (#315): `project_key` is an enum of exactly those keys
-    /// plus null, and absent while the list is empty. Nil means every entry up to the cap.
+    /// `projects` is what the prompt listed (#51): `project` is an enum of exactly those keys, the
+    /// keys `hints` name, and `"none"`. Nil means `promptProjects(_:)` of the taxonomy. `group` is
+    /// an enum of the enabled groups plus null, and absent when none is enabled.
     public static func schema(
-        resolved: ResolvedApp?, taxonomy: Taxonomy, projects: [ProjectEntry]? = nil
+        resolved: ResolvedApp?, taxonomy: Taxonomy, projects: [ProjectEntry]? = nil,
+        hints: DescribeHints = .empty
     ) -> JSONValue {
         let appKeys: [String]
         let taskKeys: [String]
@@ -491,22 +558,29 @@ public enum DescribePrompt {
             appKeys = taxonomy.allAppKeys + ["other"]
             taskKeys = taxonomy.universalTaskKeys
         }
-        let projectKeys = (projects ?? promptProjects(taxonomy.projectList)).map(\.key)
+        let projectKeys = (projects ?? promptProjects(taxonomy)).map(\.key) + hints.projectKeys
+        let groupKeys = promptGroups(taxonomy).map(\.key)
         return .object([
             "type": .string("object"),
             "additionalProperties": .bool(false),
-            "properties": .object(frameProperties(appKeys: appKeys, taskKeys: taskKeys, projectKeys: projectKeys)),
-            "required": .array(frameRequired.map(JSONValue.string)),
+            "properties": .object(frameProperties(
+                appKeys: appKeys, taskKeys: taskKeys, groupKeys: groupKeys, projectKeys: projectKeys
+            )),
+            "required": .array(frameRequired(hasGroups: !groupKeys.isEmpty).map(JSONValue.string)),
         ])
     }
 
-    /// What every summary must carry, one screenshot's worth.
-    static let frameRequired = ["app_key", "task_key", "summary", "is_meeting", "is_sensitive"]
+    /// What every summary must carry, one screenshot's worth. `group` is required (and nullable)
+    /// whenever the schema has it, so the model always considers it.
+    static func frameRequired(hasGroups: Bool) -> [String] {
+        ["app_key", "task_key", "summary", "is_meeting", "is_sensitive"]
+            + (hasGroups ? ["group"] : []) + ["project", "activity", "also_about"]
+    }
 
     /// One screenshot's answer: the fields `schema` asks for, with the enums given. Shared by the
     /// single-screenshot schema and each entry of a batch's.
     static func frameProperties(
-        appKeys: [String], taskKeys: [String], projectKeys: [String]
+        appKeys: [String], taskKeys: [String], groupKeys: [String], projectKeys: [String]
     ) -> [String: JSONValue] {
         func enumString(_ values: [String], _ description: String) -> JSONValue {
             .object([
@@ -534,7 +608,25 @@ public enum DescribePrompt {
                 ),
             ]),
             "document": nullableString("Name of the document, page, file or thread on screen."),
-            "project_hint": nullableString("Company, deal or project the content is about."),
+            "project": enumString(
+                projectKeys + [FrameDescription.noProject],
+                "Key of the listed or hinted project this frame is about, or \"none\" when none fits."
+            ),
+            "activity": enumString(
+                ActivityVocabulary.all.map(\.key), "What is being done, from the activity list, whatever the app."
+            ),
+            "also_about": .object([
+                "type": .string("array"),
+                "items": .object(["type": .string("string")]),
+                "description": .string(
+                    "Other listed projects or hinted entities the frame is also about, as project:<key> "
+                        + "or entity:<key>. Usually empty; at most 5."
+                ),
+            ]),
+            "hint": nullableString(
+                "Required when project is \"none\": a short free-text name of what the frame is about "
+                    + "(a company, a deal, a product, a course). Null otherwise, or when nothing is evident."
+            ),
             "is_meeting": .object(["type": .string("boolean")]),
             "is_sensitive": .object([
                 "type": .string("boolean"),
@@ -543,14 +635,14 @@ public enum DescribePrompt {
                 ),
             ]),
         ]
-        // #315: null inside the enum is how "none of these" is said; confirmed with a live call
-        // on 2026-10-07 (docs/api-shapes.md).
-        let keys = uniqued(projectKeys)
-        if !keys.isEmpty {
-            properties["project_key"] = .object([
+        // Null inside the enum is how "cannot tell" is said, as `project_key` said "none of
+        // these" from #315 on; confirmed with a live call on 2026-10-07 (docs/api-shapes.md).
+        let groups = uniqued(groupKeys)
+        if !groups.isEmpty {
+            properties["group"] = .object([
                 "type": .array([.string("string"), .string("null")]),
-                "enum": .array(keys.map(JSONValue.string) + [.null]),
-                "description": .string("Key of the known project this frame is about, or null."),
+                "enum": .array(groups.map(JSONValue.string) + [.null]),
+                "description": .string("Key of the group the frame belongs to, or null when you cannot tell."),
             ])
         }
         return properties
@@ -578,17 +670,19 @@ public enum DescribePrompt {
         input: Input,
         timeZone: TimeZone = .current,
         language: String = ReportLanguage.english,
-        projects: [ProjectEntry]? = nil
+        projects: [ProjectEntry]? = nil,
+        hints: DescribeHints = .empty
     ) -> DescribeRequest {
         // One list for both halves, so the prompt never names a key the schema refuses.
-        let listed = projects ?? promptProjects(taxonomy.projects)
+        let listed = projects ?? promptProjects(taxonomy.current)
         return DescribeRequest(
             imageJPEG: input.mode.sendsImage ? imageJPEG : nil,
             systemInstruction: systemInstruction(language: language),
             userPrompt: userPrompt(
-                resolved: resolved, taxonomy: taxonomy, input: input, timeZone: timeZone, projects: listed
+                resolved: resolved, taxonomy: taxonomy, input: input, timeZone: timeZone, projects: listed,
+                hints: hints
             ),
-            schema: schema(resolved: resolved, taxonomy: taxonomy.current, projects: listed),
+            schema: schema(resolved: resolved, taxonomy: taxonomy.current, projects: listed, hints: hints),
             maxOutputTokens: maxOutputTokens
         )
     }

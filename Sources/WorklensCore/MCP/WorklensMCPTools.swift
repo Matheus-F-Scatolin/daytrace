@@ -207,8 +207,10 @@ public enum WorklensMCPTools {
                 `projectSpans`: your screen and meeting time cut into stretches that never overlap, \
                 each with its project key (byProject names it) or `unattributed` and why \
                 (no_evidence, undescribed, redacted, meeting_without_company, conflict), the rule that decided it (assignment, \
-                rule_url_prefix, rule_repo, rule_domain, meeting_company, agent_repo, resource_key, project_key, project_hint, detour, gap_fill) and \
-                `overridden`, the weaker projects the evidence also named. A meeting counts once, as \
+                curator_assignment, project_key, rule_url_prefix, rule_repo, rule_domain, rule_title, rule_keyword, rule_app, \
+                meeting_company, agent_repo, resource_key, project_hint, group, detour, gap_fill), \
+                `overridden`, the weaker projects the evidence also named, and the span's group, activity and \
+                alsoAbout refs. Time with a group and no project is keyed `group:<key>`. A meeting counts once, as \
                 the meeting, never also as the screen time under it. `byProject` is their sum: \
                 minutes are screen minutes, meetingMinutes the meeting minutes counted toward the \
                 row, meetingRules split them by the rule that named the company (yours, domain, \
@@ -240,7 +242,9 @@ public enum WorklensMCPTools {
                 category: taxonomy.categoryResolver,
                 projects: { taxonomy.projects },
                 ignoredDomains: { taxonomy.current.ignoredDomains ?? [] },
-                baseIntervals: DayAccounting.BaseIntervals(config: config)
+                baseIntervals: DayAccounting.BaseIntervals(config: config),
+                groups: { taxonomy.current.groupList },
+                catalogRules: { taxonomy.current.catalogRuleList }
             )
             if let week = arguments.optionalString("week") {
                 guard arguments.optionalString("day") == nil else {
@@ -687,7 +691,9 @@ public enum WorklensMCPTools {
                 category: taxonomy.categoryResolver,
                 projects: { taxonomy.projects },
                 ignoredDomains: { taxonomy.current.ignoredDomains ?? [] },
-                baseIntervals: DayAccounting.BaseIntervals(config: config)
+                baseIntervals: DayAccounting.BaseIntervals(config: config),
+                groups: { taxonomy.current.groupList },
+                catalogRules: { taxonomy.current.catalogRuleList }
             )
             if by == "project" {
                 return try StatsAggregator.prettyJSON(service.timesheet(from: from, to: to, project: project))
@@ -700,6 +706,8 @@ public enum WorklensMCPTools {
     /// else its hint folded onto the catalog, else the hint as written. Nil when it named neither.
     private static func projectName(detailsJSON: String?, taxonomy: TaxonomyStore) -> String? {
         let details = TimelineFrame.details(json: detailsJSON)
+        // A d7 `none` names no project (#51): its hint is the curator's, not a project's.
+        guard !details.projectNone else { return nil }
         if let key = details.projectKey, let entry = taxonomy.current.project(forKey: key) {
             return entry.name
         }

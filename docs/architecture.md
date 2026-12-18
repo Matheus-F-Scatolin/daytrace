@@ -607,6 +607,56 @@ ever set by hand or by the curator. `ProjectStatusRefresher` runs it from housek
 every six hours (`app_state` key `projects_status_refreshed`), off the main actor, and also
 stamps each entity's `last_seen`.
 
+**Sorting each screenshot (#51).** `Describe/DescribeHints.swift` (`DescribeHinter`) runs the
+catalog rules (positive and negative), the legacy project rules and entity spellings and domains
+over what was captured, with no model, and writes short hint lines (`likely Habit Tracker
+(archived, title rule)`, `organisation Acme: "…"`); hints reach dormant and archived projects,
+whose keys are then added to the answer's enum. The prompt is `d7`: the listed projects (active
+and cooling, by heat, at most `DescribePrompt.projectListLimit` = 60, grouped by group), the
+enabled groups, the activity vocabulary and each frame's hints. The answer carries `group`,
+`project` (a listed key or `"none"`), `activity`, `also_about` and, with `none`, a free-text
+`hint`; `DescribeWorker` clamps each and stores them in `details_json` (`group`, `project_key`,
+`project_none`, `activity`, `also_about`, `project_hint`). For every rule hit the model was shown,
+it records an agree or disagree vote in `catalog_rule_votes` (`RuleVoteStore`), per local day; the
+fake describer records none. Shapes: `docs/api-shapes.md`.
+
+**Span tiers since #51.** In `ProjectSpans`: your assignment, then a curator or agent assignment
+(`curator_assignment`, below yours whatever its age), then the screenshot model's answer
+(`project_key`; only a d7 answer, which saw the rule hints, ranks here: an older row's key keeps
+its pre-#51 rank below `resource_key`, `ProjectSpan.Rule.tiersBeforeD7`), then the rule tiers (`rule_url_prefix`, `rule_repo`, `rule_domain`,
+`rule_title`, `rule_keyword`, `rule_app`: legacy entry rules and positive catalog rules), then
+`meeting_company`, `agent_repo`, `resource_key`, `project_hint`. A `none` answer blocks the
+frame-level rule, resource and hint tiers for that frame but not a meeting or an agent prompt.
+Negative catalog rules take their target off matching frames, meetings and agent sessions; a
+negative `stretch` rule takes a project off a time range. A frame with a group and no project
+lands on `group:<key>` ("<Group> · general", rule `group`). Each span carries `group`, its
+dominant `activity` and `alsoAbout` (refs, no minutes). `ProjectActivityStore` (heat) builds its
+rows with the spans' own `ProjectSpanService.dayEvidence` and keeps only what
+`ProjectSpans.surviving` keeps, so heat and the timeline count the same evidence.
+
+**The curator (#51).** `Sources/WorklensCore/Curator/`: `CuratorModel` (a text-only structured
+call over the Claude plan, `claude -p`, and the ChatGPT plan, `codex`; `CuratorModelChain` tries
+each connected plan in order and skips one past its headroom or signed out), `CuratorTools` (the
+tools the model may call, every write through `CatalogEditor` with actor `curator`:
+`search_projects`, `revive`, `archive`, `create_project` behind the bar, `merge`, `rename`,
+`set_group`, `create_group`, `add_rule`, `drop_rule`, `assign` after a `ProjectCorrections` dry
+run and never over your assignment, `update_entity`), `CuratorWorkList` (stretches answered
+`none` or with no project, new hints, look-alike names, weakly agreed rules, entities without a
+line), `CuratorEvidence` and `CuratorRunner`. The runner is a catch-up job from housekeeping:
+every ended local day after `curator_curated_day`, in order, once its describe backlog is done
+(at most `maxCatchUpDays` = 7), plus a light pass on today every few hours
+(`curator_light_pass`); a failure backs off for an hour (`curator_backoff_until`), and items
+already offered rest for a week (`curator_offered`). One run first drops the rules the describer
+overruled (`RuleVoteStore.Totals.isOverruled`: 12 or more answers, over two in three against),
+except rules you wrote and the never-again rules an undo leaves (`CuratorTools.mayDrop`; the
+model is never offered those either, and names rules only by work-list handle), then up to `roundLimit` (4) rounds of `{calls, done}` with at most
+`writeCap` (20) writes; `Settings.dryRun` plans and saves nothing. Each round is an `llm_calls`
+row with purpose `curator`. The prompt carries names, minutes, days, short summaries and hints,
+never a picture, a window title or a URL (rules appear as handles `R1`, `R2`, …). Without a
+Claude or ChatGPT plan nothing runs, and `ProjectCatalog.learnMode` limits the learner to
+aliases on existing projects; with one, the curator replaces the daily learner
+(`daytrace projects learn --full` still learns in full by hand).
+
 **`app_state` keys** are plain strings, each declared as a `static let …Key` on whichever type
 owns it — grep `Key = "` for the live set. Today: `last_fingerprint` (`CaptureStore`),
 `describe_backoff_until` (`DescribeWorker`), `cost_last_rollover_day` /

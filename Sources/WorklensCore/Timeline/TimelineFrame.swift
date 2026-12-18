@@ -19,7 +19,20 @@ public struct TimelineFrame: Sendable, Equatable {
     /// The catalog key the describer picked (#315, d5), when it picked one. A key the catalog no
     /// longer has is left for `ProjectNames` to drop.
     public let projectKey: String?
+    /// d7 (#51): the group the describer put the frame in. Nil on older rows.
+    public let groupKey: String?
+    /// d7: the describer said no listed project fits (`project: "none"`); `projectHint` is then
+    /// its free-text hint for the curator, not a project name. False on older rows.
+    public let projectNone: Bool
+    /// d7: the `ActivityVocabulary` key the describer picked. Nil on older rows.
+    public let activity: String?
+    /// d7: other catalog refs the frame touches (`project:<key>`, `entity:<key>`). Empty on
+    /// older rows.
+    public let alsoAbout: [String]
     public let bundleID: String?
+    /// The prompt version that wrote the description (`d5`, `d7`), from the head of `raw_json`.
+    /// Nil on a frame with no description or no stored model answer.
+    public let promptVersion: String?
     /// The name macOS reports for the frontmost app. Kept because an app whose window title is
     /// its own name ("Claude", "Granola") says nothing, and that is what the check compares to.
     public let appName: String?
@@ -45,6 +58,11 @@ public struct TimelineFrame: Sendable, Equatable {
         document: String? = nil,
         projectHint: String? = nil,
         projectKey: String? = nil,
+        groupKey: String? = nil,
+        projectNone: Bool = false,
+        activity: String? = nil,
+        alsoAbout: [String] = [],
+        promptVersion: String? = nil,
         bundleID: String? = nil,
         appName: String? = nil,
         url: String? = nil,
@@ -64,6 +82,11 @@ public struct TimelineFrame: Sendable, Equatable {
         self.document = document
         self.projectHint = projectHint
         self.projectKey = projectKey
+        self.groupKey = groupKey
+        self.projectNone = projectNone
+        self.activity = activity
+        self.alsoAbout = alsoAbout
+        self.promptVersion = promptVersion
         self.bundleID = bundleID
         self.appName = appName
         self.url = url
@@ -73,6 +96,32 @@ public struct TimelineFrame: Sendable, Equatable {
         self.isInherited = isInherited
         self.isSensitive = isSensitive
         self.intervalSeconds = intervalSeconds
+    }
+}
+
+public extension TimelineFrame {
+    /// d7 or later (#51): the model was shown your rules as hints and answered over them, so its
+    /// key outranks them. Known from a field only d7 writes, else from the stored prompt version.
+    /// A d5 or d6 key was a guess made blind to your rules and keeps its old rank below them.
+    var modelSawHints: Bool {
+        projectNone || groupKey != nil || activity != nil || !alsoAbout.isEmpty
+            || Self.isD7OrLater(promptVersion)
+    }
+
+    /// `d7`, `d8`, ... read as d7 or later; anything else, nil included, as older.
+    static func isD7OrLater(_ version: String?) -> Bool {
+        guard let version, version.hasPrefix("d"), let number = Int(version.dropFirst()) else { return false }
+        return number >= 7
+    }
+
+    /// The prompt version at the head of a `raw_json` (`{"prompt_version":"d7",...}`, as
+    /// `DescribePrompt.rawJSON` writes it). Read from the head alone, so a model answer that is
+    /// not valid JSON still gives its version, and the rest of the column is never parsed.
+    static func promptVersion(rawHead: String?) -> String? {
+        let marker = #""prompt_version":""#
+        guard let rawHead, let start = rawHead.range(of: marker)?.upperBound,
+              let end = rawHead[start...].firstIndex(of: "\"") else { return nil }
+        return String(rawHead[start..<end]).nonEmpty
     }
 }
 
@@ -99,11 +148,24 @@ public extension TimelineFrame {
         public var document: String?
         public var projectHint: String?
         public var projectKey: String?
+        /// d7 (#51): the group the describer put the frame in, whether it said no listed project
+        /// fits, the activity, and the other refs it touches. Absent on older rows.
+        public var groupKey: String?
+        public var projectNone: Bool
+        public var activity: String?
+        public var alsoAbout: [String]
 
-        public init(document: String? = nil, projectHint: String? = nil, projectKey: String? = nil) {
+        public init(
+            document: String? = nil, projectHint: String? = nil, projectKey: String? = nil,
+            groupKey: String? = nil, projectNone: Bool = false, activity: String? = nil, alsoAbout: [String] = []
+        ) {
             self.document = document
             self.projectHint = projectHint
             self.projectKey = projectKey
+            self.groupKey = groupKey
+            self.projectNone = projectNone
+            self.activity = activity
+            self.alsoAbout = alsoAbout
         }
     }
 
@@ -118,7 +180,11 @@ public extension TimelineFrame {
         return Details(
             document: payload.document?.nonEmpty,
             projectHint: payload.projectHint?.nonEmpty,
-            projectKey: payload.projectKey?.nonEmpty
+            projectKey: payload.projectKey?.nonEmpty,
+            groupKey: payload.group?.nonEmpty,
+            projectNone: payload.projectNone ?? false,
+            activity: payload.activity?.nonEmpty,
+            alsoAbout: (payload.alsoAbout ?? []).compactMap(\.nonEmpty)
         )
     }
 }
@@ -128,4 +194,8 @@ private struct DetailsPayload: Decodable {
     var document: String?
     var projectHint: String?
     var projectKey: String?
+    var group: String?
+    var projectNone: Bool?
+    var activity: String?
+    var alsoAbout: [String]?
 }

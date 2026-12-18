@@ -35,6 +35,9 @@ public actor DescribeWorker {
         /// The prompt input this request was built from, kept so the one repair attempt can
         /// rebuild the *same* prompt with a note appended instead of re-deriving it.
         public let input: DescribePrompt.Input
+        /// The local hints the prompt carried (#51), kept so the answer can vote on the rules
+        /// that produced them.
+        public let hints: DescribeHints
 
         /// Which of d2's three renderings this frame got — what `describe-pending` prints.
         public var mode: DescribePrompt.Mode { input.mode }
@@ -44,17 +47,19 @@ public actor DescribeWorker {
             resolved: ResolvedApp?,
             request: DescribeRequest,
             redactions: [TextRedactor.Kind: Int] = [:],
-            input: DescribePrompt.Input
+            input: DescribePrompt.Input,
+            hints: DescribeHints = .empty
         ) {
             self.capture = capture
             self.resolved = resolved
             self.request = request
             self.redactions = redactions
             self.input = input
+            self.hints = hints
         }
     }
 
-    /// What one `probe` learned (#315): the catalog key the d5 prompt picked, nil for none.
+    /// What one `probe` learned (#315): the catalog key the prompt picked (d7: `project`), nil for none.
     public enum ProbeOutcome: Sendable, Equatable {
         case answered(projectKey: String?, costUSD: Double)
         case overBudget
@@ -99,6 +104,8 @@ public actor DescribeWorker {
     private let axSnapshots: AXSnapshotStore
     /// #19: lets the prompt name the meeting a frame fell inside.
     private let contextEvents: ContextEventStore
+    /// Agree/disagree counts for the catalog rules each answer was hinted with (#51).
+    private let ruleVotes: RuleVoteStore
 
     /// Called with the local day after each successful description, so #10 can redraw it.
     private let onDescribed: (@Sendable (String) async -> Void)?
@@ -160,11 +167,6 @@ public actor DescribeWorker {
     /// every desktop is.
     private var power: PowerState = .mains
 
-    /// Frames per catalog key over `DescribePrompt.projectCountDays`, and when they were counted
-    /// (#315). Only read once the catalog is past `projectKeyLimit`, and recounted hourly.
-    private var projectCounts: (at: Date, counts: [String: Int])?
-    public static let projectCountsTTL: TimeInterval = 60 * 60
-
     public init(
         config: Config,
         db: Database,
@@ -192,6 +194,7 @@ public actor DescribeWorker {
         queries = DescribeQueries(db)
         axSnapshots = AXSnapshotStore(db)
         contextEvents = ContextEventStore(db)
+        ruleVotes = RuleVoteStore(db)
 
         if !redactor.invalidPatterns.isEmpty {
             // Key names only: one of these is a regex the user wrote, and the count is the useful
@@ -446,7 +449,7 @@ public actor DescribeWorker {
             let share = shares[shareIndex]
             shareIndex += 1
             let description = try saveDescription(
-                frame, for: capture, resolved: item.resolved, redactions: item.redactions,
+                frame, for: capture, resolved: item.resolved, redactions: item.redactions, hints: item.hints,
                 provider: provider, model: response.model,
                 usage: share.usage, costUSD: share.costUSD, latencyMs: response.latencyMs,
                 rawJSON: DescribePrompt.rawJSON(modelOutput: answer.raw)
@@ -480,7 +483,8 @@ public actor DescribeWorker {
             items: items.map { item in
                 DescribePrompt.BatchItem(
                     id: item.capture.id, resolved: item.resolved, input: item.input,
-                    imageJPEG: item.request.imageJPEG, imageFile: item.request.imageFile
+                    imageJPEG: item.request.imageJPEG, imageFile: item.request.imageFile,
+                    hints: item.hints
                 )
             },
             taxonomy: taxonomy,
@@ -665,7 +669,8 @@ public actor DescribeWorker {
                 input: prepared.input.withRepairNote(DescribePrompt.repairNote),
                 timeZone: timeZone,
                 language: config.reportLanguage,
-                projects: listedProjects()
+                projects: listedProjects(),
+                hints: prepared.hints
             ).withImageFile(prepared.request.imageFile)
             do {
                 response = try await callDescriber(repaired)
@@ -688,7 +693,8 @@ public actor DescribeWorker {
             response: response,
             for: capture,
             resolved: prepared.resolved,
-            redactions: prepared.redactions
+            redactions: prepared.redactions,
+            hints: prepared.hints
         )
     }
 
@@ -741,6 +747,7 @@ public actor DescribeWorker {
             repairNote: nil,
             withContext: withContext
         )
+        let hints = hints(for: capture, resolved: resolved, windowText: windowText)
         let request = DescribePrompt.request(
             imageJPEG: jpeg,
             resolved: resolved,
@@ -748,41 +755,41 @@ public actor DescribeWorker {
             input: prompt.input,
             timeZone: timeZone,
             language: config.reportLanguage,
-            projects: listedProjects()
+            projects: listedProjects(),
+            hints: hints
         ).withImageFile(jpeg == nil ? nil : capture.imagePath.map { config.dataDir.appendingPathComponent($0) })
         return Prepared(
             capture: capture, resolved: resolved, request: request,
-            redactions: prompt.redactions, input: prompt.input
+            redactions: prompt.redactions, input: prompt.input, hints: hints
         )
     }
 
-    /// The catalog as the d5 prompt lists it (#315): the whole list under the cap, else the house
-    /// entry and the most used entries by an hourly count of the last `projectCountDays`.
+    /// The local hints for one capture (#51): its title, URL, host, app and the repo a GitHub URL
+    /// names, plus the stored window text for keyword rules, through the catalog's rules and
+    /// entities. Read from the stored rows, which `CaptureStore` and #53 already redacted; the
+    /// hints themselves never leave the prompt, and print catalog names only, never the text.
+    private func hints(for capture: Capture, resolved: ResolvedApp?, windowText: String?) -> DescribeHints {
+        DescribeHinter(taxonomy: taxonomy.current).hints(DescribeHinter.Evidence(
+            title: capture.windowTitle,
+            url: capture.browserUrl,
+            host: capture.urlHost,
+            appKey: resolved?.appKey,
+            bundleID: capture.appBundleId,
+            repo: ArtifactKey.resolve(url: capture.browserUrl, documentURL: nil)?.githubReference?.repo,
+            text: [windowText].compactMap { $0 },
+            at: capture.capturedAt
+        ))
+    }
+
+    /// The catalog as the d7 prompt lists it (#51): the active projects by heat, capped at
+    /// `DescribePrompt.projectListLimit`. Pure over the taxonomy, so there is nothing to cache.
     private func listedProjects() -> [ProjectEntry] {
-        let projects = taxonomy.projects
-        guard projects.count > DescribePrompt.projectKeyLimit else { return projects }
-        let instant = now()
-        if let cached = projectCounts, instant.timeIntervalSince(cached.at) < Self.projectCountsTTL {
-            return DescribePrompt.promptProjects(projects, frameCounts: cached.counts)
-        }
-        var counts: [String: Int] = [:]
-        let today = DayBoundaries.dayString(instant, timeZone: timeZone)
-        let days = ProjectCatalog.window(
-            endingAt: today, days: DescribePrompt.projectCountDays, timeZone: timeZone
-        )
-        for day in days {
-            let observations = (try? descriptions.projectObservations(day: day, timeZone: timeZone)) ?? [:]
-            for project in ProjectNames.resolve(observations, projects: projects).values {
-                counts[project.key, default: 0] += 1
-            }
-        }
-        projectCounts = (instant, counts)
-        return DescribePrompt.promptProjects(projects, frameCounts: counts)
+        DescribePrompt.promptProjects(taxonomy.current)
     }
 
     // MARK: - Probe (#315)
 
-    /// Asks the d5 prompt which catalog key one already-described frame is about, text only, and
+    /// Asks the current prompt which catalog key one already-described frame is about, text only, and
     /// stores nothing but the `llm_calls` row: no description, no status change, no retention.
     /// What `worklens projects check` runs. A frame with no stored window text is refused before
     /// any call, since the check is meant to cost a text request and never an image one.
@@ -806,7 +813,8 @@ public actor DescribeWorker {
             input: prompt.input,
             timeZone: timeZone,
             language: config.reportLanguage,
-            projects: listedProjects()
+            projects: listedProjects(),
+            hints: hints(for: capture, resolved: resolved, windowText: windowText)
         )
         let response: DescribeResponse
         do {
@@ -913,10 +921,11 @@ public actor DescribeWorker {
         response: DescribeResponse,
         for capture: Capture,
         resolved: ResolvedApp?,
-        redactions: [TextRedactor.Kind: Int] = [:]
+        redactions: [TextRedactor.Kind: Int] = [:],
+        hints: DescribeHints = .empty
     ) async throws -> Outcome {
         let description = try saveDescription(
-            raw, for: capture, resolved: resolved, redactions: redactions,
+            raw, for: capture, resolved: resolved, redactions: redactions, hints: hints,
             provider: response.provider ?? describer.provider, model: response.model,
             usage: response.usage, costUSD: response.costUSD, latencyMs: response.latencyMs,
             rawJSON: DescribePrompt.rawJSON(modelOutput: response.json)
@@ -958,6 +967,7 @@ public actor DescribeWorker {
         for capture: Capture,
         resolved: ResolvedApp?,
         redactions: [TextRedactor.Kind: Int],
+        hints: DescribeHints = .empty,
         provider: String,
         model: String,
         usage: LLMUsage,
@@ -976,9 +986,7 @@ public actor DescribeWorker {
         if !taxonomy.isKnownTask(appKey: frame.appKey, taskKey: frame.taskKey) {
             frame.taskKey = "other"
         }
-        // #315: a key the catalog no longer has (edited between prompt and answer) is dropped,
-        // and one it knows by an alias is stored under the entry's own key.
-        frame.projectKey = frame.projectKey.flatMap { taxonomy.current.project(forKey: $0)?.key }
+        frame = Self.clamped(frame, taxonomy: taxonomy.current)
 
         let description = Description(
             captureId: capture.id,
@@ -1003,7 +1011,78 @@ public actor DescribeWorker {
         )
         try descriptions.insert(description)
         try captures.markDescribed(id: capture.id, status: .described)
+        // The offline fake answers `none` for every frame, which would read as every rule hit
+        // being overruled; its answers are not evidence, so they cast no vote.
+        if provider != FakeProvider.name {
+            recordVotes(hints: hints, frame: frame, capturedAt: capture.capturedAt)
+        }
         return description
+    }
+
+    /// One answer held to what the catalog knows (#51):
+    /// - `group`: an enabled group's key, else nil.
+    /// - `project`: a project of any status (an alias is stored under the entry's own key). A name
+    ///   the catalog does not know (Claude's schema has no enum, so it can answer free text; or a
+    ///   key edited away between prompt and answer) reads as `none` with that name as the hint
+    ///   when there is none, so the curator still sees it and the hinted rules get their vote.
+    /// - `activity`: a vocabulary key, else what the task key maps to (`ActivityVocabulary`).
+    /// - `also_about`: `project:` and `entity:` refs the catalog knows, projects under their own
+    ///   key, without the frame's own project, at most `alsoAboutLimit`.
+    static func clamped(_ raw: FrameDescription, taxonomy: Taxonomy) -> FrameDescription {
+        var frame = raw
+        frame.groupKey = frame.groupKey.flatMap { key in
+            taxonomy.groupList.first { $0.key == key && $0.enabled }?.key
+        }
+        if let answered = frame.projectKey {
+            frame.projectKey = taxonomy.project(forKey: answered)?.key
+            if frame.projectKey == nil {
+                frame.projectNone = true
+                if frame.projectHint == nil { frame.projectHint = answered.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty }
+            }
+        }
+        if frame.projectKey != nil { frame.projectNone = false }
+        if !(frame.activity.map(ActivityVocabulary.isKnown(key:)) ?? false) {
+            frame.activity = ActivityVocabulary.activity(forTaskKey: frame.taskKey, appKey: frame.appKey)
+        }
+        var seen: Set<String> = []
+        frame.alsoAbout = frame.alsoAbout.compactMap { raw -> String? in
+            guard let ref = CatalogRef(rawValue: raw.trimmingCharacters(in: .whitespaces)) else { return nil }
+            switch ref.kind {
+            case .project:
+                guard let entry = taxonomy.project(forKey: ref.key), entry.key != frame.projectKey else { return nil }
+                return CatalogRef.project(entry.key).rawValue
+            case .entity:
+                return taxonomy.entity(key: ref.key) == nil ? nil : ref.rawValue
+            case .group:
+                return nil
+            }
+        }
+        .filter { seen.insert($0).inserted }
+        .prefix(alsoAboutLimit)
+        .map { $0 }
+        return frame
+    }
+
+    /// The most `also_about` refs one frame keeps.
+    public static let alsoAboutLimit = 5
+
+    /// One vote per rule the frame was hinted with, when the model answered the project question
+    /// (#51). A vote that fails to write costs the curator one data point, never the description,
+    /// so it is logged by count and dropped.
+    private func recordVotes(hints: DescribeHints, frame: FrameDescription, capturedAt: Date) {
+        let projectGroup = frame.projectKey.flatMap { taxonomy.current.project(forKey: $0)?.group }
+        let votes = hints.votes(for: frame, projectGroup: projectGroup)
+        guard !votes.isEmpty else { return }
+        let day = DayBoundaries.dayString(capturedAt, timeZone: timeZone)
+        var failed = 0
+        for vote in votes {
+            do {
+                try ruleVotes.record(ruleID: vote.ruleID, day: day, agreed: vote.agreed)
+            } catch {
+                failed += 1
+            }
+        }
+        if failed > 0 { Log.describe.warn("could not record \(failed) of \(votes.count) rule votes") }
     }
 
     /// Sensitive frames lose their image when `DELETE_SENSITIVE_SCREENSHOTS` is on; every frame

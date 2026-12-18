@@ -265,10 +265,12 @@ struct CostTrackerEstimateTests {
         #expect(await cost.estimate(purpose: .describe) > 0)
         // Every purpose that can cost anything has a guess. `.verify` (#124) is the exception on
         // purpose: a models-list GET bills nothing, so 0 is the fact rather than a missing entry.
-        for purpose in LLMPurpose.allCases where purpose != .verify {
+        for purpose in LLMPurpose.allCases where purpose != .verify && purpose != .curator {
             #expect(CostTracker.firstGuess(purpose) > 0)
         }
         #expect(CostTracker.firstGuess(.verify) == 0)
+        // #51: the curator runs only on a plan, which bills nothing per call.
+        #expect(CostTracker.firstGuess(.curator) == 0)
     }
 
     @Test("summary is grouped by purpose across every kind of call")
@@ -294,9 +296,10 @@ struct CostTrackerEstimateTests {
         #expect(abs(today.usd(.describe) - 0.01) < 1e-9)
         #expect(abs(today.reportsUSD - (0.02 + 0.03)) < 1e-9)
         // `other` carries the retired purposes — taxonomy (0.05), chat (0.04), range_resolve
-        // (0.06) — and #124's `verify` (0.07 here; always $0 in real life).
-        #expect(abs(today.otherUSD - (0.05 + 0.04 + 0.06 + 0.07)) < 1e-9)
-        #expect(abs(today.costUsd - 0.28) < 1e-9)
+        // (0.06) — #124's `verify` (0.07 here; always $0 in real life) and #51's `curator` (0.08
+        // here; also $0 in real life).
+        #expect(abs(today.otherUSD - (0.05 + 0.04 + 0.06 + 0.07 + 0.08)) < 1e-9)
+        #expect(abs(today.costUsd - 0.36) < 1e-9)
         #expect(today.calls == LLMPurpose.allCases.count)
         // The point of putting `verify` in `other`: the three columns still sum to the day.
         #expect(abs((today.describeUSD + today.reportsUSD + today.otherUSD) - today.costUsd) < 1e-9)

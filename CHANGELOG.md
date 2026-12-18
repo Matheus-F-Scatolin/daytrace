@@ -21,6 +21,13 @@ and opening a fresh empty one above it.
   Each project is active, cooling, dormant or archived, worked out every few hours from how
   recently and how much you worked on it. Every change to the list, by you or by Daytrace, is
   one line you can undo.
+- **Daytrace keeps your project list in order on its own (#51).** Each screenshot is filed under
+  a group, a project and an activity, with your rules as hints the summarizer can overrule, and
+  time with a group but no project shows as that group's general time. With your Claude or
+  ChatGPT plan connected, a curator goes over each finished day: it brings back projects you
+  return to, files what it can, adds and drops rules, and writes every change to the history,
+  where you can undo it. It never asks you anything, and it never overrules your own rules or
+  assignments.
 
 ### Changed
 - **The Usage chart keeps up with the pointer.** Its thirty days are worked out when Daytrace

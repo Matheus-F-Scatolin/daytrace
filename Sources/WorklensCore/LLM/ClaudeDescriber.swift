@@ -111,22 +111,23 @@ public final class ClaudeDescriber: VisionDescriber {
         ]
     }
 
-    /// The schema without the `project_key` enum. Its values are the person's own project
-    /// names, and `--json-schema` only takes the schema inline, where `ps` can read it. The
-    /// prompt on stdin still lists the keys, and `DescribeWorker.store` drops any key the
-    /// catalog does not know, so the answer is held to the same list either way.
+    /// The schema without the enums that hold the person's own names: `project` (d7), `group`
+    /// (a group somebody added is named after its theme, and Work is renamed to the employer),
+    /// any enum under `also_about`, and d5's `project_key`. `--json-schema` only takes the schema
+    /// inline, where `ps` can read it. The prompt on stdin still lists the keys, and
+    /// `DescribeWorker` clamps any key the catalog does not know, so the answer is held to the
+    /// same list either way.
     ///
     /// Walks the whole schema, because a batch nests the per-screenshot fields under
-    /// `screenshots.items`, and the project list must stay off argv there too.
+    /// `screenshots.items`, and the names must stay off argv there too.
     public static func argvSafe(_ schema: JSONValue) -> JSONValue {
         switch schema {
         case let .object(object):
             var copy: [String: JSONValue] = [:]
             for (key, value) in object {
                 if key == "properties", case var .object(properties) = value {
-                    if case var .object(project)? = properties["project_key"] {
-                        project["enum"] = nil
-                        properties["project_key"] = .object(project)
+                    for name in privateEnumProperties {
+                        if let property = properties[name] { properties[name] = withoutEnums(property) }
                     }
                     copy[key] = argvSafe(.object(properties))
                 } else {
@@ -138,6 +139,23 @@ public final class ClaudeDescriber: VisionDescriber {
             return .array(values.map(argvSafe))
         default:
             return schema
+        }
+    }
+
+    /// The properties whose enums are the person's names.
+    static let privateEnumProperties = ["project_key", "project", "group", "also_about"]
+
+    /// `value` with every `enum` in it removed, nested ones (an array's `items`) included.
+    private static func withoutEnums(_ value: JSONValue) -> JSONValue {
+        switch value {
+        case let .object(object):
+            var copy: [String: JSONValue] = [:]
+            for (key, inner) in object where key != "enum" { copy[key] = withoutEnums(inner) }
+            return .object(copy)
+        case let .array(values):
+            return .array(values.map(withoutEnums))
+        default:
+            return value
         }
     }
 

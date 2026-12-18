@@ -20,6 +20,13 @@ private struct PromptHarness {
 
     func cleanUp() { try? FileManager.default.removeItem(at: dataDir) }
 
+    /// The d7 blocks every prompt carries: groups, projects, activities, also_about.
+    var catalog: String {
+        DescribePrompt.catalogBlocks(
+            taxonomy: taxonomy.current, projects: DescribePrompt.promptProjects(taxonomy.current)
+        ).joined(separator: "\n")
+    }
+
     func prompt(_ input: DescribePrompt.Input) -> String {
         DescribePrompt.userPrompt(
             resolved: resolved, taxonomy: taxonomy, input: input,
@@ -52,11 +59,11 @@ private func input(
 
 @Suite("DescribePrompt d5 renderings")
 struct DescribePromptModeTests {
-    @Test("the version is d6, the subject is gone, every sensitivity rule kept")
+    @Test("the version is d7, the subject is gone, every sensitivity rule kept")
     func systemInstruction() {
         // d4 (#90) added the known-project list and d5 (#315) lists it by key; d6 added the batch
-        // prompt and left the single-screenshot one alone. The system text is still d3's.
-        #expect(DescribePrompt.version == "d6")
+        // prompt; d7 (#51) added groups, activities and hints. The system text is still d3's.
+        #expect(DescribePrompt.version == "d7")
         let system = DescribePrompt.systemInstruction
         // d3 (#65): no instruction seeds "The person", and the delta ask is spelled out.
         #expect(!system.contains("the person is doing"))
@@ -106,6 +113,7 @@ struct DescribePromptModeTests {
             In meeting (per calendar/detector): no
             Known tasks for this app:
             \(harness.taxonomy.promptFragment(for: harness.resolved))
+            \(harness.catalog)
             Focused window text (accessibility outline, full coverage):
             \(outline)
             Describe what is happening, from the window text above. Prefer a universal task key over proposing a new one.
@@ -125,6 +133,7 @@ struct DescribePromptModeTests {
             In meeting (per calendar/detector): no
             Known tasks for this app:
             \(harness.taxonomy.promptFragment(for: harness.resolved))
+            \(harness.catalog)
             Focused window text (accessibility outline, partial coverage):
             \(outline)
             Describe what is happening, from the window text and the screenshot. Prefer a universal task key over proposing a new one.
@@ -145,6 +154,7 @@ struct DescribePromptModeTests {
             In meeting (per calendar/detector): no
             Known tasks for this app:
             \(harness.taxonomy.promptFragment(for: harness.resolved))
+            \(harness.catalog)
             Describe the screenshot. Prefer a universal task key over proposing a new one.
             """)
     }
@@ -406,99 +416,183 @@ struct DescribePromptRunContextTests {
     }
 }
 
-// MARK: - Known projects (#90)
+// MARK: - Groups, projects, activities and hints (d7, #51)
 
-@Suite("DescribePrompt known projects")
+@Suite("DescribePrompt d7 catalog")
 struct DescribePromptProjectTests {
-    @Test("an empty list leaves the prompt exactly as d3 wrote it")
-    func silentWhileEmpty() throws {
+    private func save(_ harness: PromptHarness, _ edit: (inout Taxonomy) -> Void) throws {
+        var taxonomy = harness.taxonomy.current
+        edit(&taxonomy)
+        try harness.taxonomy.save(taxonomy)
+    }
+
+    @Test("an empty catalog: no project list, project is none and the hint names it")
+    func emptyCatalog() throws {
         let harness = try PromptHarness()
         defer { harness.cleanUp() }
         #expect(harness.taxonomy.projects.isEmpty)
-        #expect(!harness.prompt(input(mode: .image)).contains("Known projects"))
+        let prompt = harness.prompt(input(mode: .image))
+        #expect(!prompt.contains("Active projects"))
+        #expect(prompt.contains("No projects are listed yet: set project to \"none\""))
+        let schema = DescribePrompt.schema(resolved: harness.resolved, taxonomy: harness.taxonomy.current)
+        #expect(schema["properties"]?["project"]?["enum"] == .array([.string("none")]))
+        #expect(schema["properties"]?["project_key"] == nil)
+        #expect(schema["properties"]?["project_hint"] == nil)
     }
 
-    @Test("a 15-entry catalog lists all 15 by key, house first with its rule")
-    func listsEveryEntry() throws {
+    @Test("groups, active projects by group and heat, activities, and none")
+    func promptAndSchema() throws {
         let harness = try PromptHarness()
         defer { harness.cleanUp() }
-        var taxonomy = harness.taxonomy.current
-        taxonomy.projects = (0..<15).map {
-            ProjectEntry(
-                key: "p\($0)", name: "Project \($0)", aliases: ["alias \($0)"],
-                kind: $0 == 7 ? .house : ($0 < 5 ? .company : ($0 < 9 ? .side : nil))
-            )
+        try save(harness) { taxonomy in
+            taxonomy.projects = [
+                ProjectEntry(key: "cold", name: "Cold", group: "work", status: .active, heat: 0.5),
+                ProjectEntry(key: "firm", name: "Firm", kind: .house, status: .active),
+                ProjectEntry(key: "hot", name: "Hot", group: "work", status: .cooling, heat: 4),
+                ProjectEntry(key: "side", name: "Side thing", group: "side", status: nil),
+                ProjectEntry(key: "loose", name: "Loose", status: .active, heat: 1),
+                ProjectEntry(key: "old", name: "Old", group: "work", status: .archived, heat: 9),
+                ProjectEntry(key: "nap", name: "Nap", group: "side", status: .dormant),
+            ]
         }
-        try harness.taxonomy.save(taxonomy)
-
-        let prompt = harness.prompt(input(mode: .image))
+        let prompt = harness.prompt(input(mode: .text))
         let lines = prompt.split(separator: "\n").map(String.init)
-        let header = try #require(lines.firstIndex { $0.hasPrefix("Known projects") })
-        #expect(lines[header + 1] == "- house: \"p7\" (Project 7). " + DescribePrompt.houseRule)
-        #expect(lines[header + 2].hasPrefix("- companies: \"p0\" (Project 0), "))
-        #expect(lines[header + 3].hasPrefix("- side projects: \"p5\""))
-        #expect(lines[header + 4].hasPrefix("- other: \"p9\""))
-        #expect(lines[header + 5].hasPrefix("Otherwise, use the key of the entry on screen."))
-        for index in 0..<15 { #expect(prompt.contains("\"p\(index)\" (Project \(index))")) }
-        // Aliases are the resolver's business, never the model's.
-        #expect(!prompt.contains("alias 0"))
+        #expect(lines.contains(
+            "Groups, by key (group is one of these keys, or null when you cannot tell): "
+                + "\"work\" (Work), \"side\" (Side projects), \"studies\" (Studies), \"personal\" (Personal)"
+        ))
+        let header = try #require(lines.firstIndex { $0.hasPrefix("Active projects, by key") })
+        #expect(lines[header + 1] == "- house: \"firm\" (Firm). " + DescribePrompt.houseRule)
+        // By heat inside a group, hottest first; a nil status counts as active.
+        #expect(lines[header + 2] == "- Work (work): \"hot\" (Hot), \"cold\" (Cold)")
+        #expect(lines[header + 3] == "- Side projects (side): \"side\" (Side thing)")
+        #expect(lines[header + 4] == "- no group: \"loose\" (Loose)")
+        #expect(lines[header + 5].contains("set project to \"none\" and put a short name"))
+        // Dormant and archived projects are not listed.
+        #expect(!prompt.contains("\"old\""))
+        #expect(!prompt.contains("\"nap\""))
+        #expect(prompt.contains("Activities, by key (activity is one of these keys, whatever the app):"))
+        #expect(prompt.contains("- Building: coding, reviewing_code, debugging_ops, designing"))
+        #expect(prompt.contains("project:<key> or entity:<key>"))
 
         let schema = DescribePrompt.schema(resolved: harness.resolved, taxonomy: harness.taxonomy.current)
-        let keys = schema["properties"]?["project_key"]?["enum"]
-        #expect(keys == .array((0..<15).map { .string("p\($0)") } + [.null]))
+        let properties = try #require(schema["properties"])
+        #expect(properties["project"]?["enum"] == .array(
+            ["firm", "hot", "loose", "cold", "side", "none"].map(JSONValue.string)
+        ))
+        #expect(properties["group"]?["type"] == .array([.string("string"), .string("null")]))
+        #expect(properties["group"]?["enum"] == .array(
+            ["work", "side", "studies", "personal"].map(JSONValue.string) + [.null]
+        ))
+        #expect(properties["activity"]?["enum"] == .array(ActivityVocabulary.all.map { .string($0.key) }))
+        #expect(properties["also_about"]?["type"] == .string("array"))
+        #expect(properties["hint"]?["type"] == .array([.string("string"), .string("null")]))
+        #expect(properties["hint"]?["description"]?.stringValue?.contains("Required when project is \"none\"") == true)
+        #expect(properties["project_key"] == nil)
+        #expect(properties["project_hint"] == nil)
+        #expect(properties["people"] == nil)
+        #expect(properties["confidence"] == nil)
+        #expect(schema["required"] == .array(
+            ["app_key", "task_key", "summary", "is_meeting", "is_sensitive", "group", "project", "activity", "also_about"]
+                .map(JSONValue.string)
+        ))
     }
 
-    @Test("over the cap, the house entry and the most used entries stay")
-    func capKeepsHouseAndMostUsed() {
-        let limit = 4
-        let projects = (0..<10).map {
-            ProjectEntry(key: "p\($0)", name: "Project \($0)", kind: $0 == 9 ? .house : nil)
+    @Test("past the cap the workplace stays and the coldest go")
+    func capKeepsHouseAndHottest() throws {
+        var taxonomy = Taxonomy(version: 1, apps: [], universalTasks: [])
+        taxonomy.projects = (0..<10).map {
+            ProjectEntry(key: "p\($0)", name: "Project \($0)", kind: $0 == 9 ? .house : nil, heat: Double($0 % 4))
         }
-        let listed = DescribePrompt.promptProjects(
-            projects, frameCounts: ["p3": 50, "p6": 20, "p1": 20, "p9": 0], limit: limit
-        )
-        // House first whatever its count, then by frames, ties in file order.
-        #expect(listed.map(\.key) == ["p9", "p3", "p1", "p6"])
-        // Under the cap, the list is the catalog as it is.
-        #expect(DescribePrompt.promptProjects(Array(projects.prefix(4)), limit: limit) == Array(projects.prefix(4)))
-        // The real cap.
-        #expect(DescribePrompt.projectKeyLimit == 40)
+        let listed = DescribePrompt.promptProjects(taxonomy, limit: 4)
+        // House first whatever its heat, then by heat, ties in catalog order.
+        #expect(listed.map(\.key) == ["p9", "p3", "p7", "p2"])
+        #expect(DescribePrompt.projectListLimit == 60)
     }
 
-    @Test("an empty catalog gives no project_key, and a request names the same keys twice")
-    func emptyCatalogHasNoKey() throws {
+    @Test("a hint names an archived project: it is printed and the schema lets the model pick it")
+    func hintedArchivedProject() throws {
         let harness = try PromptHarness()
         defer { harness.cleanUp() }
-        let empty = DescribePrompt.schema(resolved: harness.resolved, taxonomy: harness.taxonomy.current)
-        #expect(empty["properties"]?["project_key"] == nil)
-
-        var taxonomy = harness.taxonomy.current
-        taxonomy.projects = [ProjectEntry(key: "acme", name: "Acme", kind: .company)]
-        try harness.taxonomy.save(taxonomy)
+        try save(harness) { taxonomy in
+            taxonomy.projects = [
+                ProjectEntry(key: "acme", name: "Acme", status: .active),
+                ProjectEntry(key: "habit tracker", name: "Habit Tracker", status: .archived),
+            ]
+        }
+        let hints = DescribeHints(
+            lines: ["likely Habit Tracker (key \"habit tracker\", archived, title rule)"],
+            ruleHits: [.init(ruleID: "r1", target: .project("habit tracker"))],
+            projectKeys: ["habit tracker"]
+        )
         let request = DescribePrompt.request(
             imageJPEG: nil, resolved: harness.resolved, taxonomy: harness.taxonomy,
-            input: input(mode: .text), timeZone: TimeZone(identifier: "UTC")!
+            input: input(mode: .text), timeZone: TimeZone(identifier: "UTC")!, hints: hints
         )
-        #expect(request.userPrompt.contains("- companies: \"acme\" (Acme)"))
-        #expect(request.userPrompt.contains("Use the key of the entry on screen."))
-        #expect(request.schema["properties"]?["project_key"]?["enum"] == .array([.string("acme"), .null]))
+        #expect(request.userPrompt.contains(
+            "Hints from local rules (evidence, not a verdict; overrule them when the screen says otherwise):\n"
+                + "- likely Habit Tracker (key \"habit tracker\", archived, title rule)"
+        ))
+        #expect(request.schema["properties"]?["project"]?["enum"] == .array(
+            ["acme", "habit tracker", "none"].map(JSONValue.string)
+        ))
     }
 
-    @Test("the d5 schema: project_key plus null, no people, no confidence")
-    func d5Schema() throws {
+    @Test("an empty list with a hinted project: the prompt lets the model answer the hinted key")
+    func emptyListHintedProject() throws {
         let harness = try PromptHarness()
         defer { harness.cleanUp() }
-        var taxonomy = harness.taxonomy.current
-        taxonomy.projects = [ProjectEntry(key: "acme", name: "Acme")]
-        try harness.taxonomy.save(taxonomy)
-        let schema = DescribePrompt.schema(resolved: harness.resolved, taxonomy: harness.taxonomy.current)
-        let property = try #require(schema["properties"]?["project_key"])
-        #expect(property["type"] == .array([.string("string"), .string("null")]))
-        #expect(schema["properties"]?["people"] == nil)
-        #expect(schema["properties"]?["confidence"] == nil)
-        let required = schema["required"]
-        #expect(required == .array(
-            ["app_key", "task_key", "summary", "is_meeting", "is_sensitive"].map(JSONValue.string)
+        // Back after weeks away: every project has cooled to dormant, so none is listed.
+        try save(harness) { taxonomy in
+            taxonomy.projects = [ProjectEntry(key: "habit tracker", name: "Habit Tracker", status: .dormant)]
+        }
+        #expect(DescribePrompt.promptProjects(harness.taxonomy.current).isEmpty)
+        let hints = DescribeHints(
+            lines: ["likely Habit Tracker (key \"habit tracker\", dormant, title rule)"],
+            ruleHits: [.init(ruleID: "r1", target: .project("habit tracker"))],
+            projectKeys: ["habit tracker"]
+        )
+        let request = DescribePrompt.request(
+            imageJPEG: nil, resolved: harness.resolved, taxonomy: harness.taxonomy,
+            input: input(mode: .text), timeZone: TimeZone(identifier: "UTC")!, hints: hints
+        )
+        #expect(!request.userPrompt.contains("No projects are listed yet: set project to \"none\""))
+        #expect(request.userPrompt.contains("When a project the hints below name by key is on screen, set project to that key."))
+        #expect(request.schema["properties"]?["project"]?["enum"] == .array(
+            ["habit tracker", "none"].map(JSONValue.string)
         ))
+
+        // With a list, a hinted key is named as an answer too; without hints the wording is as before.
+        try save(harness) { taxonomy in
+            taxonomy.projects = [
+                ProjectEntry(key: "acme", name: "Acme", status: .active),
+                ProjectEntry(key: "habit tracker", name: "Habit Tracker", status: .dormant),
+            ]
+        }
+        let listed = DescribePrompt.request(
+            imageJPEG: nil, resolved: harness.resolved, taxonomy: harness.taxonomy,
+            input: input(mode: .text), timeZone: TimeZone(identifier: "UTC")!, hints: hints
+        )
+        #expect(listed.userPrompt.contains(
+            "Active projects, by key (project is one of these keys, a key the hints below name, or \"none\"):"
+        ))
+        #expect(harness.prompt(input(mode: .text)).contains("Active projects, by key (project is one of these keys, or \"none\"):"))
+    }
+
+    @Test("no enabled group: no group property and none required")
+    func noGroups() throws {
+        let harness = try PromptHarness()
+        defer { harness.cleanUp() }
+        try save(harness) { taxonomy in
+            taxonomy.groups = ProjectGroup.presets.map { group in
+                var group = group
+                group.enabled = false
+                return group
+            }
+        }
+        let schema = DescribePrompt.schema(resolved: harness.resolved, taxonomy: harness.taxonomy.current)
+        #expect(schema["properties"]?["group"] == nil)
+        #expect(schema["required"]?.arrayValue?.contains(.string("group")) == false)
+        #expect(!harness.prompt(input(mode: .text)).contains("Groups, by key"))
     }
 }

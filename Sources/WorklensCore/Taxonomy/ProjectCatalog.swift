@@ -29,8 +29,10 @@ public struct ProjectCatalog: Sendable {
     /// Folds the last `learningWindow` days of hints into the list, saving only when something
     /// changed. Returns the days it read and what it added, for the CLI to print.
     @discardableResult
-    public func learn(upTo day: String, days: Int = ProjectCatalog.learningWindow) throws -> Change {
-        let change = try preview(upTo: day, days: days)
+    public func learn(
+        upTo day: String, days: Int = ProjectCatalog.learningWindow, mode: LearnMode = .full
+    ) throws -> Change {
+        let change = try preview(upTo: day, days: days, mode: mode)
         if !change.isEmpty { try write(change.after) }
         return change
     }
@@ -44,18 +46,37 @@ public struct ProjectCatalog: Sendable {
     /// pass that did not throw, so a failure is tried again on the next pass. Nil when today has
     /// already run.
     @discardableResult
-    public func learnIfDue(now: Date = Date()) throws -> Change? {
+    public func learnIfDue(now: Date = Date(), mode: LearnMode = .full) throws -> Change? {
         let state = AppStateStore(db)
         let today = DayBoundaries.dayString(now, timeZone: timeZone)
         if try state.get(Self.lastLearnedKey) == today { return nil }
         let yesterday = DayBoundaries.shift(day: today, by: -1, timeZone: timeZone) ?? today
-        let change = try learn(upTo: yesterday)
+        let change = try learn(upTo: yesterday, mode: mode)
         try state.set(Self.lastLearnedKey, today)
         return change
     }
 
+    /// What the learner may do (#51). Housekeeping skips the learner altogether when the curator
+    /// can run (a Claude or ChatGPT plan is connected); without one it learns `aliasesOnly`, so
+    /// nothing new is created and only existing projects gain spellings.
+    public enum LearnMode: Sendable, Equatable {
+        /// Aliases, new projects after two days, and meeting companies: the learner as it was.
+        case full
+        /// Aliases on existing projects only; no new project and no company entry.
+        case aliasesOnly
+    }
+
+    /// The learner's mode for this configuration, or nil when the curator replaces it (#51).
+    /// While the curator is backing off after a failed run (`curatorBlocked`), the learner still
+    /// adds spellings, so a broken plan does not leave the list unkept.
+    public static func learnMode(_ config: Config, curatorBlocked: Bool = false) -> LearnMode? {
+        CuratorModels.canRun(config) && !curatorBlocked ? nil : .aliasesOnly
+    }
+
     /// What `learn` would do, without touching the file. `daytrace projects learn --dry-run`.
-    public func preview(upTo day: String, days: Int = ProjectCatalog.learningWindow) throws -> Change {
+    public func preview(
+        upTo day: String, days: Int = ProjectCatalog.learningWindow, mode: LearnMode = .full
+    ) throws -> Change {
         let window = Self.window(endingAt: day, days: days, timeZone: timeZone)
         var byDay: [String: [ProjectNames.Observation]] = [:]
         let store = DescriptionStore(db)
@@ -65,7 +86,12 @@ public struct ProjectCatalog: Sendable {
             byDay[day] = Array(observations.values)
         }
         let before = taxonomy.projects
-        let learned = ProjectLearning.learned(projects: before, byDay: byDay) ?? before
+        var learned = ProjectLearning.learned(projects: before, byDay: byDay) ?? before
+        if mode == .aliasesOnly {
+            let known = Set(before.map(\.key))
+            learned = learned.filter { known.contains($0.key) }
+            return Change(daysRead: byDay.count, before: before, after: learned)
+        }
         let companies = try meetingCompanies(window: window, projects: learned)
         return Change(
             daysRead: byDay.count, before: before, after: learned + companies.added,

@@ -248,7 +248,7 @@ struct ProjectSpansTests {
     }
 
     @Test func eachTierBeatsTheOnesBelowIt() {
-        let order: [ProjectSpan.Rule] = [.agentRepo, .resourceKey, .projectKey, .projectHint]
+        let order: [ProjectSpan.Rule] = [.projectKey, .agentRepo, .resourceKey, .projectHint, .group]
         for (index, strong) in order.enumerated() {
             for weak in order.dropFirst(index + 1) {
                 func row(_ rule: ProjectSpan.Rule, _ key: String) -> ProjectSpans.Evidence {

@@ -13,6 +13,7 @@ public enum Migrations {
         "agent_sessions", "agent_prompts", "agent_turns", "agent_session_prs", "agent_source_files",
         "project_assignments",
         "catalog_changes",
+        "catalog_rule_votes",
     ]
 
     public static var migrator: DatabaseMigrator {
@@ -466,6 +467,20 @@ public enum Migrations {
             if !columns.contains("created_by") {
                 try db.execute(sql: "ALTER TABLE project_assignments ADD COLUMN created_by TEXT NOT NULL DEFAULT 'user'")
             }
+        }
+
+        // #51: how often the screenshot model agreed with each catalog rule it was shown as a
+        // hint, per local day. A new table, so this cannot fail on an existing database.
+        migrator.registerMigration("projects-51-rule-votes") { db in
+            try db.execute(sql: """
+                CREATE TABLE IF NOT EXISTS catalog_rule_votes (
+                  rule_id TEXT NOT NULL,
+                  day TEXT NOT NULL,
+                  agreed INTEGER NOT NULL DEFAULT 0,
+                  disagreed INTEGER NOT NULL DEFAULT 0,
+                  PRIMARY KEY (rule_id, day)
+                )
+                """)
         }
 
         return migrator

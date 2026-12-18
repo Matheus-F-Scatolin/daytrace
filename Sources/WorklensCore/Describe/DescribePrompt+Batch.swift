@@ -3,8 +3,9 @@ import Foundation
 /// d6: several screenshots in one request (`SUMMARY_BATCH`).
 ///
 /// The prompt lists each screenshot in capture order with its own time, app, title, URL, window
-/// text and meeting flag, under a label ("Screenshot 3 of 7, 14:32:10") that the describers also
-/// put next to its picture. The run context and the project list are said once, for the batch.
+/// text, meeting flag and local hints (d7), under a label ("Screenshot 3 of 7, 14:32:10") that the
+/// describers also put next to its picture. The run context, the groups, the project list and the
+/// activities are said once, for the batch.
 /// The answer is `{ "screenshots": [ { "id": …, <one screenshot's fields> } ] }`, and each id
 /// is a capture id the schema names, so the worker can tell which summary is whose.
 extension DescribePrompt {
@@ -17,13 +18,19 @@ extension DescribePrompt {
         /// The picture, sent only when `input.mode` sends one.
         public let imageJPEG: Data?
         public let imageFile: URL?
+        /// This screenshot's local hints (#51), printed in its own block.
+        public let hints: DescribeHints
 
-        public init(id: String, resolved: ResolvedApp?, input: Input, imageJPEG: Data?, imageFile: URL? = nil) {
+        public init(
+            id: String, resolved: ResolvedApp?, input: Input, imageJPEG: Data?, imageFile: URL? = nil,
+            hints: DescribeHints = .empty
+        ) {
             self.id = id
             self.resolved = resolved
             self.input = input
             self.imageJPEG = imageJPEG
             self.imageFile = imageFile
+            self.hints = hints
         }
 
         var sendsImage: Bool { input.mode.sendsImage && imageJPEG != nil }
@@ -54,7 +61,7 @@ extension DescribePrompt {
         projects: [ProjectEntry]? = nil,
         repairNote: String? = nil
     ) -> DescribeRequest {
-        let listed = projects ?? promptProjects(taxonomy.projects)
+        let listed = projects ?? promptProjects(taxonomy.current)
         var images: [DescribeImage] = []
         for (index, item) in items.enumerated() where item.sendsImage {
             guard let jpeg = item.imageJPEG else { continue }
@@ -95,8 +102,10 @@ extension DescribePrompt {
         }
         lines.append("Known tasks, by app:")
         lines.append(taxonomy.promptFragment(forApps: items.map(\.resolved)))
-        let listed = projects ?? promptProjects(taxonomy.projects)
-        if let block = knownProjects(listed) { lines.append(block) }
+        let listed = projects ?? promptProjects(taxonomy.current)
+        lines += catalogBlocks(
+            taxonomy: taxonomy.current, projects: listed, hinted: items.contains { !$0.hints.projectKeys.isEmpty }
+        )
 
         var imageNumber = 0
         for (index, item) in items.enumerated() {
@@ -110,6 +119,7 @@ extension DescribePrompt {
             lines.append("Window title: \(input.windowTitle?.nonEmpty ?? "unknown")")
             lines.append("URL: \(input.url?.nonEmpty ?? "n/a")")
             lines.append("In meeting (per calendar/detector): \(meetingLine(input))")
+            if let block = hintBlock(item.hints) { lines.append(block) }
             if let text = windowTextBlock(input) { lines.append(text) }
             if item.sendsImage {
                 imageNumber += 1
@@ -144,10 +154,12 @@ extension DescribePrompt {
         appKeys.append("other")
         taskKeys += taxonomy.universalTaskKeys
 
+        let groupKeys = promptGroups(taxonomy).map(\.key)
         var properties = frameProperties(
             appKeys: appKeys,
             taskKeys: taskKeys,
-            projectKeys: (projects ?? promptProjects(taxonomy.projectList)).map(\.key)
+            groupKeys: groupKeys,
+            projectKeys: (projects ?? promptProjects(taxonomy)).map(\.key) + items.flatMap(\.hints.projectKeys)
         )
         properties["id"] = .object([
             "type": .string("string"),
@@ -158,7 +170,7 @@ extension DescribePrompt {
             "type": .string("object"),
             "additionalProperties": .bool(false),
             "properties": .object(properties),
-            "required": .array((["id"] + frameRequired).map(JSONValue.string)),
+            "required": .array((["id"] + frameRequired(hasGroups: !groupKeys.isEmpty)).map(JSONValue.string)),
         ])
         return .object([
             "type": .string("object"),

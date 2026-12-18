@@ -292,6 +292,36 @@ struct DescribePromptBatchTests {
         #expect(prompt.components(separatedBy: "Task keys for this app:").count == 2, "the terminal's tasks are listed once")
     }
 
+    @Test("each screenshot prints its own hints, and a hinted project joins the batch's enum (#51)")
+    func batchHints() throws {
+        let (store, dir) = try taxonomy()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let line = "likely Habit Tracker (key \"habit\", archived, title rule)"
+        let hinted = DescribeHints(lines: [line], projectKeys: ["habit"])
+        let terminal = store.resolve(bundleID: "com.mitchellh.ghostty", url: nil)
+        let batchItems = [
+            DescribePrompt.BatchItem(
+                id: "cap-1", resolved: terminal,
+                input: DescribePrompt.Input(at: batchNoon, appName: "Ghostty", bundleID: "com.mitchellh.ghostty", windowTitle: "Habit Tracker"),
+                imageJPEG: Data([1, 2, 3]), hints: hinted
+            ),
+            DescribePrompt.BatchItem(
+                id: "cap-2", resolved: terminal,
+                input: DescribePrompt.Input(at: batchNoon.addingTimeInterval(65), appName: "Ghostty", bundleID: "com.mitchellh.ghostty", windowTitle: "worklens"),
+                imageJPEG: Data([4, 5, 6])
+            ),
+        ]
+        let request = DescribePrompt.batchRequest(items: batchItems, taxonomy: store, timeZone: utc)
+        let prompt = request.userPrompt
+        let first = try #require(prompt.range(of: "id: cap-1"))
+        let second = try #require(prompt.range(of: "id: cap-2"))
+        let hint = try #require(prompt.range(of: "- " + line))
+        #expect(first.upperBound < hint.lowerBound && hint.upperBound < second.lowerBound)
+        #expect(prompt.components(separatedBy: "Hints from local rules").count == 2)
+        let entry = request.schema["properties"]?["screenshots"]?["items"]
+        #expect(entry?["properties"]?["project"]?["enum"]?.arrayValue?.contains(.string("habit")) == true)
+    }
+
     @Test("the schema is an array of entries whose id must be one of the batch's")
     func schema() throws {
         let (store, dir) = try taxonomy()
@@ -466,6 +496,42 @@ struct DescribeWorkerBatchTests {
         #expect(ledger.count == 1)
         #expect(ledger.first?.frames == 3)
         #expect(ledger.first?.cost == 0.003)
+    }
+
+    @Test("a batched answer votes for each screenshot's own rule hits (#51)")
+    func batchVotes() async throws {
+        let harness = try BatchHarness(mode: .every)
+        defer { harness.cleanUp() }
+        let titleRule = CatalogRule(
+            kind: .title, match: "habit tracker", target: .project("habit"), createdBy: .user,
+            createdAt: "2026-09-01T00:00:00Z"
+        )
+        var taxonomy = harness.taxonomy.current
+        taxonomy.projects = [ProjectEntry(key: "habit", name: "Habit Tracker", group: "side", status: .archived)]
+        taxonomy.catalogRules = [titleRule]
+        try harness.taxonomy.save(taxonomy)
+        let run = try [0, 1, 2].map { minute in
+            try harness.addCapture(
+                at: batchNoon.addingTimeInterval(Double(-600 + minute * 60)),
+                title: minute == 2 ? "worklens" : "Habit Tracker"
+            )
+        }
+        // The first agrees, the second overrules, the third had no hit and casts nothing.
+        let answers = zip(run, ["habit", "none", "none"]).map { capture, project in
+            """
+            {"id":"\(capture.id)","app_key":"terminal","task_key":"coding_with_agent","summary":"Edits.",\
+            "group":null,"project":"\(project)","activity":"coding","also_about":[],"hint":null,\
+            "is_meeting":false,"is_sensitive":false}
+            """
+        }
+        harness.describer.enqueue(#"{"screenshots":["# + answers.joined(separator: ",") + "]}")
+
+        _ = try await harness.worker.runCycle(limit: 10)
+        let request = try #require(harness.describer.requests.first)
+        #expect(request.isBatch)
+        #expect(request.userPrompt.components(separatedBy: "- likely Habit Tracker (key \"habit\", archived, title rule)").count == 3)
+        let totals = try RuleVoteStore(harness.db).totals()
+        #expect(totals[titleRule.id] == RuleVoteStore.Totals(agreed: 1, disagreed: 1))
     }
 
     @Test("a batch inside its window waits, unless flushed")
