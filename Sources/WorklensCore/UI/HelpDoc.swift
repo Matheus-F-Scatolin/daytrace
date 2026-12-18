@@ -38,7 +38,7 @@ public enum HelpDoc: String, CaseIterable, Sendable {
     case integrations = "docs/user/integrations.md"
     /// The symptom table `HelpLink`'s anchors point into.
     case troubleshooting = "docs/user/troubleshooting.md"
-    /// #248: the read-only MCP server — connecting Claude Desktop and Claude Code, and what
+    /// #248: the MCP server (reads, and since #52 undoable catalog writes): connecting Claude Desktop and Claude Code, and what
     /// they can then ask for. The Claude pane's **Learn more**.
     case claudeDesktop = "docs/user/claude-desktop.md"
 

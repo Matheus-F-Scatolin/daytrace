@@ -1,12 +1,13 @@
 import Foundation
 
-/// The read-only tools `worklens mcp` exposes (#89, #241, #314, #321).
+/// The tools `worklens mcp` exposes (#89, #241, #314, #321, #52).
 ///
-/// Every one of them is a thin call onto a service that already exists — `SearchService`,
-/// `TimelineWriter.markdown`, `StatsService`, `ContextEventStore`
-/// — so the MCP surface can never drift from what `worklens search` and the Today page show.
-/// Nothing here writes: no migration runs, no file is touched, no lock is taken,
-/// which is what makes it safe to run beside the app.
+/// The reads are thin calls onto services that already exist (`SearchService`,
+/// `TimelineWriter.markdown`, `StatsService`, `ContextEventStore`, the catalog), so the MCP
+/// surface can never drift from what `worklens search` and the Today page show; they touch no
+/// file and take no lock, which is what makes them safe beside the app. The catalog writes (#52,
+/// `WorklensMCPTools+Catalog.swift`) change only the project catalog, each through
+/// `CatalogEditor` as one undoable line of the change log under the client's name.
 ///
 /// Descriptions say `YYYY-MM-DD` out loud and say whose data this is, because a client shows them
 /// to a model that has never seen this repository.
@@ -31,7 +32,7 @@ public enum WorklensMCPTools {
     /// touched two months ago is still the name to use instead of guessing one.
     public static let vocabularyMaxDays = 90
 
-    private static let ownership =
+    static let ownership =
         "Everything this returns is your own recorded screen history on this Mac, stored locally by Daytrace."
 
     public static func registry(
@@ -52,18 +53,26 @@ public enum WorklensMCPTools {
                 daysTool(db: db, taxonomy: taxonomy),
                 nowTool(db: db, taxonomy: taxonomy, timeZone: timeZone),
                 spanTool(db: db, taxonomy: taxonomy, timeZone: timeZone, config: config),
-                vocabularyTool(db: db, taxonomy: taxonomy, timeZone: timeZone),
+                vocabularyTool(db: db, taxonomy: taxonomy, timeZone: timeZone, settings: LifecycleSettings(config: config)),
                 shippedTool(config: config, db: db, taxonomy: taxonomy, timeZone: timeZone),
-                agentSessionsTool(config: config, db: db, timeZone: timeZone),
-            ],
+                agentSessionsTool(config: config, db: db, taxonomy: taxonomy, timeZone: timeZone),
+                projectsTool(taxonomy: taxonomy, timeZone: timeZone, settings: LifecycleSettings(config: config)),
+                entitiesTool(taxonomy: taxonomy),
+                searchProjectsTool(db: db, taxonomy: taxonomy, timeZone: timeZone),
+                changesTool(db: db, taxonomy: taxonomy, timeZone: timeZone),
+            ] + catalogWriteTools(config: config, db: db, taxonomy: taxonomy, timeZone: timeZone),
             prompts: WorklensMCPPrompts.all(),
-            instructions: instructions
+            instructions: instructions,
+            resources: briefResources(config: config, db: db, taxonomy: taxonomy, timeZone: timeZone)
         )
     }
 
-    /// The sentence `initialize` appends to the data-directory one (#241).
+    /// The sentences `initialize` appends to the data-directory one (#241, #52).
     static let instructions =
-        "Ask about the timeline and the stats."
+        "Ask about the timeline and the stats. `vocabulary` and `projects` list your active projects by group; "
+            + "dormant and archived ones are found with `search_projects`. Each project has a brief at "
+            + "project://<key>/brief. When a project is missing or misfiled, fix the catalog with the write "
+            + "tools, dry run first."
 
     // MARK: - search
 
@@ -165,8 +174,8 @@ public enum WorklensMCPTools {
             description: """
                 The narrated timeline for one local day, as markdown: time blocks with the app, \
                 the task, the window or topic and the project, plus meetings. This is the best \
-                first call for "what did I work on on <day>?". Day format is YYYY-MM-DD, local \
-                time. \(ownership)
+                first call for "what did I work on on <day>?". It ends with the day's time by \
+                group and by activity. Day format is YYYY-MM-DD, local time. \(ownership)
                 """,
             inputSchema: .object([
                 "type": "object",
@@ -188,7 +197,14 @@ public enum WorklensMCPTools {
             guard !empty else {
                 return "No timeline for \(day): no activity was recorded. Call `days` for the days that have data."
             }
-            return try writer.markdown(day: day)
+            let markdown = try writer.markdown(day: day)
+            // #52: where the day went by group and by activity, after the narrated blocks.
+            let rollup = rollup(
+                spans(days: [day], db: db, taxonomy: taxonomy, timeZone: timeZone, config: config).first ?? [],
+                catalog: taxonomy.projects, groups: taxonomy.current.groupList
+            )
+            guard let tail = rollupMarkdown(rollup) else { return markdown }
+            return markdown.trimmingCharacters(in: .newlines) + "\n\n" + tail + "\n"
         }
     }
 
@@ -225,7 +241,10 @@ public enum WorklensMCPTools {
                 `accounting`: every minute of the day in one bucket (meeting, away, screen, \
                 batterySparse, asleep, locked, idle, paused, permissionMissing, notRunning, \
                 unexplained), once over the whole day and once over the window from your first \
-                to your last recorded moment; a single day adds its contiguous `spans`. \(ownership)
+                to your last recorded moment; a single day adds its contiguous `spans`. `byGroup` \
+                and `byActivity` are the minutes the project spans name, by group (`none` for \
+                projects in no group; time with no project only when its screenshots named a \
+                group) and by activity (every minute with one, project or not). \(ownership)
                 """,
             inputSchema: .object([
                 "type": "object",
@@ -253,10 +272,18 @@ public enum WorklensMCPTools {
                 guard let isoWeek = ISOWeek.parse(week, timeZone: timeZone) else {
                     throw MCPToolError("week must look like 2026-W37 (got \"\(week)\")")
                 }
-                return try StatsAggregator.prettyJSON(service.weekly(isoWeek))
+                let catalog = taxonomy.projects, groups = taxonomy.current.groupList
+                // #52: the week's spans read once more, since a week drops each day's.
+                let rollup = rollup(
+                    days: spans(days: isoWeek.days, db: db, taxonomy: taxonomy, timeZone: timeZone, config: config),
+                    catalog: catalog, groups: groups
+                )
+                return try StatsAggregator.prettyJSON(WithRollup(base: try service.weekly(isoWeek), rollup: rollup))
             }
             let day = try arguments.day("day", timeZone: timeZone)
-            return try StatsAggregator.prettyJSON(service.daily(day: day))
+            let stats = try service.daily(day: day)
+            let rollup = rollup(stats.projectSpans ?? [], catalog: taxonomy.projects, groups: taxonomy.current.groupList)
+            return try StatsAggregator.prettyJSON(WithRollup(base: stats, rollup: rollup))
         }
     }
 
@@ -636,7 +663,8 @@ public enum WorklensMCPTools {
                 decided them, an `unattributed` row with its reasons and the window's \
                 `notRecorded` minutes; `project` narrows `projects` to one row and leaves \
                 `unattributed`, `notRecorded` and `totals` whole-range. `reasons` and `byRule` keep \
-                the allocator's own snake_case names. \
+                the allocator's own snake_case names. By day the answer adds `byGroup` and \
+                `byActivity`; by project it adds `byGroup` and `projectGroups`, each row's group. \
                 \(ownership)
                 """,
             inputSchema: .object([
@@ -695,10 +723,16 @@ public enum WorklensMCPTools {
                 groups: { taxonomy.current.groupList },
                 catalogRules: { taxonomy.current.catalogRuleList }
             )
+            let catalog = taxonomy.projects, groups = taxonomy.current.groupList
             if by == "project" {
-                return try StatsAggregator.prettyJSON(service.timesheet(from: from, to: to, project: project))
+                let sheet = try service.timesheet(from: from, to: to, project: project)
+                return try StatsAggregator.prettyJSON(groupedTimesheet(sheet, catalog: catalog, groups: groups))
             }
-            return try StatsAggregator.prettyJSON(service.span(from: from, to: to))
+            let rollup = rollup(
+                days: spans(days: days, db: db, taxonomy: taxonomy, timeZone: timeZone, config: config),
+                catalog: catalog, groups: groups
+            )
+            return try StatsAggregator.prettyJSON(WithRollup(base: try service.span(from: from, to: to), rollup: rollup))
         }
     }
 
@@ -729,6 +763,11 @@ public enum WorklensMCPTools {
         var daysSeen: Int
         /// The rules you wrote on a catalog project (#324). Absent when it has none.
         var rules: VocabularyRules?
+        /// A catalog project's group key and status (#52). Absent on a name the catalog does not
+        /// hold, and on every category and app.
+        var group: String?
+        var status: String?
+        var recurring: Bool?
 
         /// snake_case on the wire, the way every tool name and argument here is, and the way
         /// #241's acceptance spells these two.
@@ -739,7 +778,22 @@ public enum WorklensMCPTools {
             case lastSeen = "last_seen"
             case daysSeen = "days_seen"
             case rules
+            case group, status, recurring
         }
+    }
+
+    /// One group and the keys of its listed projects (#52).
+    struct VocabularyGroup: Codable, Sendable {
+        var key: String
+        var name: String
+        var projects: [String]
+    }
+
+    /// One activity from `ActivityVocabulary` (#52): what `stats` and `span` name in `byActivity`.
+    struct VocabularyActivity: Codable, Sendable {
+        var key: String
+        var name: String
+        var family: String
     }
 
     /// A project's domain, repo and URL-prefix rules (#324), each list absent when empty.
@@ -770,24 +824,36 @@ public enum WorklensMCPTools {
         var from: String
         var to: String
         var projects: [VocabularyTerm]
+        /// #52: the enabled groups with their listed projects, and the activities.
+        var groups: [VocabularyGroup]
+        var activities: [VocabularyActivity]
+        /// How many dormant and archived catalog projects were left out. Absent when none were.
+        var inactiveHidden: Int?
         var categories: [VocabularyTerm]
         var apps: [VocabularyTerm]
+
+        enum CodingKeys: String, CodingKey {
+            case from, to, projects, groups, activities, categories, apps
+            case inactiveHidden = "inactive_hidden"
+        }
     }
 
-    static func vocabularyTool(db: Database, taxonomy: TaxonomyStore, timeZone: TimeZone) -> MCPTool {
+    static func vocabularyTool(
+        db: Database, taxonomy: TaxonomyStore, timeZone: TimeZone, settings: LifecycleSettings = .default
+    ) -> MCPTool {
         MCPTool(
             name: "vocabulary",
             title: "The names Daytrace knows",
             description: """
-                The projects, categories and app keys this install actually knows, each with the \
-                most recent day it was seen on and how many days it was seen. Call it before \
-                filtering a `search` or reading a `span`, so you use a name that exists instead of \
-                guessing one. `days` is how far back to look, default \(vocabularyDefaultDays). \
-                A catalog project lists the domain, repo and URL-prefix `rules` the user wrote. \
-                Nothing here writes: when the user wants a project's time corrected, suggest the \
-                command for a terminal or Claude Code, with `--dry-run` so they see the minutes \
-                first: `daytrace projects rule add --domain <domain> --project <key> --dry-run`, \
-                or `daytrace projects assign --from <local time> --to <local time> --project <key> --dry-run`. \
+                The projects, groups, activities, categories and app keys this install knows, \
+                each name with the most recent day it was seen on and how many days it was seen. \
+                Call it before filtering a `search` or reading a `span`, so you use a name that \
+                exists instead of guessing one. Projects are your active and recurring ones, each \
+                with its group and status, and `groups` lists them by group; dormant and archived \
+                projects are left out unless `include_inactive` is true (or find them with \
+                `search_projects`). `days` is how far back to look, default \(vocabularyDefaultDays). \
+                A catalog project lists the domain, repo and URL-prefix `rules` you wrote. When a \
+                project's time is misfiled, `add_rule` or `assign` (dry run first) fixes it. \
                 \(ownership)
                 """,
             inputSchema: .object([
@@ -797,6 +863,10 @@ public enum WorklensMCPTools {
                         "type": "integer",
                         "description": .string("How many days back to look, counting today. Default \(vocabularyDefaultDays), max \(vocabularyMaxDays)."),
                     ]),
+                    "include_inactive": .object([
+                        "type": "boolean",
+                        "description": "Also list dormant and archived projects. Default false.",
+                    ]),
                 ]),
             ]),
             annotations: .read
@@ -804,6 +874,7 @@ public enum WorklensMCPTools {
             let days = try arguments.int(
                 "days", default: vocabularyDefaultDays, range: 1...vocabularyMaxDays
             )
+            let includeInactive = try arguments.bool("include_inactive", default: false)
             guard let range = dayRange(back: days, timeZone: timeZone) else {
                 throw MCPToolError("days must be between 1 and \(vocabularyMaxDays)")
             }
@@ -858,10 +929,17 @@ public enum WorklensMCPTools {
                 projectKinds[project.key] = project.kind?.rawValue
                 projectRules[project.key] = VocabularyRules(project)
             }
+            // #52: dormant and archived catalog projects only when asked for. A name the catalog
+            // does not hold has no status and stays.
+            let catalog = Dictionary(taxonomy.projects.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+            let today = agentToday(timeZone)
+            let hidden = includeInactive
+                ? [] : Set(catalog.values.filter { !isListedForAgents($0, today: today, settings: settings) }.map(\.key))
+            for key in hidden { projectDays[key] = nil }
 
             func terms(
                 _ seen: [String: Set<String>], names: [String: String] = [:], kinds: [String: String] = [:],
-                rules: [String: VocabularyRules] = [:]
+                rules: [String: VocabularyRules] = [:], entries: [String: ProjectEntry] = [:]
             ) -> [VocabularyTerm] {
                 seen.map { key, days in
                     VocabularyTerm(
@@ -870,16 +948,33 @@ public enum WorklensMCPTools {
                         kind: kinds[key],
                         lastSeen: days.max(),
                         daysSeen: days.count,
-                        rules: rules[key]
+                        rules: rules[key],
+                        group: entries[key]?.group,
+                        status: entries[key].flatMap { agentStatus($0, today: today, settings: settings) },
+                        recurring: entries[key]?.recurring
                     )
                 }
                 .sorted { ($0.daysSeen, $1.key) > ($1.daysSeen, $0.key) }
             }
 
+            let projects = terms(
+                projectDays, names: projectNames, kinds: projectKinds, rules: projectRules, entries: catalog
+            )
+            let groups = taxonomy.current.groupList.filter(\.enabled).map { group in
+                VocabularyGroup(
+                    key: group.key, name: group.name,
+                    projects: projects.filter { $0.group == group.key }.map(\.key)
+                )
+            }
             return try StatsAggregator.prettyJSON(VocabularyAnswer(
                 from: range.lowerBound,
                 to: range.upperBound,
-                projects: terms(projectDays, names: projectNames, kinds: projectKinds, rules: projectRules),
+                projects: projects,
+                groups: groups,
+                activities: ActivityVocabulary.all.map {
+                    VocabularyActivity(key: $0.key, name: $0.name, family: $0.family)
+                },
+                inactiveHidden: hidden.isEmpty ? nil : hidden.count,
                 categories: terms(categoryDays),
                 apps: terms(appDays)
             ))
@@ -897,7 +992,7 @@ public enum WorklensMCPTools {
         return from...DayBoundaries.dayString(today, timeZone: timeZone)
     }
 
-    private static func oneLine(_ text: String) -> String {
+    static func oneLine(_ text: String) -> String {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 

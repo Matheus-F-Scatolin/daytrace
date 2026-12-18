@@ -173,7 +173,7 @@ struct ShippedSectionTests {
     @Test("shipped is the ninth tool, and read-only")
     func declared() throws {
         let (registry, _) = try registry()
-        #expect(registry.tools.count == 10)
+        #expect(registry.tools.count == 22)
         #expect(registry.tools[8].name == "shipped")
         let tool = try #require(registry.tool(named: "shipped"))
         #expect(tool.annotations == .read)

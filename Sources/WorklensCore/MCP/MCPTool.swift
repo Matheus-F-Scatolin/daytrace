@@ -26,42 +26,68 @@ public struct MCPToolResult: Sendable, Equatable {
     }
 }
 
-/// The three hints `tools/list` carries beside a tool, so a client can show what it is allowed to
-/// do before anybody runs it (#241).
+/// The hints `tools/list` carries beside a tool, so a client can show what it is allowed to do
+/// before anybody runs it (#241).
 ///
-/// Every Daytrace tool is the same: it reads the local database, it reaches no network, and
-/// calling it twice changes nothing — there is not a write tool in this process. So the values are
-/// set once, in `MCPToolAnnotations.read`, rather than per tool.
+/// Two kinds of tool live here: the reads, which query the local database, reach no network and
+/// change nothing when called twice; and since #52 the catalog writes, which change only the
+/// project catalog, each as one line of the change log that can be undone. Neither reaches the
+/// network, so the values are set once per kind rather than per tool.
 public struct MCPToolAnnotations: Sendable, Equatable {
     public var readOnlyHint: Bool
     public var openWorldHint: Bool
     public var idempotentHint: Bool
+    /// Sent only when set. The spec reads a missing value on a write tool as "destructive"; a
+    /// catalog write is not, because every one is undoable.
+    public var destructiveHint: Bool?
 
-    public init(readOnlyHint: Bool, openWorldHint: Bool, idempotentHint: Bool) {
+    public init(readOnlyHint: Bool, openWorldHint: Bool, idempotentHint: Bool, destructiveHint: Bool? = nil) {
         self.readOnlyHint = readOnlyHint
         self.openWorldHint = openWorldHint
         self.idempotentHint = idempotentHint
+        self.destructiveHint = destructiveHint
     }
 
-    /// What every tool in this server is.
+    /// Every read tool.
     public static let read = MCPToolAnnotations(
         readOnlyHint: true, openWorldHint: false, idempotentHint: true
     )
 
+    /// Every catalog write (#52): local, logged, undoable.
+    public static let write = MCPToolAnnotations(
+        readOnlyHint: false, openWorldHint: false, idempotentHint: false, destructiveHint: false
+    )
+
     public var json: JSONValue {
-        .object([
+        var object: [String: JSONValue] = [
             "readOnlyHint": .bool(readOnlyHint),
             "openWorldHint": .bool(openWorldHint),
             "idempotentHint": .bool(idempotentHint),
-        ])
+        ]
+        if let destructiveHint { object["destructiveHint"] = .bool(destructiveHint) }
+        return .object(object)
     }
+}
+
+/// What a `tools/call` knows about the connection it arrived on (#52): the name the client gave
+/// in `initialize`'s `clientInfo`, which a catalog write records as its actor. Never logged.
+public struct MCPCallContext: Sendable, Equatable {
+    public var clientName: String?
+
+    public init(clientName: String? = nil) {
+        self.clientName = clientName
+    }
+
+    /// `agent:<client name>`, or `agent:unknown` before `initialize` named one.
+    public var actor: CatalogActor { .agent(clientName ?? "") }
 }
 
 /// A declared tool: what `tools/list` says about it, and the closure `tools/call` runs.
 ///
-/// The handler is synchronous and throwing. Every Daytrace tool is a database read, and a thrown
-/// error becomes `isError: true` content rather than a JSON-RPC failure — the client is supposed
-/// to show the model what went wrong, not fail the turn.
+/// The handler is synchronous and throwing: a database read, or a catalog write through
+/// `CatalogEditor`, which is synchronous too. A thrown error becomes `isError: true` content rather
+/// than a JSON-RPC failure: the client is supposed to show the model what went wrong, not fail the
+/// turn. A write tool takes the call's `MCPCallContext`, for the agent's name.
 public struct MCPTool: Sendable {
     public let name: String
     /// What a client shows a person, where `name` is what it shows a model. Nil leaves the entry
@@ -70,7 +96,13 @@ public struct MCPTool: Sendable {
     public let description: String
     public let inputSchema: JSONValue
     public let annotations: MCPToolAnnotations?
-    public let handler: @Sendable (JSONValue) throws -> String
+    public let contextualHandler: @Sendable (JSONValue, MCPCallContext) throws -> String
+
+    /// The handler as a read sees it: no context. A write called this way acts as `agent:unknown`.
+    public var handler: @Sendable (JSONValue) throws -> String {
+        let run = contextualHandler
+        return { arguments in try run(arguments, MCPCallContext()) }
+    }
 
     public init(
         name: String,
@@ -80,12 +112,26 @@ public struct MCPTool: Sendable {
         annotations: MCPToolAnnotations? = nil,
         handler: @escaping @Sendable (JSONValue) throws -> String
     ) {
+        self.init(
+            name: name, title: title, description: description, inputSchema: inputSchema,
+            annotations: annotations, contextualHandler: { arguments, _ in try handler(arguments) }
+        )
+    }
+
+    public init(
+        name: String,
+        title: String? = nil,
+        description: String,
+        inputSchema: JSONValue,
+        annotations: MCPToolAnnotations? = nil,
+        contextualHandler: @escaping @Sendable (JSONValue, MCPCallContext) throws -> String
+    ) {
         self.name = name
         self.title = title
         self.description = description
         self.inputSchema = inputSchema
         self.annotations = annotations
-        self.handler = handler
+        self.contextualHandler = contextualHandler
     }
 
     public var listEntry: JSONValue {
@@ -109,11 +155,16 @@ public struct MCPToolRegistry: Sendable {
     /// on the registry because that is the only value the server is handed that was built for
     /// the connection (#241).
     public let instructions: String?
+    /// `resources/list` and `resources/read` (#52). Nil keeps `resources` out of the capabilities.
+    public let resources: MCPResources?
 
-    public init(_ tools: [MCPTool], prompts: [MCPPrompt] = [], instructions: String? = nil) {
+    public init(
+        _ tools: [MCPTool], prompts: [MCPPrompt] = [], instructions: String? = nil, resources: MCPResources? = nil
+    ) {
         self.tools = tools
         self.prompts = prompts
         self.instructions = instructions
+        self.resources = resources
     }
 
     public var listJSON: JSONValue { .object(["tools": .array(tools.map(\.listEntry))]) }
@@ -135,12 +186,12 @@ public struct MCPToolRegistry: Sendable {
 
     /// An unknown tool is a *protocol* error (`-32602`) rather than tool output: the client asked
     /// for something that was never in `tools/list`, which is a bug on its side, not a bad day.
-    public func call(name: String, arguments: JSONValue) throws -> MCPToolResult {
+    public func call(name: String, arguments: JSONValue, context: MCPCallContext = MCPCallContext()) throws -> MCPToolResult {
         guard let tool = tool(named: name) else {
             throw JSONRPCError.invalidParams("unknown tool \"\(name)\"")
         }
         do {
-            return MCPToolResult(text: try tool.handler(arguments))
+            return MCPToolResult(text: try tool.contextualHandler(arguments, context))
         } catch let error as MCPToolError {
             return MCPToolResult(text: error.description, isError: true)
         } catch {
@@ -192,6 +243,17 @@ public extension JSONValue {
             throw MCPToolError("\(key) must be between \(range.lowerBound) and \(range.upperBound)")
         }
         return value
+    }
+
+    /// `true`/`false`, or the strings `"true"`/`"false"` some clients send.
+    func bool(_ key: String, default fallback: Bool) throws -> Bool {
+        guard let value = self[key], !value.isNull else { return fallback }
+        if let flag = value.boolValue { return flag }
+        switch value.stringValue?.lowercased() {
+        case "true": return true
+        case "false": return false
+        default: throw MCPToolError("\(key) must be true or false")
+        }
     }
 
     func optionalStrings(_ key: String) -> [String]? {

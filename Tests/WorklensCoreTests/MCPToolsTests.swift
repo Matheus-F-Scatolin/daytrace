@@ -114,20 +114,23 @@ struct MCPToolsTests {
     @Test("the registry declares the read-only tools, each with a schema and a day format")
     func declaration() throws {
         let harness = try Harness()
+        let writes = ["add_rule", "archive", "assign", "create_project", "merge", "revive", "set_group", "undo"]
         #expect(harness.registry.tools.map(\.name).sorted()
-            == ["agent_sessions", "context_events", "days", "now", "search", "shipped", "span", "stats",
-                "timeline", "vocabulary"])
+            == (["agent_sessions", "changes", "context_events", "days", "entities", "now", "projects", "search",
+                 "search_projects", "shipped", "span", "stats", "timeline", "vocabulary"] + writes).sorted())
         for tool in harness.registry.tools {
             #expect(tool.inputSchema["type"]?.stringValue == "object")
             // Whose data this is, in every description a client shows a model.
             #expect(tool.description.contains("your own"))
-            // #241: what a client shows a person, and the badge it shows it behind.
+            // #241: what a client shows a person, and the badge it shows it behind. #52: the
+            // catalog writes say they write.
             #expect(tool.title?.isEmpty == false)
-            #expect(tool.annotations == .read)
+            #expect(tool.annotations == (writes.contains(tool.name) ? .write : .read))
         }
         // The five prompts ride on the same registry, with the sentence about what to ask.
         #expect(harness.registry.prompts.count == 5)
-        #expect(harness.registry.instructions == "Ask about the timeline and the stats.")
+        #expect(harness.registry.instructions?.hasPrefix("Ask about the timeline and the stats.") == true)
+        #expect(harness.registry.instructions?.contains("project://<key>/brief") == true)
         // The three tools that take a day say the format out loud.
         for name in ["timeline", "stats", "context_events"] {
             let tool = try #require(harness.registry.tool(named: name))
@@ -603,5 +606,55 @@ struct MCPSpanByProjectTests {
             .contains("at most \(WorklensMCPTools.spanMaxDays)"))
         #expect(try harness.failure("span", .object(["from": .string(from), "to": .string(last(32)), "by": "day"]))
             .contains("at most \(WorklensMCPTools.spanMaxDays)"))
+    }
+}
+
+@Suite("MCP time by group and activity (#52)")
+struct MCPGroupRollupTests {
+    @Test("stats, span and timeline add the minutes by group; span by project names each row's group")
+    func byGroup() throws {
+        let harness = try Harness()
+        var taxonomy = harness.taxonomy.current
+        taxonomy.projects = [
+            ProjectEntry(key: "firm", name: "Firm", kind: .house, group: ProjectGroup.workKey, status: .active),
+            ProjectEntry(key: "acme", name: "Acme Corp", kind: .company, group: ProjectGroup.workKey, status: .active),
+            ProjectEntry(key: "garden", name: "Garden", status: .active),
+        ]
+        try harness.taxonomy.save(taxonomy)
+        try harness.block(fromMinute: 0, toMinute: 12)
+        for minute in 0..<3 { try harness.frame(minute: Double(minute), summary: "Reading.", projectHint: "Acme Corp") }
+        for minute in 3..<6 { try harness.frame(minute: Double(minute), summary: "Reading.", projectHint: "Firm") }
+        for minute in 6..<9 { try harness.frame(minute: Double(minute), summary: "Reading.", projectHint: "Garden") }
+        // Chat with no project: its activity still counts; with no group named, no group does.
+        for minute in 9..<12 { try harness.frame(minute: Double(minute), summary: "Reading.") }
+
+        func json(_ name: String, _ arguments: JSONValue) throws -> JSONValue {
+            try JSONDecoder().decode(JSONValue.self, from: Data(harness.call(name, arguments).utf8))
+        }
+        func minutes(_ rows: JSONValue?, _ key: String) -> Int? {
+            rows?.arrayValue?.first { $0["key"]?.stringValue == key }?["minutes"]?.intValue
+        }
+
+        let stats = try json("stats", .object(["day": .string(fixtureDay)]))
+        #expect(minutes(stats["byGroup"], "work") == 6)
+        #expect(minutes(stats["byGroup"], "none") == 3)
+        #expect(stats["byGroup"]?.arrayValue?.first { $0["key"]?.stringValue == "work" }?["name"]?.stringValue == "Work")
+        #expect(minutes(stats["byActivity"], "messaging") == 12)
+        #expect(stats["byGroup"]?.arrayValue?.reduce(0) { $0 + ($1["minutes"]?.intValue ?? 0) } == 9)
+        #expect(stats["byProject"] != nil)
+
+        let span = try json("span", .object(["from": .string(fixtureDay), "to": .string(fixtureDay)]))
+        #expect(minutes(span["byGroup"], "work") == 6)
+        #expect(minutes(span["byActivity"], "messaging") == 12)
+
+        let sheet = try json("span", .object(["from": .string(fixtureDay), "to": .string(fixtureDay), "by": "project"]))
+        #expect(sheet["projectGroups"]?["acme"]?.stringValue == "work")
+        #expect(sheet["projectGroups"]?["garden"]?.stringValue == "none")
+        #expect(minutes(sheet["byGroup"], "work") == 6)
+
+        let timeline = try harness.call("timeline", .object(["day": .string(fixtureDay)]))
+        #expect(timeline.contains("## By group"))
+        #expect(timeline.contains("- Work: "))
+        #expect(timeline.contains("- No group: "))
     }
 }

@@ -112,8 +112,15 @@ turn it on. The button works either way.
 
 **The MCP client is a destination you create (#89).** `worklens mcp` serves your history over
 stdin/stdout to whichever client you put in its configuration — Claude Desktop, Cowork, Codex. It
-collects nothing new: every tool reads the same already-redacted text the app stores, and there are
-no write tools, so a client cannot capture, generate or delete anything. What changes is where the
+collects nothing new: every read tool reads the same already-redacted text the app stores. Since
+#52 a client can also change your project catalog, and nothing else: create, revive, archive or
+merge a project, move one to a group, add a rule, file a stretch of time under a project, and undo.
+Each change is one line of the catalog's change log under the client's name (`agent:<name>`), and
+you can undo it in Settings, What changed. No tool can capture, generate or delete a screenshot, a
+day or a meeting. `entities` returns who each organisation and person is to you and the notes you did
+not mark private, never an email address or a handle, and a project's brief
+(`project://<key>/brief`) quotes the describer's one-line summary of the last thing you did on it,
+never a window title or an address. What changes is where the
 data can go. A timeline, a day's statistics, a search hit or a meeting summary that a
 client asks for is sent to that client, and that client will normally send it on to its own model
 under its own privacy terms — for Claude Desktop, Anthropic's. Nothing is sent until a client asks,
@@ -123,7 +130,7 @@ stay out of this too: `context_events` cuts a body at 400 characters. A meeting'
 next steps were typed by somebody else and are stored as synced, so `context_events`, the
 timeline and the blocks built from a meeting put them through the redactor before they are cut or
 returned; `search` redacts the window title and snippet it returns once more, for anything an
-older build stored. Since #319 `stats` and `span` also name the documents you had open (a Google file's id, a GitHub PR or issue, a local path with your home folder written as `~`) with their minutes, and `shipped` adds how long each PR's or issue's page was on your screen; both are computed on read from addresses already stored, so erasing a screenshot erases them, and none of it is logged or sent to Gemini. Each Granola meeting also lists the next steps and decisions from its full summary; transcripts are never included. (`MCP/WorklensMCPTools.swift`, `CLI/MCPCommand.swift`)
+older build stored. Since #319 `stats` and `span` also name the documents you had open (a Google file's id, a GitHub PR or issue, a local path with your home folder written as `~`) with their minutes, and `shipped` adds how long each PR's or issue's page was on your screen; both are computed on read from addresses already stored, so erasing a screenshot erases them, and none of it is logged or sent to Gemini. Each Granola meeting also lists the next steps and decisions from its full summary; transcripts are never included. (`MCP/WorklensMCPTools.swift`, `MCP/WorklensMCPTools+Catalog.swift`, `CLI/MCPCommand.swift`)
 
 Beyond that table there is nothing: no analytics, no crash reporting, no identifier of any kind.
 Every call other than Gemini is one you turned on, and a test in the suite fails the

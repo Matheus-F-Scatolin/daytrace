@@ -561,11 +561,38 @@ Three decisions worth keeping:
   *because* the app is running, so `mcp` stays out of `CLIEntryPoint.exclusiveCommands` and every
   tool in `WorklensMCPTools.registry` is a query onto a service that already exists. Write tools
   (pause, erase), HTTP transport, MCP resources and prompts are out of scope: a server that can
-  erase a day is a different privacy conversation.
+  erase a day is a different privacy conversation. (Prompts came with #241; catalog writes and
+  resources with #52, below. Pause and erase are still out.)
 
 Nothing new is collected. The tools return the same redacted text the app already stores, and the
 new destination is whichever MCP client the user configured — which is why `PRIVACY.md` names it
 next to Gemini and Anthropic rather than leaving it implied.
+
+## The MCP server writes the project catalog, and nothing else (#52, 2026-12-18)
+
+Agents should be able to fix the catalog themselves: a project missing, a repo that never matched
+its project by name, two spellings of one project. Before #52 the vocabulary tool could only
+suggest a `daytrace projects` command for the person to run. Now `create_project`, `revive`,
+`archive`, `merge`, `set_group`, `add_rule`, `assign` and `undo` are MCP tools, and the server
+declares `resources` for one short brief per project (`project://<key>/brief`).
+
+- **The catalog, and only the catalog.** Every write is a `CatalogEditor` operation, so it is one
+  line of `catalog_changes` that Settings, What changed and `undo` can take back. Screenshots,
+  days, meetings and settings stay out of reach; pause and erase are still a different privacy
+  conversation.
+- **The agent is named.** `initialize`'s `clientInfo.name` is kept for the connection and every
+  line is written as `agent:<name>`, so the change log says which agent did what.
+- **The curator's bar, not a second one.** The write tools run through `CuratorTools` with the
+  agent as actor: a new project needs an anchor or about two hours over three days, a stretch is
+  never filed over time you filed yourself, and the refusals read the same.
+- **Dry run where the effect is not obvious.** `assign` defaults to a dry run that says how many
+  minutes would move; every write takes `dry_run`.
+- **Still no lock.** The editor reads the catalog file inside its database transaction, which is
+  what already lets the app, the CLI and the curator take turns; the server stays out of
+  `CLIEntryPoint.exclusiveCommands`.
+- **Short lists by default.** `vocabulary` and `projects` show active and recurring projects;
+  dormant and archived ones come back with an argument or through `search_projects`, so an agent's
+  context holds this month's projects, not every one you ever had.
 
 ## The Ask window is gone; Claude Desktop is the chat surface (#95, 2026-09-10)
 

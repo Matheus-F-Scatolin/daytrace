@@ -6,9 +6,12 @@ import Foundation
 /// read loop in `serve(transport:)` adds nothing but I/O, which is what lets `MCPServerTests`
 /// drive a full `initialize` → `tools/list` → `tools/call` round trip in memory.
 ///
-/// Read-only by construction: the registry holds only reading closures, so this command never
-/// writes to `DATA_DIR` and deliberately takes no instance lock — it runs *while* the menu-bar
-/// app runs, which is the entire point.
+/// It runs *while* the menu-bar app runs, which is the entire point, so it takes no instance lock.
+/// The reads touch nothing. The catalog writes (#52) change only the project catalog, through
+/// `CatalogEditor`, whose database transaction makes it take turns with the app and the CLI; each
+/// one is a line of the change log under `agent:<clientInfo.name>`, undoable in Settings, What changed.
+///
+/// The one piece of state is that name, kept from `initialize` for the rest of the connection.
 public struct MCPServer: Sendable {
     /// The newest revision this server speaks. 2025-11-25 is the one that added `serverInfo.icons`;
     /// nothing else in it changes what a tools-and-prompts server must do.
@@ -31,6 +34,11 @@ public struct MCPServer: Sendable {
     /// The directory this server is answering from, surfaced to the client in `initialize` so a
     /// `DATA_DIR` mismatch is visible inside Claude Desktop without opening the log file (#140).
     private let dataDir: URL?
+    /// What `initialize` told this connection about its client.
+    private let session = Session()
+
+    /// The client's name from `initialize`, or nil before it (or when it gave none). Never logged.
+    public var clientName: String? { session.clientName }
 
     public init(
         registry: MCPToolRegistry,
@@ -76,10 +84,15 @@ public struct MCPServer: Sendable {
     private func result(for request: JSONRPCRequest) throws -> JSONValue? {
         switch request.method {
         case "initialize":
+            // #52: the name a catalog write records as its actor. Cleaned of control and bidi
+            // characters, trimmed and capped, because it lands in the change log and in Settings.
+            session.clientName = request.arguments["clientInfo"]?["name"]?.stringValue
+                .flatMap(CatalogActor.cleanAgentName)
             var capabilities: [String: JSONValue] = ["tools": .object([:])]
             // Declared only where there are prompts to list, so a registry without them (a test's
             // two tools, say) still describes itself honestly.
             if !registry.prompts.isEmpty { capabilities["prompts"] = .object([:]) }
+            if registry.resources != nil { capabilities["resources"] = .object([:]) }
             var result: [String: JSONValue] = [
                 "protocolVersion": .string(
                     Self.negotiatedVersion(requested: request.arguments["protocolVersion"]?.stringValue)
@@ -103,7 +116,9 @@ public struct MCPServer: Sendable {
             if let dataDir {
                 sentences.append(
                     "Daytrace is answering from \(dataDir.path). Every tool here reads that "
-                        + "directory and nothing else; there are no write tools."
+                        + "directory and nothing else. The write tools change only the project catalog: "
+                        + "each change is logged under this client's name and can be undone with `undo` "
+                        + "or by the person in Settings, What changed."
                 )
             }
             if let instructions = registry.instructions { sentences.append(instructions) }
@@ -126,7 +141,22 @@ public struct MCPServer: Sendable {
             guard let name = arguments["name"]?.stringValue, !name.isEmpty else {
                 throw JSONRPCError.invalidParams("tools/call needs a tool name")
             }
-            return try registry.call(name: name, arguments: arguments["arguments"] ?? .object([:])).json
+            return try registry.call(
+                name: name, arguments: arguments["arguments"] ?? .object([:]),
+                context: MCPCallContext(clientName: session.clientName)
+            ).json
+        case "resources/list":
+            guard let resources = registry.resources else { throw JSONRPCError.methodNotFound(request.method) }
+            return try resources.listJSON()
+        case "resources/templates/list":
+            guard let resources = registry.resources else { throw JSONRPCError.methodNotFound(request.method) }
+            return resources.templatesJSON
+        case "resources/read":
+            guard let resources = registry.resources else { throw JSONRPCError.methodNotFound(request.method) }
+            guard let uri = request.arguments["uri"]?.stringValue, !uri.isEmpty else {
+                throw JSONRPCError.invalidParams("resources/read needs a uri")
+            }
+            return try resources.readJSON(uri: uri)
         case let method where method.hasPrefix("notifications/"):
             return nil
         default:
@@ -186,6 +216,20 @@ public struct MCPServer: Sendable {
         if let code = value["error"]?["code"]?.intValue { return "error \(code)" }
         if value["result"]?["isError"]?.boolValue == true { return "tool error" }
         return "ok"
+    }
+}
+
+extension MCPServer {
+    /// The connection's mutable part. A class behind a lock so `handle(line:)` stays non-mutating
+    /// and the server stays `Sendable`; the read loop is serial, the lock is for the type checker.
+    final class Session: @unchecked Sendable {
+        private let lock = NSLock()
+        private var name: String?
+
+        var clientName: String? {
+            get { lock.withLock { name } }
+            set { lock.withLock { name = newValue } }
+        }
     }
 }
 

@@ -134,8 +134,8 @@ an assistant knows it before it calls anything.
 
 ## The tools
 
-Nine, all read-only — and a client that shows a read-only badge shows it, because every tool
-declares `readOnlyHint`, `openWorldHint: false` and `idempotentHint` in `tools/list`:
+The reads come first. A client that shows a read-only badge shows it on each of them, because
+every read declares `readOnlyHint`, `openWorldHint: false` and `idempotentHint` in `tools/list`:
 
 | Tool | What it answers |
 |---|---|
@@ -146,18 +146,40 @@ declares `readOnlyHint`, `openWorldHint: false` and `idempotentHint` in `tools/l
 | `context_events(from, to, sources?, outcomes_only?, company?)` | meetings synced from Granola and Calendar, bodies cut at 400 characters; each Granola meeting also lists the next steps and decisions in its full summary and how many name you, and `outcomes_only` returns just those meetings. Each meeting says the company it counts toward and the rule that named it, and `company` (a key, a name, a domain, or `none`) keeps one company's meetings |
 | `now(minutes?)` | what has been on screen in the last few minutes: the app and project in front, the blocks inside the window, and when the last screenshot was taken |
 | `span(from, to, by?, project?)` | the numbers over an inclusive range: by day (the default, up to 31 days) per-day minutes and accounting buckets plus the range's top apps, categories, projects and documents; by project (up to 92 days) every project's screen, meeting and agent minutes per day and by rule, an unattributed row with its reasons, and the window's not-recorded minutes; project narrows that to one row |
-| `vocabulary(days?)` | the projects, categories and app keys this install knows, each with the day it was last seen, and each project with the kind you gave it (house, company or side) and each catalog project's domain, repo and URL-prefix rules — the names to use in a filter instead of guessing |
+| `vocabulary(days?, include_inactive?)` | the projects, groups, activities, categories and app keys this install knows, each with the day it was last seen, and each project with its group, its status, the kind you gave it (house, company or side) and its domain, repo and URL-prefix rules: the names to use in a filter instead of guessing. Projects are your active and recurring ones; dormant and archived ones only with `include_inactive` |
+| `projects(include_archived?)` | your catalog as a tree: each group with its projects, each with its status, heat, last day seen and one-line description |
+| `entities(kind?)` | the organisations and people in your catalog, with who each is to you and your notes on them, never notes you marked private |
+| `search_projects(query)` | finds a project in the whole catalog, archived ones included, by name, repo, domain, description, or a person or organisation |
+| `changes(limit?)` | the newest lines of the catalog's change log: who made each change and whether it can still be undone |
 | `shipped(from, to, project?)` | what you shipped on GitHub over up to 31 days: a count per kind, the sync status, then each PR merged or closed, issue opened or closed, review submitted and company memo a merged PR published or updated in the repos `MEMO_REPOS` lists, with its time, repo#number, title and link, and for a PR or issue the minutes its page was on your screen over the 30 days up to that day ([github.md](integrations/github.md)); under each PR, the Claude Code and Codex sessions that linked it, with your minutes and the agent's |
-| `agent_sessions(from, to, repo?)` | your Claude Code and Codex sessions over up to 31 days, per repo and per session: your prompts, your minutes, the agents' minutes (never your time), the branch and how each ended — a PR's state, files edited, or no change ([agents.md](integrations/agents.md)) |
+| `agent_sessions(from, to, repo?)` | your Claude Code and Codex sessions over up to 31 days, per project, per repo and per session (a repo no project is named after still lands on its project, by your rules or by what your screen was on when you typed its prompts): your prompts, your minutes, the agents' minutes (never your time), the branch and how each ended — a PR's state, files edited, or no change ([agents.md](integrations/agents.md)) |
 
 `search` also takes an optional `project` and `app`, and says how many other matching screenshots
 the filter kept out. `now` answers with app keys, project names, minutes and a timestamp — never a
 window title, a URL or a file name. A last screenshot much older than the window it asked about
 means nothing is being captured at that moment.
 
-There are no write tools: nothing an MCP client asks for can capture, pause, generate or delete
-anything. Running it beside the menu-bar app is the normal case — it takes no lock and never
-writes to the database. From a checkout, `swift run Worklens mcp` is the same server; a scripted
+`stats`, `span` and `timeline` also give your time by group and by activity.
+
+Each project also has a short brief, an MCP resource at `project://<key>/brief`: its group, what
+it is, the last thing you did on it, its repos and rules, and who else it is about.
+
+Then the writes, which change your project catalog and nothing else:
+
+| Tool | What it does |
+|---|---|
+| `create_project(name, ...)` | adds a project, under the bar Daytrace's own curator uses: a repo or domain you had on screen, an organisation or person named like it, a rule on its name, or about two hours over three days |
+| `revive(project)`, `archive(project)` | brings a project back to your active list, or takes it off |
+| `merge(project, into)` | makes two spellings one project; its time moves with it |
+| `set_group(project, group)` | moves a project to a group, or out of every group |
+| `add_rule(rule_kind, match, project)` | sends matching screenshots to a project, or with `negative` keeps them off it |
+| `assign(project, from, to)` | files a stretch of time under a project; a dry run unless you pass `dry_run: false` |
+| `undo(change)` | takes back one line of the change log |
+
+Every write takes `dry_run`, and every change is a line in the change log under the client's
+name. You see them, and can undo any of them, in **Settings, What changed**. Nothing an MCP client
+asks for can capture, pause, generate or delete a screenshot or a day. Running it beside the
+menu-bar app is the normal case: it takes no lock, and its writes take turns with the app's. From a checkout, `swift run Worklens mcp` is the same server; a scripted
 transcript is the quickest smoke test:
 
 ```bash

@@ -13,7 +13,7 @@ what leaves the Mac.
 | [cost.md](cost.md) | no bill with a Claude or ChatGPT plan, what a day costs with a Gemini key, the hard stop, and how to make it cheaper |
 | [data.md](data.md) | what is in `DATA_DIR`, why it must not be in a synced folder, and how to move it to another Mac |
 | [integrations.md](integrations.md) | Granola and Google Calendar — one page each, with what is stored and what is sent |
-| [claude-desktop.md](claude-desktop.md) | pointing Claude Desktop at the read-only MCP server so you can ask about your own day |
+| [claude-desktop.md](claude-desktop.md) | pointing Claude Desktop at the MCP server so you can ask about your own day, and let it fix your project catalog |
 | [cli.md](cli.md) | every subcommand, and the `--fake` run that needs no keys |
 | [troubleshooting.md](troubleshooting.md) | a symptom table: red icon, nothing captured, counts that reset, "Chrome" with no page, permissions re-asked, failed updates |
 | [glossary.md](glossary.md) | frame, block, run, context event — the words the timeline and the numbers use |

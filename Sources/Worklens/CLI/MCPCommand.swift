@@ -3,13 +3,15 @@ import Darwin
 import Foundation
 import WorklensCore
 
-/// `worklens mcp` — an MCP server over stdin/stdout, so Claude Desktop (or Cowork, or Codex) can
-/// read the same history the menu bar shows (#89).
+/// `worklens mcp`: an MCP server over stdin/stdout, so Claude Desktop (or Cowork, or Codex) can
+/// read the same history the menu bar shows (#89), and fix the project catalog (#52).
 ///
-/// Read-only and lock-free on purpose: it is launched *by the client* while the app is running, so
-/// it takes no instance lock and every tool in `WorklensMCPTools.registry` is a query. Opening
-/// the database still runs `Migrations.migrator`, exactly as `search` does — the client launches the binary inside `Daytrace.app`, so
-/// its schema is the app's own.
+/// Lock-free on purpose: it is launched *by the client* while the app is running, so it takes no
+/// instance lock. The reads are queries; the catalog writes go through `CatalogEditor`, whose
+/// database transaction makes them take turns with the app's and the CLI's, and each is a line of
+/// the change log under `agent:<client name>`, undoable in Settings, What changed. Opening the
+/// database still runs `Migrations.migrator`, exactly as `search` does: the client launches the
+/// binary inside `Daytrace.app`, so its schema is the app's own.
 ///
 /// **stdout is the protocol.** The first thing `run()` does is duplicate fd 1 and point fd 1 at
 /// stderr: after that a stray `print`, an ArgumentParser diagnostic or a library's `fprintf`
@@ -19,7 +21,7 @@ import WorklensCore
 struct MCPCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "mcp",
-        abstract: "Serve your Daytrace history to an MCP client (Claude Desktop) over stdio.",
+        abstract: "Serve your Daytrace history and project catalog to an MCP client (Claude Desktop) over stdio.",
         subcommands: [MCPInstallCommand.self]
     )
 
