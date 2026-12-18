@@ -80,6 +80,14 @@ public struct ProjectRuleMatcher: Sendable {
 
     /// The house entry's domains are your own (#318) and never name a project.
     public init(catalog: [ProjectEntry]) {
+        self.init(catalog: catalog, rules: [])
+    }
+
+    /// Also reads the positive catalog rules (#50) of kind `url`, `domain` and `repo` that point
+    /// at a project in `catalog`, archived ones included. A catalog domain rule on the house entry
+    /// is skipped like its own domains. Negative rules and every other kind are
+    /// `CatalogRuleMatcher`'s.
+    public init(catalog: [ProjectEntry], rules: [CatalogRule]) {
         var prefixes: [(String, ProjectEntry)] = []
         var repos: [String: ProjectEntry] = [:]
         var domains: [(String, ProjectEntry)] = []
@@ -93,6 +101,25 @@ public struct ProjectRuleMatcher: Sendable {
             guard entry.kind != .house else { continue }
             for raw in entry.domains ?? [] {
                 if let value = Self.normalizedDomain(raw) { domains.append((value, entry)) }
+            }
+        }
+        // After the per-project rules, so an older repo rule keeps its claim on a tie.
+        let entries = Dictionary(catalog.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+        let catalogRules = rules
+            .filter { !$0.isNegative && $0.target.kind == .project }
+            .sorted { $0.id < $1.id }
+        for rule in catalogRules {
+            guard let entry = entries[rule.target.key] else { continue }
+            switch rule.kind {
+            case .url:
+                if let value = Self.normalizedURLPrefix(rule.match) { prefixes.append((value, entry)) }
+            case .repo:
+                if let value = Self.normalizedRepo(rule.match), repos[value] == nil { repos[value] = entry }
+            case .domain:
+                guard entry.kind != .house else { continue }
+                if let value = Self.normalizedDomain(rule.match) { domains.append((value, entry)) }
+            case .title, .keyword, .app, .stretch:
+                continue
             }
         }
         // Longest first, so the first hit is the most specific one.
