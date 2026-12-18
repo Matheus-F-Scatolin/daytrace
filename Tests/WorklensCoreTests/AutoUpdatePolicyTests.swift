@@ -208,5 +208,35 @@ struct AutoUpdatePolicyTests {
         #expect(UpdateBlock.notSigned.fix == .howToFix)
         #expect(UpdateBlock.localChanges.fixTitle == "Show the folder")
         #expect(UpdateBlock.notSigned.fixTitle == "How to fix it…")
+        #expect(UpdateBlock.otherBranch("x").secondFix == .switchToMain)
+        #expect(UpdateBlock.noBranch.secondFix == .switchToMain)
+        #expect(UpdateBlock.localChanges.secondFix == nil)
+        #expect(UpdateBlock.notSigned.secondFix == nil)
+        #expect(UpdateBlock.title(.switchToMain) == "Switch to main…")
+    }
+
+    @Test func mainCheckoutFindsTheWorktreeThatHasMain() {
+        let porcelain = """
+            worktree /Users/me/daytrace
+            HEAD 2440074aaaa
+            branch refs/heads/main
+
+            worktree /Users/me/daytrace/.claude/worktrees/a
+            HEAD 16a897dbbbb
+            detached
+
+            worktree /Users/me/daytrace/.claude/worktrees/b
+            HEAD 2440074aaaa
+            branch refs/heads/main-ish
+
+            """
+        #expect(MainCheckout.holder(porcelain: porcelain) == "/Users/me/daytrace")
+        #expect(MainCheckout.holder(of: "main-ish", porcelain: porcelain) == "/Users/me/daytrace/.claude/worktrees/b")
+        #expect(MainCheckout.holder(of: "nope", porcelain: porcelain) == nil)
+        #expect(MainCheckout.holder(porcelain: "") == nil)
+
+        #expect(MainCheckout.isInstalled(bundle: "/Applications/Daytrace.app", home: "/Users/me"))
+        #expect(MainCheckout.isInstalled(bundle: "/Users/me/Applications/Daytrace.app", home: "/Users/me"))
+        #expect(!MainCheckout.isInstalled(bundle: "/Users/me/daytrace/build/Daytrace.app", home: "/Users/me"))
     }
 }

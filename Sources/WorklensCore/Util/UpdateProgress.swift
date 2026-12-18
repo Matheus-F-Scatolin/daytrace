@@ -194,6 +194,9 @@ public enum UpdateBlock: Equatable, Sendable {
         case showFolder
         /// The troubleshooting section about the signing certificate.
         case howToFix
+        /// Put this copy on `main`, then pull, rebuild and restart: in this folder when `main`
+        /// is free to check out, or from the folder that already has it (`MainCheckout`).
+        case switchToMain
     }
 
     /// The sentence Settings → General → Updates shows.
@@ -216,11 +219,23 @@ public enum UpdateBlock: Equatable, Sendable {
         self == .notSigned ? .howToFix : .showFolder
     }
 
+    /// A second button, for the one cause there is a whole answer to: a copy that is off `main`
+    /// can be put back on it.
+    public var secondFix: Fix? {
+        switch self {
+        case .otherBranch, .noBranch: return .switchToMain
+        case .localChanges, .noUpstream, .notSigned: return nil
+        }
+    }
+
     /// The button beside the line.
-    public var fixTitle: String {
+    public var fixTitle: String { Self.title(fix) }
+
+    public static func title(_ fix: Fix) -> String {
         switch fix {
         case .showFolder: return L10n.string("Show the folder")
         case .howToFix: return L10n.string("How to fix it…")
+        case .switchToMain: return L10n.string("Switch to main…")
         }
     }
 
@@ -234,5 +249,36 @@ public enum UpdateBlock: Equatable, Sendable {
         case .notSigned:
             return "no \"Worklens Dev\" certificate: run `make dev-cert` once; an update would reset Screen Recording"
         }
+    }
+}
+
+/// Which folder has `main` checked out, from `git worktree list --porcelain`.
+///
+/// Git lets one branch be checked out in one worktree only, so a copy built from a worktree
+/// cannot simply switch to `main` while the main checkout has it. **Switch to main…** then
+/// rebuilds from that folder instead and takes over the installed app (`scripts/update.sh
+/// --take-over`).
+public enum MainCheckout {
+    /// The worktree that has `branch` checked out, or nil when none has.
+    public static func holder(of branch: String = "main", porcelain: String) -> String? {
+        var worktree: String?
+        for line in porcelain.components(separatedBy: .newlines) {
+            if line.hasPrefix("worktree ") {
+                worktree = String(line.dropFirst("worktree ".count))
+            } else if line == "branch refs/heads/\(branch)" {
+                return worktree
+            } else if line.isEmpty {
+                worktree = nil
+            }
+        }
+        return nil
+    }
+
+    /// Whether `bundle` is an installed copy (in `/Applications` or `~/Applications`) rather than
+    /// a checkout's `build/` bundle: only an installed copy is replaced when another folder takes
+    /// over.
+    public static func isInstalled(bundle: String, home: String = NSHomeDirectory()) -> Bool {
+        let folder = (bundle as NSString).deletingLastPathComponent
+        return folder == "/Applications" || folder == (home as NSString).appendingPathComponent("Applications")
     }
 }

@@ -326,15 +326,22 @@ struct UpdateBlockButton: View {
 
     var body: some View {
         if let block = flow.block {
-            Button(block.fixTitle) {
-                switch block.fix {
-                case .showFolder:
-                    if let repo = AppModel.repoRoot { NSWorkspace.shared.activateFileViewerSelecting([repo]) }
-                case .howToFix:
-                    model.openTroubleshooting(.permissionAskedAgain)
-                }
-            }
-            .buttonStyle(.settings)
+            fixButton(block.fix)
+            if let second = block.secondFix { fixButton(second).disabled(flow.isRunning) }
         }
+    }
+
+    private func fixButton(_ fix: UpdateBlock.Fix) -> some View {
+        Button(UpdateBlock.title(fix)) {
+            switch fix {
+            case .showFolder:
+                if let repo = AppModel.repoRoot { NSWorkspace.shared.activateFileViewerSelecting([repo]) }
+            case .howToFix:
+                model.openTroubleshooting(.permissionAskedAgain)
+            case .switchToMain:
+                model.switchToMainAndRestart()
+            }
+        }
+        .buttonStyle(.settings)
     }
 }
