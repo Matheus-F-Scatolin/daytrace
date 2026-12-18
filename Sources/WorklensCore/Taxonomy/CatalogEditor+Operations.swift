@@ -24,7 +24,7 @@ struct PlannedChange: Equatable {
 extension CatalogDraft {
     mutating func apply(_ operation: CatalogOperation, actor: CatalogActor, today: String) throws -> PlannedChange {
         switch operation {
-        case let .createProject(entry): try createProject(entry, actor: actor)
+        case let .createProject(entry): try createProject(entry, actor: actor, today: today)
         case let .createGroup(group): try createGroup(group, actor: actor)
         case let .createEntity(entity): try createEntity(entity, actor: actor)
         case let .rename(ref, name): try rename(ref, to: name)
@@ -43,7 +43,9 @@ extension CatalogDraft {
 
     // MARK: Create
 
-    private mutating func createProject(_ proposed: ProjectEntry, actor: CatalogActor) throws -> PlannedChange {
+    private mutating func createProject(
+        _ proposed: ProjectEntry, actor: CatalogActor, today: String
+    ) throws -> PlannedChange {
         var entry = proposed
         entry.name = Self.trimmed(entry.name)
         guard !entry.name.isEmpty else { throw CatalogEditorError.emptyName }
@@ -67,6 +69,8 @@ extension CatalogDraft {
             throw CatalogEditorError.negativeRuleBlocks(entry.key)
         }
         if entry.createdBy == nil { entry.createdBy = actor }
+        // A new project has just been seen; without this the next status pass files it as dormant.
+        if entry.lastSeen == nil { entry.lastSeen = today }
         var summary = "Created project \(entry.name)"
         if let group = entry.group { summary += " in " + (try place(inGroup: group)) }
         projects.append(entry)
@@ -258,6 +262,15 @@ extension CatalogDraft {
         var rule = proposed
         rule.match = Self.trimmed(rule.match)
         guard !rule.match.isEmpty else { throw CatalogEditorError.invalidRule("the match is empty") }
+        // Stored normalized, so two spellings of one rule share one id (and validation accepts it).
+        let neverAgain = rule.isNegative && rule.kind == .keyword && rule.target.kind == .project
+        if let normalized = CatalogRuleMatcher.normalized(rule.match, kind: rule.kind) {
+            rule.match = normalized
+        } else if neverAgain, !ProjectEntry.fold(rule.match).isEmpty {
+            rule.match = ProjectEntry.fold(rule.match)
+        } else {
+            throw CatalogEditorError.invalidRule("the match is not a usable \(rule.kind.rawValue)")
+        }
         if rule.kind == .stretch, !rule.isNegative {
             throw CatalogEditorError.invalidRule("a stretch rule can only say never")
         }
@@ -326,6 +339,10 @@ extension CatalogDraft {
         let index = try entityIndex(key)
         let entity = entities.remove(at: index)
         rules.removeAll { $0.target == .entity(key) }
+        // People keep their own entries; only the link to a forgotten organisation goes.
+        for person in entities.indices where entities[person].organisation == key {
+            entities[person].organisation = nil
+        }
         for spelling in entity.allSpellings {
             let folded = ProjectEntry.fold(spelling)
             if !folded.isEmpty, !forgotten.contains(folded) { forgotten.append(folded) }

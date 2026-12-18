@@ -14,6 +14,14 @@ and opening a fresh empty one above it.
 
 ## [Unreleased]
 
+### Added
+- **Projects carry groups, a status and a history of every change (#50).** The project list
+  gains groups (Work, Side, Studies and Personal to start), organisations and people kept apart
+  from projects, and rules that say where a title, keyword, app, site or repository belongs.
+  Each project is active, cooling, dormant or archived, worked out every few hours from how
+  recently and how much you worked on it. Every change to the list, by you or by Daytrace, is
+  one line you can undo.
+
 ### Changed
 - **The Usage chart keeps up with the pointer.** Its thirty days are worked out when Daytrace
   reads the ledger, at launch and when Settings opens, so the page opens on a finished chart

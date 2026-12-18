@@ -572,6 +572,41 @@ demand from `worklens projects learn` or the Log settings tab. Nothing is ever r
 automatically; `worklens projects list | rename | merge | alias | forget` and the tab are how a
 wrong guess is fixed.
 
+**Taxonomy schema v4 — groups, lifecycle, entities, catalog rules (#50).** `Taxonomy` gains
+`schema_version` (4 on every save; `version` stays the save counter), `groups` (`ProjectGroup`;
+the eight presets, Work, Side, Studies and Personal on, Research, Career, Community and Open
+source off, are written on the first save that finds none), `entities` (`CatalogEntity`,
+organisations and people, keyed `org:<fold>` / `person:<fold>`), `catalog_rules` (`CatalogRule`:
+title, keyword, app, url, domain, repo and the internal `stretch`, each pointing at a
+`project:`, `entity:` or `group:` ref, optionally negative, with agree/disagree counters),
+`never_merge` and `forgotten_entities`. `ProjectEntry` gains `group`, `status`
+(active, cooling, dormant, archived), `recurring`, `ends_on`, `created_by`, `about`,
+`archived_on`, `revived_on`, `last_seen` and `heat`. Every field is optional, so a v3 file
+decodes unchanged. `Taxonomy/CatalogModel.swift` holds the types; `CatalogRules.swift` the
+normalization each rule kind is stored in (`CatalogRuleMatcher.normalized`) and the matcher;
+`ActivityVocabulary.swift` the fixed list of activities a span is doing.
+
+**Every catalog edit is one logged, undoable line (#50).** `CatalogEditor` is the only writer
+for the learner, the curator, Settings, MCP agents and the migration: `apply(_:actor:dryRun:)`
+takes a `CatalogOperation`, re-reads `taxonomy.json` from disk, applies, validates the result
+(nothing is written when it would not validate) and writes the file and one `catalog_changes`
+row (`CatalogChangeStore`: actor, action, summary, and opaque before/after JSON of only the
+touched slots and `project_assignments` rows) in one step. `undo(_:actor:)` writes the before
+side back as a new `undo` line, refusing with `changedSince` when a later edit touched the same
+slots. Undoing a create writes a negative keyword rule, so the curator does not bring the
+project back. An operation that changes nothing returns a change with id 0 and writes nothing.
+`project_assignments.created_by` says who filed a stretch (`user` by default).
+
+**Lifecycle (#50).** `ProjectLifecycle` (pure) turns a project's per-day activity
+(`ProjectActivityStore`: frames by span evidence, agent sessions, assignments, meetings) into a
+heat, decaying with a `PROJECT_HEAT_HALF_LIFE_DAYS` half-life, and a status: active at
+`PROJECT_ACTIVE_HEAT` seen within `PROJECT_ACTIVE_QUIET_DAYS`, cooling until
+`PROJECT_COOLING_QUIET_DAYS`, dormant after `PROJECT_DORMANT_QUIET_DAYS` (a `recurring` project
+stretches the windows to `PROJECT_RECURRING_GAP_FACTOR` times its usual gap). Archived is only
+ever set by hand or by the curator. `ProjectStatusRefresher` runs it from housekeeping at most
+every six hours (`app_state` key `projects_status_refreshed`), off the main actor, and also
+stamps each entity's `last_seen`.
+
 **`app_state` keys** are plain strings, each declared as a `static let …Key` on whichever type
 owns it — grep `Key = "` for the live set. Today: `last_fingerprint` (`CaptureStore`),
 `describe_backoff_until` (`DescribeWorker`), `cost_last_rollover_day` /

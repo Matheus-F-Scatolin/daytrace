@@ -352,7 +352,9 @@ struct CatalogEditorTests {
         let rulesBefore = f.taxonomy.catalogRuleList
         let forget = try f.editor.apply(.forgetEntity(key: "org:globex"), actor: .user)
         #expect(f.taxonomy.forgottenEntities == ["globex"])
-        #expect(f.taxonomy.entity(key: "person:ana")?.organisation == "org:globex")
+        // Ana stays; only her link to the forgotten organisation goes.
+        #expect(f.taxonomy.entity(key: "person:ana") != nil)
+        #expect(f.taxonomy.entity(key: "person:ana")?.organisation == nil)
         #expect(!f.taxonomy.catalogRuleList.contains { $0.target == .entity("org:globex") })
         #expect(f.taxonomy.catalogRuleList.count == rulesBefore.count - 1)
         #expect(throws: CatalogEditorError.forgottenEntity("GLOBEX")) {
@@ -364,6 +366,7 @@ struct CatalogEditorTests {
         try f.editor.undo(forget.id, actor: .user)
         #expect(f.taxonomy.catalogRuleList == rulesBefore)
         #expect(f.taxonomy.entity(key: "org:globex") != nil && f.taxonomy.forgottenEntities == nil)
+        #expect(f.taxonomy.entity(key: "person:ana")?.organisation == "org:globex")
     }
 
     @Test("a catalog that would not validate is refused before anything is written")
@@ -402,14 +405,17 @@ struct CatalogEditorTests {
         let rule = CatalogRule(kind: .title, match: "launch", target: .project("daytrace launch video"), createdBy: .curator, createdAt: Self.stamp)
         #expect(throws: CatalogEditorError.ruleTaken(rule.id)) { try f.editor.apply(.addRule(rule), actor: .curator) }
         #expect(throws: CatalogEditorError.unknownProject("nope")) {
-            try f.editor.apply(.addRule(CatalogRule(kind: .title, match: "x", target: .project("nope"), createdBy: .curator, createdAt: Self.stamp)), actor: .curator)
+            try f.editor.apply(.addRule(CatalogRule(kind: .title, match: "xyz", target: .project("nope"), createdBy: .curator, createdAt: Self.stamp)), actor: .curator)
         }
         #expect(throws: CatalogEditorError.self) {
             try f.editor.apply(.addRule(CatalogRule(kind: .stretch, match: "a/b", target: .project("old"), createdBy: .curator, createdAt: Self.stamp)), actor: .curator)
         }
+        #expect(throws: CatalogEditorError.self) {
+            try f.editor.apply(.addRule(CatalogRule(kind: .title, match: "x", target: .project("old"), createdBy: .curator, createdAt: Self.stamp)), actor: .curator)
+        }
         #expect(throws: CatalogEditorError.unknownRule("nope")) { try f.editor.apply(.dropRule(id: "nope"), actor: .curator) }
         let negative = try f.editor.apply(
-            .addRule(CatalogRule(kind: .title, match: "x", target: .project("nope"), negative: true, createdBy: .curator, createdAt: Self.stamp)),
+            .addRule(CatalogRule(kind: .title, match: "xyz", target: .project("nope"), negative: true, createdBy: .curator, createdAt: Self.stamp)),
             actor: .curator
         )
         #expect(negative.summary == "Added a title rule against nope")
