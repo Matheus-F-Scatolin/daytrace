@@ -3424,7 +3424,9 @@ final class AppModel: ObservableObject {
         guard let taxonomy else { return StatsService(db) }
         return StatsService(
             db, category: taxonomy.categoryResolver, projects: { taxonomy.projects },
-            ignoredDomains: { taxonomy.current.ignoredDomains ?? [] }
+            ignoredDomains: { taxonomy.current.ignoredDomains ?? [] },
+            groups: { taxonomy.current.groupList },
+            catalogRules: { taxonomy.current.catalogRuleList }
         )
     }
 
