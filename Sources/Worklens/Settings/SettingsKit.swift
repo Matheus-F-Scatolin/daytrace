@@ -341,6 +341,9 @@ struct SettingsSegmented<Value: Hashable>: View {
                                 .font(ReaderTheme.Size.control)
                                 .foregroundStyle(Color.white)
                                 .lineLimit(1)
+                                // Fills the segment's frame and centres in it, as the segment's
+                                // own title does; at its own size it sat in a corner of it.
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .matchedGeometryEffect(
                                     id: segment, in: highlight, properties: .frame, isSource: false)
                         }
