@@ -622,15 +622,17 @@ fake describer records none. Shapes: `docs/api-shapes.md`.
 
 **Span tiers since #51.** In `ProjectSpans`: your assignment, then a curator or agent assignment
 (`curator_assignment`, below yours whatever its age), then the screenshot model's answer
-(`project_key`, d5 onward), then the rule tiers (`rule_url_prefix`, `rule_repo`, `rule_domain`,
+(`project_key`; only a d7 answer, which saw the rule hints, ranks here: an older row's key keeps
+its pre-#51 rank below `resource_key`, `ProjectSpan.Rule.tiersBeforeD7`), then the rule tiers (`rule_url_prefix`, `rule_repo`, `rule_domain`,
 `rule_title`, `rule_keyword`, `rule_app`: legacy entry rules and positive catalog rules), then
 `meeting_company`, `agent_repo`, `resource_key`, `project_hint`. A `none` answer blocks the
 frame-level rule, resource and hint tiers for that frame but not a meeting or an agent prompt.
 Negative catalog rules take their target off matching frames, meetings and agent sessions; a
 negative `stretch` rule takes a project off a time range. A frame with a group and no project
 lands on `group:<key>` ("<Group> · general", rule `group`). Each span carries `group`, its
-dominant `activity` and `alsoAbout` (refs, no minutes). `ProjectActivityStore` (heat) reads the
-positive catalog rules and the meeting negatives too.
+dominant `activity` and `alsoAbout` (refs, no minutes). `ProjectActivityStore` (heat) builds its
+rows with the spans' own `ProjectSpanService.dayEvidence` and keeps only what
+`ProjectSpans.surviving` keeps, so heat and the timeline count the same evidence.
 
 **The curator (#51).** `Sources/WorklensCore/Curator/`: `CuratorModel` (a text-only structured
 call over the Claude plan, `claude -p`, and the ChatGPT plan, `codex`; `CuratorModelChain` tries
@@ -646,7 +648,8 @@ every ended local day after `curator_curated_day`, in order, once its describe b
 (`curator_light_pass`); a failure backs off for an hour (`curator_backoff_until`), and items
 already offered rest for a week (`curator_offered`). One run first drops the rules the describer
 overruled (`RuleVoteStore.Totals.isOverruled`: 12 or more answers, over two in three against),
-except rules you wrote, then up to `roundLimit` (4) rounds of `{calls, done}` with at most
+except rules you wrote and the never-again rules an undo leaves (`CuratorTools.mayDrop`; the
+model is never offered those either, and names rules only by work-list handle), then up to `roundLimit` (4) rounds of `{calls, done}` with at most
 `writeCap` (20) writes; `Settings.dryRun` plans and saves nothing. Each round is an `llm_calls`
 row with purpose `curator`. The prompt carries names, minutes, days, short summaries and hints,
 never a picture, a window title or a URL (rules appear as handles `R1`, `R2`, …). Without a
