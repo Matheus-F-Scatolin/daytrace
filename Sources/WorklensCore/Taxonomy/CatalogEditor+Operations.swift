@@ -86,6 +86,8 @@ extension CatalogDraft {
         if let owner = groups.first(where: { ProjectEntry.fold($0.name) == ProjectEntry.fold(group.name) }) {
             throw CatalogEditorError.spellingTaken(group.name, owner: owner.key)
         }
+        // Only the migration writes the presets; any other group is the actor's own.
+        if actor != .migration { group.preset = nil }
         if group.preset != true, group.createdBy == nil { group.createdBy = actor }
         groups.append(group)
         return PlannedChange(action: .create, summary: "Created group \(group.name)")
@@ -292,6 +294,9 @@ extension CatalogDraft {
         var entity = entities[index]
         if let spellings = patch.spellings {
             entity.spellings = Self.spellings(spellings, besides: entity.name)
+            for spelling in entity.allSpellings where forgotten.contains(ProjectEntry.fold(spelling)) {
+                throw CatalogEditorError.forgottenEntity(spelling)
+            }
             try checkEntitySpellings(entity.allSpellings, kind: entity.kind, besides: entity.key)
         }
         if let domains = patch.domains {
@@ -315,10 +320,12 @@ extension CatalogDraft {
         return PlannedChange(action: .entityUpdate, summary: "Updated \(entity.name)")
     }
 
-    /// Takes the entity out and puts every spelling it answered to on the do-not-learn list.
+    /// Takes the entity out, with every catalog rule that points at it, and puts every spelling it
+    /// answered to on the do-not-learn list. A person's link to a forgotten organisation is left.
     private mutating func forgetEntity(_ key: String) throws -> PlannedChange {
         let index = try entityIndex(key)
         let entity = entities.remove(at: index)
+        rules.removeAll { $0.target == .entity(key) }
         for spelling in entity.allSpellings {
             let folded = ProjectEntry.fold(spelling)
             if !folded.isEmpty, !forgotten.contains(folded) { forgotten.append(folded) }

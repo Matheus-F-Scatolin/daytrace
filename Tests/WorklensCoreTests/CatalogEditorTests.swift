@@ -345,16 +345,25 @@ struct CatalogEditorTests {
         #expect(bo.notes == nil && bo.whoToYouBy == .curator && bo.createdBy == .curator)
     }
 
-    @Test("a forgotten entity is not created again")
+    @Test("a forgotten entity is not created again, its rules go with it, and undo brings them back")
     func forgottenStaysForgotten() throws {
         let f = try fixture()
         defer { f.cleanUp() }
-        try f.editor.apply(.forgetEntity(key: "org:globex"), actor: .user)
+        let rulesBefore = f.taxonomy.catalogRuleList
+        let forget = try f.editor.apply(.forgetEntity(key: "org:globex"), actor: .user)
         #expect(f.taxonomy.forgottenEntities == ["globex"])
         #expect(f.taxonomy.entity(key: "person:ana")?.organisation == "org:globex")
+        #expect(!f.taxonomy.catalogRuleList.contains { $0.target == .entity("org:globex") })
+        #expect(f.taxonomy.catalogRuleList.count == rulesBefore.count - 1)
         #expect(throws: CatalogEditorError.forgottenEntity("GLOBEX")) {
             try f.editor.apply(.createEntity(CatalogEntity(key: "", kind: .organisation, name: "GLOBEX")), actor: .curator)
         }
+        #expect(throws: CatalogEditorError.forgottenEntity("Globex")) {
+            try f.editor.apply(.updateEntity(key: "person:ana", CatalogEntityPatch(spellings: ["Globex"])), actor: .curator)
+        }
+        try f.editor.undo(forget.id, actor: .user)
+        #expect(f.taxonomy.catalogRuleList == rulesBefore)
+        #expect(f.taxonomy.entity(key: "org:globex") != nil && f.taxonomy.forgottenEntities == nil)
     }
 
     @Test("a catalog that would not validate is refused before anything is written")
@@ -414,5 +423,154 @@ struct CatalogEditorTests {
         #expect(change.summary == "Revived Old thing")
         let old = try #require(f.taxonomy.project(key: "old"))
         #expect(old.archivedOn == nil && old.revivedOn == "2026-09-21")
+    }
+
+    @Test("undo refuses to take away an item something written since still points at")
+    func undoRefusesDangling() throws {
+        let stretch = (at(800), at(830))
+        let cases: [(String, CatalogOperation, CatalogOperation)] = [
+            (
+                "group", .createGroup(ProjectGroup(key: "", name: "Clients", enabled: true)),
+                .setGroup(project: "daytrace", group: "clients")
+            ),
+            (
+                "project rule", .createProject(ProjectEntry(key: "", name: "Paper")),
+                .addRule(CatalogRule(kind: .title, match: "draft", target: .project("paper"), createdBy: .curator, createdAt: Self.stamp))
+            ),
+            ("project stretch", .createProject(ProjectEntry(key: "", name: "Paper")), .assign(from: stretch.0, to: stretch.1, project: "paper")),
+            (
+                "entity rule", .createEntity(CatalogEntity(key: "", kind: .organisation, name: "Initech")),
+                .addRule(CatalogRule(kind: .keyword, match: "initech", target: .entity("org:initech"), createdBy: .curator, createdAt: Self.stamp))
+            ),
+            (
+                "organisation", .createEntity(CatalogEntity(key: "", kind: .organisation, name: "Initech")),
+                .updateEntity(key: "person:ana", CatalogEntityPatch(organisation: "org:initech"))
+            ),
+        ]
+        for (label, create, later) in cases {
+            let f = try fixture()
+            defer { f.cleanUp() }
+            let created = try f.editor.apply(create, actor: .curator)
+            try f.editor.apply(later, actor: .curator)
+            let snapshot = f.taxonomy
+            let rows = try f.assignments.all()
+            #expect(throws: CatalogEditorError.changedSince(created.id), "\(label)") { try f.editor.undo(created.id, actor: .user) }
+            #expect(f.taxonomy == snapshot, "\(label)")
+            #expect(try f.assignments.all() == rows, "\(label)")
+            #expect(try f.editor.changes().allSatisfy { $0.undoneAt == nil }, "\(label)")
+        }
+    }
+
+    @Test("undoing a create into an off preset turns it off, unless a project was placed there since")
+    func undoKeepsUsedPresetOn() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        let research = ProjectGroup.researchKey
+        let first = try f.editor.apply(.createProject(ProjectEntry(key: "", name: "Paper", group: research)), actor: .curator)
+        try f.editor.undo(first.id, actor: .user)
+        #expect(f.taxonomy.group(key: research)?.enabled == false)
+
+        let second = try f.editor.apply(.createProject(ProjectEntry(key: "", name: "Thesis", group: research)), actor: .curator)
+        try f.editor.apply(.setGroup(project: "old", group: research), actor: .curator)
+        try f.editor.undo(second.id, actor: .user)
+        #expect(f.taxonomy.project(key: "thesis") == nil)
+        #expect(f.taxonomy.project(key: "old")?.group == research)
+        #expect(f.taxonomy.group(key: research)?.enabled == true)
+    }
+
+    @Test("an operation that changes nothing writes no line")
+    func noChangeWritesNothing() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        let version = f.taxonomy.version
+        let same = try f.editor.apply(.setGroup(project: "daytrace", group: ProjectGroup.sideKey), actor: .curator)
+        #expect(same.id == 0)
+        let notesOnly = try f.editor.apply(.updateEntity(key: "org:globex", CatalogEntityPatch(notes: "Theirs")), actor: .curator)
+        #expect(notesOnly.id == 0)
+        #expect(try f.editor.changes().isEmpty)
+        #expect(f.taxonomy.version == version)
+
+        #expect(try f.editor.apply(.revive(project: "old"), actor: .curator).id > 0)
+        #expect(try f.editor.apply(.revive(project: "old"), actor: .curator).id == 0)
+        #expect(try f.editor.changes().count == 1)
+    }
+
+    @Test("only the migration creates a preset group")
+    func onlyMigrationCreatesPresets() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        try f.editor.apply(.createGroup(ProjectGroup(key: "", name: "Clients", enabled: false, preset: true)), actor: .agent("claude"))
+        let clients = try #require(f.taxonomy.group(key: "clients"))
+        #expect(clients.preset == nil && clients.createdBy == .agent("claude"))
+        try f.editor.apply(.createProject(ProjectEntry(key: "", name: "Pitch", group: "clients")), actor: .curator)
+        #expect(f.taxonomy.group(key: "clients")?.enabled == false)
+    }
+
+    @Test("archive and revive write the local day, not the UTC one")
+    func localDay() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        // 00:30 on 22 September in Tokyo, still 21 September in UTC.
+        let editor = CatalogEditor(
+            db: f.db, taxonomy: f.store, timeZone: TimeZone(identifier: "Asia/Tokyo")!,
+            now: { Date(timeIntervalSince1970: 1_790_004_600) }
+        )
+        try editor.apply(.archive(project: "daytrace"), actor: .user)
+        #expect(f.taxonomy.project(key: "daytrace")?.archivedOn == "2026-09-22")
+        try editor.apply(.revive(project: "old"), actor: .curator)
+        #expect(f.taxonomy.project(key: "old")?.revivedOn == "2026-09-22")
+    }
+
+    @Test("merging a company domain with no entry adds it to the target; undo leaves the never-merge pair")
+    func mergeCompanyDomain() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        let before = comparable(f.taxonomy)
+        let source = MeetingAttribution.companyKeyPrefix + "example.org"
+        let change = try f.editor.apply(.merge(source: source, into: "daytrace"), actor: .curator)
+        #expect(change.summary == "Merged \u{201C}example.org\u{201D} into Daytrace")
+        #expect(f.taxonomy.project(key: "daytrace")?.domains == ["example.org"])
+        try f.editor.undo(change.id, actor: .user)
+        var expected = before
+        expected.neverMerge = [NeverMergePair(source, "daytrace", createdBy: .user, createdAt: Self.stamp)]
+        #expect(comparable(f.taxonomy) == expected)
+        #expect(throws: CatalogEditorError.neverMerge(source, "daytrace")) {
+            try f.editor.apply(.merge(source: source, into: "daytrace"), actor: .curator)
+        }
+    }
+
+    @Test("a merge drops a repointed rule the target already has, and undo brings it back")
+    func mergeDropsDuplicateRule() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        try f.editor.apply(
+            .addRule(CatalogRule(kind: .title, match: "launch", target: .project("daytrace"), createdBy: .user, createdAt: Self.stamp)),
+            actor: .user
+        )
+        let before = comparable(f.taxonomy)
+        let change = try f.editor.apply(.merge(source: "daytrace launch video", into: "daytrace"), actor: .curator)
+        #expect(f.taxonomy.catalogRuleList.map(\.id) == ["keyword:globex->entity:org:globex", "title:launch->project:daytrace"])
+        try f.editor.undo(change.id, actor: .user)
+        var expected = before
+        expected.neverMerge = [NeverMergePair("daytrace launch video", "daytrace", createdBy: .user, createdAt: Self.stamp)]
+        #expect(comparable(f.taxonomy) == expected)
+    }
+
+    @Test("an edit reads the file, not a cached copy another process has since written over")
+    func editReadsTheFile() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        _ = f.store.current
+        let otherStore = try TaxonomyStore(dataDir: f.dir)
+        let other = CatalogEditor(db: f.db, taxonomy: otherStore, timeZone: TimeZone(identifier: "UTC")!, now: { Self.now })
+        let created = try other.apply(.createProject(ProjectEntry(key: "", name: "Paper")), actor: .agent("claude"))
+
+        try f.editor.apply(.rename(.project("daytrace"), to: "Daytrace app"), actor: .user)
+        let onDisk = try TaxonomyStore(dataDir: f.dir).current
+        #expect(onDisk.project(key: "paper") != nil)
+        #expect(onDisk.project(key: "daytrace")?.name == "Daytrace app")
+
+        try f.editor.undo(created.id, actor: .user)
+        #expect(try TaxonomyStore(dataDir: f.dir).current.project(key: "paper") == nil)
     }
 }

@@ -12,8 +12,8 @@ import GRDB
 /// the log has no line for; nothing is lost, but that change cannot be undone from the log.
 ///
 /// **Undo** puts every item the line touched back as it was, at its old place in its list, and
-/// refuses when any of them has changed since (`changedSince`), so a later edit is never silently
-/// lost. The fields housekeeping recomputes do not count as a change and are left as they are now:
+/// refuses when any of them has changed since, or when it would take away an item something
+/// written later still points at (`changedSince` both), so a later edit is never silently lost. The fields housekeeping recomputes do not count as a change and are left as they are now:
 /// a project's status, heat and last-seen day, an entity's status and seen days, and a rule's
 /// agreed and overruled counts. Undo also teaches, in the same write: undoing a merge stores a
 /// never-merge pair, undoing a project's creation a negative keyword rule on its name, and
@@ -37,7 +37,9 @@ public struct CatalogEditor: Sendable {
     }
 
     /// Applies `operation` as `actor` and returns its log line. A dry run checks and plans the same
-    /// change, returns its line with id 0, and writes nothing.
+    /// change, returns its line with id 0, and writes nothing. So does an operation that would change
+    /// nothing (a group the project is already in, a patch that repeats what is there), so the log
+    /// only holds lines that did something.
     @discardableResult
     public func apply(_ operation: CatalogOperation, actor: CatalogActor, dryRun: Bool = false) throws -> CatalogChange {
         let at = now()
@@ -64,7 +66,7 @@ public struct CatalogEditor: Sendable {
     private func perform(
         _ operation: CatalogOperation, actor: CatalogActor, at: Date, in db: GRDB.Database, write: Bool
     ) throws -> CatalogChange {
-        let base = taxonomy.current
+        let base = try freshTaxonomy()
         let old = CatalogDraft(base)
         var draft = old
         let planned = try draft.apply(operation, actor: actor, today: DayBoundaries.dayString(at, timeZone: timeZone))
@@ -110,7 +112,9 @@ public struct CatalogEditor: Sendable {
             id: 0, at: at, actor: actor, action: planned.action, summary: planned.summary,
             before: try before.json(), after: try after.json()
         )
-        guard write else { return change }
+        var unchanged = after
+        unchanged.op = nil
+        guard write, unchanged != before else { return change }
         let stored = try CatalogChangeStore.insert(db, change)
         try save(next)
         Log.storage.debug("catalog change \(stored.id): \(planned.action.rawValue)")
@@ -126,7 +130,7 @@ public struct CatalogEditor: Sendable {
         let before = try CatalogPayload.decode(line.before)
         let after = try CatalogPayload.decode(line.after)
 
-        let base = taxonomy.current
+        let base = try freshTaxonomy()
         let old = CatalogDraft(base)
         guard old.matches(after) else { throw CatalogEditorError.changedSince(id) }
         let rowIDs = Self.uniqued((before.assignments ?? []).map(\.id) + (after.assignments ?? []).map(\.id))
@@ -138,6 +142,9 @@ public struct CatalogEditor: Sendable {
 
         var draft = old
         draft.restore(before: before, after: after)
+        guard try !Self.leavesDangling(before, in: draft, keepingRows: rowIDs, db: db) else {
+            throw CatalogEditorError.changedSince(id)
+        }
         if let op = after.op { teach(op, into: &draft, actor: actor, at: at) }
         let next = draft.taxonomy(over: base)
         try Self.validate(next)
@@ -203,7 +210,50 @@ public struct CatalogEditor: Sendable {
         draft.rules.append(rule)
     }
 
+    /// Does taking away the items the undo deletes (those `before` did not have) leave something
+    /// written since pointing at nothing? A project placed in a created group, a rule or a stretch
+    /// on a created project, a rule or a person on a created organisation. A negative rule on a
+    /// project that is gone is fine: undoing a create writes one itself.
+    private static func leavesDangling(
+        _ before: CatalogPayload, in draft: CatalogDraft, keepingRows rowIDs: [Int64], db: GRDB.Database
+    ) throws -> Bool {
+        func removed<V>(_ slots: [CatalogPayload.Slot<V>]?) -> Set<String> {
+            Set((slots ?? []).filter { $0.value == nil }.map(\.id))
+        }
+        let groups = removed(before.groups)
+        let projects = removed(before.projects)
+        let entities = removed(before.entities)
+        if draft.projects.contains(where: { $0.group.map(groups.contains) ?? false }) { return true }
+        for rule in draft.rules {
+            switch rule.target.kind {
+            case .group where groups.contains(rule.target.key) && !rule.isNegative: return true
+            case .project where projects.contains(rule.target.key) && !rule.isNegative: return true
+            case .entity where entities.contains(rule.target.key): return true
+            default: continue
+            }
+        }
+        if draft.entities.contains(where: { $0.organisation.map(entities.contains) ?? false }) { return true }
+        let kept = Set(rowIDs)
+        for key in projects where try ProjectAssignmentStore.rows(db, projectKey: key).contains(where: { !kept.contains($0.id) }) {
+            return true
+        }
+        return false
+    }
+
     // MARK: Helpers
+
+    /// The catalog as the file holds it now. `TaxonomyStore.current` checks the file at most every
+    /// 30 s, and the app and the CLI each keep their own store: editing that cached copy could save
+    /// over a write the other process made in between. The database write lock already makes
+    /// editors take turns, so reading the file inside it is enough.
+    private func freshTaxonomy() throws -> Taxonomy {
+        guard let data = try? Data(contentsOf: taxonomy.fileURL) else { return taxonomy.current }
+        do {
+            return try Taxonomy.decode(data)
+        } catch {
+            throw TaxonomyError.invalidFile(taxonomy.fileURL, "\(error)")
+        }
+    }
 
     private func save(_ next: Taxonomy) throws {
         do {

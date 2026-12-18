@@ -172,7 +172,8 @@ struct CatalogDraft: Equatable {
     }
 
     /// Puts every touched item back as `before` had it, at its old index, keeping the computed
-    /// fields the item has now.
+    /// fields the item has now. A preset group the line turned on stays on while a project is still
+    /// in it: one placed there since did not touch the group, which was on already.
     mutating func restore(before: CatalogPayload, after: CatalogPayload) {
         projects = Self.restored(projects, before.projects, after.projects, id: \.key) { old, now in
             var value = old
@@ -184,6 +185,12 @@ struct CatalogDraft: Equatable {
             return value
         }
         groups = Self.restored(groups, before.groups, after.groups, id: \.key) { old, _ in old }
+        let touchedGroups = Set((before.groups ?? []).map(\.id))
+        let usedGroups = Set(projects.compactMap(\.group))
+        for index in groups.indices where groups[index].preset == true && !groups[index].enabled
+            && touchedGroups.contains(groups[index].key) && usedGroups.contains(groups[index].key) {
+            groups[index].enabled = true
+        }
         entities = Self.restored(entities, before.entities, after.entities, id: \.key) { old, now in
             var value = old
             if let now {

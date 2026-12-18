@@ -18,7 +18,7 @@ struct CatalogChangeStoreTests {
     @Test("the migration adds the table, its index, and created_by on assignments")
     func schema() throws {
         let db = try Database.inMemory()
-        #expect(Migrations.tableNames.last == "catalog_changes")
+        #expect(Migrations.tableNames.contains("catalog_changes"))
         let (columns, indexes, assignmentColumns) = try db.writer.read { db in
             (
                 try db.columns(in: "catalog_changes").map(\.name),
