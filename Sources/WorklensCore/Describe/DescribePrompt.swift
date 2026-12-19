@@ -337,7 +337,8 @@ public enum DescribePrompt {
     public static let projectListLimit = 60
 
     /// The entries the prompt lists and the schema enumerates (#51): `ProjectLifecycle.modelList`
-    /// (active and cooling, a nil status counting as active, the workplace always), the workplace
+    /// (active and cooling as `effectiveStatus` reads them today, so an archive or a revival counts
+    /// before the next refresh; a nil status counting as active; the workplace always), the workplace
     /// first and then by heat, hottest first, ties in catalog order; at most `limit`. Dormant and
     /// archived projects reach the model only through a hint.
     public static func promptProjects(_ taxonomy: Taxonomy, limit: Int = projectListLimit) -> [ProjectEntry] {

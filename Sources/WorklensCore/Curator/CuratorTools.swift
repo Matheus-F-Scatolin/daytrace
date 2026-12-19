@@ -139,13 +139,17 @@ public struct CuratorTools: Sendable {
     }
     /// Who the change log names for every write.
     public let actor: CatalogActor
+    /// The PROJECT_* thresholds `search` reads a status with, so it says what `projects` says.
+    private let lifecycle: LifecycleSettings
 
     public init(
         db: Database, taxonomy: TaxonomyStore, scope: Scope, timeZone: TimeZone = .current,
         tick: TimeInterval = TimeInterval(DayAccounting.BaseIntervals.shipped.capture),
-        now: @escaping @Sendable () -> Date = { Date() }, actor: CatalogActor = .curator
+        now: @escaping @Sendable () -> Date = { Date() }, actor: CatalogActor = .curator,
+        lifecycle: LifecycleSettings = .default
     ) {
         self.actor = actor
+        self.lifecycle = lifecycle
         self.db = db
         self.taxonomy = taxonomy
         self.scope = scope
@@ -204,13 +208,14 @@ public struct CuratorTools: Sendable {
         func hit(_ values: [String?]) -> Bool {
             values.compactMap { $0 }.contains { ProjectEntry.fold($0).contains(folded) }
         }
+        // A person is matched on what `entities` shows: never a handle or an email address, which
+        // identify them outside this Mac, so the search cannot confirm one a letter at a time.
         let people = current.entityList.filter { (entity: CatalogEntity) -> Bool in
             var values: [String?] = entity.allSpellings.map { Optional($0) }
             values.append(entity.role)
             values.append(entity.whoToYou)
             values += (entity.domains ?? []).map { Optional($0) }
-            values += (entity.handles ?? []).map { Optional($0) }
-            return hit(values)
+            return hit(values.filter { !($0?.contains("@") ?? false) })
         }
         // Spelled out step by step: as one expression the release build gives up type-checking it.
         let projects = current.projectList.filter { (project: ProjectEntry) -> Bool in
@@ -230,7 +235,8 @@ public struct CuratorTools: Sendable {
             parts.append("group \(project.group ?? "none")")
             // Hand-set days count before the next refresh, so a revival shows at once (#52).
             let today = DayBoundaries.dayString(now(), timeZone: timeZone)
-            parts.append("status \(ProjectLifecycle.effectiveStatus(project, today: today)?.rawValue ?? "unknown")")
+            let status = ProjectLifecycle.effectiveStatus(project, today: today, settings: lifecycle)
+            parts.append("status \(status?.rawValue ?? "unknown")")
             if let seen = project.lastSeen { parts.append("last seen \(seen)") }
             if let aliases = project.aliases, !aliases.isEmpty { parts.append("aliases " + aliases.prefix(5).joined(separator: ", ")) }
             if let repos = project.rules?.repos, !repos.isEmpty { parts.append("repos " + repos.joined(separator: ", ")) }

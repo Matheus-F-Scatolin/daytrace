@@ -58,7 +58,7 @@ public enum WorklensMCPTools {
                 agentSessionsTool(config: config, db: db, taxonomy: taxonomy, timeZone: timeZone),
                 projectsTool(taxonomy: taxonomy, timeZone: timeZone, settings: LifecycleSettings(config: config)),
                 entitiesTool(taxonomy: taxonomy),
-                searchProjectsTool(db: db, taxonomy: taxonomy, timeZone: timeZone),
+                searchProjectsTool(db: db, taxonomy: taxonomy, timeZone: timeZone, settings: LifecycleSettings(config: config)),
                 changesTool(db: db, taxonomy: taxonomy, timeZone: timeZone),
             ] + catalogWriteTools(config: config, db: db, taxonomy: taxonomy, timeZone: timeZone),
             prompts: WorklensMCPPrompts.all(),
@@ -712,7 +712,8 @@ public enum WorklensMCPTools {
                         "no project is called \"\(name)\": call `vocabulary` for the names Daytrace knows"
                     )
                 }
-                project = entry.key
+                // The house's time is its group's general time (#52): its row is under that key.
+                project = ProjectSpanService.spanKey(for: entry)
             }
             let service = StatsService(
                 db,

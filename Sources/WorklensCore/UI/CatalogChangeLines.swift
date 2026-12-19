@@ -78,8 +78,12 @@ public enum CatalogChangeLines {
 
     /// Who made a change, as a person reads it.
     public static func who(_ actor: CatalogActor) -> String {
-        // `CatalogActor.agent` stores a blank name as `unknown`; never show that placeholder.
-        if let name = actor.agentName { return name.isEmpty || name == "unknown" ? L10n.string("An agent") : name }
+        // `CatalogActor.agent` stores a blank name as `unknown`; never show that placeholder. An
+        // agent never reads as you, Daytrace, the curator or the move to groups either: its name
+        // is whatever its client sent.
+        if let name = actor.agentName {
+            return name.isEmpty || name == "unknown" || isReservedActorName(name) ? L10n.string("An agent") : name
+        }
         switch actor {
         case .user: return L10n.string("You")
         case .learner: return L10n.string("Daytrace")
@@ -87,6 +91,27 @@ public enum CatalogChangeLines {
         case .migration: return L10n.string("The move to groups")
         default: return actor.rawValue
         }
+    }
+
+    /// Whether an agent's name is one of the words What changed uses for its own actors, in
+    /// English or as shown, compared on letters and digits only so "You!", "the  Curator" or
+    /// "Daytrace." are caught too.
+    static func isReservedActorName(_ name: String) -> Bool {
+        func letters(_ text: String) -> String {
+            ProjectEntry.fold(text).filter { $0.isLetter || $0.isNumber }
+        }
+        let english = [
+            "you", "me", "user", "daytrace", "worklens", "learner", "curator", "the curator",
+            "migration", "the move to groups", "an agent",
+        ]
+        let shown = [
+            L10n.string("You"), L10n.string("Daytrace"), L10n.string("The curator"),
+            L10n.string("The move to groups"), L10n.string("An agent"),
+        ]
+        let reserved = Set((english + shown).map(letters))
+        let folded = letters(name)
+        // A name with no letter or digit in it says nothing about who wrote the line.
+        return folded.isEmpty || reserved.contains(folded)
     }
 
     /// When: the time of day for today, the day for anything older.

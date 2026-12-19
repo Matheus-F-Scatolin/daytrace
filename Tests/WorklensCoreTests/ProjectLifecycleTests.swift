@@ -205,8 +205,45 @@ struct ProjectLifecycleTests {
             entry("delta", status: .archived),
             entry("fresh"),
         ]
-        #expect(ProjectLifecycle.modelList(taxonomy).map(\.key) == ["house", "acme", "gamma", "fresh"])
-        #expect(!ProjectLifecycle.isListed(entry(status: .archived)))
+        #expect(ProjectLifecycle.modelList(taxonomy, today: today).map(\.key) == ["house", "acme", "gamma", "fresh"])
+        #expect(!ProjectLifecycle.isListed(entry(status: .archived), today: today))
+    }
+
+    @Test("the model's list counts an archive, a revival and an end date at once, before the refresh")
+    func modelListBetweenRefreshes() {
+        var taxonomy = Taxonomy.seed
+        taxonomy.projects = [
+            entry("archived", status: .active, archivedOn: today, lastSeen: ago(1)),
+            entry("revived", status: .dormant, revivedOn: today, lastSeen: ago(40)),
+            entry("ended", status: .active, endsOn: ago(1), lastSeen: ago(1)),
+            entry("acme", status: .active),
+        ]
+        #expect(ProjectLifecycle.modelList(taxonomy, today: today).map(\.key) == ["revived", "acme"])
+    }
+
+    @Test("between refreshes the status is what the recompute will give")
+    func effectiveStatusMatchesRecompute() {
+        let cases = [
+            // A fresh revival: one full day of heat, so active, not cooling.
+            entry(status: .archived, revivedOn: today, lastSeen: ago(90)),
+            entry(status: .dormant, revivedOn: ago(3), lastSeen: ago(60)),
+            entry(status: .archived, revivedOn: ago(20), lastSeen: ago(200)),
+            entry(revivedOn: today),
+            // An end date that passed yesterday archives it, whatever is stored.
+            entry(status: .active, endsOn: ago(1), lastSeen: today),
+            // Archived by hand with nothing seen since.
+            entry(status: .active, archivedOn: today, lastSeen: ago(2)),
+        ]
+        for item in cases {
+            var taxonomy = Taxonomy.seed
+            taxonomy.projects = [item]
+            let recomputed = ProjectLifecycle.recompute(taxonomy, activity: [:], today: today).projectList[0].status
+            #expect(ProjectLifecycle.effectiveStatus(item, today: today) == recomputed, "\(item)")
+        }
+        #expect(ProjectLifecycle.effectiveStatus(entry(status: .archived, revivedOn: today), today: today) == .active)
+        // Nothing hand-set: the stored status, nil when it was never computed.
+        #expect(ProjectLifecycle.effectiveStatus(entry(status: .cooling), today: today) == .cooling)
+        #expect(ProjectLifecycle.effectiveStatus(entry(), today: today) == nil)
     }
 
     @Test("the PROJECT_* keys load into the settings, with the issue's defaults")

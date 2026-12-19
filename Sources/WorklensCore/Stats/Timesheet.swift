@@ -80,14 +80,18 @@ public struct Timesheet: Codable, Sendable, Equatable {
         public var agent: Int
     }
 
-    /// An agent at work: one turn's stretch inside one day, with the project its repo names.
+    /// An agent at work: one turn's stretch inside one day, with the span key its repo names
+    /// (`ProjectSpanService.spanKey(for:)`) and, for a key the catalog does not hold as a project
+    /// (a group's general time), the name its row is shown by.
     public struct Agent: Sendable, Equatable {
         public var project: String?
+        public var name: String?
         public var start: Date
         public var end: Date
 
-        public init(project: String?, start: Date, end: Date) {
+        public init(project: String?, name: String? = nil, start: Date, end: Date) {
             self.project = project
+            self.name = name
             self.start = start
             self.end = end
         }
@@ -208,6 +212,7 @@ public struct Timesheet: Codable, Sendable, Equatable {
                 let interval = DateInterval(start: stretch.start, end: stretch.end)
                 if let key = stretch.project {
                     rows[key, default: Tally()].agent[day, default: []].append(interval)
+                    if rows[key]?.name == nil { rows[key]?.name = stretch.name }
                 } else {
                     none.agent[day, default: []].append(interval)
                 }
