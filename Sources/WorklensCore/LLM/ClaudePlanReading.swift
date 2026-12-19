@@ -26,6 +26,28 @@ public struct ClaudePlanReading: Codable, Sendable, Equatable {
     /// card shows them. Any other key follows, by name.
     public static let knownWindows = ["five_hour", "seven_day"]
 
+    /// A weekly cap on one model, as `/usage` names it (`Current week (Fable)`): `seven_day_fable`.
+    public static func modelWindow(_ model: String) -> String {
+        let words = model.lowercased()
+            .replacingOccurrences(of: " only", with: "")
+            .split { !$0.isLetter && !$0.isNumber }
+        return (["seven_day"] + words.map(String.init)).joined(separator: "_")
+    }
+
+    /// Whether `name` is a cap on one model (`seven_day_fable`, `seven_day_opus`) rather than on
+    /// all of the plan. Daytrace summarizes with one model, so such a window never pauses it.
+    public static func isModelWindow(_ name: String) -> Bool {
+        name.hasPrefix("seven_day_")
+    }
+
+    /// The model a model window is for, as the card names it: `Fable` for `seven_day_fable`.
+    public static func model(ofWindow name: String) -> String? {
+        guard isModelWindow(name) else { return nil }
+        let rest = name.dropFirst("seven_day_".count)
+        guard !rest.isEmpty else { return nil }
+        return rest.split(separator: "_").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+    }
+
     public var windows: [Window]
     public var observedAt: Date
 
@@ -55,6 +77,26 @@ public struct ClaudePlanReading: Codable, Sendable, Equatable {
                 uniquingKeysWith: { first, _ in first }
             )
         )
+    }
+
+    /// This reading, plus the windows `previous` had that this one does not and that have not
+    /// reset yet. A summary's `rate_limit_event` names only the plan-wide windows, so without
+    /// this the model windows a `/usage` reading found would vanish with every summary.
+    public func carrying(over previous: ClaudePlanReading?) -> ClaudePlanReading {
+        guard let previous else { return self }
+        let names = Set(windows.map(\.name))
+        let kept = previous.windows.filter { window in
+            !names.contains(window.name) && (window.resetsAt.map { $0 > observedAt } ?? false)
+        }
+        return ClaudePlanReading(windows: windows + kept, observedAt: observedAt)
+    }
+
+    /// Keeps `reading` in `app_state`, carrying over the unreset windows only the kept one has.
+    @discardableResult
+    public static func record(_ reading: ClaudePlanReading, in store: AppStateStore) throws -> ClaudePlanReading {
+        let merged = reading.carrying(over: load(from: store))
+        try merged.save(in: store)
+        return merged
     }
 
     /// The reading kept in `app_state`, or nil when there is none or it cannot be read.

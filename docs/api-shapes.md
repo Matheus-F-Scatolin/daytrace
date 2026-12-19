@@ -162,6 +162,16 @@ LANG and TMPDIR only: without USER the command reads no sign-in and answers "Not
   Daytrace records $0.
 - `rate_limit_event.rate_limit_info`: `status` (`allowed`/`rejected`), `resetsAt` (epoch seconds),
   `unifiedWindows.{five_hour, seven_day}.{utilization 0–1, resetsAt, status}`.
+- **`claude -p /usage`, the plan without a summary** (`LLM/ClaudeUsageProbe.swift`), checked on
+  2.1.326 on 2026-12-19. The CLI answers it itself: the `assistant` event's `message.model` is
+  `<synthetic>`, `total_cost_usd` 0, about two seconds. It needs the describe flags **without**
+  `--disable-slash-commands`, which answers "/usage isn't available in this environment." The
+  `result` text has one line per window, read by `ClaudeUsageProbe.parse`:
+  `Current session: 3% used · resets Dec 19 at 2:10pm (America/Sao_Paulo)` (the five-hour
+  window), `Current week (all models): 89% used · resets Dec 22 at 6pm (…)` (the weekly one), and
+  `Current week (Fable): 36% used · …` (a weekly cap on one model, kept as `seven_day_fable` and
+  never a reason to pause). An answer whose model is not `<synthetic>` is never read, and the
+  probe stops for the rest of the launch.
 - `claude auth status --json`: `loggedIn`, `authMethod` (`claude.ai` for a plan, `api_key`
   otherwise), `subscriptionType`, `loginExpiresAt` (ISO 8601). Daytrace reads nothing else from
   it, and never the keychain or a credentials file.

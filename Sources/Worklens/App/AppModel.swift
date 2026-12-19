@@ -205,6 +205,9 @@ final class AppModel: ObservableObject {
     private var refreshTask: Task<Void, Never>?
     private var readerTickTask: Task<Void, Never>?
     private var housekeepingTask: Task<Void, Never>?
+    /// Reads the Claude plan through `claude -p /usage` while summaries bring no reading in
+    /// (`ClaudeUsageProbe`), so the plan card never freezes while Daytrace leaves the plan alone.
+    var usageProbeTask: Task<Void, Never>?
     private var wakeObserver: NSObjectProtocol?
     /// Nil when auto-update is off, or when this app has no checkout to update from.
     private var autoUpdater: AutoUpdater?
@@ -377,6 +380,7 @@ final class AppModel: ObservableObject {
         if let contextSync { Task { await contextSync.start() } }
         // So Settings → Usage opens on a chart that is already worked out.
         Task { await refreshSpendHistory() }
+        startClaudeUsageProbe()
 
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -470,6 +474,7 @@ final class AppModel: ObservableObject {
         refreshTask?.cancel()
         readerTickTask?.cancel()
         housekeepingTask?.cancel()
+        usageProbeTask?.cancel()
         if let wakeObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
             self.wakeObserver = nil
