@@ -36,7 +36,9 @@ public enum PlanHeadroom {
         guard percent < 100 else { return nil }
         let threshold = Double(percent) / 100
         var latest: Date?
-        for window in limits.windows.values where window.utilization >= threshold - 1e-9 {
+        // A cap on one model (`seven_day_fable`) says nothing about the model Daytrace uses.
+        for (name, window) in limits.windows
+        where window.utilization >= threshold - 1e-9 && !ClaudePlanReading.isModelWindow(name) {
             let lifts: Date
             if let resetsAt = window.resetsAt {
                 guard resetsAt > now else { continue }

@@ -56,17 +56,18 @@ struct PlanMeterTests {
         #expect(window.resetLine == "Reset at 14:01; the next summary brings a new reading")
     }
 
-    @Test("an unknown window is labelled plainly, not dropped, and sorts after the known two")
+    @Test("other windows are labelled, not dropped, and sort after the known two")
     func unknownWindow() throws {
         let limits = ClaudeRateLimits(status: "allowed", windows: [
             "seven_day_opus": .init(utilization: 0.1, resetsAt: nil, status: nil),
             "seven_day": .init(utilization: 0.2, resetsAt: nil, status: nil),
+            "monthly": .init(utilization: 0.4, resetsAt: nil, status: nil),
             "five_hour": .init(utilization: 0.3, resetsAt: nil, status: nil),
         ])
         let stored = ClaudePlanReading(limits, observedAt: now)
-        #expect(stored.windows.map(\.name) == ["five_hour", "seven_day", "seven_day_opus"])
+        #expect(stored.windows.map(\.name) == ["five_hour", "seven_day", "monthly", "seven_day_opus"])
         let meter = try #require(PlanMeter.claude(stored, thresholdPercent: 80, now: now, timeZone: utc))
-        #expect(meter.windows.last?.label == "Another limit")
+        #expect(meter.windows.map(\.label).suffix(2) == ["Another limit", "This week, Opus"])
         #expect(meter.windows.last?.resetLine == "")
     }
 

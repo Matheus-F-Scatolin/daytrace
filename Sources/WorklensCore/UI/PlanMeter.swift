@@ -51,7 +51,9 @@ public struct PlanMeter: Equatable, Sendable {
             }
             let fraction = min(max(window.utilization, 0), 1)
             let rounded = Int((fraction * 100).rounded())
-            let atThreshold = threshold.map { window.utilization >= $0 - 1e-9 } ?? false
+            // A cap on one model never pauses Daytrace (`PlanHeadroom`), so its bar has no tick.
+            let atThreshold = ClaudePlanReading.isModelWindow(window.name)
+                ? false : threshold.map { window.utilization >= $0 - 1e-9 } ?? false
             let line = window.resetsAt.map {
                 resetLine($0, past: false, now: now, timeZone: timeZone, locale: locale)
             } ?? ""
@@ -73,7 +75,12 @@ public struct PlanMeter: Equatable, Sendable {
         switch name {
         case "five_hour": L10n.string("5-hour window")
         case "seven_day": L10n.string("This week")
-        default: L10n.string("Another limit")
+        default:
+            if let model = ClaudePlanReading.model(ofWindow: name) {
+                L10n.format("This week, %@", model)
+            } else {
+                L10n.string("Another limit")
+            }
         }
     }
 
