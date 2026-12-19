@@ -484,6 +484,55 @@ struct ProjectKindTests {
         #expect(throws: ProjectCatalogError.unknownProject("nope")) { try catalog.setKind(.side, for: "nope") }
     }
 
+    @Test("kind and rules are change lines, so a line written before them can still be undone")
+    func kindAndRulesAreLines() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try TaxonomyStore(dataDir: dir)
+        let db = try Database(dataDir: dir)
+        let catalog = ProjectCatalog(db: db, taxonomy: store)
+        let editor = CatalogEditor(db: db, taxonomy: store)
+        var seeded = store.current
+        seeded.projects = [ProjectEntry(key: "daytrace-video", name: "Daytrace video", kind: .company)]
+        try store.save(seeded)
+
+        let grouped = try editor.apply(.setGroup(project: "daytrace-video", group: ProjectGroup.workKey), actor: .migration)
+        try catalog.setKind(.side, for: "daytrace-video")
+        try catalog.addRule(.repo, "acme/video", to: "daytrace-video")
+        try catalog.addRule(.urlPrefix, "notion.so/video", to: "daytrace-video")
+        try catalog.removeRule(.urlPrefix, "notion.so/video")
+        // Marking it again with the same kind changes nothing and writes no line.
+        try catalog.setKind(.side, for: "daytrace-video")
+        let lines = try editor.changes()
+        #expect(lines.map(\.actor) == [.user, .user, .user, .user, .migration])
+        #expect(lines.map(\.summary) == [
+            "Removed the URL prefix rule \u{201C}notion.so/video\u{201D} from Daytrace video",
+            "Added the URL prefix rule \u{201C}notion.so/video\u{201D} to Daytrace video",
+            "Added the repo rule \u{201C}acme/video\u{201D} to Daytrace video",
+            "Marked Daytrace video as a side project",
+            lines.last?.summary ?? "",
+        ])
+
+        // Undoing the group line asks for the later lines first, and each of them can be undone.
+        #expect(throws: CatalogEditorError.changedSince(grouped.id)) { try editor.undo(grouped.id, actor: .user) }
+        for line in lines.dropLast() { try editor.undo(line.id, actor: .user) }
+        try editor.undo(grouped.id, actor: .user)
+        let entry = try #require(catalog.projects.first)
+        #expect(entry.kind == .company)
+        #expect(entry.group == nil)
+        #expect(entry.rules == nil)
+
+        // Refusals as before: a second house, and a rule another project holds.
+        var two = store.current
+        two.projects?.append(ProjectEntry(key: "firm", name: "Firm", kind: .house))
+        try store.save(two)
+        #expect(throws: ProjectCatalogError.houseTaken("firm")) { try catalog.setKind(.house, for: "daytrace-video") }
+        try catalog.addRule(.repo, "acme/video", to: "firm")
+        #expect(throws: ProjectCatalogError.ruleTaken("acme/video", "firm")) {
+            try editor.apply(.updateProject(key: "daytrace-video", ProjectPatch(addRule: .init(.repo, "acme/video"))), actor: .user)
+        }
+    }
+
     @Test("merge carries the source's kind to an unmarked target, and never drops the house")
     func mergeCarriesKind() throws {
         let dir = tempDir()

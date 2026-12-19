@@ -49,6 +49,9 @@ public struct CuratorWorkList: Sendable, Equatable {
     public var weakRules: [WeakRule] = []
     /// Entity keys with no `whoToYou` line.
     public var entitiesWithoutLine: [String] = []
+    /// #52: projects the migration left without a group, for a first grouping pass;
+    /// `CuratorRunner` fills it from `CuratorRunner.groupingDueKey`.
+    public var groupingReview: [String] = []
 
     /// The items that do not belong to the curated days (look-alike pairs, entities with no
     /// line), as stable ids, so a run can remember it offered them and leave them out for a while.
@@ -70,6 +73,7 @@ public struct CuratorWorkList: Sendable, Equatable {
     /// Nothing worth a model call.
     public var isEmpty: Bool {
         stretches.isEmpty && hints.isEmpty && nearDuplicates.isEmpty && weakRules.isEmpty && entitiesWithoutLine.isEmpty
+            && groupingReview.isEmpty
     }
 
     // MARK: Limits
@@ -85,6 +89,8 @@ public struct CuratorWorkList: Sendable, Equatable {
     static let maxPairs = 10
     static let maxWeakRules = 10
     static let maxEntities = 15
+    /// Projects offered to one run's grouping pass (#52); the rest wait for the next run.
+    static let maxGroupingReview = 40
     static let maxSummaries = 3
     static let summaryLength = 140
 
@@ -291,8 +297,13 @@ public struct CuratorWorkList: Sendable, Equatable {
     static let maxListedProjects = 80
 
     /// The work list as the prompt's text: the catalog first (groups, listed projects), then each
-    /// section. Describer text, names, minutes and days only.
-    public func render(taxonomy: Taxonomy, timeZone: TimeZone) -> String {
+    /// section. Describer text, names, minutes and days only. A project's status is
+    /// `ProjectLifecycle.effectiveStatus` on `today` (now, in `timeZone`, when nil), so an archive
+    /// or a revival counts at once rather than at the next refresh.
+    public func render(
+        taxonomy: Taxonomy, timeZone: TimeZone, today: String? = nil, settings: LifecycleSettings = .default
+    ) -> String {
+        let day = today ?? DayBoundaries.dayString(Date(), timeZone: timeZone)
         var lines: [String] = []
         lines.append("Days being curated: " + days.joined(separator: ", "))
         lines.append("")
@@ -300,18 +311,31 @@ public struct CuratorWorkList: Sendable, Equatable {
         for group in taxonomy.groupList where group.enabled {
             lines.append("- \(group.key): \(group.name)")
         }
-        let off = taxonomy.groupList.filter { !$0.enabled }.map(\.key)
-        if !off.isEmpty { lines.append("Groups not in use yet: " + off.joined(separator: ", ")) }
+        // #52: a preset that is off is still there to use; set_group into one puts it in use
+        // (`CatalogDraft.place`). A group of the person's own that is off stays out of reach.
+        let unused = taxonomy.groupList.filter { !$0.enabled && $0.preset == true }.map { "\($0.key): \($0.name)" }
+        if !unused.isEmpty {
+            lines.append(
+                "Groups not in use yet (set_group into one puts it in use, so use one only when a project clearly "
+                    + "belongs there): " + unused.joined(separator: ", ")
+            )
+        }
+        let off = taxonomy.groupList.filter { !$0.enabled && $0.preset != true }.map(\.key)
+        if !off.isEmpty { lines.append("Groups the person turned off (never use): " + off.joined(separator: ", ")) }
 
         let projects = taxonomy.projectList
+        var statuses: [String: ProjectStatus] = [:]
+        for project in projects {
+            statuses[project.key] = ProjectLifecycle.effectiveStatus(project, today: day, settings: settings)
+        }
         let listed = projects
-            .filter { $0.archivedOn == nil && $0.status != .archived && $0.status != .dormant }
+            .filter { statuses[$0.key] != .archived && statuses[$0.key] != .dormant }
             .sorted { ($0.heat ?? 0, $1.key) > ($1.heat ?? 0, $0.key) }
         lines.append("")
         lines.append("Projects (key: name [group, status]):")
         for project in listed.prefix(Self.maxListedProjects) {
             var tags = [project.group ?? "no group"]
-            if let status = project.status { tags.append(status.rawValue) }
+            if let status = statuses[project.key] { tags.append(status.rawValue) }
             var line = "- \(project.key): \(project.name) [\(tags.joined(separator: ", "))]"
             let aliases = (project.aliases ?? []).prefix(4)
             if !aliases.isEmpty { line += " also called " + aliases.joined(separator: ", ") }
@@ -373,6 +397,19 @@ public struct CuratorWorkList: Sendable, Equatable {
                     line += ", made by \(rule.createdBy.rawValue)"
                 }
                 lines.append(line)
+            }
+        }
+        if !groupingReview.isEmpty {
+            lines.append("")
+            lines.append(
+                "Projects not checked for a group yet (key: name [group]). Put each one with no group where it "
+                    + "belongs with set_group, a group not in use yet included when the project clearly belongs "
+                    + "there; move one already in a group only when another fits it better; or gather 3 or more "
+                    + "that share a clear theme with create_group. Leave a project where it is when nothing fits:"
+            )
+            for key in groupingReview {
+                guard let project = projects.first(where: { $0.key == key }) else { continue }
+                lines.append("- \(key): \(project.name) [\(project.group ?? "no group")]")
             }
         }
         if !entitiesWithoutLine.isEmpty {

@@ -337,11 +337,16 @@ public enum DescribePrompt {
     public static let projectListLimit = 60
 
     /// The entries the prompt lists and the schema enumerates (#51): `ProjectLifecycle.modelList`
-    /// (active and cooling, a nil status counting as active, the workplace always), the workplace
+    /// (active and cooling as `effectiveStatus` reads them today, so an archive or a revival counts
+    /// before the next refresh; a nil status counting as active; the workplace always), the workplace
     /// first and then by heat, hottest first, ties in catalog order; at most `limit`. Dormant and
-    /// archived projects reach the model only through a hint.
-    public static func promptProjects(_ taxonomy: Taxonomy, limit: Int = projectListLimit) -> [ProjectEntry] {
-        let listed = ProjectLifecycle.modelList(taxonomy)
+    /// archived projects reach the model only through a hint. `settings` are the PROJECT_*
+    /// thresholds (#52), so the list reads statuses the way Settings and the MCP tools do.
+    public static func promptProjects(
+        _ taxonomy: Taxonomy, limit: Int = projectListLimit,
+        today: String = ProjectLifecycle.currentDay(), settings: LifecycleSettings = .default
+    ) -> [ProjectEntry] {
+        let listed = ProjectLifecycle.modelList(taxonomy, today: today, settings: settings)
         let house = listed.filter { $0.kind == .house }
         let ranked = listed.enumerated()
             .filter { $0.element.kind != .house }

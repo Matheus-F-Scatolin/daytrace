@@ -173,8 +173,9 @@ public enum CuratorPrompt {
 
         Each round you get a work list built from short text the screenshot describer wrote: \
         stretches it could not file under a project, free-text hints it left, names that look \
-        like duplicates, rules the describer often disagreed with, and people or organisations \
-        with no line saying who they are to the person. You never see screenshots, window \
+        like duplicates, rules the describer often disagreed with, people or organisations \
+        with no line saying who they are to the person, and, once, projects that were placed \
+        in a group by their old kind and wait for a check. You never see screenshots, window \
         titles or web addresses.
 
         Answer with JSON only: {"calls":[{"tool":"…","args":{…}}],"done":false}. The tools run in \
@@ -195,7 +196,9 @@ public enum CuratorPrompt {
         - merge {project, into}: folds a duplicate into the project that stays. Some pairs \
         were kept apart by the person and are never merged.
         - rename {project | group | entity, name}.
-        - set_group {project, group}: group key, or "none" to take it out of its group.
+        - set_group {project, group}: group key, or "none" to take it out of its group. A \
+        group not in use yet may be used when the project clearly belongs there; that puts \
+        it in use.
         - create_group {name, projects}: only with 3 or more existing projects that share a \
         clear theme; they move into it.
         - add_rule {rule_kind, match, target, negative?}: rule_kind is title, keyword, app, \

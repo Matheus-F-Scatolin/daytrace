@@ -132,13 +132,16 @@ public struct DescribeHinter: Sendable {
     private let negatives: CatalogRuleMatcher
     private let legacy: ProjectRuleMatcher
 
-    public init(taxonomy: Taxonomy) {
+    /// `today` and `settings` decide which projects the prompt lists, as `promptProjects` reads them.
+    public init(
+        taxonomy: Taxonomy, today: String = ProjectLifecycle.currentDay(), settings: LifecycleSettings = .default
+    ) {
         let catalog = taxonomy.projectList
         projects = Dictionary(catalog.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         groups = Dictionary(
             DescribePrompt.promptGroups(taxonomy).map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first }
         )
-        listed = Set(DescribePrompt.promptProjects(taxonomy).map(\.key))
+        listed = Set(DescribePrompt.promptProjects(taxonomy, today: today, settings: settings).map(\.key))
         entities = taxonomy.entityList
         let rules = taxonomy.catalogRuleList
         positives = CatalogRuleMatcher(rules: rules)

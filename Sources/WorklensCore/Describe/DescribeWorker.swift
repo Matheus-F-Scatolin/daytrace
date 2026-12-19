@@ -769,7 +769,7 @@ public actor DescribeWorker {
     /// entities. Read from the stored rows, which `CaptureStore` and #53 already redacted; the
     /// hints themselves never leave the prompt, and print catalog names only, never the text.
     private func hints(for capture: Capture, resolved: ResolvedApp?, windowText: String?) -> DescribeHints {
-        DescribeHinter(taxonomy: taxonomy.current).hints(DescribeHinter.Evidence(
+        DescribeHinter(taxonomy: taxonomy.current, today: lifecycleDay, settings: lifecycle).hints(DescribeHinter.Evidence(
             title: capture.windowTitle,
             url: capture.browserUrl,
             host: capture.urlHost,
@@ -784,8 +784,15 @@ public actor DescribeWorker {
     /// The catalog as the d7 prompt lists it (#51): the active projects by heat, capped at
     /// `DescribePrompt.projectListLimit`. Pure over the taxonomy, so there is nothing to cache.
     private func listedProjects() -> [ProjectEntry] {
-        DescribePrompt.promptProjects(taxonomy.current)
+        DescribePrompt.promptProjects(taxonomy.current, today: lifecycleDay, settings: lifecycle)
     }
+
+    /// The PROJECT_* thresholds (#52): the prompt's list reads statuses the way Settings, the
+    /// curator and the MCP tools do.
+    private var lifecycle: LifecycleSettings { LifecycleSettings(config: config) }
+
+    /// Today in the worker's clock and zone, the day the prompt's list reads statuses on.
+    private var lifecycleDay: String { DayBoundaries.dayString(now(), timeZone: timeZone) }
 
     // MARK: - Probe (#315)
 

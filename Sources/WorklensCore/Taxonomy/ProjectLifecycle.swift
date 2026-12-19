@@ -171,19 +171,69 @@ public enum ProjectLifecycle {
         return next
     }
 
+    // MARK: - Between refreshes
+
+    /// The status every reader shows between two refreshes (#52): Settings, the MCP reads, the
+    /// curator's search and work list, and the screenshot model's list. `archive` and `revive`
+    /// write `archivedOn` / `revivedOn` at once, but `status` moves only at the next recompute, up
+    /// to six hours later, so this lays what the recompute will make of them over the stored one,
+    /// in the recompute's own order:
+    /// 1. its `endsOn` has passed: archived;
+    /// 2. archived by hand with no day seen after it: archived;
+    /// 3. revived and not archived since: the warmer of the stored status and what `status(for:)`
+    ///    makes of the revival alone (active the day of a fresh revival). The recompute reads the
+    ///    same revival plus whatever was seen since, so it never comes out colder than that;
+    /// otherwise the stored status, nil when it was never computed. Reads no store.
+    public static func effectiveStatus(
+        _ entry: ProjectEntry, today: String, settings: LifecycleSettings = .default
+    ) -> ProjectStatus? {
+        guard let now = dayNumber(today) else { return entry.status }
+        if let ends = entry.endsOn.flatMap(dayNumber), ends < now { return .archived }
+        if let archived = entry.archivedOn.flatMap(dayNumber) {
+            let seen = entry.lastSeen.flatMap(dayNumber)
+            if seen.map({ $0 <= archived }) ?? true { return .archived }
+        }
+        guard entry.archivedOn == nil, let revived = entry.revivedOn.flatMap(dayNumber), revived <= now else {
+            return entry.status
+        }
+        let revival = status(for: entry, activity: [], today: today, settings: settings)
+        guard let stored = entry.status else { return revival }
+        return warmth(revival) > warmth(stored) ? revival : stored
+    }
+
+    /// Active, cooling, dormant, archived: from warmest to coldest.
+    private static func warmth(_ status: ProjectStatus) -> Int {
+        switch status {
+        case .active: 3
+        case .cooling: 2
+        case .dormant: 1
+        case .archived: 0
+        }
+    }
+
     // MARK: - The model's list
 
-    /// Whether the screenshot model is offered `entry`: active and cooling projects (a recurring
-    /// project whose rhythm holds is active), the workplace always, and any project with no status
-    /// yet, so a catalog that was never recomputed is offered whole.
-    public static func isListed(_ entry: ProjectEntry) -> Bool {
-        entry.kind == .house || (entry.status?.isListed ?? true)
+    /// Whether the screenshot model is offered `entry` on `today`: active and cooling projects as
+    /// `effectiveStatus` reads them (a recurring project whose rhythm holds is active; an archive
+    /// or a revival counts at once, not at the next refresh), the workplace always, and any project
+    /// with no status yet, so a catalog that was never recomputed is offered whole.
+    public static func isListed(
+        _ entry: ProjectEntry, today: String = currentDay(), settings: LifecycleSettings = .default
+    ) -> Bool {
+        entry.kind == .house || (effectiveStatus(entry, today: today, settings: settings)?.isListed ?? true)
     }
 
     /// The listed projects, the workplace first, then in catalog order.
-    public static func modelList(_ taxonomy: Taxonomy) -> [ProjectEntry] {
-        let listed = taxonomy.projectList.filter(isListed)
+    public static func modelList(
+        _ taxonomy: Taxonomy, today: String = currentDay(), settings: LifecycleSettings = .default
+    ) -> [ProjectEntry] {
+        let listed = taxonomy.projectList.filter { isListed($0, today: today, settings: settings) }
         return listed.filter { $0.kind == .house } + listed.filter { $0.kind != .house }
+    }
+
+    /// Today, local, as the readers that take no day of their own read it.
+    public static func currentDay() -> String {
+        DayBoundaries.dayString(Date())
     }
 
     // MARK: - Days

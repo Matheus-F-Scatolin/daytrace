@@ -22,10 +22,35 @@ public struct CatalogActor: RawRepresentable, Codable, Sendable, Hashable, Custo
     public static let user = CatalogActor(rawValue: "user")
     public static let migration = CatalogActor(rawValue: "migration")
 
-    /// An outside agent, by the name its MCP client gave. Blank names become `agent:unknown`.
+    /// An outside agent, by the name its MCP client gave, cleaned (`cleanAgentName`). Blank names
+    /// become `agent:unknown`.
     public static func agent(_ name: String) -> CatalogActor {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return CatalogActor(rawValue: "agent:" + (trimmed.isEmpty ? "unknown" : trimmed))
+        CatalogActor(rawValue: "agent:" + (cleanAgentName(name) ?? "unknown"))
+    }
+
+    /// The longest agent name kept: it is shown in Settings, What changed.
+    public static let agentNameLimit = 64
+
+    /// A client's name as the change log may show it: control, format (bidi overrides,
+    /// zero-width marks) and line-separator characters become spaces, runs of white space become
+    /// one, the ends are trimmed and the rest is capped at `agentNameLimit` characters. Nil when
+    /// nothing is left.
+    public static func cleanAgentName(_ name: String) -> String? {
+        let unsafe: Set<Unicode.GeneralCategory> = [.control, .format, .lineSeparator, .paragraphSeparator, .surrogate, .privateUse, .unassigned]
+        var cleaned = ""
+        var lastWasSpace = true
+        for scalar in name.unicodeScalars {
+            if unsafe.contains(scalar.properties.generalCategory) || scalar.properties.isWhitespace {
+                if !lastWasSpace { cleaned.unicodeScalars.append(" ") }
+                lastWasSpace = true
+            } else {
+                cleaned.unicodeScalars.append(scalar)
+                lastWasSpace = false
+            }
+        }
+        let trimmed = String(cleaned.trimmingCharacters(in: .whitespaces).prefix(agentNameLimit))
+            .trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     /// The agent's name when this is `agent:<name>`.
@@ -285,17 +310,53 @@ public struct CatalogEntityPatch: Codable, Sendable, Equatable {
     }
 }
 
-/// The project fields an `update` may change (one-line description, recurring, end date). Nil
-/// leaves a field alone; an empty `about` or `endsOn` clears it.
+/// The project fields an `update` may change (one-line description, recurring, end date, the
+/// other names it goes by, its kind and its rules). Nil leaves a field alone; an empty `about` or `endsOn` clears it.
 public struct ProjectPatch: Codable, Sendable, Equatable {
     public var about: String?
     public var recurring: Bool?
     public var endsOn: String?
+    /// #52: aliases to add. Applied to the catalog as it is when the edit runs, so an alias another
+    /// writer added in between is kept. One the project already goes by is skipped; one that is
+    /// another project's spelling refuses the edit.
+    public var addAliases: [String]?
+    /// #52: aliases to take away, matched folded. One the project does not have is skipped.
+    public var removeAliases: [String]?
+    /// #52: what sort of project it is (`projects kind`). Only one project may be the house.
+    public var kind: ProjectKind?
+    /// #52: true takes the kind off (`projects kind <key> none`); wins over `kind`.
+    public var clearKind: Bool?
+    /// #52: a domain, repo or URL-prefix rule to add (`projects rule add`). One another project
+    /// holds refuses the edit; one this project holds already changes nothing.
+    public var addRule: Rule?
+    /// #52: a rule to take off (`projects rule remove`). One this project does not hold refuses.
+    public var removeRule: Rule?
 
-    public init(about: String? = nil, recurring: Bool? = nil, endsOn: String? = nil) {
+    /// One project rule: its sort and its value as written.
+    public struct Rule: Codable, Sendable, Equatable {
+        public var kind: ProjectRuleKind
+        public var value: String
+
+        public init(_ kind: ProjectRuleKind, _ value: String) {
+            self.kind = kind
+            self.value = value
+        }
+    }
+
+    public init(
+        about: String? = nil, recurring: Bool? = nil, endsOn: String? = nil,
+        addAliases: [String]? = nil, removeAliases: [String]? = nil,
+        kind: ProjectKind? = nil, clearKind: Bool? = nil, addRule: Rule? = nil, removeRule: Rule? = nil
+    ) {
         self.about = about
         self.recurring = recurring
         self.endsOn = endsOn
+        self.addAliases = addAliases
+        self.removeAliases = removeAliases
+        self.kind = kind
+        self.clearKind = clearKind
+        self.addRule = addRule
+        self.removeRule = removeRule
     }
 }
 
@@ -396,15 +457,20 @@ public enum CatalogAction: String, Codable, Sendable, Equatable, CaseIterable {
     case dropRule = "drop_rule"
     case assign
     case entityUpdate = "entity_update"
-    /// A project's one-line description, recurring flag or end date.
+    /// A project's one-line description, recurring flag, end date or aliases.
     case update
+    /// #52: a project taken out of the catalog (`forgetProject`).
+    case forget
+    /// A project taken out of the catalog (#52): the migration's company and app-named entries.
+    case remove
     /// The line written by undoing another; `undoes` names it.
     case undo
 }
 
 /// Every write to the catalog, by anyone, is one of these, applied by `CatalogEditor.apply`.
 public enum CatalogOperation: Sendable, Equatable {
-    /// `create`. Refused when the key or a spelling is taken, or a negative rule names it.
+    /// `create`. Refused when the key or a spelling is taken, or a negative rule names it; as
+    /// `.user`, that rule is lifted in the same change instead (#52).
     case createProject(ProjectEntry)
     /// `create`. Refused when the key is taken.
     case createGroup(ProjectGroup)
@@ -434,6 +500,18 @@ public enum CatalogOperation: Sendable, Equatable {
     case forgetEntity(key: String)
     /// `update`.
     case updateProject(key: String, ProjectPatch)
+    /// `forget` (#52): takes a project out, with the positive rules that point at it. A correction,
+    /// not a block list: it can be learned again, except a `company:<domain>` entry, whose domain
+    /// joins `ignored_domains` so its meetings stop counting. Refused while stretches are filed
+    /// under it by hand; merging keeps those.
+    case forgetProject(key: String)
+    /// `remove` (#52): takes the project out of the catalog. Refused while time is filed under it
+    /// (merge it instead) or a positive rule still points at it.
+    case removeProject(key: String)
+    /// Several operations as one line (#52), applied in order to one working copy: all of them or
+    /// none. `action` and `summary` are the line's. None of them may file or move time (`assign`,
+    /// `merge`), and undoing the line teaches nothing.
+    indirect case batch([CatalogOperation], action: CatalogAction, summary: String)
 }
 
 /// One line of the change log.
@@ -496,6 +574,12 @@ public enum CatalogEditorError: Error, Equatable, CustomStringConvertible {
     /// Something touched by that line has changed since, so undoing it would lose the later change.
     case changedSince(Int64)
     case invalidTaxonomy([String])
+    /// #52: `forgetProject` while stretches are filed under the project by hand (key, how many).
+    case stretchesFiled(String, Int)
+    /// Time is filed under the project, so it is not removed (#52).
+    case projectHasTime(String)
+    /// A batch line may not file or move time (#52).
+    case batchMovesTime
 
     public var description: String {
         switch self {
@@ -519,6 +603,10 @@ public enum CatalogEditorError: Error, Equatable, CustomStringConvertible {
         case let .cannotUndoUndo(id): "Change \(id) is itself an undo."
         case let .changedSince(id): "Something change \(id) touched has changed since, so it is not undone."
         case let .invalidTaxonomy(problems): "The catalog would not be valid: " + problems.joined(separator: "; ")
+        case let .stretchesFiled(key, count):
+            "\(count) stretch\(count == 1 ? " is" : "es are") filed under \"\(key)\" by hand; merge it into another project to keep them."
+        case let .projectHasTime(key): "Time is filed under \"\(key)\"; merge it into another project instead."
+        case .batchMovesTime: "Several changes as one line cannot file or move time."
         }
     }
 }
@@ -580,6 +668,8 @@ public extension Taxonomy {
     var entityList: [CatalogEntity] { entities ?? [] }
     var catalogRuleList: [CatalogRule] { catalogRules ?? [] }
     var neverMergeList: [NeverMergePair] { neverMerge ?? [] }
+    /// #52: the organisations, whose domains put a meeting on the Work group's general time.
+    var organisationList: [CatalogEntity] { entityList.filter { $0.kind == .organisation } }
 
     func group(key: String) -> ProjectGroup? { groupList.first { $0.key == key } }
     func entity(key: String) -> CatalogEntity? { entityList.first { $0.key == key } }

@@ -247,6 +247,19 @@ struct TimesheetServiceTests {
         }
     }
 
+    @Test("the house asked for over days with no time is its group's row, named for the group (#52)")
+    func emptyHouseRowNamedForGroup() throws {
+        let store = try Store()
+        let house = ProjectEntry(key: "halyard", name: "Halyard", kind: .house, group: ProjectGroup.workKey)
+        let work = try #require(ProjectGroup.presets.first { $0.key == ProjectGroup.workKey })
+        let service = StatsService(store.db, timeZone: utc, projects: { [house] }, now: { at(days[2], 23, 0) })
+        let key = ProjectSpanService.spanKey(for: house)
+        let sheet = try service.timesheet(from: days[0], to: days[2], project: key)
+        #expect(sheet.projects.map(\.key) == [key])
+        #expect(sheet.projects.first?.name == ProjectSpans.groupName(work.name))
+        #expect(sheet.projects.first?.minutes == 0)
+    }
+
     @Test("two agent sessions in one repo overlap and count once, out of minutes")
     func agentTurnsFromTheStore() throws {
         let store = try Store()

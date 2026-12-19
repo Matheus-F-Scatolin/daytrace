@@ -74,8 +74,9 @@ public struct CuratorToolResult: Sendable, Equatable {
 }
 
 /// The curator's tools over the local catalog (#51). Every write goes through `CatalogEditor` as
-/// `curator`; nothing asks the person. In a dry run each write is checked and planned with
-/// `apply(dryRun:)` and nothing is saved.
+/// `actor`, which is `curator` for the curator's own runs and `agent:<name>` for the MCP write
+/// tools (#52), which reuse these so an agent meets the same bar; nothing asks the person. In a
+/// dry run each write is checked and planned with `apply(dryRun:)` and nothing is saved.
 public struct CuratorTools: Sendable {
     /// The run this toolbox serves: the days it curates and the stretches it showed.
     public struct Scope: Sendable, Equatable {
@@ -84,31 +85,35 @@ public struct CuratorTools: Sendable {
         /// The prompt's rule handles (`R1`…) → rule ids, which are kept out of the prompt.
         public var rules: [String: String]
         public var dryRun: Bool
+        /// Whether a raw rule id is taken too. An agent over MCP names rules by the ids it read;
+        /// the curator's own runs only ever see handles.
+        public var acceptsRuleIDs: Bool
 
         public init(
             days: [String], stretches: [String: (from: Date, to: Date)] = [:], rules: [String: String] = [:],
-            dryRun: Bool = false
+            dryRun: Bool = false, acceptsRuleIDs: Bool = false
         ) {
             self.days = days
             self.stretches = stretches
             self.rules = rules
             self.dryRun = dryRun
+            self.acceptsRuleIDs = acceptsRuleIDs
         }
 
         public static func == (lhs: Scope, rhs: Scope) -> Bool {
             lhs.days == rhs.days && lhs.dryRun == rhs.dryRun && lhs.rules == rhs.rules
+                && lhs.acceptsRuleIDs == rhs.acceptsRuleIDs
                 && lhs.stretches.keys.sorted() == rhs.stretches.keys.sorted()
         }
 
-        /// The rule id a `rule_id` argument names: only a handle the prompt listed. A raw id is
-        /// never taken, so the model cannot reach a rule it was not shown (one of yours, or a
-        /// "never again" rule an undo left).
+        /// The rule id a `rule_id` argument names: a handle the prompt listed, or for an agent a
+        /// raw id. The curator never gets a raw id through, so it cannot reach a rule it was not
+        /// shown (one of yours, or a "never again" rule an undo left).
         func ruleID(_ value: String) throws -> String {
             let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard let id = rules[trimmed] ?? rules[trimmed.uppercased()] else {
-                throw CuratorToolError.invalid("rule_id", "use an R number from the work list")
-            }
-            return id
+            if let id = rules[trimmed] ?? rules[trimmed.uppercased()] { return id }
+            if acceptsRuleIDs, !trimmed.isEmpty { return trimmed }
+            throw CuratorToolError.invalid("rule_id", "use an R number from the work list")
         }
     }
 
@@ -132,12 +137,19 @@ public struct CuratorTools: Sendable {
         guard rule.createdBy != .user else { return false }
         return !rule.isNegative || rule.createdBy == .curator
     }
+    /// Who the change log names for every write.
+    public let actor: CatalogActor
+    /// The PROJECT_* thresholds `search` reads a status with, so it says what `projects` says.
+    private let lifecycle: LifecycleSettings
 
     public init(
         db: Database, taxonomy: TaxonomyStore, scope: Scope, timeZone: TimeZone = .current,
         tick: TimeInterval = TimeInterval(DayAccounting.BaseIntervals.shipped.capture),
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping @Sendable () -> Date = { Date() }, actor: CatalogActor = .curator,
+        lifecycle: LifecycleSettings = .default
     ) {
+        self.actor = actor
+        self.lifecycle = lifecycle
         self.db = db
         self.taxonomy = taxonomy
         self.scope = scope
@@ -196,13 +208,14 @@ public struct CuratorTools: Sendable {
         func hit(_ values: [String?]) -> Bool {
             values.compactMap { $0 }.contains { ProjectEntry.fold($0).contains(folded) }
         }
+        // A person is matched on what `entities` shows: never a handle or an email address, which
+        // identify them outside this Mac, so the search cannot confirm one a letter at a time.
         let people = current.entityList.filter { (entity: CatalogEntity) -> Bool in
             var values: [String?] = entity.allSpellings.map { Optional($0) }
             values.append(entity.role)
             values.append(entity.whoToYou)
             values += (entity.domains ?? []).map { Optional($0) }
-            values += (entity.handles ?? []).map { Optional($0) }
-            return hit(values)
+            return hit(values.filter { !($0?.contains("@") ?? false) })
         }
         // Spelled out step by step: as one expression the release build gives up type-checking it.
         let projects = current.projectList.filter { (project: ProjectEntry) -> Bool in
@@ -220,7 +233,10 @@ public struct CuratorTools: Sendable {
         for project in projects.prefix(Self.maxSearchResults) {
             var parts = ["project \(project.key): \(project.name)"]
             parts.append("group \(project.group ?? "none")")
-            parts.append("status \(project.archivedOn != nil ? "archived" : (project.status?.rawValue ?? "unknown"))")
+            // Hand-set days count before the next refresh, so a revival shows at once (#52).
+            let today = DayBoundaries.dayString(now(), timeZone: timeZone)
+            let status = ProjectLifecycle.effectiveStatus(project, today: today, settings: lifecycle)
+            parts.append("status \(status?.rawValue ?? "unknown")")
             if let seen = project.lastSeen { parts.append("last seen \(seen)") }
             if let aliases = project.aliases, !aliases.isEmpty { parts.append("aliases " + aliases.prefix(5).joined(separator: ", ")) }
             if let repos = project.rules?.repos, !repos.isEmpty { parts.append("repos " + repos.joined(separator: ", ")) }
@@ -241,7 +257,7 @@ public struct CuratorTools: Sendable {
     // MARK: Writes
 
     private func write(_ operation: CatalogOperation) throws -> CuratorToolResult {
-        let change = try editor.apply(operation, actor: .curator, dryRun: scope.dryRun)
+        let change = try editor.apply(operation, actor: actor, dryRun: scope.dryRun)
         return CuratorToolResult(ok: true, text: (scope.dryRun ? "dry run: " : "done: ") + change.summary, changes: [change])
     }
 
@@ -386,7 +402,7 @@ public struct CuratorTools: Sendable {
             )
         }
         let created = try editor.apply(
-            .createGroup(ProjectGroup(key: "", name: name, enabled: true)), actor: .curator, dryRun: scope.dryRun
+            .createGroup(ProjectGroup(key: "", name: name, enabled: true)), actor: actor, dryRun: scope.dryRun
         )
         var changes = [created]
         let groupKey = ProjectEntry.fold(name)
@@ -395,11 +411,11 @@ public struct CuratorTools: Sendable {
                 // The group is not saved, so the editor cannot plan these; they are counted all the same.
                 let project = taxonomy.current.projectList.first { $0.key == key }?.name ?? key
                 changes.append(CatalogChange(
-                    id: 0, at: now(), actor: .curator, action: .setGroup, summary: "Moved \(project) to \(name)",
+                    id: 0, at: now(), actor: actor, action: .setGroup, summary: "Moved \(project) to \(name)",
                     before: "", after: ""
                 ))
             } else {
-                changes.append(try editor.apply(.setGroup(project: key, group: groupKey), actor: .curator))
+                changes.append(try editor.apply(.setGroup(project: key, group: groupKey), actor: actor))
             }
         }
         let verb = scope.dryRun ? "dry run: " : "done: "
@@ -422,7 +438,7 @@ public struct CuratorTools: Sendable {
             throw CuratorToolError.missing("target")
         }
         let rule = CatalogRule(
-            kind: kind, match: normalized, target: target, negative: args.negative ?? false, createdBy: .curator,
+            kind: kind, match: normalized, target: target, negative: args.negative ?? false, createdBy: actor,
             createdAt: CatalogEditor.iso(now())
         )
         return try write(.addRule(rule))

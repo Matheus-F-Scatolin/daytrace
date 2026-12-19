@@ -19,6 +19,12 @@ struct PlannedChange: Equatable {
     var summary: String
     var op: CatalogPayload.Op?
     var assignments: AssignmentWork = .none
+    /// Forget: the project no stretch may be filed under by hand, checked against
+    /// `project_assignments` inside the transaction.
+    var requiresNoStretches: String?
+    /// Projects the change takes out of the catalog: `CatalogEditor` refuses while time is filed
+    /// under one (#52).
+    var removes: [String] = []
 }
 
 extension CatalogDraft {
@@ -38,7 +44,31 @@ extension CatalogDraft {
         case let .updateEntity(key, patch): try updateEntity(key, patch, actor: actor)
         case let .forgetEntity(key): try forgetEntity(key)
         case let .updateProject(key, patch): try updateProject(key, patch)
+        case let .forgetProject(key): try forgetProject(key)
+        case let .removeProject(key): try removeProject(key)
+        case let .batch(operations, action, summary):
+            try batch(operations, action: action, summary: summary, actor: actor, today: today)
         }
+    }
+
+    // MARK: Remove and batch (#52)
+
+    private mutating func removeProject(_ key: String) throws -> PlannedChange {
+        let index = try projectIndex(key)
+        let removed = projects.remove(at: index)
+        return PlannedChange(action: .remove, summary: "Took \(removed.name) out of your projects", removes: [key])
+    }
+
+    private mutating func batch(
+        _ operations: [CatalogOperation], action: CatalogAction, summary: String, actor: CatalogActor, today: String
+    ) throws -> PlannedChange {
+        var removes: [String] = []
+        for operation in operations {
+            let planned = try apply(operation, actor: actor, today: today)
+            guard planned.assignments == .none else { throw CatalogEditorError.batchMovesTime }
+            removes += planned.removes
+        }
+        return PlannedChange(action: action, summary: summary, removes: removes)
     }
 
     // MARK: Create
@@ -61,12 +91,16 @@ extension CatalogDraft {
                 throw CatalogEditorError.spellingTaken(spelling, owner: owner.key)
             }
         }
-        // Undoing a create writes this rule, so the curator does not bring the project back.
+        // Undoing a create writes this rule, so the curator does not bring the project back. You
+        // adding it yourself is the one thing that lifts it: the rule goes in the same change, so
+        // undoing your add puts it back.
         let folded = ProjectEntry.fold(entry.name)
-        if rules.contains(where: {
+        let neverAgain: (CatalogRule) -> Bool = {
             $0.isNegative && $0.kind == .keyword && $0.target == .project(entry.key) && ProjectEntry.fold($0.match) == folded
-        }) {
-            throw CatalogEditorError.negativeRuleBlocks(entry.key)
+        }
+        if rules.contains(where: neverAgain) {
+            guard actor == .user else { throw CatalogEditorError.negativeRuleBlocks(entry.key) }
+            rules.removeAll(where: neverAgain)
         }
         if entry.createdBy == nil { entry.createdBy = actor }
         // A new project has just been seen; without this the next status pass files it as dormant.
@@ -355,7 +389,108 @@ extension CatalogDraft {
         if let about = patch.about { projects[index].about = Self.nonEmpty(about) }
         if let recurring = patch.recurring { projects[index].recurring = recurring ? true : nil }
         if let endsOn = patch.endsOn { projects[index].endsOn = Self.nonEmpty(endsOn) }
+        if patch.addAliases != nil || patch.removeAliases != nil {
+            // Changes, not a whole list: applied to the draft read inside the write lock, so an
+            // alias the learner, the curator or an agent added since the caller looked is kept.
+            let name = projects[index].name
+            let old = projects[index].aliases ?? []
+            let dropping = Set((patch.removeAliases ?? []).map(ProjectEntry.fold))
+            var aliases = old.filter { !dropping.contains(ProjectEntry.fold($0)) }
+            for alias in (patch.addAliases ?? []).map(Self.trimmed) where !alias.isEmpty {
+                let folded = ProjectEntry.fold(alias)
+                guard folded != ProjectEntry.fold(name), !aliases.contains(where: { ProjectEntry.fold($0) == folded }) else { continue }
+                if let owner = projects.first(where: { $0.key != key && $0.matches(alias) }) {
+                    throw CatalogEditorError.spellingTaken(alias, owner: owner.key)
+                }
+                aliases.append(alias)
+            }
+            projects[index].aliases = aliases.isEmpty ? nil : aliases
+            let added = aliases.filter { new in !old.contains { ProjectEntry.fold($0) == ProjectEntry.fold(new) } }
+            let removed = old.filter { was in !aliases.contains { ProjectEntry.fold($0) == ProjectEntry.fold(was) } }
+            if patch.about == nil, patch.recurring == nil, patch.endsOn == nil, !Self.touchesKindOrRules(patch) {
+                if added.count == 1, removed.isEmpty {
+                    return PlannedChange(action: .update, summary: "Added the alias \u{201C}\(added[0])\u{201D} to \(name)")
+                }
+                if removed.count == 1, added.isEmpty {
+                    return PlannedChange(action: .update, summary: "Removed the alias \u{201C}\(removed[0])\u{201D} from \(name)")
+                }
+            }
+        }
+        if let summary = try updateKindAndRules(index, patch), patch.about == nil, patch.recurring == nil,
+           patch.endsOn == nil, patch.addAliases == nil, patch.removeAliases == nil {
+            return PlannedChange(action: .update, summary: summary)
+        }
         return PlannedChange(action: .update, summary: "Updated \(projects[index].name)")
+    }
+
+    private static func touchesKindOrRules(_ patch: ProjectPatch) -> Bool {
+        patch.kind != nil || patch.clearKind == true || patch.addRule != nil || patch.removeRule != nil
+    }
+
+    /// The kind and rule half of a patch (#52), so `projects kind` and `projects rule` write a line
+    /// like every other edit. Refuses a second house, and a rule another project holds, with the
+    /// errors `ProjectCatalog` has always given. Returns the line's summary when only one of these
+    /// changed.
+    private mutating func updateKindAndRules(_ index: Int, _ patch: ProjectPatch) throws -> String? {
+        guard Self.touchesKindOrRules(patch) else { return nil }
+        let key = projects[index].key
+        let name = projects[index].name
+        var summaries: [String] = []
+        if patch.clearKind == true {
+            projects[index].kind = nil
+            summaries.append("Took the kind off \(name)")
+        } else if let kind = patch.kind {
+            if kind == .house, let other = projects.first(where: { $0.kind == .house && $0.key != key }) {
+                throw ProjectCatalogError.houseTaken(other.key)
+            }
+            projects[index].kind = kind
+            summaries.append("Marked \(name) as " + Self.word(kind))
+        }
+        if let rule = patch.addRule {
+            let added = try ProjectCatalog.adding(rule.kind, rule.value, to: key, in: projects)
+            projects = added.projects
+            summaries.append("Added the " + Self.word(rule.kind) + " rule \u{201C}\(added.value)\u{201D} to \(name)")
+        }
+        if let rule = patch.removeRule {
+            let removed = try ProjectCatalog.removing(rule.kind, rule.value, in: projects)
+            guard removed.entry.key == key else { throw ProjectCatalogError.unknownRule(rule.kind, removed.value) }
+            projects = removed.projects
+            summaries.append("Removed the " + Self.word(rule.kind) + " rule \u{201C}\(removed.value)\u{201D} from \(name)")
+        }
+        return summaries.count == 1 ? summaries[0] : nil
+    }
+
+    private static func word(_ kind: ProjectKind) -> String {
+        switch kind {
+        case .house: "your workplace"
+        case .company: "a company"
+        case .side: "a side project"
+        }
+    }
+
+    private static func word(_ kind: ProjectRuleKind) -> String {
+        switch kind {
+        case .domain: "domain"
+        case .repo: "repo"
+        case .urlPrefix: "URL prefix"
+        }
+    }
+
+    /// Takes the project out, with every positive rule that points at it; a negative rule may name
+    /// a key that is gone. A `company:<domain>` entry's domain joins `ignored_domains`, so its
+    /// meetings stop counting and the learner does not bring it back. `CatalogEditor` refuses it
+    /// while stretches are filed under the project by hand.
+    private mutating func forgetProject(_ key: String) throws -> PlannedChange {
+        let index = try projectIndex(key)
+        let entry = projects.remove(at: index)
+        rules.removeAll { $0.target == .project(key) && !$0.isNegative }
+        if let domain = MeetingAttribution.companyDomain(ofKey: key) {
+            let normalized = MeetingAttribution.normalized(domain)
+            if !normalized.isEmpty, !ignoredDomains.contains(where: { MeetingAttribution.normalized($0) == normalized }) {
+                ignoredDomains.append(normalized)
+            }
+        }
+        return PlannedChange(action: .forget, summary: "Removed project \(entry.name)", requiresNoStretches: key)
     }
 
     // MARK: Helpers

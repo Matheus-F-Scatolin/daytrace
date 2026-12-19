@@ -314,12 +314,18 @@ public enum ProjectSpans {
         public var project: String?
         public var name: String?
         public var rule: ProjectSpan.Rule
+        /// Refs the time is also about when this row decides it (#52): a meeting with an
+        /// organisation's domain names `entity:<key>`.
+        public var alsoAbout: [String]
 
-        public init(scope: Scope, project: String?, name: String? = nil, rule: ProjectSpan.Rule) {
+        public init(
+            scope: Scope, project: String?, name: String? = nil, rule: ProjectSpan.Rule, alsoAbout: [String] = []
+        ) {
             self.scope = scope
             self.project = project
             self.name = name
             self.rule = rule
+            self.alsoAbout = alsoAbout
         }
     }
 
@@ -529,6 +535,9 @@ public enum ProjectSpans {
             let seconds = end.timeIntervalSince(start)
             var facets = Facets()
             if let frame, !decision.barrier { facets.add(frame, seconds: seconds) }
+            if let project = decision.project {
+                for row in rows where row.project == project { facets.alsoAbout.formUnion(row.alsoAbout) }
+            }
             if var last = segments.last, last.end == start, last.kind == kind, sameRun(last.decision, decision) {
                 last.end = end
                 last.decision.overridden.formUnion(decision.overridden)

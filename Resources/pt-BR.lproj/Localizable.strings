@@ -848,7 +848,6 @@
 "You filed 1 stretch of your timeline under %@ by hand. Merge %@ into another project to keep it; it goes away with the merge." = "Você colocou à mão 1 trecho da sua linha do tempo em %@. Mescle %@ em outro projeto para mantê-lo; ele some com a mesclagem.";
 "You filed %@ stretches of your timeline under %@ by hand. Merge %@ into another project to keep them; it goes away with the merge." = "Você colocou à mão %@ trechos da sua linha do tempo em %@. Mescle %@ em outro projeto para mantê-los; ele some com a mesclagem.";
 "Show it" = "Mostrar";
-"Another…" = "Outro…";
 "%@, %@" = "%@, %@";
 "Adds as: %@" = "Adiciona como: %@";
 "Choose days…" = "Escolher dias…";

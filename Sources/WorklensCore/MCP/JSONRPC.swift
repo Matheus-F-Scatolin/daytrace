@@ -3,7 +3,7 @@ import Foundation
 /// Newline-delimited JSON-RPC 2.0 — the whole wire format MCP's stdio transport asks for (#89).
 ///
 /// Hand-rolled on purpose: the CLT toolchain has already refused one package over macros (#16),
-/// and stdio MCP is three real methods. Everything here is a pure function of a string, so
+/// and stdio MCP is a handful of real methods. Everything here is a pure function of a string, so
 /// `MCPServerTests` drives the protocol without a process.
 
 /// The subset of JSON-RPC error codes this server can produce.
@@ -15,6 +15,8 @@ public enum JSONRPCError: Error, Equatable, CustomStringConvertible {
     case methodNotFound(String)
     case invalidParams(String)
     case server(String)
+    /// MCP's own code for a `resources/read` URI the server does not serve (#52).
+    case resourceNotFound(String)
 
     public var code: Int {
         switch self {
@@ -23,6 +25,7 @@ public enum JSONRPCError: Error, Equatable, CustomStringConvertible {
         case .methodNotFound: -32_601
         case .invalidParams: -32_602
         case .server: -32_603
+        case .resourceNotFound: -32_002
         }
     }
 
@@ -33,6 +36,7 @@ public enum JSONRPCError: Error, Equatable, CustomStringConvertible {
         case let .methodNotFound(method): "Method not found: \(method)"
         case let .invalidParams(detail): "Invalid params: \(detail)"
         case let .server(detail): "Internal error: \(detail)"
+        case let .resourceNotFound(uri): "Resource not found: \(uri)"
         }
     }
 

@@ -80,14 +80,18 @@ public struct Timesheet: Codable, Sendable, Equatable {
         public var agent: Int
     }
 
-    /// An agent at work: one turn's stretch inside one day, with the project its repo names.
+    /// An agent at work: one turn's stretch inside one day, with the span key its repo names
+    /// (`ProjectSpanService.spanKey(for:)`) and, for a key the catalog does not hold as a project
+    /// (a group's general time), the name its row is shown by.
     public struct Agent: Sendable, Equatable {
         public var project: String?
+        public var name: String?
         public var start: Date
         public var end: Date
 
-        public init(project: String?, start: Date, end: Date) {
+        public init(project: String?, name: String? = nil, start: Date, end: Date) {
             self.project = project
+            self.name = name
             self.start = start
             self.end = end
         }
@@ -183,9 +187,11 @@ public struct Timesheet: Codable, Sendable, Equatable {
     ///   - agent: each day's agent stretches.
     ///   - projects: the catalog, for each row's name and kind.
     ///   - only: a project key; the answer then holds that one row, even an empty one.
+    ///   - onlyName: the empty `only` row's name when the catalog has no entry under that key
+    ///     (#52: a group's general row, `group:<key>`, which the house's time is under).
     public static func build(
         days: [String], spans: [String: [ProjectSpan]], accounting: [String: DayAccounting],
-        agent: [String: [Agent]] = [:], projects: [ProjectEntry], only: String? = nil
+        agent: [String: [Agent]] = [:], projects: [ProjectEntry], only: String? = nil, onlyName: String? = nil
     ) -> Timesheet {
         var rows: [String: Tally] = [:]
         var none = Tally()
@@ -208,13 +214,18 @@ public struct Timesheet: Codable, Sendable, Equatable {
                 let interval = DateInterval(start: stretch.start, end: stretch.end)
                 if let key = stretch.project {
                     rows[key, default: Tally()].agent[day, default: []].append(interval)
+                    if rows[key]?.name == nil { rows[key]?.name = stretch.name }
                 } else {
                     none.agent[day, default: []].append(interval)
                 }
                 all.agent[day, default: []].append(interval)
             }
         }
-        if let only, rows[only] == nil { rows[only] = Tally() }
+        if let only, rows[only] == nil {
+            var empty = Tally()
+            empty.name = onlyName
+            rows[only] = empty
+        }
 
         let ordered = rows.sorted { $0.key < $1.key }.map { (key: Optional($0.key), tally: $0.value) }
             + [(key: nil, tally: none)]

@@ -23,10 +23,17 @@ struct ProjectsCommand: ParsableCommand {
 
     /// Everything but `list` needs the database as well as the taxonomy file.
     static func catalog() throws -> (catalog: ProjectCatalog, store: TaxonomyStore) {
+        let (catalog, store, _) = try editing()
+        return (catalog, store)
+    }
+
+    /// #52: the catalog and its editor. A hand edit here is a change-log line by you, so What
+    /// changed shows it and Undo takes it back, like the same edit made in Settings.
+    static func editing() throws -> (catalog: ProjectCatalog, store: TaxonomyStore, editor: CatalogEditor) {
         let config = try CLIConfig.load()
         let store = try TaxonomyStore(dataDir: config.dataDir)
         let db = try Database(dataDir: config.dataDir)
-        return (ProjectCatalog(db: db, taxonomy: store), store)
+        return (ProjectCatalog(db: db, taxonomy: store), store, CatalogEditor(db: db, taxonomy: store))
     }
 
     static func printList(_ projects: [ProjectEntry]) {
@@ -150,7 +157,7 @@ struct ProjectsCommand: ParsableCommand {
                 // Same window, same rules, without the save: `learn` is the only writer.
                 change = try catalog.preview(upTo: day, days: days, mode: mode)
             } else {
-                change = try catalog.learn(upTo: day, days: days, mode: mode)
+                change = try catalog.learn(upTo: day, days: days, mode: mode, actor: .user)
             }
 
             print("window    \(days) days ending \(day) (\(change.daysRead) with hints)")
@@ -184,8 +191,8 @@ struct ProjectsCommand: ParsableCommand {
         @Argument(help: "The name to show from now on.") var name: String
 
         func run() throws {
-            let (catalog, store) = try ProjectsCommand.catalog()
-            try catalog.rename(key: key, to: name)
+            let (_, store, editor) = try ProjectsCommand.editing()
+            try editor.apply(.rename(.project(key), to: name), actor: .user)
             ProjectsCommand.printList(store.projects)
         }
     }
@@ -200,8 +207,8 @@ struct ProjectsCommand: ParsableCommand {
         @Argument(help: "The project it becomes.") var into: String
 
         func run() throws {
-            let (catalog, store) = try ProjectsCommand.catalog()
-            try catalog.merge(key: key, into: into)
+            let (_, store, editor) = try ProjectsCommand.editing()
+            try editor.apply(.merge(source: key, into: into), actor: .user)
             ProjectsCommand.printList(store.projects)
         }
     }
@@ -216,11 +223,13 @@ struct ProjectsCommand: ParsableCommand {
         @Flag(help: "Remove the spelling instead of adding it.") var remove = false
 
         func run() throws {
-            let (catalog, store) = try ProjectsCommand.catalog()
-            if remove {
-                try catalog.removeAlias(alias, from: key)
-            } else {
-                try catalog.addAlias(alias, to: key)
+            let (_, store, editor) = try ProjectsCommand.editing()
+            let trimmed = alias.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { throw ValidationError("the spelling cannot be empty") }
+            let patch = remove ? ProjectPatch(removeAliases: [trimmed]) : ProjectPatch(addAliases: [trimmed])
+            let change = try editor.apply(.updateProject(key: key, patch), actor: .user)
+            if change.id == 0 {
+                throw ValidationError(remove ? "\"\(key)\" has no alias \"\(trimmed)\"" : "\"\(key)\" already answers to \"\(trimmed)\"")
             }
             ProjectsCommand.printList(store.projects)
         }
@@ -235,8 +244,8 @@ struct ProjectsCommand: ParsableCommand {
         @Argument(help: "The project's key.") var key: String
 
         func run() throws {
-            let (catalog, store) = try ProjectsCommand.catalog()
-            try catalog.forget(key: key)
+            let (_, store, editor) = try ProjectsCommand.editing()
+            try editor.apply(.forgetProject(key: key), actor: .user)
             ProjectsCommand.printList(store.projects)
         }
     }

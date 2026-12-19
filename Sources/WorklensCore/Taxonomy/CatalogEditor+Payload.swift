@@ -13,6 +13,7 @@ import Foundation
 //       "rules":       [{"id": "<rule id>", "index": 2, "value": {CatalogRule}}],
 //       "never_merge": [{"id": "<a>|<b>", "index": 0, "value": {NeverMergePair}}],
 //       "forgotten":   [{"id": "<folded spelling>", "index": 5, "value": "<folded spelling>"}],
+//       "ignored_domains": [{"id": "<domain>", "index": 1, "value": "<domain>"}],
 //       "assignments": [{"id": 17, "row": {ProjectAssignment}}]
 //     }
 //
@@ -58,11 +59,14 @@ struct CatalogPayload: Codable, Equatable {
     var rules: [Slot<CatalogRule>]?
     var neverMerge: [Slot<NeverMergePair>]?
     var forgotten: [Slot<String>]?
+    /// #52: forgetting a `company:<domain>` project adds its domain.
+    var ignoredDomains: [Slot<String>]?
     var assignments: [RowSlot]?
 
     enum CodingKeys: String, CodingKey {
         case op, projects, groups, entities, rules, forgotten, assignments
         case neverMerge = "never_merge"
+        case ignoredDomains = "ignored_domains"
     }
 
     func json() throws -> String {
@@ -88,6 +92,7 @@ struct CatalogPayload: Codable, Equatable {
         (before.rules, after.rules) = slots(old.rules, new.rules, id: \.id)
         (before.neverMerge, after.neverMerge) = slots(old.neverMerge, new.neverMerge, id: CatalogDraft.pairID)
         (before.forgotten, after.forgotten) = slots(old.forgotten, new.forgotten, id: { $0 })
+        (before.ignoredDomains, after.ignoredDomains) = slots(old.ignoredDomains, new.ignoredDomains, id: { $0 })
         return (before, after)
     }
 
@@ -131,6 +136,7 @@ struct CatalogDraft: Equatable {
     var rules: [CatalogRule]
     var neverMerge: [NeverMergePair]
     var forgotten: [String]
+    var ignoredDomains: [String]
 
     init(_ taxonomy: Taxonomy) {
         projects = taxonomy.projectList
@@ -139,6 +145,7 @@ struct CatalogDraft: Equatable {
         rules = taxonomy.catalogRuleList
         neverMerge = taxonomy.neverMergeList
         forgotten = taxonomy.forgottenEntities ?? []
+        ignoredDomains = taxonomy.ignoredDomains ?? []
     }
 
     static func pairID(_ pair: NeverMergePair) -> String { pair.a + "|" + pair.b }
@@ -154,6 +161,10 @@ struct CatalogDraft: Equatable {
         result.catalogRules = rules.isEmpty ? nil : rules
         result.neverMerge = neverMerge.isEmpty ? nil : neverMerge
         result.forgottenEntities = forgotten.isEmpty ? nil : forgotten
+        // `ignored_domains` predates #50: an empty list stays as `base` had it when that was empty.
+        result.ignoredDomains = ignoredDomains.isEmpty
+            ? ((base.ignoredDomains?.isEmpty ?? true) ? base.ignoredDomains : nil)
+            : ignoredDomains
         return result
     }
 
@@ -169,6 +180,7 @@ struct CatalogDraft: Equatable {
             && Self.matches(rules, after.rules, id: \.id, normalized: Self.withoutComputed)
             && Self.matches(neverMerge, after.neverMerge, id: Self.pairID, normalized: { $0 })
             && Self.matches(forgotten, after.forgotten, id: { $0 }, normalized: { $0 })
+            && Self.matches(ignoredDomains, after.ignoredDomains, id: { $0 }, normalized: { $0 })
     }
 
     /// Puts every touched item back as `before` had it, at its old index, keeping the computed
@@ -210,6 +222,7 @@ struct CatalogDraft: Equatable {
         }
         neverMerge = Self.restored(neverMerge, before.neverMerge, after.neverMerge, id: Self.pairID) { old, _ in old }
         forgotten = Self.restored(forgotten, before.forgotten, after.forgotten, id: { $0 }) { old, _ in old }
+        ignoredDomains = Self.restored(ignoredDomains, before.ignoredDomains, after.ignoredDomains, id: { $0 }) { old, _ in old }
     }
 
     static func withoutComputed(_ entry: ProjectEntry) -> ProjectEntry {
