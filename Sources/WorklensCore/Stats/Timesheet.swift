@@ -187,9 +187,11 @@ public struct Timesheet: Codable, Sendable, Equatable {
     ///   - agent: each day's agent stretches.
     ///   - projects: the catalog, for each row's name and kind.
     ///   - only: a project key; the answer then holds that one row, even an empty one.
+    ///   - onlyName: the empty `only` row's name when the catalog has no entry under that key
+    ///     (#52: a group's general row, `group:<key>`, which the house's time is under).
     public static func build(
         days: [String], spans: [String: [ProjectSpan]], accounting: [String: DayAccounting],
-        agent: [String: [Agent]] = [:], projects: [ProjectEntry], only: String? = nil
+        agent: [String: [Agent]] = [:], projects: [ProjectEntry], only: String? = nil, onlyName: String? = nil
     ) -> Timesheet {
         var rows: [String: Tally] = [:]
         var none = Tally()
@@ -219,7 +221,11 @@ public struct Timesheet: Codable, Sendable, Equatable {
                 all.agent[day, default: []].append(interval)
             }
         }
-        if let only, rows[only] == nil { rows[only] = Tally() }
+        if let only, rows[only] == nil {
+            var empty = Tally()
+            empty.name = onlyName
+            rows[only] = empty
+        }
 
         let ordered = rows.sorted { $0.key < $1.key }.map { (key: Optional($0.key), tally: $0.value) }
             + [(key: nil, tally: none)]

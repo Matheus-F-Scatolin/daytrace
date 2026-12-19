@@ -58,11 +58,12 @@ struct CuratorTests {
         }
 
         func runner(
-            _ model: (any CuratorModel)?, settings: CuratorRunner.Settings = .init(), now: Date = CuratorTests.now
+            _ model: (any CuratorModel)?, settings: CuratorRunner.Settings = .init(), now: Date = CuratorTests.now,
+            lifecycle: LifecycleSettings = .default
         ) -> CuratorRunner {
             CuratorRunner(
                 db: db, taxonomy: store, model: model, settings: settings, timeZone: CuratorTests.utc, tick: 60,
-                now: { now }
+                lifecycle: lifecycle, now: { now }
             )
         }
 
@@ -427,6 +428,35 @@ struct CuratorTests {
         // Nothing personal in the fixed half, which may sit in argv.
         #expect(!CuratorPrompt.systemInstruction.contains("Lighthouse"))
         #expect(!ClaudeDescriber.compactJSON(CuratorPrompt.schema).contains("Lighthouse"))
+    }
+
+    @Test("the work list reads a revival with the runner's PROJECT_* thresholds and clock (#52)")
+    func workListUsesLifecycleSettings() async throws {
+        // 25 quiet days before the run: dormant by default, cooling when cooling lasts 30.
+        let f = try fixture {
+            $0.projects?.append(ProjectEntry(
+                key: "beacon", name: "Beacon", group: ProjectGroup.sideKey, status: .dormant,
+                revivedOn: "2026-11-19"
+            ))
+        }
+        defer { f.cleanUp() }
+        try f.frames("2026-12-13", minutes: 20, hint: "Lighthouse", summary: "Drafts the Lighthouse pitch.")
+        let strict = FakeCuratorModel()
+        _ = try await f.runner(strict).curate(days: ["2026-12-13"])
+        let before = try #require(strict.requests.first?.userPrompt)
+        #expect(!before.contains("beacon: Beacon"))
+        let g = try fixture {
+            $0.projects?.append(ProjectEntry(
+                key: "beacon", name: "Beacon", group: ProjectGroup.sideKey, status: .dormant,
+                revivedOn: "2026-11-19"
+            ))
+        }
+        defer { g.cleanUp() }
+        try g.frames("2026-12-13", minutes: 20, hint: "Lighthouse", summary: "Drafts the Lighthouse pitch.")
+        let patient = FakeCuratorModel()
+        _ = try await g.runner(patient, lifecycle: LifecycleSettings(coolingQuietDays: 30)).curate(days: ["2026-12-13"])
+        let after = try #require(patient.requests.first?.userPrompt)
+        #expect(after.contains("beacon: Beacon [side, cooling]"))
     }
 
     @Test("an answer decodes tolerantly: fences, nulls and unknown tools")

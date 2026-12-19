@@ -510,6 +510,22 @@ struct DescribePromptProjectTests {
         #expect(DescribePrompt.projectListLimit == 60)
     }
 
+    @Test("the list reads a revival with the PROJECT_* thresholds it is given (#52)")
+    func listUsesLifecycleSettings() {
+        let today = "2026-03-31"
+        let revivedOn = ProjectLifecycle.dayString(ProjectLifecycle.dayNumber(today)! - 25)
+        var taxonomy = Taxonomy(version: 1, apps: [], universalTasks: [])
+        taxonomy.projects = [
+            ProjectEntry(key: "acme", name: "Acme", status: .active),
+            ProjectEntry(key: "revived", name: "Revived", status: .dormant, revivedOn: revivedOn),
+        ]
+        // 25 quiet days since the revival: dormant by default, cooling when cooling lasts 30.
+        #expect(DescribePrompt.promptProjects(taxonomy, today: today).map(\.key) == ["acme"])
+        let patient = LifecycleSettings(coolingQuietDays: 30)
+        #expect(DescribePrompt.promptProjects(taxonomy, today: today, settings: patient).map(\.key).sorted()
+            == ["acme", "revived"])
+    }
+
     @Test("a hint names an archived project: it is printed and the schema lets the model pick it")
     func hintedArchivedProject() throws {
         let harness = try PromptHarness()

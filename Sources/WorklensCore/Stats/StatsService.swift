@@ -199,8 +199,11 @@ public struct StatsService: Sendable {
             spans[day] = read.spans
             agent[day] = read.agent
         }
+        // A group's general row with no time in the range still carries the group's name.
+        let onlyName = project.flatMap { key in houses.values.first { $0.key == key }?.name }
         return Timesheet.build(
-            days: days, spans: spans, accounting: accounting, agent: agent, projects: catalog, only: project
+            days: days, spans: spans, accounting: accounting, agent: agent, projects: catalog,
+            only: project, onlyName: onlyName
         )
     }
 
