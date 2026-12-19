@@ -232,13 +232,17 @@ public struct CatalogEntity: Codable, Sendable, Equatable {
     /// Computed from `lastSeen`, like a project's status.
     public var status: EntityStatus?
     public var createdBy: CatalogActor?
+    /// Organisation: the group whose general time a screenshot or meeting about it counts as
+    /// (#52); nil, or a group the catalog no longer has, is the Work group. An organisation made
+    /// from a project keeps the project's group.
+    public var group: String?
 
     public init(
         key: String, kind: EntityKind, name: String, spellings: [String]? = nil, domains: [String]? = nil,
         website: String? = nil, emails: [String]? = nil, handles: [String]? = nil, organisation: String? = nil,
         role: String? = nil, whoToYou: String? = nil, whoToYouBy: CatalogActor? = nil, notes: String? = nil,
         notesPrivate: Bool? = nil, firstSeen: String? = nil, lastSeen: String? = nil, status: EntityStatus? = nil,
-        createdBy: CatalogActor? = nil
+        createdBy: CatalogActor? = nil, group: String? = nil
     ) {
         self.key = key
         self.kind = kind
@@ -258,6 +262,7 @@ public struct CatalogEntity: Codable, Sendable, Equatable {
         self.lastSeen = lastSeen
         self.status = status
         self.createdBy = createdBy
+        self.group = group
     }
 
     /// `org:` or `person:` followed by the folded name.
@@ -481,6 +486,12 @@ public enum CatalogOperation: Sendable, Equatable {
     /// `merge`: `source` folds into `into` (spellings, rules, domains, assignments). Refused for a
     /// never-merge pair.
     case merge(source: String, into: String)
+    /// `rename`: gives a project a new key, and a new name when `name` is set. The old key stays an
+    /// alias, so whatever stored it (a screenshot's answer, a shipped output) still finds the
+    /// project; the catalog rules and never-merge pairs that named it, the stretches filed under
+    /// it, its rule votes and the curator's grouping list move to the new key in the same write.
+    /// Refused when the new key is not a usable key, or another project has it or answers to it.
+    case rekey(project: String, key: String, name: String?)
     /// `set_group`: nil takes the project out of every group. Turns an off preset on.
     case setGroup(project: String, group: String?)
     /// `revive`: writes `revivedOn` (today) and clears `archivedOn`.
@@ -580,6 +591,8 @@ public enum CatalogEditorError: Error, Equatable, CustomStringConvertible {
     case projectHasTime(String)
     /// A batch line may not file or move time (#52).
     case batchMovesTime
+    /// A project key that is empty, not folded, or holds `:`, `/` or `|`: the reason why.
+    case invalidKey(String, String)
 
     public var description: String {
         switch self {
@@ -607,6 +620,7 @@ public enum CatalogEditorError: Error, Equatable, CustomStringConvertible {
             "\(count) stretch\(count == 1 ? " is" : "es are") filed under \"\(key)\" by hand; merge it into another project to keep them."
         case let .projectHasTime(key): "Time is filed under \"\(key)\"; merge it into another project instead."
         case .batchMovesTime: "Several changes as one line cannot file or move time."
+        case let .invalidKey(key, why): "\"\(key)\" cannot be a project's key: \(why)."
         }
     }
 }

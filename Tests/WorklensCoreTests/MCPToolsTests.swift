@@ -114,7 +114,10 @@ struct MCPToolsTests {
     @Test("the registry declares the read-only tools, each with a schema and a day format")
     func declaration() throws {
         let harness = try Harness()
-        let writes = ["add_rule", "archive", "assign", "create_project", "merge", "revive", "set_group", "undo"]
+        let writes = [
+            "add_rule", "archive", "assign", "create_group", "create_project", "make_organisation", "merge",
+            "not_a_project", "rename", "revive", "set_group", "undo",
+        ]
         #expect(harness.registry.tools.map(\.name).sorted()
             == (["agent_sessions", "changes", "context_events", "days", "entities", "now", "projects", "search",
                  "search_projects", "shipped", "span", "stats", "timeline", "vocabulary"] + writes).sorted())

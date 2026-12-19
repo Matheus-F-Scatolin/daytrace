@@ -243,7 +243,7 @@ struct MCPSmokeTestTests {
         try FileManager.default.createDirectory(at: config.dataDir, withIntermediateDirectories: true)
 
         let result = try MCPSmokeTest.run(config: config, appDataDir: config.dataDir)
-        #expect(result.toolCount == 22)
+        #expect(result.toolCount == 26)
         #expect(result.dataDir == config.dataDir)
         #expect(result.matchesApp)
         // #241: the "+" menu's side of the round trip is part of what the install reports.

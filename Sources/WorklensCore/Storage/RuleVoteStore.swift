@@ -75,4 +75,17 @@ public struct RuleVoteStore: Sendable {
             arguments: [ruleID, day, agreed ? 1 : 0, agreed ? 0 : 1]
         )
     }
+
+    /// Swaps every vote for `first` with every vote for `second`: a rule whose id changed because
+    /// its project's key did (#52) keeps its record, and whatever the new id held before (the
+    /// votes of a rule the same line took out) waits under the old id, so undo, which swaps
+    /// back, restores both exactly.
+    static func swap(_ db: GRDB.Database, _ first: String, _ second: String) throws {
+        guard first != second, try db.tableExists("catalog_rule_votes") else { return }
+        let parked = "#rekey-parked:" + first
+        let sql = "UPDATE catalog_rule_votes SET rule_id = ? WHERE rule_id = ?"
+        try db.execute(sql: sql, arguments: [parked, first])
+        try db.execute(sql: sql, arguments: [first, second])
+        try db.execute(sql: sql, arguments: [second, parked])
+    }
 }

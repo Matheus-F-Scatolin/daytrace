@@ -171,7 +171,11 @@ Then the writes, which change your project catalog and nothing else:
 | `create_project(name, ...)` | adds a project, under the bar Daytrace's own curator uses: a repo or domain you had on screen, an organisation or person named like it, a rule on its name, or about two hours over three days |
 | `revive(project)`, `archive(project)` | brings a project back to your active list, or takes it off |
 | `merge(project, into)` | makes two spellings one project; its time moves with it |
+| `rename(project, name, key)` | renames a project, a group or an organisation or person; with `key`, gives a project a new key and keeps the old one as a spelling that still finds it |
 | `set_group(project, group)` | moves a project to a group, or out of every group |
+| `create_group(name, projects)` | makes a group and moves one project or more into it |
+| `make_organisation(project)` | turns a project into an organisation, so time and meetings about it count as the general time of the project's group (Work when it had none), and keeps it from being learned again as a project; refused while time is filed under it |
+| `not_a_project(project, is)` | takes out a project that is really an app or an activity, and keeps it from coming back; refused while time is filed under it |
 | `add_rule(rule_kind, match, project)` | sends matching screenshots to a project, or with `negative` keeps them off it |
 | `assign(project, from, to)` | files a stretch of time under a project; a dry run unless you pass `dry_run: false` |
 | `undo(change)` | takes back one line of the change log |

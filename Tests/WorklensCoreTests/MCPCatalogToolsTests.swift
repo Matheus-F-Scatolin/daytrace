@@ -102,7 +102,10 @@ struct MCPCatalogToolsTests {
     @Test("the tool list: every read is read-only, every write says it writes and takes dry_run")
     func declared() throws {
         let harness = try CatalogHarness(projects: catalog)
-        let writes = ["create_project", "revive", "archive", "merge", "set_group", "add_rule", "assign", "undo"]
+        let writes = [
+            "create_project", "revive", "archive", "merge", "rename", "set_group", "create_group", "make_organisation",
+            "not_a_project", "add_rule", "assign", "undo",
+        ]
         for name in writes {
             let tool = try #require(harness.registry.tool(named: name))
             #expect(tool.annotations == .write)

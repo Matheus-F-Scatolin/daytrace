@@ -133,6 +133,9 @@ public struct CatalogEditor: Sendable {
         unchanged.op = nil
         guard write, unchanged != before else { return change }
         let stored = try CatalogChangeStore.insert(db, change)
+        if let op = planned.op, op.op == CatalogPayload.Op.rekey, let source = op.source, let target = op.project {
+            try Self.moveKeyedState(from: source, to: target, rules: old.rules, in: db)
+        }
         try save(next)
         Log.storage.debug("catalog change \(stored.id): \(planned.action.rawValue)")
         return stored
@@ -175,6 +178,16 @@ public struct CatalogEditor: Sendable {
                 createdBy: row.createdBy
             )
         }
+        if let op = after.op, op.op == CatalogPayload.Op.rekey, let source = op.source, let target = op.project {
+            // The rules as the line found them, under the new key: their votes go back.
+            let moved = (before.rules ?? []).compactMap(\.value).filter { $0.target == .project(source) }.map { rule in
+                var rule = rule
+                rule.target = .project(target)
+                rule.id = CatalogRule.id(kind: rule.kind, match: rule.match, target: rule.target, negative: rule.isNegative)
+                return rule
+            }
+            try Self.moveKeyedState(from: target, to: source, rules: moved, in: db)
+        }
         if revert {
             try db.execute(sql: "DELETE FROM catalog_changes WHERE id = ?", arguments: [id])
             try save(next)
@@ -199,7 +212,8 @@ public struct CatalogEditor: Sendable {
 
     /// The "never again" record an undo leaves, so the same change is not made again by the
     /// curator: a never-merge pair, a negative keyword rule on a created project's name, or a
-    /// negative stretch rule on an assigned stretch.
+    /// negative stretch rule on an assigned stretch. Undoing a new key keeps that key as one of
+    /// the project's aliases instead, so what was described under it still finds the project.
     private func teach(_ op: CatalogPayload.Op, into draft: inout CatalogDraft, actor: CatalogActor, at: Date) {
         let stamp = Self.iso(at)
         switch op.op {
@@ -225,6 +239,13 @@ public struct CatalogEditor: Sendable {
                 ),
                 to: &draft
             )
+        case CatalogPayload.Op.rekey:
+            // The new key answers back too: whatever was described under it while the line stood
+            // still finds the project, unless another project answers to it by now.
+            guard let newKey = op.project, let oldKey = op.source,
+                  let index = draft.projects.firstIndex(where: { $0.key == oldKey }),
+                  !draft.projects.contains(where: { $0.key == newKey || $0.matches(newKey) }) else { return }
+            draft.projects[index].aliases = (draft.projects[index].aliases ?? []) + [newKey]
         default:
             return
         }
@@ -249,6 +270,7 @@ public struct CatalogEditor: Sendable {
         let projects = removed(before.projects)
         let entities = removed(before.entities)
         if draft.projects.contains(where: { $0.group.map(groups.contains) ?? false }) { return true }
+        if draft.entities.contains(where: { $0.group.map(groups.contains) ?? false }) { return true }
         for rule in draft.rules {
             switch rule.target.kind {
             case .group where groups.contains(rule.target.key) && !rule.isNegative: return true
@@ -263,6 +285,29 @@ public struct CatalogEditor: Sendable {
             return true
         }
         return false
+    }
+
+    /// What a project's key names outside `taxonomy.json` and the filed stretches (which the
+    /// payload carries): the votes of each rule in `rules` that targets `source`, swapped with
+    /// those under the id the rule has under `target` (`RuleVoteStore.swap`), and `source`'s place
+    /// on the curator's grouping list. Undo of a rekey calls it the other way round.
+    private static func moveKeyedState(
+        from source: String, to target: String, rules: [CatalogRule], in db: GRDB.Database
+    ) throws {
+        for rule in rules where rule.target == .project(source) {
+            let moved = CatalogRule.id(kind: rule.kind, match: rule.match, target: .project(target), negative: rule.isNegative)
+            try RuleVoteStore.swap(db, rule.id, moved)
+        }
+        let key = CuratorRunner.groupingDueKey
+        guard let raw = try String.fetchOne(db, sql: "SELECT value FROM app_state WHERE key = ?", arguments: [key]),
+              let due = try? JSONDecoder().decode([String].self, from: Data(raw.utf8)), due.contains(source)
+        else { return }
+        var next: [String] = []
+        for item in due.map({ $0 == source ? target : $0 }) where !next.contains(item) { next.append(item) }
+        try db.execute(
+            sql: "UPDATE app_state SET value = ?, updated_at = ? WHERE key = ?",
+            arguments: [String(decoding: try JSONEncoder().encode(next), as: UTF8.self), Date(), key]
+        )
     }
 
     // MARK: Helpers

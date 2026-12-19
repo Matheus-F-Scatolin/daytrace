@@ -318,7 +318,7 @@ public struct ProjectSpanService: Sendable {
                    hint.map({ hint in !catalog.contains { $0.matches(hint) } }) ?? true {
                     var row = workGeneral(
                         scope: .frame(frame.captureId), rule: frame.projectKey == nil ? .projectHint : .projectKey,
-                        groups: groups
+                        groups: groups, group: entity.group
                     )
                     row.alsoAbout = [CatalogRef.entity(entity.key).rawValue]
                     evidence.append(row)
@@ -387,14 +387,17 @@ public struct ProjectSpanService: Sendable {
         }
     }
 
-    /// #52: a row giving `scope` to the Work group's general time, under the group's own name.
+    /// #52: a row giving `scope` to the Work group's general time, under the group's own name; or,
+    /// for an organisation that keeps a group of its own (`CatalogEntity.group`), that group's,
+    /// while the catalog still has it.
     static func workGeneral(
-        scope: ProjectSpans.Evidence.Scope, rule: ProjectSpan.Rule, groups: [ProjectGroup]
+        scope: ProjectSpans.Evidence.Scope, rule: ProjectSpan.Rule, groups: [ProjectGroup], group: String? = nil
     ) -> ProjectSpans.Evidence {
-        let work = groups.first { $0.key == ProjectGroup.workKey }?.name ?? "Work"
+        let own = group.flatMap { key in groups.first { $0.key == key } }
+        let key = own?.key ?? ProjectGroup.workKey
+        let name = own?.name ?? groups.first { $0.key == ProjectGroup.workKey }?.name ?? "Work"
         return ProjectSpans.Evidence(
-            scope: scope, project: ProjectSpans.groupKey(ProjectGroup.workKey), name: ProjectSpans.groupName(work),
-            rule: rule
+            scope: scope, project: ProjectSpans.groupKey(key), name: ProjectSpans.groupName(name), rule: rule
         )
     }
 
@@ -474,7 +477,7 @@ public struct ProjectSpanService: Sendable {
             )]
             // #52: a meeting with an organisation is the Work group's general time, about it.
             if let entity = organisation(for: company, catalog: catalog, organisations: organisations) {
-                rows[0] = workGeneral(scope: rows[0].scope, rule: .meetingCompany, groups: groups)
+                rows[0] = workGeneral(scope: rows[0].scope, rule: .meetingCompany, groups: groups, group: entity.group)
                 rows[0].alsoAbout = [CatalogRef.entity(entity.key).rawValue]
             }
             let domains = attendeeDomains(meeting, excluded: excluded)

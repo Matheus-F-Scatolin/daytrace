@@ -14,9 +14,21 @@ public enum CuratorTool: String, Codable, Sendable, CaseIterable {
     case dropRule = "drop_rule"
     case assign
     case updateEntity = "update_entity"
+    /// #52, agents only: a project becomes an organisation.
+    case makeOrganisation = "make_organisation"
+    /// #52, agents only: a project leaves the list as an app or an activity.
+    case notAProject = "not_a_project"
 
     /// Whether a call changes the catalog (and counts toward the run's write cap).
     public var writes: Bool { self != .searchProjects }
+
+    /// Tools only an agent over MCP gets. Each takes a project out of the list, which the curator,
+    /// seeing no screenshot and no hand-made mark, is not trusted to judge; its schema leaves them
+    /// out and `CuratorTools` refuses them as `curator`.
+    public var agentOnly: Bool { self == .makeOrganisation || self == .notAProject }
+
+    /// The tools the curator's answer schema offers.
+    public static var curatorCases: [CuratorTool] { allCases.filter { !$0.agentOnly } }
 }
 
 /// A tool call's arguments: one flat object, every field optional, so the same schema works for
@@ -46,6 +58,10 @@ public struct CuratorArgs: Codable, Sendable, Equatable {
     public var website: String?
     public var handles: [String]?
     public var reason: String?
+    /// `rename`, agents only (#52): the project's new key. Not in the curator's schema.
+    public var key: String?
+    /// `not_a_project` (#52): `app` or `activity`. Not in the curator's schema.
+    public var isA: String?
 
     enum CodingKeys: String, CodingKey {
         case query, project, into, name, group, projects, aliases, repo, domain, entity
@@ -54,7 +70,8 @@ public struct CuratorArgs: Codable, Sendable, Equatable {
         case ruleId = "rule_id"
         case stretch, from, to
         case whoToYou = "who_to_you"
-        case spellings, domains, website, handles, reason
+        case spellings, domains, website, handles, reason, key
+        case isA = "is"
     }
 
     public init(
@@ -63,7 +80,7 @@ public struct CuratorArgs: Codable, Sendable, Equatable {
         entity: String? = nil, ruleKind: String? = nil, match: String? = nil, target: String? = nil,
         negative: Bool? = nil, ruleId: String? = nil, stretch: String? = nil, from: String? = nil, to: String? = nil,
         whoToYou: String? = nil, spellings: [String]? = nil, domains: [String]? = nil, website: String? = nil,
-        handles: [String]? = nil, reason: String? = nil
+        handles: [String]? = nil, reason: String? = nil, key: String? = nil, isA: String? = nil
     ) {
         self.query = query
         self.project = project
@@ -89,6 +106,8 @@ public struct CuratorArgs: Codable, Sendable, Equatable {
         self.website = website
         self.handles = handles
         self.reason = reason
+        self.key = key
+        self.isA = isA
     }
 
     /// The property names and JSON types, for the schema.
@@ -141,7 +160,7 @@ public struct CuratorReply: Sendable, Equatable {
         var calls: [CuratorCall] = []
         var unknown = 0
         for item in object["calls"]?.arrayValue ?? [] {
-            guard let tool = item["tool"]?.stringValue.flatMap(CuratorTool.init(rawValue:)) else {
+            guard let tool = item["tool"]?.stringValue.flatMap(CuratorTool.init(rawValue:)), !tool.agentOnly else {
                 unknown += 1
                 continue
             }
@@ -223,7 +242,7 @@ public enum CuratorPrompt {
         let call: JSONValue = [
             "type": "object",
             "properties": [
-                "tool": ["type": "string", "enum": .array(CuratorTool.allCases.map { .string($0.rawValue) })],
+                "tool": ["type": "string", "enum": .array(CuratorTool.curatorCases.map { .string($0.rawValue) })],
                 "args": ["type": "object", "properties": .object(properties)],
             ],
             "required": ["tool", "args"],
