@@ -56,6 +56,15 @@ public struct CatalogEditor: Sendable {
         return try db.writer.write { db in try performUndo(id, actor: actor, at: at, in: db) }
     }
 
+    /// Takes line `id` back the way `undo` does, but teaches nothing and writes no line of its own:
+    /// the line itself is deleted, so What changed reads as if it never ran. Only the migration's
+    /// rollback uses it (#52), for its own lines, when another writer got in between and the
+    /// file's old bytes cannot simply go back. Refuses as `undo` does.
+    func revert(_ id: Int64) throws {
+        let at = now()
+        try db.writer.write { db in _ = try performUndo(id, actor: .migration, at: at, in: db, revert: true) }
+    }
+
     /// The newest lines first.
     public func changes(limit: Int = 200) throws -> [CatalogChange] {
         try CatalogChangeStore(db).recent(limit: limit)
@@ -131,7 +140,9 @@ public struct CatalogEditor: Sendable {
 
     // MARK: Undo
 
-    private func performUndo(_ id: Int64, actor: CatalogActor, at: Date, in db: GRDB.Database) throws -> CatalogChange {
+    private func performUndo(
+        _ id: Int64, actor: CatalogActor, at: Date, in db: GRDB.Database, revert: Bool = false
+    ) throws -> CatalogChange {
         guard let line = try CatalogChangeStore.change(db, id: id) else { throw CatalogEditorError.unknownChange(id) }
         guard line.action != .undo else { throw CatalogEditorError.cannotUndoUndo(id) }
         guard line.undoneAt == nil else { throw CatalogEditorError.alreadyUndone(id) }
@@ -153,7 +164,7 @@ public struct CatalogEditor: Sendable {
         guard try !Self.leavesDangling(before, in: draft, keepingRows: rowIDs, db: db) else {
             throw CatalogEditorError.changedSince(id)
         }
-        if let op = after.op { teach(op, into: &draft, actor: actor, at: at) }
+        if !revert, let op = after.op { teach(op, into: &draft, actor: actor, at: at) }
         let next = draft.taxonomy(over: base)
         try Self.validate(next)
 
@@ -163,6 +174,12 @@ public struct CatalogEditor: Sendable {
                 db, id: row.id, from: row.from, to: row.to, projectKey: row.projectKey, createdAt: row.createdAt,
                 createdBy: row.createdBy
             )
+        }
+        if revert {
+            try db.execute(sql: "DELETE FROM catalog_changes WHERE id = ?", arguments: [id])
+            try save(next)
+            Log.storage.debug("catalog change \(id) reverted")
+            return line
         }
         let rowsRestored = try ProjectAssignmentStore.rows(db, ids: rowIDs)
 

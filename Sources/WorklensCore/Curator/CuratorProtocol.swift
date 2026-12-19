@@ -196,7 +196,9 @@ public enum CuratorPrompt {
         - merge {project, into}: folds a duplicate into the project that stays. Some pairs \
         were kept apart by the person and are never merged.
         - rename {project | group | entity, name}.
-        - set_group {project, group}: group key, or "none" to take it out of its group.
+        - set_group {project, group}: group key, or "none" to take it out of its group. A \
+        group not in use yet may be used when the project clearly belongs there; that puts \
+        it in use.
         - create_group {name, projects}: only with 3 or more existing projects that share a \
         clear theme; they move into it.
         - add_rule {rule_kind, match, target, negative?}: rule_kind is title, keyword, app, \

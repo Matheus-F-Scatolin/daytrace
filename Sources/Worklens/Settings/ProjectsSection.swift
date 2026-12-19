@@ -601,11 +601,18 @@ struct ProjectsList: View {
         guard let catalog = model.projectCatalog else { return }
         learning = true
         problem = nil
+        let today = DayBoundaries.dayString(Date())
         Task {
-            do {
+            // A week of screenshots is read from the database: off the main thread, so Settings
+            // and the menu keep drawing while it runs.
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<ProjectCatalog.Change, Error> in
                 // #51: learning by hand adds spellings and creates nothing new. With a plan the
-                // curator creates projects, behind its bar and its change log; without one, nothing does.
-                let change = try catalog.learn(upTo: DayBoundaries.dayString(Date()), mode: .aliasesOnly)
+                // curator creates projects, behind its bar and its change log; without one, nothing
+                // does. #52: each spelling is a line by you in What changed.
+                Result { try catalog.learn(upTo: today, mode: .aliasesOnly, actor: .user) }
+            }.value
+            switch result {
+            case .success(let change):
                 let names = change.addedProjects.map(\.name)
                 let spellings = change.addedAliases.values.reduce(0) { $0 + $1.count }
                 if change.isEmpty {
@@ -615,7 +622,7 @@ struct ProjectsList: View {
                 } else {
                     learned = L10n.format("Found %@", ListFormatter.localizedString(byJoining: names))
                 }
-            } catch {
+            case .failure(let error):
                 problem = ProjectsCopy.sentence(for: error, names: [:])
             }
             learning = false

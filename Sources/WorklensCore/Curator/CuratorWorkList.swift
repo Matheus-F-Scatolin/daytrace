@@ -49,8 +49,8 @@ public struct CuratorWorkList: Sendable, Equatable {
     public var weakRules: [WeakRule] = []
     /// Entity keys with no `whoToYou` line.
     public var entitiesWithoutLine: [String] = []
-    /// #52: projects the migration placed in a group by their old kind, for a first grouping
-    /// pass; `CuratorRunner` fills it from `CuratorRunner.groupingDueKey`.
+    /// #52: projects the migration left without a group, for a first grouping pass;
+    /// `CuratorRunner` fills it from `CuratorRunner.groupingDueKey`.
     public var groupingReview: [String] = []
 
     /// The items that do not belong to the curated days (look-alike pairs, entities with no
@@ -306,8 +306,17 @@ public struct CuratorWorkList: Sendable, Equatable {
         for group in taxonomy.groupList where group.enabled {
             lines.append("- \(group.key): \(group.name)")
         }
-        let off = taxonomy.groupList.filter { !$0.enabled }.map(\.key)
-        if !off.isEmpty { lines.append("Groups not in use yet: " + off.joined(separator: ", ")) }
+        // #52: a preset that is off is still there to use; set_group into one puts it in use
+        // (`CatalogDraft.place`). A group of the person's own that is off stays out of reach.
+        let unused = taxonomy.groupList.filter { !$0.enabled && $0.preset == true }.map { "\($0.key): \($0.name)" }
+        if !unused.isEmpty {
+            lines.append(
+                "Groups not in use yet (set_group into one puts it in use, so use one only when a project clearly "
+                    + "belongs there): " + unused.joined(separator: ", ")
+            )
+        }
+        let off = taxonomy.groupList.filter { !$0.enabled && $0.preset != true }.map(\.key)
+        if !off.isEmpty { lines.append("Groups the person turned off (never use): " + off.joined(separator: ", ")) }
 
         let projects = taxonomy.projectList
         let listed = projects
@@ -384,9 +393,10 @@ public struct CuratorWorkList: Sendable, Equatable {
         if !groupingReview.isEmpty {
             lines.append("")
             lines.append(
-                "Projects placed in a group by their old kind and not checked yet (key: name [group]). Move one with "
-                    + "set_group when another group fits it better, or gather 3 or more that share a clear theme with "
-                    + "create_group. Leave the rest where they are:"
+                "Projects not checked for a group yet (key: name [group]). Put each one with no group where it "
+                    + "belongs with set_group, a group not in use yet included when the project clearly belongs "
+                    + "there; move one already in a group only when another fits it better; or gather 3 or more "
+                    + "that share a clear theme with create_group. Leave a project where it is when nothing fits:"
             )
             for key in groupingReview {
                 guard let project = projects.first(where: { $0.key == key }) else { continue }

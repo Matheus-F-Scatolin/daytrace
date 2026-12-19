@@ -8,31 +8,40 @@ import Foundation
 ///    takes its name, so its time reads "<Firm> · general" (`ProjectSpanService.houseGroups`). It
 ///    keeps its domains and still leaves your own domains out of every meeting.
 /// 3. **Company entries a meeting domain created** (`company:<domain>`) become organisations
-///    (`org:<folded name>`, the domains, the aliases as spellings) and leave the project list. A
-///    meeting with one of those domains is then the Work group's general time, also about the
-///    organisation.
+///    (`org:<folded name>`, the domains, the aliases as spellings, except one that reads as a
+///    sentence) and leave the project list. A meeting with one of those domains is then the Work
+///    group's general time, also about the organisation.
 /// 4. **Obvious non-projects** leave the project list with a rule that keeps them out: an entry
 ///    named exactly like an app in the taxonomy or an activity, with no kind, domain or rule of
 ///    its own. Anything less plain is left for the curator.
-/// 5. **Spellings of one project merge**: names equal once case, accents, spaces and punctuation
-///    are ignored, or one entry's name is another's alias. Merge moves the filed stretches, and
-///    the source key stays an alias, so old screenshots still resolve to the project.
-/// 2. **Groups**, last, for every project still without one: `side` goes to Side projects and
-///    everything else to Work. With a Claude or ChatGPT plan connected, the projects placed this
-///    way are also handed to the curator's next run (`CuratorRunner.groupingDueKey`), which may
-///    move them or gather them in a new group under its own guardrails and write cap.
+/// 5. **Spellings of one project.** Two entries whose names are one once case, accents, spaces
+///    and punctuation are ignored merge. Merge moves the filed stretches, and the source key stays
+///    an alias, so old screenshots still resolve to the project. An entry whose name is only
+///    another entry's alias is not merged: the alias comes off the other entry instead, so each
+///    spelling names one project. Other look-alikes are left for the curator.
+/// 2. **Groups**, last, for every project still without one. Without a Claude or ChatGPT plan,
+///    `side` goes to Side projects and everything else to Work. With one, only an entry whose
+///    `kind` says where it goes is placed (`side` to Side projects, `company` and `house` to
+///    Work); the rest stay without a group, and every project still without one after the steps
+///    is handed to the curator's next run (`CuratorRunner.groupingDueKey`), which puts each where
+///    it belongs, or gathers some in a new group, under its own guardrails and write cap.
 ///
 /// The steps run in the order 1, 3, 4, 5, 2, so grouping sees the list that is left. Each step
-/// reads the catalog afresh and only does what is still undone, so a second run changes nothing.
+/// reads the catalog afresh and only does what is still undone, so a second run changes nothing,
+/// and the curator's list is read from the catalog rather than from what a run placed, so a run
+/// that stopped partway leaves the whole list to the next.
 ///
 /// **Never breaks the app.** An item the editor refuses (a spelling taken, a pair kept apart,
 /// time filed under a company entry) is left as it is and counted. Any other failure puts back
-/// what the run started from, all at once: `taxonomy.json`'s own bytes, the filed stretches a
-/// merge moved, the grouping list, and no change-log lines, so What changed reads as if it never
-/// ran and the next launch's retry meets the same catalog. It does not go through undo, which
-/// would leave a never-merge pair for every merge and keep the retry from making it. It logs
-/// counts and leaves the migration due. A catalog that fails validation is left alone until it is
-/// fixed.
+/// what the run started from, and only that: when nothing but the run wrote the catalog since it
+/// began, all at once (`taxonomy.json`'s own bytes, the filed stretches a merge moved, the
+/// grouping list, and no change-log lines), so What changed reads as if it never ran and the next
+/// launch's retry meets the same catalog. When another writer got in between (the MCP server or
+/// the CLI, which run in their own processes), the run's own lines are taken back one by one,
+/// newest first, and deleted, so that writer's change and its line stay. Neither way goes
+/// through undo, which would leave a never-merge pair for every merge and keep the retry from
+/// making it. It logs counts and leaves the migration due. A catalog that fails validation is
+/// left alone until it is fixed.
 ///
 /// Names stay in the change log; the log lines here carry counts only.
 public struct CatalogMigration: Sendable {
@@ -112,7 +121,7 @@ public struct CatalogMigration: Sendable {
                     + "\(outcome.groupingDue.count) projects for the curator's grouping pass"
             )
         } catch {
-            let restored = rollBack(to: snapshot)
+            let restored = rollBack(to: snapshot, own: outcome.changes.map(\.id))
             Log.storage.warn(
                 "catalog migration failed after \(outcome.changes.count) changes and "
                     + (restored ? "put the catalog back as it was" : "could not put the catalog back")
@@ -144,7 +153,9 @@ public struct CatalogMigration: Sendable {
         }
         // 4. Obvious non-projects.
         for operation in Self.nonProjectPlans(taxonomy.current, stamp: stamp) { try apply(operation, into: &outcome) }
-        // 5. Spellings of one project.
+        // 5. Spellings of one project: an alias that is another entry's name comes off first, so
+        // each spelling names one project, then the names that are one merge.
+        for operation in Self.aliasPlans(taxonomy.current) { try apply(operation, into: &outcome) }
         for (source, target) in Self.mergePlans(taxonomy.current) {
             let projects = taxonomy.current.projectList
             guard let from = projects.first(where: { $0.key == source }),
@@ -153,17 +164,18 @@ public struct CatalogMigration: Sendable {
             try apply(.merge(source: source, into: target), into: &outcome)
         }
         // 2. Groups by kind, then the curator's first grouping pass.
-        var placed: [String] = []
-        for (key, group) in Self.groupPlans(taxonomy.current) {
-            if try apply(.setGroup(project: key, group: group), into: &outcome) { placed.append(key) }
+        for (key, group) in Self.groupPlans(taxonomy.current, planConnected: planConnected) {
+            try apply(.setGroup(project: key, group: group), into: &outcome)
         }
         guard planConnected else { return }
-        let houses = Set(taxonomy.current.projectList.filter { $0.kind == .house }.map(\.key))
-        let due = placed.filter { !houses.contains($0) }
+        // Read from the catalog, not from what this run placed: a run that stopped partway, and
+        // the relaunch's run after it, still hand the curator every project left without a group.
+        let due = Self.groupingDue(taxonomy.current)
         guard !due.isEmpty else { return }
         let state = AppStateStore(db)
         let earlier: [String] = try state.getCodable(CuratorRunner.groupingDueKey) ?? []
-        try state.setCodable(CuratorRunner.groupingDueKey, earlier + due.filter { !earlier.contains($0) })
+        let next = earlier + due.filter { !earlier.contains($0) }
+        if next != earlier { try state.setCodable(CuratorRunner.groupingDueKey, next) }
         outcome.groupingDue = due
     }
 
@@ -206,24 +218,19 @@ public struct CatalogMigration: Sendable {
         )
     }
 
-    /// Puts back what the run started from, in one write: the stretches' projects, no lines after
-    /// `lastChange`, and the file's bytes last, so a file that cannot be written leaves the run's
-    /// lines in place, each one still undoable. Returns whether it all went back.
-    private func rollBack(to snapshot: Snapshot) -> Bool {
-        guard let file = snapshot.file else { return false }
+    /// Puts back what the run started from, and only that. When the catalog holds no write but the
+    /// run's own since it began (no change line by another actor, and `taxonomy.json` saved once
+    /// per line of the run), all at once: the stretches' projects, the run's lines deleted, and
+    /// the file's bytes last, so a file that cannot be written leaves the run's lines in place,
+    /// each one still undoable. Otherwise its own lines are taken back newest first
+    /// (`CatalogEditor.revert`), and a line that cannot be (a later write touched the same item)
+    /// stays, undoable from What changed. Then the grouping list as it was. Returns whether it all
+    /// went back.
+    private func rollBack(to snapshot: Snapshot, own: [Int64]) -> Bool {
+        let restored: Bool
         do {
-            try db.writer.write { db in
-                for row in snapshot.assignments {
-                    try db.execute(
-                        sql: "UPDATE project_assignments SET project_key = ? WHERE id = ? AND project_key != ?",
-                        arguments: [row.projectKey, row.id, row.projectKey]
-                    )
-                }
-                if try db.tableExists("catalog_changes") {
-                    try db.execute(sql: "DELETE FROM catalog_changes WHERE id > ?", arguments: [snapshot.lastChange])
-                }
-                try taxonomy.restore(file)
-            }
+            restored = try onlyThisRun(since: snapshot, own: own)
+                ? restore(snapshot, own: own) : revert(own)
         } catch {
             Log.storage.debug("catalog migration rollback failure: \(error)")
             return false
@@ -234,7 +241,64 @@ public struct CatalogMigration: Sendable {
         } else {
             try? state.delete(CuratorRunner.groupingDueKey)
         }
+        return restored
+    }
+
+    /// Whether nothing but this run has written the catalog since `snapshot`: no line by another
+    /// actor, and the file's save counter moved once per line of the run, so no writer that
+    /// leaves no line (a hand edit, the CLI's `projects kind`) got in between either.
+    private func onlyThisRun(since snapshot: Snapshot, own: [Int64]) throws -> Bool {
+        guard let file = snapshot.file, let then = try? Taxonomy.decode(file) else { return false }
+        let foreign = try db.writer.read { db -> Int in
+            guard try db.tableExists("catalog_changes") else { return 0 }
+            return try Int.fetchOne(
+                db, sql: "SELECT COUNT(*) FROM catalog_changes WHERE id > ? AND actor != ?",
+                arguments: [snapshot.lastChange, CatalogActor.migration.rawValue]
+            ) ?? 0
+        }
+        guard foreign == 0 else { return false }
+        guard let data = try? Data(contentsOf: taxonomy.fileURL), let now = try? Taxonomy.decode(data) else {
+            return false
+        }
+        return now.version == then.version + own.count
+    }
+
+    /// The snapshot back in one write.
+    private func restore(_ snapshot: Snapshot, own: [Int64]) throws -> Bool {
+        guard let file = snapshot.file else { return false }
+        try db.writer.write { db in
+            for row in snapshot.assignments {
+                try db.execute(
+                    sql: "UPDATE project_assignments SET project_key = ? WHERE id = ? AND project_key != ?",
+                    arguments: [row.projectKey, row.id, row.projectKey]
+                )
+            }
+            if try db.tableExists("catalog_changes") {
+                for id in own {
+                    try db.execute(
+                        sql: "DELETE FROM catalog_changes WHERE id = ? AND actor = ?",
+                        arguments: [id, CatalogActor.migration.rawValue]
+                    )
+                }
+            }
+            try taxonomy.restore(file)
+        }
         return true
+    }
+
+    /// The run's own lines taken back, newest first; another writer's change and line stay.
+    private func revert(_ own: [Int64]) -> Bool {
+        var all = true
+        for id in own.reversed() {
+            do {
+                try editor.revert(id)
+            } catch {
+                all = false
+                Log.storage.debug("catalog migration could not take back change \(id): \(error)")
+            }
+        }
+        Log.storage.warn("catalog migration: another writer changed the catalog during the run; took back its own lines one by one")
+        return all
     }
 
     // MARK: Plans
@@ -280,7 +344,7 @@ public struct CatalogMigration: Sendable {
         else { return nil }
         let domains = uniqued(([domain] + (entry.domains ?? [])).map(MeetingAttribution.normalized))
         let spellings = (entry.aliases ?? []).filter {
-            ProjectEntry.fold($0) != ProjectEntry.fold(entry.name) && $0 != entry.key
+            ProjectEntry.fold($0) != ProjectEntry.fold(entry.name) && $0 != entry.key && !isSentence($0)
         }
         let remove = CatalogOperation.removeProject(key: entry.key)
         let entityKey = CatalogEntity.key(kind: .organisation, name: entry.name)
@@ -353,7 +417,7 @@ public struct CatalogMigration: Sendable {
         }
     }
 
-    /// Step 5: (source, target) merges, the target first in each set of spellings: the house, then
+    /// Step 5, second half: (source, target) merges, the target first in each set: the house, then
     /// an entry with a kind, then one with a group, then the one with more spellings, then the
     /// earlier in the list. Pairs kept apart and pairs of two different kinds are never joined.
     static func mergePlans(_ taxonomy: Taxonomy) -> [(source: String, target: String)] {
@@ -386,11 +450,42 @@ public struct CatalogMigration: Sendable {
         return plans
     }
 
-    /// Step 2: every project with no group: Side projects for `side`, Work for anything else.
-    static func groupPlans(_ taxonomy: Taxonomy) -> [(key: String, group: String)] {
-        taxonomy.projectList.filter { $0.group == nil }.map { entry in
-            (entry.key, entry.kind == .side ? ProjectGroup.sideKey : ProjectGroup.workKey)
+    /// Step 5, first half: for an entry whose name is, once compacted, one of another entry's
+    /// aliases, that alias comes off the other entry, as one line. The two are not merged: a
+    /// broad alias is not evidence they are one project.
+    static func aliasPlans(_ taxonomy: Taxonomy) -> [CatalogOperation] {
+        let projects = taxonomy.projectList
+        var plans: [CatalogOperation] = []
+        for owner in projects {
+            let name = compact(owner.name)
+            guard name.count >= 3 else { continue }
+            for other in projects where other.key != owner.key && compact(other.name) != name {
+                let taken = (other.aliases ?? []).filter { compact($0) == name }
+                guard let first = taken.first else { continue }
+                plans.append(.batch(
+                    [.updateProject(key: other.key, ProjectPatch(removeAliases: taken))], action: .update,
+                    summary: "\u{201C}\(first)\u{201D} now names only \(owner.name)"
+                ))
+            }
         }
+        return plans
+    }
+
+    /// Step 2: every project with no group. Without a plan, Side projects for `side` and Work for
+    /// anything else. With one, only the kinds that say where they go; the rest are the curator's.
+    static func groupPlans(_ taxonomy: Taxonomy, planConnected: Bool) -> [(key: String, group: String)] {
+        taxonomy.projectList.filter { $0.group == nil }.compactMap { entry in
+            switch entry.kind {
+            case .side: (entry.key, ProjectGroup.sideKey)
+            case .company, .house: (entry.key, ProjectGroup.workKey)
+            case nil: planConnected ? nil : (entry.key, ProjectGroup.workKey)
+            }
+        }
+    }
+
+    /// The curator's first grouping list: every project still without a group, the house aside.
+    static func groupingDue(_ taxonomy: Taxonomy) -> [String] {
+        taxonomy.projectList.filter { $0.group == nil && $0.kind != .house }.map(\.key)
     }
 
     // MARK: Helpers
@@ -399,13 +494,11 @@ public struct CatalogMigration: Sendable {
     /// video" and "daytrace_video" are one name.
     static func compact(_ name: String) -> String { CuratorWorkList.compact(name) }
 
-    /// Two entries name one project: their names are one once compacted, or one's name is among
-    /// the other's spellings. Names shorter than 3 letters never match.
+    /// Two entries name one project: their names are one once compacted. An alias is not enough
+    /// (`aliasPlans` takes it off instead). Names shorter than 3 letters never match.
     static func sameProject(_ first: ProjectEntry, _ second: ProjectEntry) -> Bool {
         let a = compact(first.name), b = compact(second.name)
-        guard a.count >= 3, b.count >= 3 else { return false }
-        if a == b { return true }
-        return second.spellings.map(compact).contains(a) || first.spellings.map(compact).contains(b)
+        return a.count >= 3 && a == b
     }
 
     /// Two kinds that may be one project: the same, or at least one not set.
@@ -420,6 +513,14 @@ public struct CatalogMigration: Sendable {
             entry.kind == .house ? 0 : 1, entry.kind == nil ? 1 : 0, entry.group == nil ? 1 : 0,
             -entry.spellings.count, index,
         ]
+    }
+
+    /// A spelling that reads as a sentence (more than 6 words, or ending in a full stop): a
+    /// describer's line that got kept as an alias, not a name an organisation goes by.
+    static func isSentence(_ spelling: String) -> Bool {
+        let trimmed = spelling.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasSuffix(".") { return true }
+        return trimmed.split(whereSeparator: \.isWhitespace).count > 6
     }
 
     private static func hasOwnRules(_ entry: ProjectEntry) -> Bool {

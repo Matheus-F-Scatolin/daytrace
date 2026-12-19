@@ -676,9 +676,16 @@ and caps it at 64), and an agent may name rules by raw id (`Scope.acceptsRuleIDs
 curator only gets handles. `CatalogMigration` is the one-time move of an older catalog: the
 house project into Work (renamed after it), `company:<domain>` entries into organisations
 (`removeProject`, refused while time is filed), app- and activity-named entries out with a
-negative keyword rule, look-alike names merged, then the rest grouped by kind; one undoable line
-per item, as actor `migration`, through `CatalogOperation.batch`. A failure restores the
-snapshot taken before the run (`TaxonomyStore.restore`) and stays due for the next launch.
+negative keyword rule, an alias that is another entry's name taken off it, names that compact
+to one merged, then groups: by kind with no plan connected (side to Side projects, the rest to
+Work), and with one only the kinds that say where they go, every project left without a group
+going on the curator's first grouping list (read from the catalog, so an interrupted run hands
+over the whole list); one undoable line per item, as actor `migration`, through
+`CatalogOperation.batch`. A failure puts back only the run's own writes: the snapshot taken
+before the run (`TaxonomyStore.restore`) when nothing else wrote the catalog meanwhile, else the
+run's lines one by one (`CatalogEditor.revert`, no never-merge pairs taught); it stays due for
+the next launch. The learner and the CLI's `projects rename|merge|alias|forget` write through the
+editor too (actors `learner`, shown as Daytrace, and `user`).
 Organisations reach the spans through `ProjectSpanService.dayEvidence(organisations:)`: a
 meeting with an organisation's domain, and a frame hinted with its name, is Work general time
 also about it.

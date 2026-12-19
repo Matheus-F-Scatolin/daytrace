@@ -3,10 +3,12 @@ import Foundation
 /// The canonical project list as a thing you can read and edit (#90).
 ///
 /// One place for both halves of the list's life: `learn` grows it from the days the describer has
-/// already named, and `rename` / `merge` / `addAlias` / `forget` are the hand edits the CLI
-/// (`daytrace projects …`) and the Projects settings tab both go through, so an edit means the
-/// same thing wherever it was made. Every write goes through `TaxonomyStore.save`, which
-/// validates, bumps the version and writes atomically.
+/// already named, and `rename` / `merge` / `addAlias` / `forget` are the older hand edits. Every
+/// write goes through `TaxonomyStore.save`, which validates, bumps the version and writes
+/// atomically. Since #52 `learn` writes through `CatalogEditor`, one change-log line per learned
+/// item, and the CLI's `projects rename|merge|alias|forget` and Settings call the editor directly;
+/// the hand edits here are left for what has no editor operation (`setKind`, the repo and URL
+/// rules) and their tests.
 public struct ProjectCatalog: Sendable {
     /// How many days back `learn` looks. A week: long enough for a project to reappear, short
     /// enough that a thing you stopped working on stops adding aliases.
@@ -28,13 +30,48 @@ public struct ProjectCatalog: Sendable {
 
     /// Folds the last `learningWindow` days of hints into the list, saving only when something
     /// changed. Returns the days it read and what it added, for the CLI to print.
+    ///
+    /// #52: every learned item is a `CatalogEditor` write by `actor`, one change-log line per alias
+    /// and per new project, so What changed shows it and Undo takes it back, and a line written
+    /// before it can still be undone once this one is. `actor` is `.learner` ("Daytrace") for the
+    /// housekeeping pass and `.user` when you ask for it. An item the editor refuses (a spelling
+    /// taken since the preview, a project you undid before) is left out; the result holds only
+    /// what was written.
     @discardableResult
     public func learn(
-        upTo day: String, days: Int = ProjectCatalog.learningWindow, mode: LearnMode = .full
+        upTo day: String, days: Int = ProjectCatalog.learningWindow, mode: LearnMode = .full,
+        actor: CatalogActor = .learner
     ) throws -> Change {
         let change = try preview(upTo: day, days: days, mode: mode)
-        if !change.isEmpty { try write(change.after) }
-        return change
+        guard !change.isEmpty else { return change }
+        let editor = CatalogEditor(db: db, taxonomy: taxonomy, timeZone: timeZone)
+        var after = change.before
+        let added = change.addedAliases
+        for index in after.indices {
+            for alias in added[after[index].key] ?? [] {
+                let patch = ProjectPatch(addAliases: [alias])
+                guard try written(editor, .updateProject(key: after[index].key, patch), actor: actor) else { continue }
+                after[index].aliases = (after[index].aliases ?? []) + [alias]
+            }
+        }
+        for entry in change.addedProjects {
+            guard try written(editor, .createProject(entry), actor: actor) else { continue }
+            after.append(entry)
+        }
+        return Change(daysRead: change.daysRead, before: change.before, after: after, suggestedMerges: change.suggestedMerges)
+    }
+
+    /// One learned item through the editor: false when it refuses the item, which is left out.
+    /// Anything else (storage) throws, and the pass is tried again later.
+    private func written(_ editor: CatalogEditor, _ operation: CatalogOperation, actor: CatalogActor) throws -> Bool {
+        do {
+            try editor.apply(operation, actor: actor)
+            return true
+        } catch is CatalogEditorError {
+            // The reason names a project or a spelling: debug only.
+            Log.storage.debug("learner left an item out: \(operation)")
+            return false
+        }
     }
 
     /// The `app_state` key holding the last local day `learnIfDue` ran.
@@ -51,7 +88,7 @@ public struct ProjectCatalog: Sendable {
         let today = DayBoundaries.dayString(now, timeZone: timeZone)
         if try state.get(Self.lastLearnedKey) == today { return nil }
         let yesterday = DayBoundaries.shift(day: today, by: -1, timeZone: timeZone) ?? today
-        let change = try learn(upTo: yesterday, mode: mode)
+        let change = try learn(upTo: yesterday, mode: mode, actor: .learner)
         try state.set(Self.lastLearnedKey, today)
         return change
     }
