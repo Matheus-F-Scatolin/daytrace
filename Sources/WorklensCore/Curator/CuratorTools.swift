@@ -468,16 +468,21 @@ public struct CuratorTools: Sendable {
     }
 
     /// An agent's `make_organisation` (#52): the project becomes an organisation, or joins the one
-    /// that has its name, as one line (`CatalogMigration.organisationPlan(for:in:stamp:)`).
+    /// that has its name, as one line (`CatalogMigration.organisationPlan(for:in:stamp:agent:)`): a
+    /// new organisation keeps the project's group, and a never-again rule keeps the curator from
+    /// learning it back as a project.
     private func makeOrganisation(_ args: CuratorArgs) throws -> CuratorToolResult {
         let entry = try projectEntry(args.project)
         if entry.kind == .house { return .refused("\(entry.key) is your workplace, which stays a project") }
         if !ProjectRuleKind.repo.values(on: entry).isEmpty || !ProjectRuleKind.urlPrefix.values(on: entry).isEmpty {
-            return .refused("\(entry.key) has repo or URL rules of its own, which an organisation cannot keep; drop them first")
+            return .refused(
+                "\(entry.key) has repo or URL rules of its own, which an organisation cannot keep, so it stays a "
+                    + "project. Ask the person to remove those rules in Daytrace first."
+            )
         }
         if let refusal = try timeFiled(under: entry.key) { return refusal }
         return try write(CatalogMigration.organisationPlan(
-            for: entry, in: taxonomy.current, stamp: CatalogEditor.iso(now())
+            for: entry, in: taxonomy.current, stamp: CatalogEditor.iso(now()), agent: actor
         ))
     }
 

@@ -158,8 +158,11 @@ public enum CatalogChangeLines {
             return change.summary
         }
         // The move to groups writes its own sentence for each line: what moved and what that
-        // means for the time it shows.
-        if change.actor == .migration, !change.summary.isEmpty { return change.summary }
+        // means for the time it shows. So does a line of several changes (an agent's group with
+        // its projects, an organisation or an app taken off the list) and a new key, which a
+        // sentence rebuilt from one part would hide.
+        let ownSentence = [CatalogPayload.Op.batch, CatalogPayload.Op.rekey].contains(after.op?.op ?? "")
+        if change.actor == .migration || ownSentence, !change.summary.isEmpty { return change.summary }
         let read = Reader(before: before, after: after, names: names)
         switch change.action {
         case .create:

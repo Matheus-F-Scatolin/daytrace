@@ -66,6 +66,11 @@ private struct EditHarness {
 
     func lines() throws -> [CatalogChange] { try CatalogChangeStore(db).recent(limit: 50) }
 
+    /// The sentence Settings › What changed shows for `line`.
+    func sentence(_ line: CatalogChange) throws -> String? {
+        CatalogChangeLines.lines(try lines(), names: .init(try file())).first { $0.id == line.id }?.sentence
+    }
+
     /// The catalog as the editor last wrote it: the store's cache may be up to 30 s old.
     func file() throws -> Taxonomy { try Taxonomy.decode(Data(contentsOf: taxonomy.fileURL)) }
     func project(_ key: String) throws -> ProjectEntry? { try file().projectList.first { $0.key == key } }
@@ -129,6 +134,7 @@ struct MCPCatalogEditToolsTests {
         let line = try harness.write("rename", #"{"project":"worklens","key":"daytrace"}"#)
         #expect(line.action == .rename)
         #expect(line.summary == "Changed the key of Daytrace to daytrace; worklens still finds it")
+        #expect(try harness.sentence(line) == line.summary)
 
         let after = try harness.file()
         #expect(after.projectList.first { $0.key == "worklens" } == nil)
@@ -176,6 +182,69 @@ struct MCPCatalogEditToolsTests {
         try harness.undo(line.id)
         #expect(try harness.project("tt")?.name == "Timeline Thing")
         #expect(try harness.project("atlas") == nil)
+        // Whatever was described as atlas while the line stood still finds the project.
+        #expect(ProjectEntry.lookup(key: "atlas", in: try harness.file().projectList)?.key == "tt")
+    }
+
+    @Test("undoing a key-only change keeps the new key as an alias, unless another project answers to it")
+    func rekeyUndoKeepsNewKey() throws {
+        let harness = try EditHarness(projects: [ProjectEntry(key: "proj x", name: "Proj X", group: ProjectGroup.sideKey)])
+        let line = try harness.write("rename", #"{"project":"proj x","key":"px"}"#)
+        try harness.undo(line.id)
+        let restored = try #require(try harness.project("proj x"))
+        #expect(restored.aliases == ["px"])
+        #expect(ProjectEntry.lookup(key: "px", in: try harness.file().projectList)?.key == "proj x")
+    }
+
+    @Test("a new key that earlier lines left rules and pairs on takes them out in the same line, and undo puts them back")
+    func rekeyClearsWhatTheNewKeyHeld() throws {
+        // An undone create of "Daytrace" left its never-again rule; a stretch negative and a
+        // never-merge pair were left on the key too. None may start applying to the moved project.
+        let staleKeyword = CatalogRule(
+            kind: .keyword, match: "daytrace", target: .project("daytrace"), negative: true,
+            createdBy: .user, createdAt: stamp
+        )
+        let staleStretch = CatalogRule(
+            kind: .stretch, match: Self.neverAgainStretch.match, target: .project("daytrace"), negative: true,
+            createdBy: .curator, createdAt: stamp
+        )
+        let harness = try EditHarness(
+            projects: [
+                ProjectEntry(key: "worklens", name: "Daytrace", aliases: ["worklens", "Worklens"], group: ProjectGroup.sideKey),
+                ProjectEntry(key: "acme", name: "Acme", group: ProjectGroup.workKey),
+                ProjectEntry(key: "oldthing", name: "Old Thing", group: ProjectGroup.sideKey),
+            ],
+            rules: [Self.titleRule, Self.neverAgainStretch, staleKeyword, staleStretch],
+            neverMerge: [
+                NeverMergePair("worklens", "oldthing", createdBy: .user, createdAt: stamp),
+                NeverMergePair("acme", "daytrace", createdBy: .user, createdAt: stamp),
+            ]
+        )
+        let votes = RuleVoteStore(harness.db)
+        try votes.record(ruleID: Self.neverAgainStretch.id, day: "2026-12-01", agreed: true)
+        try votes.record(ruleID: staleStretch.id, day: "2026-12-01", agreed: false)
+        try votes.record(ruleID: staleStretch.id, day: "2026-12-02", agreed: false)
+        let fileBefore = try harness.file()
+
+        let line = try harness.write("rename", #"{"project":"worklens","key":"daytrace"}"#)
+        let after = try harness.file()
+        #expect(!after.catalogRuleList.contains { $0.isNegative && $0.kind == .keyword })
+        #expect(after.catalogRuleList.count == 2)
+        #expect(after.catalogRuleList.allSatisfy { $0.target == .project("daytrace") })
+        let moved = try #require(after.catalogRuleList.first { $0.kind == .stretch })
+        #expect(moved.createdBy == .agent("Claude Code"))
+        #expect(after.neverMergeList.map { [$0.a, $0.b] } == [["daytrace", "oldthing"]])
+        // The moved rule's id is the stale one's: it carries its own votes, not the stale rule's.
+        #expect(moved.id == staleStretch.id)
+        #expect(try votes.totals()[moved.id] == RuleVoteStore.Totals(agreed: 1, disagreed: 0))
+
+        try harness.undo(line.id)
+        let undone = try harness.file()
+        #expect(undone.catalogRuleList == fileBefore.catalogRuleList)
+        #expect(undone.neverMergeList == fileBefore.neverMergeList)
+        let back = try votes.totals()
+        #expect(back[Self.neverAgainStretch.id] == RuleVoteStore.Totals(agreed: 1, disagreed: 0))
+        #expect(back[staleStretch.id] == RuleVoteStore.Totals(agreed: 0, disagreed: 2))
     }
 
     @Test("rename without a key still renames a project, a group or an entity")
@@ -262,6 +331,8 @@ struct MCPCatalogEditToolsTests {
         let line = try harness.write("create_group", #"{"name":"Hackathons","projects":["dengue alert"]}"#)
         #expect(line.action == .create)
         #expect(line.summary == "Created group Hackathons with Dengue Alert")
+        // What changed says the whole line, so an undo there does not move Dengue Alert unseen.
+        #expect(try harness.sentence(line) == line.summary)
         let group = try #require(try harness.file().group(key: "hackathons"))
         #expect(group.name == "Hackathons" && group.enabled)
         #expect(group.createdBy == .agent("Claude Code"))
@@ -321,7 +392,8 @@ struct MCPCatalogEditToolsTests {
         #expect(try harness.lines().isEmpty)
 
         let line = try harness.write("make_organisation", #"{"project":"unicamp"}"#)
-        #expect(line.summary == "Made Unicamp an organisation rather than a project, so meetings with it count as your Work group's general time")
+        #expect(line.summary == "Made Unicamp an organisation rather than a project, so meetings with it count as general time in Studies")
+        #expect(try harness.sentence(line) == line.summary)
         let after = try harness.file()
         #expect(after.projectList.map(\.key) == ["acme"])
         let organisation = try #require(after.entity(key: "org:unicamp"))
@@ -330,7 +402,18 @@ struct MCPCatalogEditToolsTests {
         #expect(organisation.spellings == ["Universidade Estadual de Campinas"])
         #expect(organisation.domains == ["unicamp.br"])
         #expect(organisation.createdBy == .agent("Claude Code"))
-        #expect(after.catalogRuleList.map(\.target) == [.entity("org:unicamp")])
+        // Its general time stays in the project's group.
+        #expect(organisation.group == ProjectGroup.studiesKey)
+        #expect(after.catalogRuleList.map(\.target) == [.entity("org:unicamp"), .project("unicamp")])
+        let neverAgain = try #require(after.catalogRuleList.last)
+        #expect(neverAgain.isNegative && neverAgain.kind == .keyword && neverAgain.match == "unicamp")
+        #expect(neverAgain.createdBy == .agent("Claude Code"))
+        // The curator cannot learn it back as a project; you still can.
+        let editor = CatalogEditor(db: harness.db, taxonomy: harness.taxonomy)
+        #expect(throws: CatalogEditorError.self) {
+            try editor.apply(.createProject(ProjectEntry(key: "", name: "Unicamp")), actor: .curator)
+        }
+        #expect(try editor.apply(.createProject(ProjectEntry(key: "", name: "Unicamp")), actor: .user, dryRun: true).id == 0)
 
         try harness.undo(line.id)
         let undone = try harness.file()
@@ -349,14 +432,15 @@ struct MCPCatalogEditToolsTests {
             entities: [CatalogEntity(key: "org:unicamp", kind: .organisation, name: "Unicamp", domains: ["unicamp.br"])]
         )
         let line = try harness.write("make_organisation", #"{"project":"unicamp"}"#)
-        #expect(line.summary == "Moved Unicamp from your projects to the organisation Unicamp")
+        #expect(line.summary == "Moved Unicamp from your projects to the organisation Unicamp, so time about it counts as general time in Work")
         #expect(try harness.file().entity(key: "org:unicamp")?.spellings == ["UNICAMP SP"])
         try harness.undo(line.id)
         #expect(try harness.file().entity(key: "org:unicamp")?.spellings == nil)
         #expect(try harness.project("unicamp") != nil)
 
         let bare = try harness.write("make_organisation", #"{"project":"mate"}"#)
-        #expect(bare.summary == "Made MATE an organisation rather than a project, so time about it counts as your Work group's general time")
+        #expect(bare.summary == "Made MATE an organisation rather than a project, so time about it counts as general time in Side projects")
+        #expect(try harness.file().entity(key: "org:mate")?.group == ProjectGroup.sideKey)
     }
 
     @Test("make_organisation refuses while time is filed under the project, for the house, and with repo rules")
@@ -371,7 +455,9 @@ struct MCPCatalogEditToolsTests {
         #expect(filed.isError)
         #expect(filed.text.contains("1 stretch is filed under unicamp, so it stays a project. Merge it into another project"))
         #expect(try harness.call("make_organisation", #"{"project":"firm"}"#).text.contains("your workplace"))
-        #expect(try harness.call("make_organisation", #"{"project":"tool"}"#).text.contains("repo or URL rules"))
+        let rules = try harness.call("make_organisation", #"{"project":"tool"}"#)
+        #expect(rules.isError && rules.text.contains("repo or URL rules"))
+        #expect(rules.text.contains("Ask the person to remove those rules in Daytrace first"))
         #expect(try harness.lines().isEmpty)
         #expect(try harness.file().entityList.isEmpty)
     }
@@ -417,6 +503,7 @@ struct MCPCatalogEditToolsTests {
         let line = try harness.write("not_a_project", #"{"project":"claude code","is":"app"}"#)
         #expect(line.action == .remove)
         #expect(line.summary == "Took Claude Code out of your projects: it is an app, so its time shows as what you did in it")
+        #expect(try harness.sentence(line) == line.summary)
         let after = try harness.file()
         #expect(after.projectList.map(\.key) == ["acme"])
         #expect(after.catalogRuleList.count == 1)

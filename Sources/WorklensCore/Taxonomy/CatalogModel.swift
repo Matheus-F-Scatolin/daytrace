@@ -232,13 +232,17 @@ public struct CatalogEntity: Codable, Sendable, Equatable {
     /// Computed from `lastSeen`, like a project's status.
     public var status: EntityStatus?
     public var createdBy: CatalogActor?
+    /// Organisation: the group whose general time a screenshot or meeting about it counts as
+    /// (#52); nil, or a group the catalog no longer has, is the Work group. An organisation made
+    /// from a project keeps the project's group.
+    public var group: String?
 
     public init(
         key: String, kind: EntityKind, name: String, spellings: [String]? = nil, domains: [String]? = nil,
         website: String? = nil, emails: [String]? = nil, handles: [String]? = nil, organisation: String? = nil,
         role: String? = nil, whoToYou: String? = nil, whoToYouBy: CatalogActor? = nil, notes: String? = nil,
         notesPrivate: Bool? = nil, firstSeen: String? = nil, lastSeen: String? = nil, status: EntityStatus? = nil,
-        createdBy: CatalogActor? = nil
+        createdBy: CatalogActor? = nil, group: String? = nil
     ) {
         self.key = key
         self.kind = kind
@@ -258,6 +262,7 @@ public struct CatalogEntity: Codable, Sendable, Equatable {
         self.lastSeen = lastSeen
         self.status = status
         self.createdBy = createdBy
+        self.group = group
     }
 
     /// `org:` or `person:` followed by the folded name.

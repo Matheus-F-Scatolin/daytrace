@@ -609,10 +609,12 @@ struct MigratedSpanTests {
         ))
     }
 
-    private func spans(_ db: Database, rules: [CatalogRule] = []) throws -> [ProjectSpan] {
+    private func spans(
+        _ db: Database, rules: [CatalogRule] = [], organisations: [CatalogEntity] = Self.organisations
+    ) throws -> [ProjectSpan] {
         let service = ProjectSpanService(
             db, timeZone: Self.utc, projects: { Self.catalog }, now: { Self.at(23, 0) }, groups: { Self.groups },
-            catalogRules: { rules }, organisations: { Self.organisations }
+            catalogRules: { rules }, organisations: { organisations }
         )
         return try #require(try service.spans(day: Self.day))
     }
@@ -652,6 +654,24 @@ struct MigratedSpanTests {
         #expect(general.count == 2)
         #expect(general.allSatisfy { $0.name == "Halyard · general" && $0.alsoAbout == ["entity:org:globex"] })
         #expect(spans.last?.project == "beta")
+    }
+
+    @Test("an organisation that keeps a group (one made from a project) is that group's general time; a gone group is Work's")
+    func organisationWithGroup() throws {
+        let db = try Database.inMemory()
+        try screen(db, from: 9, 0, hints: ["Unicamp", "Unicamp"])
+        try meeting(db, from: 11, minutes: 30, participants: ["ana@unicamp.br", "you@halyard.example"])
+        let unicamp = CatalogEntity(
+            key: "org:unicamp", kind: .organisation, name: "Unicamp", domains: ["unicamp.br"], group: ProjectGroup.studiesKey
+        )
+        let spans = try spans(db, organisations: [unicamp])
+        #expect(spans.count == 2)
+        #expect(spans.allSatisfy { $0.project == "group:studies" && $0.name == "Studies · general" })
+        #expect(spans.allSatisfy { $0.alsoAbout == ["entity:org:unicamp"] })
+
+        var orphan = unicamp
+        orphan.group = "gone"
+        #expect(try self.spans(db, organisations: [orphan]).allSatisfy { $0.project == "group:work" })
     }
 
     @Test("a hint the migration took out of the projects with a never-again rule names no project")

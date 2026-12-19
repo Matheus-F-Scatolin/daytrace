@@ -41,8 +41,11 @@ struct CatalogPayload: Codable, Equatable {
         static let merge = "merge"
         static let createProject = "create_project"
         static let assign = "assign"
-        /// A project's new key: undo moves the rule votes and the grouping list back.
+        /// A project's new key: undo moves the rule votes and the grouping list back, and keeps
+        /// the new key as an alias. `batch`: several changes as one line, whose summary is its
+        /// sentence in What changed.
         static let rekey = "rekey"
+        static let batch = "batch"
 
         var op: String
         /// The project created, assigned to, or merged into.

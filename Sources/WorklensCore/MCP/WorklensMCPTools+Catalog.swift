@@ -152,9 +152,11 @@ extension WorklensMCPTools {
                 description: """
                     Turns a project into an organisation (see `entities`), as one change: the \
                     organisation takes its name, spellings and domains, or they join an organisation \
-                    that already has its name, and the project leaves your list. Its rules then send \
-                    screenshots to the organisation, and time about it counts as your Work group's \
-                    general time. Refused while time is filed under the project.
+                    that already has its name, and the project leaves your list, with a rule that \
+                    keeps it from being learned again as a project. Its rules then send screenshots to \
+                    the organisation, and time about it counts as the general time of the project's \
+                    group (a new organisation keeps it; with no group, the Work group); the dry run's \
+                    summary names that group. Refused while time is filed under the project.
                     """,
                 properties: ["project": project], required: ["project"]
             ),

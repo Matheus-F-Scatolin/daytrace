@@ -76,19 +76,16 @@ public struct RuleVoteStore: Sendable {
         )
     }
 
-    /// Moves every vote for `source` onto `target`, adding to any `target` already has on a day:
-    /// a rule whose id changed because its project's key did (#52) keeps its record.
-    static func move(_ db: GRDB.Database, from source: String, to target: String) throws {
-        guard source != target, try db.tableExists("catalog_rule_votes") else { return }
-        try db.execute(
-            sql: """
-                INSERT INTO catalog_rule_votes (rule_id, day, agreed, disagreed)
-                SELECT ?, day, agreed, disagreed FROM catalog_rule_votes WHERE rule_id = ? AND true
-                ON CONFLICT(rule_id, day) DO UPDATE SET
-                  agreed = agreed + excluded.agreed, disagreed = disagreed + excluded.disagreed
-                """,
-            arguments: [target, source]
-        )
-        try db.execute(sql: "DELETE FROM catalog_rule_votes WHERE rule_id = ?", arguments: [source])
+    /// Swaps every vote for `first` with every vote for `second`: a rule whose id changed because
+    /// its project's key did (#52) keeps its record, and whatever the new id held before (the
+    /// votes of a rule the same line took out) waits under the old id, so undo, which swaps
+    /// back, restores both exactly.
+    static func swap(_ db: GRDB.Database, _ first: String, _ second: String) throws {
+        guard first != second, try db.tableExists("catalog_rule_votes") else { return }
+        let parked = "#rekey-parked:" + first
+        let sql = "UPDATE catalog_rule_votes SET rule_id = ? WHERE rule_id = ?"
+        try db.execute(sql: sql, arguments: [parked, first])
+        try db.execute(sql: sql, arguments: [first, second])
+        try db.execute(sql: sql, arguments: [second, parked])
     }
 }

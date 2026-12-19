@@ -357,7 +357,15 @@ public struct CatalogMigration: Sendable {
     /// the organisation instead. `CatalogEditor` refuses the line while time is filed under the
     /// project. `stamp` dates the rules it rewrites; the actor the editor applies it as is the
     /// organisation's `createdBy`.
-    static func organisationPlan(for entry: ProjectEntry, in taxonomy: Taxonomy, stamp: String) -> CatalogOperation {
+    ///
+    /// `agent` is who asked, when it is not the migration (the MCP's `make_organisation`): then a
+    /// new organisation keeps the project's group, so its general time stays where the project's
+    /// time was (`CatalogEntity.group`), and a negative keyword rule on the project's name keeps
+    /// the curator from learning it back as a project, the way `nonProjectPlan` does; you adding
+    /// it yourself lifts that rule (`CatalogDraft.createProject`).
+    static func organisationPlan(
+        for entry: ProjectEntry, in taxonomy: Taxonomy, stamp: String, agent: CatalogActor? = nil
+    ) -> CatalogOperation {
         let ownDomain = MeetingAttribution.companyDomain(ofKey: entry.key).map { [$0] } ?? []
         let domains = uniqued((ownDomain + (entry.domains ?? [])).map(MeetingAttribution.normalized))
         let spellings = (entry.aliases ?? []).filter {
@@ -382,15 +390,20 @@ public struct CatalogMigration: Sendable {
             operations = patch == CatalogEntityPatch() ? [] : [.updateEntity(key: existing.key, patch)]
             organisationKey = existing.key
             summary = "Moved \(entry.name) from your projects to the organisation \(existing.name)"
+                + (agent == nil ? "" : ", so time about it counts as general time in \(generalGroup(of: existing, in: taxonomy))")
         } else {
+            // The migration's company entries count as Work, as they always did.
+            let group = agent == nil ? nil : entry.group.flatMap { key in taxonomy.group(key: key) }
             let entity = CatalogEntity(
                 key: entityKey, kind: .organisation, name: entry.name, spellings: spellings.isEmpty ? nil : spellings,
-                domains: domains.isEmpty ? nil : domains
+                domains: domains.isEmpty ? nil : domains, group: group.map(\.key)
             )
             operations = [.createEntity(entity)]
             organisationKey = entityKey
-            summary = "Made \(entry.name) an organisation rather than a project, so "
-                + (domains.isEmpty ? "time about it counts" : "meetings with it count") + " as your Work group's general time"
+            let counts = domains.isEmpty ? "time about it counts" : "meetings with it count"
+            let groupName = agent == nil ? nil : (group ?? taxonomy.group(key: ProjectGroup.workKey))?.name
+            summary = "Made \(entry.name) an organisation rather than a project, so \(counts) as "
+                + (groupName.map { "general time in \($0)" } ?? "your Work group's general time")
         }
         // A rule that sent screenshots to the project sends them to the organisation; one the
         // organisation already has is only dropped.
@@ -406,7 +419,19 @@ public struct CatalogMigration: Sendable {
             if !taken { operations.append(.addRule(moved)) }
         }
         operations.append(.removeProject(key: entry.key))
+        if let agent {
+            let rule = CatalogRule(
+                kind: .keyword, match: ProjectEntry.fold(entry.name), target: .project(entry.key), negative: true,
+                createdBy: agent, createdAt: stamp
+            )
+            if !taxonomy.catalogRuleList.contains(where: { $0.id == rule.id }) { operations.append(.addRule(rule)) }
+        }
         return .batch(operations, action: existing == nil ? .create : .entityUpdate, summary: summary)
+    }
+
+    /// The name of the group an organisation's general time counts in: its own, else Work's.
+    private static func generalGroup(of entity: CatalogEntity, in taxonomy: Taxonomy) -> String {
+        (entity.group.flatMap { taxonomy.group(key: $0) } ?? taxonomy.group(key: ProjectGroup.workKey))?.name ?? "Work"
     }
 
     /// Step 4: an entry named exactly like an app the taxonomy knows, or like an activity, with no

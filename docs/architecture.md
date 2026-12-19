@@ -678,13 +678,22 @@ agent may name rules by raw id (`Scope.acceptsRuleIDs`) where the curator only g
 `ProjectEntry.lookup` still finds stored `details_json` keys, also-about refs and
 `outputs.project_key`), rules on the project are repointed with new ids, never-merge pairs and
 `project_assignments` rows follow, and `catalog_rule_votes` plus the `curator_grouping_due` list
-move with it (`CatalogEditor.moveKeyedState`, run again backwards by undo); a key that is not its
-own fold or holds `:` `/` `|` `\` is refused (`CatalogEditor.keyProblem`). An agent's
-`create_group` takes one project or more as one `batch` line; the curator keeps its minimum of 3
-and its line per move. `make_organisation` is `CatalogMigration.organisationPlan(for:)` on any
-project and `not_a_project` is `nonProjectPlan(for:reason:)` (`is`: app or activity), each one
-line, both refused while stretches are filed under the project (`CuratorTools.timeFiled`). Those
-two are agent-only (`CuratorTool.agentOnly`): the curator's schema leaves them out, and
+move with it (`CatalogEditor.moveKeyedState`; votes are swapped, `RuleVoteStore.swap`, so undo
+running it backwards restores both ids exactly). Rules and never-merge pairs an earlier line left
+on the new key (an undone create's never-again rule, a stale pair) are taken out in the same line,
+and undo puts them back; undo also keeps the new key as an alias (`teach`), so frames described
+under it still resolve. A key that is not its own fold or holds `:` `/` `|` `\` is refused
+(`CatalogEditor.keyProblem`). An agent's `create_group` takes one project or more as one `batch`
+line; the curator keeps its minimum of 3 and its line per move. `make_organisation` is
+`CatalogMigration.organisationPlan(for:in:stamp:agent:)` on any project: with an agent, a new
+organisation keeps the project's group (`CatalogEntity.group`, so `ProjectSpanService.workGeneral`
+counts its frames and meetings as that group's general time; nil or a gone group is Work) and a
+negative keyword rule on the project's name keeps the curator from learning it back. `not_a_project`
+is `nonProjectPlan(for:in:reason:actor:stamp:)` (`is`: app or activity). Each is one line, both
+refused while stretches are filed under the project (`CuratorTools.timeFiled`) and for the house;
+`make_organisation` also while the project has repo or URL rules of its own. Every `batch` line
+carries the payload op `batch`, so What changed shows its summary rather than a sentence rebuilt
+from one part of it (so does a rekey line). Those two are agent-only (`CuratorTool.agentOnly`): the curator's schema leaves them out, and
 `CuratorTools` refuses them, and a key change, from the curator. `CatalogMigration` is the one-time move of an older catalog: the
 house project into Work (renamed after it), `company:<domain>` entries into organisations
 (`removeProject`, refused while time is filed), app- and activity-named entries out with a

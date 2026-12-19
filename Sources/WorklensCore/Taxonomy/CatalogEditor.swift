@@ -212,7 +212,8 @@ public struct CatalogEditor: Sendable {
 
     /// The "never again" record an undo leaves, so the same change is not made again by the
     /// curator: a never-merge pair, a negative keyword rule on a created project's name, or a
-    /// negative stretch rule on an assigned stretch.
+    /// negative stretch rule on an assigned stretch. Undoing a new key keeps that key as one of
+    /// the project's aliases instead, so what was described under it still finds the project.
     private func teach(_ op: CatalogPayload.Op, into draft: inout CatalogDraft, actor: CatalogActor, at: Date) {
         let stamp = Self.iso(at)
         switch op.op {
@@ -238,6 +239,13 @@ public struct CatalogEditor: Sendable {
                 ),
                 to: &draft
             )
+        case CatalogPayload.Op.rekey:
+            // The new key answers back too: whatever was described under it while the line stood
+            // still finds the project, unless another project answers to it by now.
+            guard let newKey = op.project, let oldKey = op.source,
+                  let index = draft.projects.firstIndex(where: { $0.key == oldKey }),
+                  !draft.projects.contains(where: { $0.key == newKey || $0.matches(newKey) }) else { return }
+            draft.projects[index].aliases = (draft.projects[index].aliases ?? []) + [newKey]
         default:
             return
         }
@@ -262,6 +270,7 @@ public struct CatalogEditor: Sendable {
         let projects = removed(before.projects)
         let entities = removed(before.entities)
         if draft.projects.contains(where: { $0.group.map(groups.contains) ?? false }) { return true }
+        if draft.entities.contains(where: { $0.group.map(groups.contains) ?? false }) { return true }
         for rule in draft.rules {
             switch rule.target.kind {
             case .group where groups.contains(rule.target.key) && !rule.isNegative: return true
@@ -279,15 +288,15 @@ public struct CatalogEditor: Sendable {
     }
 
     /// What a project's key names outside `taxonomy.json` and the filed stretches (which the
-    /// payload carries): the votes of each rule in `rules` that targets `source`, moved to the id the
-    /// rule has under `target`, and `source`'s place on the curator's grouping list. Undo of a
-    /// rekey calls it the other way round.
+    /// payload carries): the votes of each rule in `rules` that targets `source`, swapped with
+    /// those under the id the rule has under `target` (`RuleVoteStore.swap`), and `source`'s place
+    /// on the curator's grouping list. Undo of a rekey calls it the other way round.
     private static func moveKeyedState(
         from source: String, to target: String, rules: [CatalogRule], in db: GRDB.Database
     ) throws {
         for rule in rules where rule.target == .project(source) {
             let moved = CatalogRule.id(kind: rule.kind, match: rule.match, target: .project(target), negative: rule.isNegative)
-            try RuleVoteStore.move(db, from: rule.id, to: moved)
+            try RuleVoteStore.swap(db, rule.id, moved)
         }
         let key = CuratorRunner.groupingDueKey
         guard let raw = try String.fetchOne(db, sql: "SELECT value FROM app_state WHERE key = ?", arguments: [key]),

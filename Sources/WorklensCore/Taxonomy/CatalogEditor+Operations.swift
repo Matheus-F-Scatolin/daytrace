@@ -69,7 +69,8 @@ extension CatalogDraft {
             guard planned.assignments == .none else { throw CatalogEditorError.batchMovesTime }
             removes += planned.removes
         }
-        return PlannedChange(action: action, summary: summary, removes: removes)
+        // Its summary is its sentence: What changed could only rebuild one part of it.
+        return PlannedChange(action: action, summary: summary, op: .init(op: CatalogPayload.Op.batch), removes: removes)
     }
 
     // MARK: Create
@@ -269,9 +270,12 @@ extension CatalogDraft {
 
     /// Gives `source` the key `newKey` (and the name `name`, when set), keeping `source` as an
     /// alias so every stored answer that named it still resolves. Rules and never-merge pairs that
-    /// named the old key name the new one; a rule that would repeat one already there is dropped.
-    /// The stretches filed under it move with it (`AssignmentWork.reassign`), and `CatalogEditor`
-    /// moves its rule votes and its place on the curator's grouping list in the same write.
+    /// named the old key name the new one. Rules and pairs an earlier line left on `newKey` while
+    /// no project had it (the never-again rule an undone create or `not_a_project` writes, a stale
+    /// pair) are taken out in the same line, so they do not start applying to this project; undo
+    /// puts them back. The stretches filed under it move with it (`AssignmentWork.reassign`), and
+    /// `CatalogEditor` moves its rule votes and its place on the curator's grouping list in the
+    /// same write.
     private mutating func rekey(_ source: String, to proposed: String, name: String?) throws -> PlannedChange {
         let newKey = Self.trimmed(proposed)
         var index = try projectIndex(source)
@@ -291,6 +295,8 @@ extension CatalogDraft {
         projects[index].key = newKey
         if !projects[index].matches(source) { projects[index].aliases = (projects[index].aliases ?? []) + [source] }
 
+        rules.removeAll { $0.target == .project(newKey) }
+        neverMerge.removeAll { $0.a == newKey || $0.b == newKey }
         var moved: [CatalogRule] = []
         for rule in rules {
             guard rule.target == .project(source) else {
