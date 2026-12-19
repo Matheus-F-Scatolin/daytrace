@@ -15,6 +15,11 @@ and opening a fresh empty one above it.
 ## [Unreleased]
 
 ### Added
+- **The Claude plan card stays current while Daytrace leaves the plan alone.** Once a window
+  passes the threshold, or while you are away, no summary brings a reading in, so the card froze
+  at its last number or said "No reading". Daytrace now asks `claude -p /usage`, which Claude Code
+  answers itself at no cost to the plan, whenever its reading is ten minutes old. The card also
+  shows a weekly cap on one model, such as "This week, Fable", which never pauses Daytrace.
 - **Projects carry groups, a status and a history of every change (#50).** The project list
   gains groups (Work, Side, Studies and Personal to start), organisations and people kept apart
   from projects, and rules that say where a title, keyword, app, site or repository belongs.

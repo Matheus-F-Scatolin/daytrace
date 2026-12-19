@@ -1032,6 +1032,7 @@
 "This page updates while it is open." = "This page updates while it is open.";
 "This removes %@ from this Mac and redraws those days. It does not disconnect the source." = "This removes %@ from this Mac and redraws those days. It does not disconnect the source.";
 "This week" = "This week";
+"This week, %@" = "This week, %@";
 "Through Claude Code on this Mac. No extra cost." = "Through Claude Code on this Mac. No extra cost.";
 "Through Codex on this Mac. No extra cost." = "Through Codex on this Mac. No extra cost.";
 "Time for %@ that fits none of its projects." = "Time for %@ that fits none of its projects.";
