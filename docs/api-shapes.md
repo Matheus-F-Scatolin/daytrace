@@ -110,7 +110,8 @@ as the `agent:<name>` actor of every catalog write in that session (#52):
 A `tools/list` entry carries `name`, `title`, `description`, `inputSchema` and `annotations`, the
 hints a client reads to show a read-only badge or ask before a write. The reads carry
 `{"readOnlyHint": true, "openWorldHint": false, "idempotentHint": true}`. The catalog writes (#52:
-`create_project`, `revive`, `archive`, `merge`, `set_group`, `add_rule`, `assign`, `undo`) carry
+`create_project`, `revive`, `archive`, `merge`, `rename`, `set_group`, `create_group`,
+`make_organisation`, `not_a_project`, `add_rule`, `assign`, `undo`) carry
 `{"readOnlyHint": false, "openWorldHint": false, "idempotentHint": false, "destructiveHint": false}`:
 local, and each one a change-log line that `undo` takes back.
 

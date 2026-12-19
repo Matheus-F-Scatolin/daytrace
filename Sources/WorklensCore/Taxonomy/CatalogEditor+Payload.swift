@@ -21,7 +21,8 @@ import Foundation
 // absent did not exist on that side, so a create has no value before and a merged-away project
 // has none after. `index` is the item's position in its list on that side, which undo uses to put
 // it back where it was. Item values are encoded with their own (camelCase) keys. `op` is in
-// `after` only, and only where undo needs it to teach: merge, create_project and assign.
+// `after` only, and only where undo needs it: to teach (merge, create_project and assign), or to
+// move what lives outside the catalog back (rekey).
 
 struct CatalogPayload: Codable, Equatable {
     struct Slot<Value: Codable & Equatable>: Codable, Equatable {
@@ -40,11 +41,13 @@ struct CatalogPayload: Codable, Equatable {
         static let merge = "merge"
         static let createProject = "create_project"
         static let assign = "assign"
+        /// A project's new key: undo moves the rule votes and the grouping list back.
+        static let rekey = "rekey"
 
         var op: String
         /// The project created, assigned to, or merged into.
         var project: String?
-        /// Merge: the key folded away.
+        /// Merge: the key folded away. Rekey: the old key.
         var source: String?
         /// Create: the project's name.
         var name: String?

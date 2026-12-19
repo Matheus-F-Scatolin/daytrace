@@ -1,7 +1,8 @@
 import Foundation
 
 /// The catalog writes an agent may make over MCP (#52): `create_project`, `revive`, `archive`,
-/// `merge`, `set_group`, `add_rule`, `assign` and `undo`, plus `changes`, the change log they write
+/// `merge`, `rename` (a new key too), `set_group`, `create_group`, `make_organisation`,
+/// `not_a_project`, `add_rule`, `assign` and `undo`, plus `changes`, the change log they write
 /// to, so an agent can find the line it wants to take back.
 ///
 /// Every write runs through `CuratorTools`, the curator's own toolbox, as `agent:<clientInfo.name>`:
@@ -104,6 +105,24 @@ extension WorklensMCPTools {
                 required: ["project", "into"]
             ),
             tool(
+                .rename, title: "Rename a project, group or entity",
+                description: """
+                    Renames a project, a group or an organisation or person (name exactly one of \
+                    `project`, `group` or `entity`). A project's old name stays one of its spellings. \
+                    For a project, `key` instead (or as well) gives it a new key: its old key keeps \
+                    finding it, and its rules, never-merge pairs and filed stretches move to the new \
+                    key. A key is lowercase words; one another project has or answers to is refused.
+                    """,
+                properties: [
+                    "project": project,
+                    "group": ["type": "string", "description": "Instead of project: a group key from `vocabulary`."],
+                    "entity": ["type": "string", "description": "Instead of project: an entity key from `entities`."],
+                    "name": ["type": "string", "description": "The new name."],
+                    "key": ["type": "string", "description": "A project only: its new key, e.g. daytrace."],
+                ],
+                required: []
+            ),
+            tool(
                 .setGroup, title: "Move a project to a group",
                 description: "Puts a project in a group (a key from `vocabulary`), or in none.",
                 properties: [
@@ -111,6 +130,47 @@ extension WorklensMCPTools {
                     "group": ["type": "string", "description": "A group key, or none to take it out of its group."],
                 ],
                 required: ["project", "group"]
+            ),
+            tool(
+                .createGroup, title: "Create a group",
+                description: """
+                    Creates a group named `name` and moves the projects in `projects` (one or more) \
+                    into it, as one change. Check `vocabulary` first: a group of that name may exist, \
+                    and `set_group` puts a project in it.
+                    """,
+                properties: [
+                    "name": ["type": "string", "description": "The group's name, e.g. Hackathons."],
+                    "projects": [
+                        "type": "array", "items": ["type": "string"],
+                        "description": "The projects to move into it: keys or spellings.",
+                    ],
+                ],
+                required: ["name", "projects"]
+            ),
+            tool(
+                .makeOrganisation, title: "Make a project an organisation",
+                description: """
+                    Turns a project into an organisation (see `entities`), as one change: the \
+                    organisation takes its name, spellings and domains, or they join an organisation \
+                    that already has its name, and the project leaves your list. Its rules then send \
+                    screenshots to the organisation, and time about it counts as your Work group's \
+                    general time. Refused while time is filed under the project.
+                    """,
+                properties: ["project": project], required: ["project"]
+            ),
+            tool(
+                .notAProject, title: "Take something that is not a project off the list",
+                description: """
+                    Takes a project off your list because it is an app or something you do, as one \
+                    change, with a rule that keeps it from being learned again. `is` says which: an \
+                    app's time then shows as what you did in it, an activity's as that activity. \
+                    Refused while time is filed under it.
+                    """,
+                properties: [
+                    "project": project,
+                    "is": ["type": "string", "enum": ["app", "activity"], "description": "What it is instead."],
+                ],
+                required: ["project", "is"]
             ),
             tool(
                 .addRule, title: "Add a rule",
@@ -206,6 +266,7 @@ extension WorklensMCPTools {
             into: arguments.optionalString("into"),
             name: arguments.optionalString("name"),
             group: arguments.optionalString("group"),
+            projects: arguments.optionalStrings("projects")?.compactMap(\.nonEmpty),
             aliases: arguments.optionalStrings("aliases")?.compactMap(\.nonEmpty),
             repo: arguments.optionalString("repo"),
             domain: arguments.optionalString("domain"),
@@ -214,7 +275,9 @@ extension WorklensMCPTools {
             match: arguments.optionalString("match"),
             target: arguments.optionalString("target"),
             negative: try arguments.bool("negative", default: false),
-            ruleId: arguments.optionalString("rule_id")
+            ruleId: arguments.optionalString("rule_id"),
+            key: arguments.optionalString("key"),
+            isA: arguments.optionalString("is")
         )
     }
 

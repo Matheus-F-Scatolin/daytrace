@@ -668,12 +668,24 @@ stretches are filed by hand with `stretchesFiled`; a `company:<domain>` entry's 
 left. **What changed** lists `catalog_changes` newest first, one sentence each
 (`CatalogChangeLines`: who, what, when; the migration's own lines read as written), each with
 Undo; a refusal is a sentence (`ProjectsCopy`). The MCP server gains write tools (`create_project`,
-`revive`, `archive`, `merge`, `set_group`, `add_rule`, and `assign` with `dry_run` on by
-default), plus `undo`, `changes`, `entities`, `projects` and `search_projects`, and `resources`
-(a brief per project): every write runs through `CuratorTools` and the editor with
-actor `agent:<client name>` (`CatalogActor.cleanAgentName` strips control and bidi characters
-and caps it at 64), and an agent may name rules by raw id (`Scope.acceptsRuleIDs`) where the
-curator only gets handles. `CatalogMigration` is the one-time move of an older catalog: the
+`revive`, `archive`, `merge`, `rename`, `set_group`, `create_group`, `make_organisation`,
+`not_a_project`, `add_rule`, and `assign` with `dry_run` on by default), plus `undo`, `changes`,
+`entities`, `projects` and `search_projects`, and `resources` (a brief per project): every write
+runs through `CuratorTools` and the editor with actor `agent:<client name>`
+(`CatalogActor.cleanAgentName` strips control and bidi characters and caps it at 64), and an
+agent may name rules by raw id (`Scope.acceptsRuleIDs`) where the curator only gets handles.
+`rename` with a `key` is `CatalogOperation.rekey`, one line: the old key joins the aliases (so
+`ProjectEntry.lookup` still finds stored `details_json` keys, also-about refs and
+`outputs.project_key`), rules on the project are repointed with new ids, never-merge pairs and
+`project_assignments` rows follow, and `catalog_rule_votes` plus the `curator_grouping_due` list
+move with it (`CatalogEditor.moveKeyedState`, run again backwards by undo); a key that is not its
+own fold or holds `:` `/` `|` `\` is refused (`CatalogEditor.keyProblem`). An agent's
+`create_group` takes one project or more as one `batch` line; the curator keeps its minimum of 3
+and its line per move. `make_organisation` is `CatalogMigration.organisationPlan(for:)` on any
+project and `not_a_project` is `nonProjectPlan(for:reason:)` (`is`: app or activity), each one
+line, both refused while stretches are filed under the project (`CuratorTools.timeFiled`). Those
+two are agent-only (`CuratorTool.agentOnly`): the curator's schema leaves them out, and
+`CuratorTools` refuses them, and a key change, from the curator. `CatalogMigration` is the one-time move of an older catalog: the
 house project into Work (renamed after it), `company:<domain>` entries into organisations
 (`removeProject`, refused while time is filed), app- and activity-named entries out with a
 negative keyword rule, an alias that is another entry's name taken off it, names that compact

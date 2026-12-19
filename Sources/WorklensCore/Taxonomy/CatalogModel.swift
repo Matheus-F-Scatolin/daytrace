@@ -481,6 +481,12 @@ public enum CatalogOperation: Sendable, Equatable {
     /// `merge`: `source` folds into `into` (spellings, rules, domains, assignments). Refused for a
     /// never-merge pair.
     case merge(source: String, into: String)
+    /// `rename`: gives a project a new key, and a new name when `name` is set. The old key stays an
+    /// alias, so whatever stored it (a screenshot's answer, a shipped output) still finds the
+    /// project; the catalog rules and never-merge pairs that named it, the stretches filed under
+    /// it, its rule votes and the curator's grouping list move to the new key in the same write.
+    /// Refused when the new key is not a usable key, or another project has it or answers to it.
+    case rekey(project: String, key: String, name: String?)
     /// `set_group`: nil takes the project out of every group. Turns an off preset on.
     case setGroup(project: String, group: String?)
     /// `revive`: writes `revivedOn` (today) and clears `archivedOn`.
@@ -580,6 +586,8 @@ public enum CatalogEditorError: Error, Equatable, CustomStringConvertible {
     case projectHasTime(String)
     /// A batch line may not file or move time (#52).
     case batchMovesTime
+    /// A project key that is empty, not folded, or holds `:`, `/` or `|`: the reason why.
+    case invalidKey(String, String)
 
     public var description: String {
         switch self {
@@ -607,6 +615,7 @@ public enum CatalogEditorError: Error, Equatable, CustomStringConvertible {
             "\(count) stretch\(count == 1 ? " is" : "es are") filed under \"\(key)\" by hand; merge it into another project to keep them."
         case let .projectHasTime(key): "Time is filed under \"\(key)\"; merge it into another project instead."
         case .batchMovesTime: "Several changes as one line cannot file or move time."
+        case let .invalidKey(key, why): "\"\(key)\" cannot be a project's key: \(why)."
         }
     }
 }

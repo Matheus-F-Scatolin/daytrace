@@ -133,6 +133,9 @@ public struct CatalogEditor: Sendable {
         unchanged.op = nil
         guard write, unchanged != before else { return change }
         let stored = try CatalogChangeStore.insert(db, change)
+        if let op = planned.op, op.op == CatalogPayload.Op.rekey, let source = op.source, let target = op.project {
+            try Self.moveKeyedState(from: source, to: target, rules: old.rules, in: db)
+        }
         try save(next)
         Log.storage.debug("catalog change \(stored.id): \(planned.action.rawValue)")
         return stored
@@ -174,6 +177,16 @@ public struct CatalogEditor: Sendable {
                 db, id: row.id, from: row.from, to: row.to, projectKey: row.projectKey, createdAt: row.createdAt,
                 createdBy: row.createdBy
             )
+        }
+        if let op = after.op, op.op == CatalogPayload.Op.rekey, let source = op.source, let target = op.project {
+            // The rules as the line found them, under the new key: their votes go back.
+            let moved = (before.rules ?? []).compactMap(\.value).filter { $0.target == .project(source) }.map { rule in
+                var rule = rule
+                rule.target = .project(target)
+                rule.id = CatalogRule.id(kind: rule.kind, match: rule.match, target: rule.target, negative: rule.isNegative)
+                return rule
+            }
+            try Self.moveKeyedState(from: target, to: source, rules: moved, in: db)
         }
         if revert {
             try db.execute(sql: "DELETE FROM catalog_changes WHERE id = ?", arguments: [id])
@@ -263,6 +276,29 @@ public struct CatalogEditor: Sendable {
             return true
         }
         return false
+    }
+
+    /// What a project's key names outside `taxonomy.json` and the filed stretches (which the
+    /// payload carries): the votes of each rule in `rules` that targets `source`, moved to the id the
+    /// rule has under `target`, and `source`'s place on the curator's grouping list. Undo of a
+    /// rekey calls it the other way round.
+    private static func moveKeyedState(
+        from source: String, to target: String, rules: [CatalogRule], in db: GRDB.Database
+    ) throws {
+        for rule in rules where rule.target == .project(source) {
+            let moved = CatalogRule.id(kind: rule.kind, match: rule.match, target: .project(target), negative: rule.isNegative)
+            try RuleVoteStore.move(db, from: rule.id, to: moved)
+        }
+        let key = CuratorRunner.groupingDueKey
+        guard let raw = try String.fetchOne(db, sql: "SELECT value FROM app_state WHERE key = ?", arguments: [key]),
+              let due = try? JSONDecoder().decode([String].self, from: Data(raw.utf8)), due.contains(source)
+        else { return }
+        var next: [String] = []
+        for item in due.map({ $0 == source ? target : $0 }) where !next.contains(item) { next.append(item) }
+        try db.execute(
+            sql: "UPDATE app_state SET value = ?, updated_at = ? WHERE key = ?",
+            arguments: [String(decoding: try JSONEncoder().encode(next), as: UTF8.self), Date(), key]
+        )
     }
 
     // MARK: Helpers

@@ -140,6 +140,8 @@ public enum ProjectsCopy {
             return L10n.format("Time is filed under %@. Merge it into another project instead.", name(key))
         case .batchMovesTime:
             return L10n.string("Several changes as one line cannot file or move time.")
+        case .invalidKey:
+            return L10n.string("A project's key is lowercase words, with no colon or slash. Pick another key.")
         }
     }
 

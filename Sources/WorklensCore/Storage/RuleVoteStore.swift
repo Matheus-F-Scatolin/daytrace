@@ -75,4 +75,20 @@ public struct RuleVoteStore: Sendable {
             arguments: [ruleID, day, agreed ? 1 : 0, agreed ? 0 : 1]
         )
     }
+
+    /// Moves every vote for `source` onto `target`, adding to any `target` already has on a day:
+    /// a rule whose id changed because its project's key did (#52) keeps its record.
+    static func move(_ db: GRDB.Database, from source: String, to target: String) throws {
+        guard source != target, try db.tableExists("catalog_rule_votes") else { return }
+        try db.execute(
+            sql: """
+                INSERT INTO catalog_rule_votes (rule_id, day, agreed, disagreed)
+                SELECT ?, day, agreed, disagreed FROM catalog_rule_votes WHERE rule_id = ? AND true
+                ON CONFLICT(rule_id, day) DO UPDATE SET
+                  agreed = agreed + excluded.agreed, disagreed = disagreed + excluded.disagreed
+                """,
+            arguments: [target, source]
+        )
+        try db.execute(sql: "DELETE FROM catalog_rule_votes WHERE rule_id = ?", arguments: [source])
+    }
 }

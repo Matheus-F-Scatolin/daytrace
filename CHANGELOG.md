@@ -35,6 +35,13 @@ and opening a fresh empty one above it.
   moves onto groups once, on the first launch: your workplace becomes the Work group, company
   entries become organisations, app names stop being projects, and look-alike names are merged,
   each step a line you can undo.
+- **Agents can rename a project's key, make groups, and take out organisations and apps.** Four
+  more MCP writes: `rename` renames a project, group, organisation or person, and with `key` gives
+  a project a new key while the old one still finds it, with its rules, stretches and votes moved
+  along; `create_group` makes a group of one project or more; `make_organisation` turns a project
+  into an organisation; `not_a_project` takes out a project that is an app or an activity and
+  keeps it from coming back. Each is one line in What changed with a dry run and an undo, and the
+  last two are refused while time is filed under the project.
 
 ### Changed
 - **The Usage chart keeps up with the pointer.** Its thirty days are worked out when Daytrace

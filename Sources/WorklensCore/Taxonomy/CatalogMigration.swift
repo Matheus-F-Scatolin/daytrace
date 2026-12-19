@@ -10,7 +10,8 @@ import GRDB
 ///    keeps its domains and still leaves your own domains out of every meeting.
 /// 3. **Company entries a meeting domain created** (`company:<domain>`) become organisations
 ///    (`org:<folded name>`, the domains, the aliases as spellings, except one that reads as a
-///    sentence) and leave the project list. A meeting with one of those domains is then the Work
+///    sentence) and leave the project list (`organisationPlan(for:in:stamp:)`, which the MCP's
+///    `make_organisation` runs on any project). A meeting with one of those domains is then the Work
 ///    group's general time, also about the organisation.
 /// 4. **Obvious non-projects** leave the project list with a rule that keeps them out: an entry
 ///    named exactly like an app in the taxonomy or an activity, with no kind, domain or rule of
@@ -339,21 +340,38 @@ public struct CatalogMigration: Sendable {
         return (planned.map(\.0), planned.map(\.1))
     }
 
-    /// Step 3 for the entry `key`, against `taxonomy`.
+    /// Step 3 for the entry `key`, against `taxonomy`: only a `company:<domain>` entry with no repo
+    /// or URL rules of its own.
     static func organisationPlan(_ key: String, _ taxonomy: Taxonomy) -> CatalogOperation? {
         guard let entry = taxonomy.projectList.first(where: { $0.key == key }), entry.kind == .company,
-              let domain = MeetingAttribution.companyDomain(ofKey: entry.key), !hasOwnRules(entry)
+              MeetingAttribution.companyDomain(ofKey: entry.key) != nil, !hasOwnRules(entry)
         else { return nil }
-        let domains = uniqued(([domain] + (entry.domains ?? [])).map(MeetingAttribution.normalized))
+        return organisationPlan(for: entry, in: taxonomy, stamp: "")
+    }
+
+    /// Any project `entry` as an organisation, as one line (#52; the MCP's `make_organisation`
+    /// too): a new organisation with the project's name, its spellings (less any that reads as a
+    /// sentence) and its domains (a `company:<domain>` key's included), or, when an organisation
+    /// already has its name or one of those spellings, those folded into that one. The project
+    /// leaves the list, and every positive catalog rule that sent screenshots to it sends them to
+    /// the organisation instead. `CatalogEditor` refuses the line while time is filed under the
+    /// project. `stamp` dates the rules it rewrites; the actor the editor applies it as is the
+    /// organisation's `createdBy`.
+    static func organisationPlan(for entry: ProjectEntry, in taxonomy: Taxonomy, stamp: String) -> CatalogOperation {
+        let ownDomain = MeetingAttribution.companyDomain(ofKey: entry.key).map { [$0] } ?? []
+        let domains = uniqued((ownDomain + (entry.domains ?? [])).map(MeetingAttribution.normalized))
         let spellings = (entry.aliases ?? []).filter {
             ProjectEntry.fold($0) != ProjectEntry.fold(entry.name) && $0 != entry.key && !isSentence($0)
         }
-        let remove = CatalogOperation.removeProject(key: entry.key)
         let entityKey = CatalogEntity.key(kind: .organisation, name: entry.name)
-        if let existing = taxonomy.entityList.first(where: { entity in
+        let existing = taxonomy.entityList.first { entity in
             entity.kind == .organisation
                 && (entity.key == entityKey || entity.matches(entry.name) || spellings.contains(where: entity.matches))
-        }) {
+        }
+        var operations: [CatalogOperation]
+        let summary: String
+        let organisationKey: String
+        if let existing {
             let mergedDomains = uniqued((existing.domains ?? []) + domains)
             let mergedSpellings = uniqued((existing.spellings ?? []) + spellings + [entry.name])
                 .filter { ProjectEntry.fold($0) != ProjectEntry.fold(existing.name) }
@@ -361,20 +379,34 @@ public struct CatalogMigration: Sendable {
                 spellings: mergedSpellings == (existing.spellings ?? []) ? nil : mergedSpellings,
                 domains: mergedDomains == (existing.domains ?? []) ? nil : mergedDomains
             )
-            return .batch(
-                [.updateEntity(key: existing.key, patch), remove], action: .entityUpdate,
-                summary: "Moved \(entry.name) from your projects to the organisation \(existing.name)"
+            operations = patch == CatalogEntityPatch() ? [] : [.updateEntity(key: existing.key, patch)]
+            organisationKey = existing.key
+            summary = "Moved \(entry.name) from your projects to the organisation \(existing.name)"
+        } else {
+            let entity = CatalogEntity(
+                key: entityKey, kind: .organisation, name: entry.name, spellings: spellings.isEmpty ? nil : spellings,
+                domains: domains.isEmpty ? nil : domains
             )
+            operations = [.createEntity(entity)]
+            organisationKey = entityKey
+            summary = "Made \(entry.name) an organisation rather than a project, so "
+                + (domains.isEmpty ? "time about it counts" : "meetings with it count") + " as your Work group's general time"
         }
-        let entity = CatalogEntity(
-            key: entityKey, kind: .organisation, name: entry.name, spellings: spellings.isEmpty ? nil : spellings,
-            domains: domains, createdBy: .migration
-        )
-        return .batch(
-            [.createEntity(entity), remove], action: .create,
-            summary: "Made \(entry.name) an organisation rather than a project, so meetings with it count as "
-                + "your Work group's general time"
-        )
+        // A rule that sent screenshots to the project sends them to the organisation; one the
+        // organisation already has is only dropped.
+        let target = CatalogRef.entity(organisationKey)
+        for rule in taxonomy.catalogRuleList where rule.target == .project(entry.key) && !rule.isNegative {
+            operations.append(.dropRule(id: rule.id))
+            var moved = rule
+            moved.target = target
+            moved.id = CatalogRule.id(kind: moved.kind, match: moved.match, target: target, negative: false)
+            if !stamp.isEmpty { moved.createdAt = stamp }
+            let taken = taxonomy.catalogRuleList.contains { $0.id == moved.id }
+                || operations.contains { if case let .addRule(other) = $0 { other.id == moved.id } else { false } }
+            if !taken { operations.append(.addRule(moved)) }
+        }
+        operations.append(.removeProject(key: entry.key))
+        return .batch(operations, action: existing == nil ? .create : .entityUpdate, summary: summary)
     }
 
     /// Step 4: an entry named exactly like an app the taxonomy knows, or like an activity, with no
@@ -406,17 +438,37 @@ public struct CatalogMigration: Sendable {
             else { return nil }
             let isActivity = activities.contains(name)
             guard isActivity || apps.contains(name) else { return nil }
-            var operations: [CatalogOperation] = [.removeProject(key: entry.key)]
-            let rule = CatalogRule(
-                kind: .keyword, match: ProjectEntry.fold(entry.name), target: .project(entry.key), negative: true,
-                createdBy: .migration, createdAt: stamp
-            )
-            if !taxonomy.catalogRuleList.contains(where: { $0.id == rule.id }) { operations.append(.addRule(rule)) }
-            let summary = isActivity
-                ? "Took \(entry.name) out of your projects: it is something you do, so its time shows as an activity"
-                : "Took \(entry.name) out of your projects: it is an app, so its time shows as what you did in it"
-            return .batch(operations, action: .remove, summary: summary)
+            return nonProjectPlan(for: entry, in: taxonomy, reason: isActivity ? .activity : .app, actor: .migration, stamp: stamp)
         }
+    }
+
+    /// Why a project is not one (#52): it names an app, or something you do.
+    public enum NonProject: String, Sendable, CaseIterable {
+        case app
+        case activity
+    }
+
+    /// Any project `entry` out of the list as one line (#52; the MCP's `not_a_project` too): the
+    /// project goes, with every positive catalog rule that sent screenshots to it, and a negative
+    /// keyword rule on its name keeps it from being learned again. `CatalogEditor` refuses the
+    /// line while time is filed under it.
+    static func nonProjectPlan(
+        for entry: ProjectEntry, in taxonomy: Taxonomy, reason: NonProject, actor: CatalogActor, stamp: String
+    ) -> CatalogOperation {
+        var operations: [CatalogOperation] = taxonomy.catalogRuleList
+            .filter { !$0.isNegative && $0.target == .project(entry.key) }
+            .map { .dropRule(id: $0.id) }
+        operations.append(.removeProject(key: entry.key))
+        let rule = CatalogRule(
+            kind: .keyword, match: ProjectEntry.fold(entry.name), target: .project(entry.key), negative: true,
+            createdBy: actor, createdAt: stamp
+        )
+        if !taxonomy.catalogRuleList.contains(where: { $0.id == rule.id }) { operations.append(.addRule(rule)) }
+        let summary = switch reason {
+        case .activity: "Took \(entry.name) out of your projects: it is something you do, so its time shows as an activity"
+        case .app: "Took \(entry.name) out of your projects: it is an app, so its time shows as what you did in it"
+        }
+        return .batch(operations, action: .remove, summary: summary)
     }
 
     /// Step 5, second half: (source, target) merges, the target first in each set: the house, then

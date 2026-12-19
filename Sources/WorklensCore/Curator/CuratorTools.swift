@@ -169,6 +169,7 @@ public struct CuratorTools: Sendable {
     /// a call that would need more change lines than that is refused whole.
     public func run(_ call: CuratorCall, writesLeft: Int = .max) throws -> CuratorToolResult {
         if call.tool.writes, writesLeft < 1 { return .refused(Self.capRefusal) }
+        if call.tool.agentOnly, actor == .curator { return .refused("that tool is not the curator's") }
         let args = call.args
         do {
             switch call.tool {
@@ -187,6 +188,8 @@ public struct CuratorTools: Sendable {
             case .dropRule: return try dropRule(args)
             case .assign: return try assign(args)
             case .updateEntity: return try updateEntity(args)
+            case .makeOrganisation: return try makeOrganisation(args)
+            case .notAProject: return try notAProject(args)
             }
         } catch let error as CatalogEditorError {
             return .refused(error.description)
@@ -366,8 +369,26 @@ public struct CuratorTools: Sendable {
         }
     }
 
+    /// A project's, group's or entity's name; for a project, an agent may also give it a new key
+    /// (`key`), its old key staying an alias (`CatalogOperation.rekey`). The curator keeps keys as
+    /// they are.
     private func rename(_ args: CuratorArgs) throws -> CuratorToolResult {
-        guard let name = args.name, !name.isEmpty else { throw CuratorToolError.missing("name") }
+        let name = args.name.map(CatalogDraft.trimmed).flatMap { $0.isEmpty ? nil : $0 }
+        let newKey = args.key.map(CatalogDraft.trimmed).flatMap { $0.isEmpty ? nil : $0 }
+        if let newKey {
+            guard actor != .curator else { return .refused("the curator does not change a project's key") }
+            guard let project = args.project, !project.isEmpty else {
+                return .refused("only a project has a key to change; name the project")
+            }
+            let key = try projectKey(project)
+            if let name, let current = taxonomy.current.projectList.first(where: { $0.key == key }),
+               ProjectEntry.fold(name) != ProjectEntry.fold(current.name),
+               let problem = ProjectBar.nameProblem(name, taxonomy: taxonomy.current) {
+                return .refused(problem)
+            }
+            return try write(.rekey(project: key, key: newKey, name: name))
+        }
+        guard let name else { throw CuratorToolError.missing(actor == .curator ? "name" : "name or key") }
         let ref: CatalogRef
         if let project = args.project, !project.isEmpty {
             ref = .project(try projectKey(project))
@@ -391,9 +412,15 @@ public struct CuratorTools: Sendable {
             let key = try projectKey(project)
             if !keys.contains(key) { keys.append(key) }
         }
-        guard keys.count >= 3 else {
-            return .refused("a group needs 3 or more existing projects that share a theme; \(keys.count) given")
+        // The curator gathers a theme it saw; an agent acts for the person, who may want a group
+        // of one.
+        guard keys.count >= Self.minimumGroupSize(for: actor) else {
+            if actor == .curator {
+                return .refused("a group needs 3 or more existing projects that share a theme; \(keys.count) given")
+            }
+            return .refused("name at least one project to move into the group")
         }
+        if actor != .curator { return try createGroupInOneLine(name: name, keys: keys) }
         // One line for the group and one per project moved into it, all inside the cap or none.
         guard keys.count + 1 <= writesLeft else {
             return .refused(
@@ -420,6 +447,66 @@ public struct CuratorTools: Sendable {
         }
         let verb = scope.dryRun ? "dry run: " : "done: "
         return CuratorToolResult(ok: true, text: verb + created.summary + " with \(keys.count) projects", changes: changes)
+    }
+
+    /// How many projects a new group needs: 3 for the curator, 1 for anyone else (#52).
+    static func minimumGroupSize(for actor: CatalogActor) -> Int { actor == .curator ? 3 : 1 }
+
+    /// An agent's group: the group and every project moved into it as one line, so one `undo`
+    /// takes it all back, and a dry run plans the moves against the group it would create.
+    private func createGroupInOneLine(name: String, keys: [String]) throws -> CuratorToolResult {
+        let projects = taxonomy.current.projectList
+        let names = keys.map { key in projects.first { $0.key == key }?.name ?? key }
+        let list = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names.last!
+        let groupKey = ProjectEntry.fold(name)
+        let operation = CatalogOperation.batch(
+            [.createGroup(ProjectGroup(key: "", name: name, enabled: true))]
+                + keys.map { .setGroup(project: $0, group: groupKey) },
+            action: .create, summary: "Created group \(name) with \(list)"
+        )
+        return try write(operation)
+    }
+
+    /// An agent's `make_organisation` (#52): the project becomes an organisation, or joins the one
+    /// that has its name, as one line (`CatalogMigration.organisationPlan(for:in:stamp:)`).
+    private func makeOrganisation(_ args: CuratorArgs) throws -> CuratorToolResult {
+        let entry = try projectEntry(args.project)
+        if entry.kind == .house { return .refused("\(entry.key) is your workplace, which stays a project") }
+        if !ProjectRuleKind.repo.values(on: entry).isEmpty || !ProjectRuleKind.urlPrefix.values(on: entry).isEmpty {
+            return .refused("\(entry.key) has repo or URL rules of its own, which an organisation cannot keep; drop them first")
+        }
+        if let refusal = try timeFiled(under: entry.key) { return refusal }
+        return try write(CatalogMigration.organisationPlan(
+            for: entry, in: taxonomy.current, stamp: CatalogEditor.iso(now())
+        ))
+    }
+
+    /// An agent's `not_a_project` (#52): the project leaves the list as an app or an activity, with
+    /// a rule that keeps it from being learned again, as one line
+    /// (`CatalogMigration.nonProjectPlan(for:in:reason:actor:stamp:)`).
+    private func notAProject(_ args: CuratorArgs) throws -> CuratorToolResult {
+        let raw = args.isA?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        guard let reason = CatalogMigration.NonProject(rawValue: raw) else {
+            throw CuratorToolError.invalid("is", "say whether it is an app or an activity")
+        }
+        let entry = try projectEntry(args.project)
+        if entry.kind == .house { return .refused("\(entry.key) is your workplace, which stays a project") }
+        if let refusal = try timeFiled(under: entry.key) { return refusal }
+        return try write(CatalogMigration.nonProjectPlan(
+            for: entry, in: taxonomy.current, reason: reason, actor: actor, stamp: CatalogEditor.iso(now())
+        ))
+    }
+
+    /// The refusal for taking a project out while time is filed under it: the editor would refuse
+    /// too, but this one says what to do.
+    private func timeFiled(under key: String) throws -> CuratorToolResult? {
+        let count = try db.writer.read { db in try ProjectAssignmentStore.rows(db, projectKey: key).count }
+        guard count > 0 else { return nil }
+        let stretches = count == 1 ? "1 stretch is" : "\(count) stretches are"
+        return .refused(
+            "\(stretches) filed under \(key), so it stays a project. Merge it into another project to keep that time "
+                + "there, or ask the person to move those stretches in Daytrace first."
+        )
     }
 
     private func addRule(_ args: CuratorArgs) throws -> CuratorToolResult {
@@ -517,6 +604,15 @@ public struct CuratorTools: Sendable {
     }
 
     // MARK: Helpers
+
+    /// The project `value` names: a key, or a spelling of one project.
+    private func projectEntry(_ value: String?) throws -> ProjectEntry {
+        let key = try projectKey(value)
+        guard let entry = taxonomy.current.projectList.first(where: { $0.key == key }) else {
+            throw CatalogEditorError.unknownProject(key)
+        }
+        return entry
+    }
 
     /// The catalog key `value` names: a key, or a spelling of one project.
     private func projectKey(_ value: String?) throws -> String {

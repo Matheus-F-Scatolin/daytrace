@@ -35,6 +35,7 @@ extension CatalogDraft {
         case let .createEntity(entity): try createEntity(entity, actor: actor)
         case let .rename(ref, name): try rename(ref, to: name)
         case let .merge(source, target): try merge(source, into: target)
+        case let .rekey(project, key, name): try rekey(project, to: key, name: name)
         case let .setGroup(project, group): try setGroup(project, group: group)
         case let .revive(project): try revive(project, today: today)
         case let .archive(project): try archive(project, today: today)
@@ -252,6 +253,70 @@ extension CatalogDraft {
         return PlannedChange(
             action: .merge, summary: "Merged \u{201C}\(removed.name)\u{201D} into \(projects[index].name)", op: op,
             assignments: .reassign(from: source, to: target)
+        )
+    }
+
+    /// Why `key` cannot be a project's key, or nil when it can: it must be what `ProjectEntry.fold`
+    /// makes of it, and hold no `:` (a reference's or `company:`'s separator), `/` or `|` (a
+    /// never-merge pair's).
+    static func keyProblem(_ key: String) -> String? {
+        if key.isEmpty { return "it is empty" }
+        if ProjectEntry.fold(key) != key { return "a key is lowercase, unaccented, with single spaces" }
+        if key.contains(where: { ":/|\\".contains($0) }) { return "a key holds no colon, slash or bar" }
+        if key.count > ProjectBar.maximumLength { return "it is too long" }
+        return nil
+    }
+
+    /// Gives `source` the key `newKey` (and the name `name`, when set), keeping `source` as an
+    /// alias so every stored answer that named it still resolves. Rules and never-merge pairs that
+    /// named the old key name the new one; a rule that would repeat one already there is dropped.
+    /// The stretches filed under it move with it (`AssignmentWork.reassign`), and `CatalogEditor`
+    /// moves its rule votes and its place on the curator's grouping list in the same write.
+    private mutating func rekey(_ source: String, to proposed: String, name: String?) throws -> PlannedChange {
+        let newKey = Self.trimmed(proposed)
+        var index = try projectIndex(source)
+        if let why = Self.keyProblem(newKey) { throw CatalogEditorError.invalidKey(newKey, why) }
+        let oldName = projects[index].name
+        if let name, Self.trimmed(name) != oldName {
+            _ = try rename(.project(source), to: name)
+        }
+        guard newKey != source else {
+            return PlannedChange(action: .rename, summary: "Renamed \u{201C}\(oldName)\u{201D} to \(projects[index].name)")
+        }
+        if projects.contains(where: { $0.key == newKey }) { throw CatalogEditorError.keyTaken(newKey) }
+        if let owner = projects.first(where: { $0.key != source && $0.matches(newKey) }) {
+            throw CatalogEditorError.spellingTaken(newKey, owner: owner.key)
+        }
+        index = try projectIndex(source)
+        projects[index].key = newKey
+        if !projects[index].matches(source) { projects[index].aliases = (projects[index].aliases ?? []) + [source] }
+
+        var moved: [CatalogRule] = []
+        for rule in rules {
+            guard rule.target == .project(source) else {
+                moved.append(rule)
+                continue
+            }
+            var rule = rule
+            rule.target = .project(newKey)
+            rule.id = CatalogRule.id(kind: rule.kind, match: rule.match, target: rule.target, negative: rule.isNegative)
+            if !rules.contains(where: { $0.id == rule.id }), !moved.contains(where: { $0.id == rule.id }) { moved.append(rule) }
+        }
+        rules = moved
+        neverMerge = neverMerge.map { pair in
+            guard pair.a == source || pair.b == source else { return pair }
+            let other = pair.a == source ? pair.b : pair.a
+            return NeverMergePair(other, newKey, createdBy: pair.createdBy, createdAt: pair.createdAt)
+        }
+
+        let name = projects[index].name
+        let summary = name != oldName
+            ? "Renamed \u{201C}\(oldName)\u{201D} to \(name) and changed its key to \(newKey); \(source) still finds it"
+            : "Changed the key of \(name) to \(newKey); \(source) still finds it"
+        return PlannedChange(
+            action: .rename, summary: summary,
+            op: .init(op: CatalogPayload.Op.rekey, project: newKey, source: source),
+            assignments: .reassign(from: source, to: newKey)
         )
     }
 
