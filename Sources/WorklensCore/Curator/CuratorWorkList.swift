@@ -297,8 +297,13 @@ public struct CuratorWorkList: Sendable, Equatable {
     static let maxListedProjects = 80
 
     /// The work list as the prompt's text: the catalog first (groups, listed projects), then each
-    /// section. Describer text, names, minutes and days only.
-    public func render(taxonomy: Taxonomy, timeZone: TimeZone) -> String {
+    /// section. Describer text, names, minutes and days only. A project's status is
+    /// `ProjectLifecycle.effectiveStatus` on `today` (now, in `timeZone`, when nil), so an archive
+    /// or a revival counts at once rather than at the next refresh.
+    public func render(
+        taxonomy: Taxonomy, timeZone: TimeZone, today: String? = nil, settings: LifecycleSettings = .default
+    ) -> String {
+        let day = today ?? DayBoundaries.dayString(Date(), timeZone: timeZone)
         var lines: [String] = []
         lines.append("Days being curated: " + days.joined(separator: ", "))
         lines.append("")
@@ -319,14 +324,18 @@ public struct CuratorWorkList: Sendable, Equatable {
         if !off.isEmpty { lines.append("Groups the person turned off (never use): " + off.joined(separator: ", ")) }
 
         let projects = taxonomy.projectList
+        var statuses: [String: ProjectStatus] = [:]
+        for project in projects {
+            statuses[project.key] = ProjectLifecycle.effectiveStatus(project, today: day, settings: settings)
+        }
         let listed = projects
-            .filter { $0.archivedOn == nil && $0.status != .archived && $0.status != .dormant }
+            .filter { statuses[$0.key] != .archived && statuses[$0.key] != .dormant }
             .sorted { ($0.heat ?? 0, $1.key) > ($1.heat ?? 0, $0.key) }
         lines.append("")
         lines.append("Projects (key: name [group, status]):")
         for project in listed.prefix(Self.maxListedProjects) {
             var tags = [project.group ?? "no group"]
-            if let status = project.status { tags.append(status.rawValue) }
+            if let status = statuses[project.key] { tags.append(status.rawValue) }
             var line = "- \(project.key): \(project.name) [\(tags.joined(separator: ", "))]"
             let aliases = (project.aliases ?? []).prefix(4)
             if !aliases.isEmpty { line += " also called " + aliases.joined(separator: ", ") }

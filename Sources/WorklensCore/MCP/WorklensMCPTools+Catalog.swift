@@ -250,7 +250,9 @@ extension WorklensMCPTools {
             description: """
                 Takes back one line of your catalog's change log, by the number a write answered \
                 with or `changes` lists. It is refused when the line was already undone, is itself \
-                an undo, or touched something that has changed since. Undoing teaches: an undone \
+                an undo, or touched something that has changed since, and for a line you made \
+                yourself: those are yours to undo, in Daytrace's Settings under Projects, What \
+                changed. Undoing teaches: an undone \
                 merge keeps the two projects apart, an undone project keeps its name from coming \
                 back, an undone assignment keeps that time off the project. \(writeNote)
                 """,
@@ -266,6 +268,11 @@ extension WorklensMCPTools {
             guard let id = try arguments.optionalInt("change") else {
                 throw MCPToolError("change is required: the number of a line in the log, from `changes`")
             }
+            // Your own lines are yours to undo: an agent taking one back would remove time you filed
+            // or a rule you wrote, and teach the opposite of your decision under its own name.
+            if let target = try CatalogChangeStore(db).change(id: Int64(id)), target.actor == .user {
+                throw MCPToolError(Self.userLineRefusal(Int64(id)))
+            }
             let editor = CatalogEditor(db: db, taxonomy: taxonomy, timeZone: timeZone, now: now)
             do {
                 let line = try editor.undo(Int64(id), actor: context.actor)
@@ -274,6 +281,12 @@ extension WorklensMCPTools {
                 throw MCPToolError(error.description)
             }
         }
+    }
+
+    /// What `undo` answers for a line the person made.
+    static func userLineRefusal(_ id: Int64) -> String {
+        "change \(id) is one you made yourself, so only you can undo it: in Daytrace's Settings "
+            + "under Projects, What changed."
     }
 
     // MARK: - changes
@@ -302,7 +315,7 @@ extension WorklensMCPTools {
                 The newest lines of your project catalog's change log, newest first, as JSON: each \
                 with its number, when, who made it (you, the learner, the curator, the migration, or \
                 agent:<name> for an agent like this one), what it did in plain words, and whether it \
-                can still be undone with `undo`. `limit` defaults to \(changesDefaultLimit), at most \
+                can still be undone with `undo` (never a line you made yourself). `limit` defaults to \(changesDefaultLimit), at most \
                 \(changesMaxLimit). Everything this returns is your own catalog on this Mac, stored \
                 locally by Daytrace.
                 """,
@@ -326,7 +339,7 @@ extension WorklensMCPTools {
                     ChangeLine(
                         id: change.id, at: local.string(from: change.at), actor: change.actor.rawValue,
                         action: change.action.rawValue, summary: change.summary, undone: change.undoneAt != nil,
-                        canUndo: change.canUndo, undoes: change.undoes
+                        canUndo: change.canUndo && change.actor != .user, undoes: change.undoes
                     )
                 }
             return try StatsAggregator.prettyJSON(lines)

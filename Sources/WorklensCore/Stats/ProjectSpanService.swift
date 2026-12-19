@@ -263,12 +263,21 @@ public struct ProjectSpanService: Sendable {
         catalog: [ProjectEntry], groups: [ProjectGroup]
     ) -> [String: (key: String, name: String)] {
         var result: [String: (key: String, name: String)] = [:]
-        for entry in catalog where entry.kind == .house {
+        for entry in catalog where spanKey(for: entry) != entry.key {
             guard let group = entry.group else { continue }
             let name = groups.first { $0.key == group }?.name ?? group
-            result[entry.key] = (ProjectSpans.groupKey(group), ProjectSpans.groupName(name))
+            result[entry.key] = (spanKey(for: entry), ProjectSpans.groupName(name))
         }
         return result
+    }
+
+    /// #52: the key `entry`'s time is under in the spans. The house entry in a group stands for
+    /// that group's general time, `group:<key>`; every other project is under its own key. Every
+    /// reader that picks a project's spans out, or puts an agent's repo on a project row, goes
+    /// through this, so the house's screen and agent minutes land on one row.
+    public static func spanKey(for entry: ProjectEntry) -> String {
+        guard entry.kind == .house, let group = entry.group else { return entry.key }
+        return ProjectSpans.groupKey(group)
     }
 
     /// #52: the organisation a meeting's `company:<domain>` answer belongs to, when no catalog

@@ -161,6 +161,25 @@ struct MCPCatalogToolsTests {
         #expect(try harness.call("undo", #"{"change":999}"#).isError)
     }
 
+    @Test("undo refuses a line you made yourself; changes says it cannot be undone there")
+    func undoRefusesUserLines() throws {
+        let harness = try CatalogHarness(projects: catalog)
+        try harness.initialize(client: "Claude Code")
+        let editor = CatalogEditor(db: harness.db, taxonomy: harness.taxonomy, timeZone: harness.timeZone)
+        let line = try editor.apply(.archive(project: "acme"), actor: .user)
+        #expect(harness.project("acme")?.archivedOn != nil)
+
+        let changes = try #require(try harness.json("changes").arrayValue)
+        #expect(changes.first?["actor"]?.stringValue == "user")
+        #expect(changes.first?["can_undo"]?.boolValue == false)
+
+        let refused = try harness.call("undo", #"{"change":\#(line.id)}"#)
+        #expect(refused.isError)
+        #expect(refused.text == WorklensMCPTools.userLineRefusal(line.id))
+        #expect(harness.project("acme")?.archivedOn != nil)
+        #expect(try CatalogChangeStore(harness.db).recent(limit: 10).count == 1)
+    }
+
     @Test("a client name with line breaks, tabs or bidi overrides is cleaned before it reaches the change log")
     func clientNameCleaned() throws {
         let harness = try CatalogHarness(projects: catalog)
@@ -273,12 +292,12 @@ struct MCPCatalogToolsTests {
         #expect(!keys.contains("acme"))
         #expect(keys.contains("legacy"))
         let legacy = try #require(vocabulary["projects"]?.arrayValue?.first { $0["key"]?.stringValue == "legacy" })
-        #expect(legacy["status"]?.stringValue == "cooling")
+        #expect(legacy["status"]?.stringValue == "active")
 
         let tree = try harness.json("projects")
         let shown = (tree["groups"]?.arrayValue ?? []).flatMap { $0["projects"]?.arrayValue ?? [] }
         #expect(!shown.contains { $0["key"]?.stringValue == "acme" })
-        #expect(shown.first { $0["key"]?.stringValue == "legacy" }?["status"]?.stringValue == "cooling")
+        #expect(shown.first { $0["key"]?.stringValue == "legacy" }?["status"]?.stringValue == "active")
         let all = try harness.json("projects", #"{"include_archived":true}"#)
         let every = (all["groups"]?.arrayValue ?? []).flatMap { $0["projects"]?.arrayValue ?? [] }
         #expect(every.first { $0["key"]?.stringValue == "acme" }?["status"]?.stringValue == "archived")
@@ -288,7 +307,7 @@ struct MCPCatalogToolsTests {
         #expect(!uris.contains("project://acme/brief"))
         #expect(uris.contains("project://legacy/brief"))
 
-        #expect(try harness.call("search_projects", #"{"query":"legacy"}"#).text.contains("status cooling"))
+        #expect(try harness.call("search_projects", #"{"query":"legacy"}"#).text.contains("status active"))
         #expect(try harness.call("search_projects", #"{"query":"acme"}"#).text.contains("status archived"))
     }
 
@@ -360,7 +379,16 @@ struct MCPCatalogToolsTests {
         projects[5].rules = ProjectRules(repos: ["me/legacy-deck"])
         let harness = try CatalogHarness(projects: projects, entities: [
             CatalogEntity(key: "org:acme corp", kind: .organisation, name: "Acme Corp", whoToYou: "Your biggest client"),
+            CatalogEntity(
+                key: "person:jane roe", kind: .person, name: "Jane Roe", emails: ["jane@roe-mail.com"],
+                handles: ["@jroe_secret"], whoToYou: "A friend"
+            ),
         ])
+        // Never on a handle or an email address: `entities` does not show them either.
+        #expect(try harness.call("search_projects", #"{"query":"jroe_secret"}"#).text.contains("No project"))
+        #expect(try harness.call("search_projects", #"{"query":"jr"}"#).text.contains("No project"))
+        #expect(try harness.call("search_projects", #"{"query":"roe-mail"}"#).text.contains("No project"))
+        #expect(try harness.call("search_projects", #"{"query":"jane roe"}"#).text.contains("person person:jane roe"))
         #expect(try harness.call("search_projects", #"{"query":"legacy"}"#).text.contains("project legacy"))
         #expect(try harness.call("search_projects", #"{"query":"me/legacy-deck"}"#).text.contains("status archived"))
         #expect(try harness.call("search_projects", #"{"query":"biggest client"}"#).text.contains("project acme"))
@@ -473,6 +501,42 @@ struct MCPAgentSessionsByProjectTests {
         #expect(projects.last?["sessions"]?.arrayValue?.compactMap(\.stringValue) == ["claude-2"])
         // The per-repo rows are still there.
         #expect(answer["repos"]?.arrayValue?.count == 2)
+    }
+
+    @Test("the house's screen time, agent time and brief are read under its group's general key")
+    func houseReadsUnderItsGroup() throws {
+        let house = ProjectEntry(
+            key: "halyard", name: "Halyard", kind: .house, rules: ProjectRules(repos: ["halyard/app"]),
+            group: ProjectGroup.workKey, status: .active, lastSeen: "2026-10-07"
+        )
+        let harness = try CatalogHarness(projects: [house], timeZone: utc)
+        #expect(ProjectSpanService.spanKey(for: house) == ProjectSpans.groupKey(ProjectGroup.workKey))
+        #expect(ProjectSpanService.spanKey(for: ProjectEntry(key: "acme", name: "Acme")) == "acme")
+        try harness.frames(from: nine, minutes: 30, details: #"{"project_key":"halyard"}"#)
+        var write = AgentWrite()
+        write.sessions = [
+            AgentSession(id: "claude-1", tool: AgentStoreParsers.claudeCode, host: "claude-desktop",
+                         startAt: nine, endAt: nine + 1_800, cwd: "/Users/me/code/app", vcsRepo: "halyard/app"),
+        ]
+        write.prompts = [AgentPrompt(recordId: "p1", sessionId: "claude-1", at: nine + 300)]
+        write.turns = [AgentTurn(sessionId: "claude-1", startAt: nine + 300, endAt: nine + 900)]
+        _ = try AgentSessionStore(harness.db).apply(write)
+        _ = try AgentSessionStore(harness.db).resolveRepos()
+
+        // One row, under the group's key, with the screen and the agent minutes on it.
+        let answer = try harness.json("span", #"{"from":"2026-10-07","to":"2026-10-07","by":"project","project":"Halyard"}"#)
+        let rows = try #require(answer["projects"]?.arrayValue)
+        #expect(rows.count == 1, "\(answer)")
+        #expect(rows.first?["key"]?.stringValue == ProjectSpans.groupKey(ProjectGroup.workKey))
+        #expect((rows.first?["screenMinutes"]?.intValue ?? 0) > 0, "\(answer)")
+        #expect(rows.first?["agentMinutes"]?.intValue == 10, "\(answer)")
+        let all = try harness.json("span", #"{"from":"2026-10-07","to":"2026-10-07","by":"project"}"#)
+        #expect(!(all["projects"]?.arrayValue ?? []).contains { $0["key"]?.stringValue == "halyard" }, "\(all)")
+
+        // The brief finds the last step on that row.
+        let read = try harness.send(4, "resources/read", #"{"uri":"project://halyard/brief"}"#)
+        let brief = try #require(read["result"]?["contents"]?[0]?["text"]?.stringValue)
+        #expect(brief.contains("Last step (2026-10-07): Edits a draft."), "\(brief)")
     }
 
     @Test("a repo no rule or name claims lands on the project the screen named around its prompts")

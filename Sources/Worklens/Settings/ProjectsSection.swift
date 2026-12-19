@@ -592,7 +592,9 @@ struct ProjectsList: View {
     private func reload() {
         taxonomy = model.taxonomy?.current
         let today = DayBoundaries.dayString(Date())
-        tree = taxonomy.map { ProjectsTree.build($0, showQuiet: showQuiet, today: today) } ?? ProjectsTree(sections: [], hidden: 0)
+        let settings = LifecycleSettings(config: model.config)
+        tree = taxonomy.map { ProjectsTree.build($0, showQuiet: showQuiet, today: today, settings: settings) }
+            ?? ProjectsTree(sections: [], hidden: 0)
         // A merge waiting on a project that is gone has nothing left to ask about.
         if let merging, !tree.rows.contains(where: { $0.project.key == merging.source.key }) { self.merging = nil }
     }

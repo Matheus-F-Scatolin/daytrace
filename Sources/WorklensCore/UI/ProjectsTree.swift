@@ -54,13 +54,15 @@ public struct ProjectsTree: Equatable, Sendable {
     /// archived projects are left out (the workplace never is). Groups come in the catalog's order
     /// and are shown when they hold a shown project; the projects in no group come last. Within a
     /// group: the workplace, then active, cooling, dormant and archived, each by name.
-    public static func build(_ taxonomy: Taxonomy, showQuiet: Bool, today: String) -> ProjectsTree {
+    public static func build(
+        _ taxonomy: Taxonomy, showQuiet: Bool, today: String, settings: LifecycleSettings = .default
+    ) -> ProjectsTree {
         let groups = taxonomy.groupList
         let known = Set(groups.map(\.key))
         var byGroup: [String: [Row]] = [:]
         var hidden = 0
         for entry in taxonomy.projectList {
-            let row = Row(project: entry, status: status(of: entry, today: today))
+            let row = Row(project: entry, status: status(of: entry, today: today, settings: settings))
             if !showQuiet, !isShownWhenQuiet(row) {
                 hidden += 1
                 continue
@@ -84,18 +86,14 @@ public struct ProjectsTree: Equatable, Sendable {
         return ProjectsTree(sections: sections, hidden: hidden)
     }
 
-    /// The status a row shows. The stored one is recomputed only every few hours
-    /// (`ProjectStatusRefresher`), so an archive or a revival made since is read from the entry
-    /// itself: archived by hand with no evidence after that day is archived; revived on or after
-    /// the last day seen is what `ProjectLifecycle` makes of the revival alone. A project never
-    /// recomputed reads as active, as the screenshot model treats it.
-    public static func status(of entry: ProjectEntry, today: String) -> ProjectStatus {
-        if let archived = entry.archivedOn, (entry.lastSeen ?? "") <= archived { return .archived }
-        if entry.archivedOn == nil, let revived = entry.revivedOn, revived >= (entry.lastSeen ?? ""),
-           entry.status == nil || entry.status == .dormant || entry.status == .archived {
-            return ProjectLifecycle.status(for: entry, activity: [], today: today)
-        }
-        return entry.status ?? .active
+    /// The status a row shows: `ProjectLifecycle.effectiveStatus`, the one rule every reader uses
+    /// between two refreshes, so an archive, a revival or a passed end date made since the last
+    /// recompute shows at once and Settings says what an agent reads. A project never recomputed
+    /// reads as active, as the screenshot model treats it.
+    public static func status(
+        of entry: ProjectEntry, today: String, settings: LifecycleSettings = .default
+    ) -> ProjectStatus {
+        ProjectLifecycle.effectiveStatus(entry, today: today, settings: settings) ?? .active
     }
 
     /// The groups a project can be moved to, in the catalog's order, leaving out the one it is in.

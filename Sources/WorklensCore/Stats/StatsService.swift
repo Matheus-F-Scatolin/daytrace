@@ -180,6 +180,8 @@ public struct StatsService: Sendable {
             organisations: { organisationList }
         )
         let matchers = ProjectSpanService.Matchers(catalog: catalog, rules: rules)
+        // #52: the house's repos land on its group's general row, where the spans put its screen time.
+        let houses = ProjectSpanService.houseGroups(catalog: catalog, groups: groupList)
         let agents = AgentSessionStore(db)
         let sessions = Dictionary(try agents.sessions().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var spans: [String: [ProjectSpan]] = [:]
@@ -189,7 +191,7 @@ public struct StatsService: Sendable {
             // One day that cannot be read is left out, as `daily` does, rather than failing the range.
             guard let range = DayBoundaries.range(day: day, timeZone: timeZone),
                   let read = try? timesheetDay(
-                      day, range: range, moment: moment, catalog: catalog, matchers: matchers,
+                      day, range: range, moment: moment, catalog: catalog, matchers: matchers, houses: houses,
                       spanService: spanService, agents: agents, sessions: sessions
                   )
             else { continue }
@@ -197,8 +199,11 @@ public struct StatsService: Sendable {
             spans[day] = read.spans
             agent[day] = read.agent
         }
+        // A group's general row with no time in the range still carries the group's name.
+        let onlyName = project.flatMap { key in houses.values.first { $0.key == key }?.name }
         return Timesheet.build(
-            days: days, spans: spans, accounting: accounting, agent: agent, projects: catalog, only: project
+            days: days, spans: spans, accounting: accounting, agent: agent, projects: catalog,
+            only: project, onlyName: onlyName
         )
     }
 
@@ -206,7 +211,7 @@ public struct StatsService: Sendable {
     /// day has no accounting.
     private func timesheetDay(
         _ day: String, range: (start: Date, end: Date), moment: Date, catalog: [ProjectEntry],
-        matchers: ProjectSpanService.Matchers,
+        matchers: ProjectSpanService.Matchers, houses: [String: (key: String, name: String)],
         spanService: ProjectSpanService, agents: AgentSessionStore, sessions: [String: AgentSession]
     ) throws -> (accounting: DayAccounting, spans: [ProjectSpan], agent: [Timesheet.Agent])? {
         let blocks = try ActivityBlockStore(db).fetch(day: day)
@@ -229,6 +234,9 @@ public struct StatsService: Sendable {
             // less the negatives) over a name match.
             let project = sessions[counted]?.repo.flatMap {
                 ProjectSpanService.project(forAgentRepo: $0, catalog: catalog, matchers: matchers)
+            }
+            if let project, let house = houses[project] {
+                return Timesheet.Agent(project: house.key, name: house.name, start: start, end: end)
             }
             return Timesheet.Agent(project: project, start: start, end: end)
         }

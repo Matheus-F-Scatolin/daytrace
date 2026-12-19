@@ -202,6 +202,10 @@ struct ProjectsSettingsTests {
         #expect(CatalogChangeLines.who(.learner) == "Daytrace")
         #expect(CatalogChangeLines.who(.curator) == "The curator")
         #expect(CatalogChangeLines.who(.agent("Claude Desktop")) == "Claude Desktop")
+        // An agent cannot pass for one of the reserved actors.
+        for name in ["You", "you!", "Daytrace.", "The  Curator", "curator", "Migration", "The move to groups", "---"] {
+            #expect(CatalogChangeLines.who(.agent(name)) == "An agent")
+        }
         #expect(CatalogChangeLines.who(.migration) == "The move to groups")
         // A nameless agent is stored as `agent:unknown`; that placeholder is never shown.
         #expect(CatalogChangeLines.who(.agent("")) == "An agent")

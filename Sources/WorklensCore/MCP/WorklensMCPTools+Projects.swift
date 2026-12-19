@@ -227,7 +227,9 @@ extension WorklensMCPTools {
 
     // MARK: - search_projects
 
-    static func searchProjectsTool(db: Database, taxonomy: TaxonomyStore, timeZone: TimeZone) -> MCPTool {
+    static func searchProjectsTool(
+        db: Database, taxonomy: TaxonomyStore, timeZone: TimeZone, settings: LifecycleSettings = .default
+    ) -> MCPTool {
         MCPTool(
             name: "search_projects",
             title: "Search your projects, the archive included",
@@ -251,8 +253,9 @@ extension WorklensMCPTools {
         ) { arguments in
             let query = try arguments.requiredString("query", "a name, a repo, a person or words")
             // The curator's own search, so an agent and the curator find the same things.
-            let result = CuratorTools(db: db, taxonomy: taxonomy, scope: CuratorTools.Scope(days: []), timeZone: timeZone)
-                .search(query)
+            let result = CuratorTools(
+                db: db, taxonomy: taxonomy, scope: CuratorTools.Scope(days: []), timeZone: timeZone, lifecycle: settings
+            ).search(query)
             guard result.ok else { throw MCPToolError("query must have at least two letters") }
             return result.text == "no match"
                 ? "No project, organisation or person matches \"\(query)\"."
@@ -365,7 +368,8 @@ extension WorklensMCPTools {
         let service = ProjectSpanService(
             db, timeZone: timeZone, taxonomy: taxonomy, baseIntervals: DayAccounting.BaseIntervals(config: config)
         )
-        let spans = (try? service.spans(day: day))?.filter { $0.project == entry.key } ?? []
+        let key = ProjectSpanService.spanKey(for: entry)
+        let spans = (try? service.spans(day: day))?.filter { $0.project == key } ?? []
         let alsoAbout = Array(Set(spans.flatMap { $0.alsoAbout ?? [] })).sorted()
         guard let last = spans.max(by: { $0.end < $1.end }) else { return (day, nil, alsoAbout) }
         let evidence = CuratorEvidence(

@@ -118,8 +118,11 @@ struct ProjectsChangesList: View {
             model.settingsAnnounce(L10n.format("Undid: %@", line.sentence))
         } catch {
             let names = model.taxonomy.map { CatalogChangeLines.Names($0.current).all } ?? [:]
-            refusal = (line.id, ProjectsCopy.sentence(for: error, names: names))
+            let sentence = ProjectsCopy.sentence(for: error, names: names)
+            refusal = (line.id, sentence)
             shakes[line.id, default: 0] += 1
+            // VoiceOver hears the refusal too, not only the shake and the panel below the row.
+            model.settingsAnnounce(sentence)
         }
         // The tree reads again too; this list reloads on the same bump.
         revision += 1

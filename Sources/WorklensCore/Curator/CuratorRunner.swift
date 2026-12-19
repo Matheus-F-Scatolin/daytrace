@@ -92,12 +92,15 @@ public struct CuratorRunner: Sendable {
     private let settings: Settings
     private let timeZone: TimeZone
     private let tick: TimeInterval
+    /// The PROJECT_* thresholds (#52): the curator's search, work list and statuses read projects
+    /// by the same rule Settings and the MCP tools do.
+    private let lifecycle: LifecycleSettings
     private let now: @Sendable () -> Date
 
     public init(
         db: Database, taxonomy: TaxonomyStore, model: (any CuratorModel)?, settings: Settings = Settings(),
         timeZone: TimeZone = .current, tick: TimeInterval = TimeInterval(DayAccounting.BaseIntervals.shipped.capture),
-        now: @escaping @Sendable () -> Date = { Date() }
+        lifecycle: LifecycleSettings = .default, now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.db = db
         self.taxonomy = taxonomy
@@ -105,6 +108,7 @@ public struct CuratorRunner: Sendable {
         self.settings = settings
         self.timeZone = timeZone
         self.tick = tick
+        self.lifecycle = lifecycle
         self.now = now
     }
 
@@ -115,7 +119,8 @@ public struct CuratorRunner: Sendable {
     ) {
         self.init(
             db: db, taxonomy: taxonomy, model: CuratorModels.make(config: config, cli: cli, now: now),
-            timeZone: timeZone, tick: TimeInterval(config.captureIntervalSeconds), now: now
+            timeZone: timeZone, tick: TimeInterval(config.captureIntervalSeconds),
+            lifecycle: LifecycleSettings(config: config), now: now
         )
     }
 
@@ -212,7 +217,9 @@ public struct CuratorRunner: Sendable {
             rules: Dictionary(uniqueKeysWithValues: built.weakRules.map { ($0.handle, $0.id) }),
             dryRun: settings.dryRun
         )
-        let tools = CuratorTools(db: db, taxonomy: taxonomy, scope: scope, timeZone: timeZone, tick: tick, now: now)
+        let tools = CuratorTools(db: db, taxonomy: taxonomy, scope: scope, timeZone: timeZone, tick: tick, now: now,
+            lifecycle: lifecycle
+        )
         let ledger = LLMCallStore(db)
         var transcript: [String] = []
         var writes = dropped.count
@@ -221,9 +228,12 @@ public struct CuratorRunner: Sendable {
         // model got to the end of the list, so only the ones it saw through come off it.
         let groupsBefore = groups(of: built.groupingReview)
         var finished = false
+        let today = DayBoundaries.dayString(now(), timeZone: timeZone)
         for round in 1...max(1, settings.roundLimit) {
             let prompt = Self.prompt(
-                workList: built.render(taxonomy: taxonomy.current, timeZone: timeZone), transcript: transcript,
+                workList: built.render(
+                    taxonomy: taxonomy.current, timeZone: timeZone, today: today, settings: lifecycle
+                ), transcript: transcript,
                 round: round, rounds: settings.roundLimit, writesLeft: settings.writeCap - writes
             )
             let request = CuratorRequest(
