@@ -78,7 +78,7 @@ struct CatalogLearnerTests {
         #expect(f.project("riverbend")?.about == nil)
     }
 
-    @Test("learning you ask for is your line; a project the learner made and you undid is not made again")
+    @Test("a project learned when you ask is still the learner's; one you undid is not made again, even by you")
     func learnedProjectIsALine() throws {
         let f = try fixture([])
         defer { f.cleanUp() }
@@ -87,16 +87,22 @@ struct CatalogLearnerTests {
 
         let change = try f.catalog.learn(upTo: "2026-09-09", mode: .full, actor: .user)
         #expect(change.addedProjects.map(\.key) == ["meridian"])
+        // Learned, even when you asked for the pass: a create by you would lift the never-again rule.
         let created = try #require(try f.editor.changes().first)
-        #expect(created.actor == .user)
+        #expect(created.actor == .learner)
         #expect(created.action == .create)
-        #expect(f.project("meridian")?.createdBy == .user)
+        #expect(f.project("meridian")?.createdBy == .learner)
 
         try f.editor.undo(created.id, actor: .user)
         #expect(f.project("meridian") == nil)
         let again = try f.catalog.learn(upTo: "2026-09-09", mode: .full)
         #expect(again.isEmpty)
         #expect(f.project("meridian") == nil)
+        // `daytrace projects learn --full` learns as you; the project you undid stays undone.
+        let byHand = try f.catalog.learn(upTo: "2026-09-09", mode: .full, actor: .user)
+        #expect(byHand.isEmpty)
+        #expect(f.project("meridian") == nil)
+        #expect(f.store.current.catalogRuleList.contains { $0.isNegative && $0.target == .project("meridian") })
     }
 
     @Test("housekeeping learns as Daytrace")

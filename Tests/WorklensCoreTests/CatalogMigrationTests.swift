@@ -483,8 +483,11 @@ struct CatalogMigrationTests {
             Issue.record("expected one organisation")
             return
         }
-        #expect(entity.spellings == ["Hippos Labs"])
-        #expect(CatalogMigration.isSentence("Hippos Inc."))
+        #expect(entity.spellings == ["Hippos Labs", "Hippos Inc."])
+        // A short name with a stop is a name; four words or more with one is a sentence.
+        #expect(!CatalogMigration.isSentence("Hippos Inc."))
+        #expect(!CatalogMigration.isSentence("Foo Co. Ltd."))
+        #expect(CatalogMigration.isSentence("Reviewing the Hippos deck."))
         #expect(!CatalogMigration.isSentence("Valor AI Compute Brazil"))
     }
 

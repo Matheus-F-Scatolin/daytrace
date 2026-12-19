@@ -6,9 +6,9 @@ import Foundation
 /// already named, and `rename` / `merge` / `addAlias` / `forget` are the older hand edits. Every
 /// write goes through `TaxonomyStore.save`, which validates, bumps the version and writes
 /// atomically. Since #52 `learn` writes through `CatalogEditor`, one change-log line per learned
-/// item, and the CLI's `projects rename|merge|alias|forget` and Settings call the editor directly;
-/// the hand edits here are left for what has no editor operation (`setKind`, the repo and URL
-/// rules) and their tests.
+/// item, and the CLI's `projects rename|merge|alias|forget` and Settings call the editor directly.
+/// `setKind` and the domain, repo and URL rules write through the editor too, as `updateProject`
+/// lines; the other hand edits here are left for their tests.
 public struct ProjectCatalog: Sendable {
     /// How many days back `learn` looks. A week: long enough for a project to reappear, short
     /// enough that a thing you stopped working on stops adding aliases.
@@ -33,8 +33,9 @@ public struct ProjectCatalog: Sendable {
     ///
     /// #52: every learned item is a `CatalogEditor` write by `actor`, one change-log line per alias
     /// and per new project, so What changed shows it and Undo takes it back, and a line written
-    /// before it can still be undone once this one is. `actor` is `.learner` ("Daytrace") for the
-    /// housekeeping pass and `.user` when you ask for it. An item the editor refuses (a spelling
+    /// before it can still be undone once this one is. `actor` writes the alias lines: `.learner`
+    /// ("Daytrace") for the housekeeping pass and `.user` when you ask for it. New projects are
+    /// always `.learner`'s, so a project you undid stays undone. An item the editor refuses (a spelling
     /// taken since the preview, a project you undid before) is left out; the result holds only
     /// what was written.
     @discardableResult
@@ -55,7 +56,9 @@ public struct ProjectCatalog: Sendable {
             }
         }
         for entry in change.addedProjects {
-            guard try written(editor, .createProject(entry), actor: actor) else { continue }
+            // Always the learner's, whoever asked: a create by you lifts the never-again rule that
+            // undoing a create leaves, and a project you undid must not come back from a re-learn.
+            guard try written(editor, .createProject(entry), actor: .learner) else { continue }
             after.append(entry)
         }
         return Change(daysRead: change.daysRead, before: change.before, after: after, suggestedMerges: change.suggestedMerges)
@@ -65,8 +68,8 @@ public struct ProjectCatalog: Sendable {
     /// Anything else (storage) throws, and the pass is tried again later.
     private func written(_ editor: CatalogEditor, _ operation: CatalogOperation, actor: CatalogActor) throws -> Bool {
         do {
-            try editor.apply(operation, actor: actor)
-            return true
+            // Id 0: it changed nothing (another process wrote the same spelling since the preview).
+            return try editor.apply(operation, actor: actor).id != 0
         } catch is CatalogEditorError {
             // The reason names a project or a spelling: debug only.
             Log.storage.debug("learner left an item out: \(operation)")
@@ -339,17 +342,16 @@ public struct ProjectCatalog: Sendable {
 
     /// Marks what sort of project `key` is (#315), or clears the mark with nil. Only one entry may
     /// be `house`; marking a second one is refused rather than silently moving the mark.
-    public func setKind(_ kind: ProjectKind?, for key: String) throws {
-        var projects = self.projects
-        guard let index = projects.firstIndex(where: { $0.key == key }) else {
-            throw ProjectCatalogError.unknownProject(key)
-        }
-        if kind == .house, let other = projects.first(where: { $0.kind == .house && $0.key != key }) {
-            throw ProjectCatalogError.houseTaken(other.key)
-        }
-        projects[index].kind = kind
-        try write(projects)
+    ///
+    /// #52: one `CatalogEditor` line by `actor`, so What changed shows it, Undo takes it back, and
+    /// a line written before it can still be undone once this one is.
+    public func setKind(_ kind: ProjectKind?, for key: String, actor: CatalogActor = .user) throws {
+        guard projects.contains(where: { $0.key == key }) else { throw ProjectCatalogError.unknownProject(key) }
+        let patch = kind.map { ProjectPatch(kind: $0) } ?? ProjectPatch(clearKind: true)
+        try editor.apply(.updateProject(key: key, patch), actor: actor)
     }
+
+    private var editor: CatalogEditor { CatalogEditor(db: db, taxonomy: taxonomy, timeZone: timeZone) }
 
     /// Drops a project the learner should not have created. Its hints go back to being clustered
     /// day by day, and it can be learned again — `forget` is a correction, not a block list.
@@ -417,22 +419,26 @@ public struct ProjectCatalog: Sendable {
     // MARK: Rules (#324)
 
     /// Adds `value` as a `kind` rule on the project `project` names (its key or any spelling) and
-    /// saves. Returns the entry and the value as stored.
+    /// saves, as one `CatalogEditor` line by `actor` (#52). Returns the entry and the value as stored.
     @discardableResult
     public func addRule(
-        _ kind: ProjectRuleKind, _ value: String, to project: String
+        _ kind: ProjectRuleKind, _ value: String, to project: String, actor: CatalogActor = .user
     ) throws -> (entry: ProjectEntry, value: String) {
         let change = try Self.adding(kind, value, to: project, in: projects)
-        try write(change.projects)
+        let patch = ProjectPatch(addRule: .init(kind, value))
+        try editor.apply(.updateProject(key: change.entry.key, patch), actor: actor)
         return (change.entry, change.value)
     }
 
-    /// Removes the `kind` rule `value` from whichever project holds it and saves. Returns the
-    /// entry it came off and the value as stored.
+    /// Removes the `kind` rule `value` from whichever project holds it and saves, as one
+    /// `CatalogEditor` line by `actor` (#52). Returns the entry it came off and the value as stored.
     @discardableResult
-    public func removeRule(_ kind: ProjectRuleKind, _ value: String) throws -> (entry: ProjectEntry, value: String) {
+    public func removeRule(
+        _ kind: ProjectRuleKind, _ value: String, actor: CatalogActor = .user
+    ) throws -> (entry: ProjectEntry, value: String) {
         let change = try Self.removing(kind, value, in: projects)
-        try write(change.projects)
+        let patch = ProjectPatch(removeRule: .init(kind, value))
+        try editor.apply(.updateProject(key: change.entry.key, patch), actor: actor)
         return (change.entry, change.value)
     }
 

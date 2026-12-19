@@ -311,7 +311,7 @@ public struct CatalogEntityPatch: Codable, Sendable, Equatable {
 }
 
 /// The project fields an `update` may change (one-line description, recurring, end date, the
-/// other names it goes by). Nil leaves a field alone; an empty `about` or `endsOn` clears it.
+/// other names it goes by, its kind and its rules). Nil leaves a field alone; an empty `about` or `endsOn` clears it.
 public struct ProjectPatch: Codable, Sendable, Equatable {
     public var about: String?
     public var recurring: Bool?
@@ -322,16 +322,41 @@ public struct ProjectPatch: Codable, Sendable, Equatable {
     public var addAliases: [String]?
     /// #52: aliases to take away, matched folded. One the project does not have is skipped.
     public var removeAliases: [String]?
+    /// #52: what sort of project it is (`projects kind`). Only one project may be the house.
+    public var kind: ProjectKind?
+    /// #52: true takes the kind off (`projects kind <key> none`); wins over `kind`.
+    public var clearKind: Bool?
+    /// #52: a domain, repo or URL-prefix rule to add (`projects rule add`). One another project
+    /// holds refuses the edit; one this project holds already changes nothing.
+    public var addRule: Rule?
+    /// #52: a rule to take off (`projects rule remove`). One this project does not hold refuses.
+    public var removeRule: Rule?
+
+    /// One project rule: its sort and its value as written.
+    public struct Rule: Codable, Sendable, Equatable {
+        public var kind: ProjectRuleKind
+        public var value: String
+
+        public init(_ kind: ProjectRuleKind, _ value: String) {
+            self.kind = kind
+            self.value = value
+        }
+    }
 
     public init(
         about: String? = nil, recurring: Bool? = nil, endsOn: String? = nil,
-        addAliases: [String]? = nil, removeAliases: [String]? = nil
+        addAliases: [String]? = nil, removeAliases: [String]? = nil,
+        kind: ProjectKind? = nil, clearKind: Bool? = nil, addRule: Rule? = nil, removeRule: Rule? = nil
     ) {
         self.about = about
         self.recurring = recurring
         self.endsOn = endsOn
         self.addAliases = addAliases
         self.removeAliases = removeAliases
+        self.kind = kind
+        self.clearKind = clearKind
+        self.addRule = addRule
+        self.removeRule = removeRule
     }
 }
 

@@ -682,10 +682,13 @@ Work), and with one only the kinds that say where they go, every project left wi
 going on the curator's first grouping list (read from the catalog, so an interrupted run hands
 over the whole list); one undoable line per item, as actor `migration`, through
 `CatalogOperation.batch`. A failure puts back only the run's own writes: the snapshot taken
-before the run (`TaxonomyStore.restore`) when nothing else wrote the catalog meanwhile, else the
-run's lines one by one (`CatalogEditor.revert`, no never-merge pairs taught); it stays due for
-the next launch. The learner and the CLI's `projects rename|merge|alias|forget` write through the
-editor too (actors `learner`, shown as Daytrace, and `user`).
+before the run (`TaxonomyStore.restore`) when nothing else wrote the catalog meanwhile, checked
+inside the same write as the restore, else the run's lines one by one (`CatalogEditor.revert`, no
+never-merge pairs taught); it stays due for the next launch. The learner and the CLI's
+`projects rename|merge|alias|forget|kind|rule` write through the editor too (actors `learner`,
+shown as Daytrace, and `user`; kind and rules as `ProjectPatch.kind`, `clearKind`, `addRule` and
+`removeRule`). A project the learner creates is always `learner`'s, even from
+`projects learn --full`, so it never lifts the never-again rule an undo left.
 Organisations reach the spans through `ProjectSpanService.dayEvidence(organisations:)`: a
 meeting with an organisation's domain, and a frame hinted with its name, is Work general time
 also about it.

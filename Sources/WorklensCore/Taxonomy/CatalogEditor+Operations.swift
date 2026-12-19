@@ -407,7 +407,7 @@ extension CatalogDraft {
             projects[index].aliases = aliases.isEmpty ? nil : aliases
             let added = aliases.filter { new in !old.contains { ProjectEntry.fold($0) == ProjectEntry.fold(new) } }
             let removed = old.filter { was in !aliases.contains { ProjectEntry.fold($0) == ProjectEntry.fold(was) } }
-            if patch.about == nil, patch.recurring == nil, patch.endsOn == nil {
+            if patch.about == nil, patch.recurring == nil, patch.endsOn == nil, !Self.touchesKindOrRules(patch) {
                 if added.count == 1, removed.isEmpty {
                     return PlannedChange(action: .update, summary: "Added the alias \u{201C}\(added[0])\u{201D} to \(name)")
                 }
@@ -416,7 +416,64 @@ extension CatalogDraft {
                 }
             }
         }
+        if let summary = try updateKindAndRules(index, patch), patch.about == nil, patch.recurring == nil,
+           patch.endsOn == nil, patch.addAliases == nil, patch.removeAliases == nil {
+            return PlannedChange(action: .update, summary: summary)
+        }
         return PlannedChange(action: .update, summary: "Updated \(projects[index].name)")
+    }
+
+    private static func touchesKindOrRules(_ patch: ProjectPatch) -> Bool {
+        patch.kind != nil || patch.clearKind == true || patch.addRule != nil || patch.removeRule != nil
+    }
+
+    /// The kind and rule half of a patch (#52), so `projects kind` and `projects rule` write a line
+    /// like every other edit. Refuses a second house, and a rule another project holds, with the
+    /// errors `ProjectCatalog` has always given. Returns the line's summary when only one of these
+    /// changed.
+    private mutating func updateKindAndRules(_ index: Int, _ patch: ProjectPatch) throws -> String? {
+        guard Self.touchesKindOrRules(patch) else { return nil }
+        let key = projects[index].key
+        let name = projects[index].name
+        var summaries: [String] = []
+        if patch.clearKind == true {
+            projects[index].kind = nil
+            summaries.append("Took the kind off \(name)")
+        } else if let kind = patch.kind {
+            if kind == .house, let other = projects.first(where: { $0.kind == .house && $0.key != key }) {
+                throw ProjectCatalogError.houseTaken(other.key)
+            }
+            projects[index].kind = kind
+            summaries.append("Marked \(name) as " + Self.word(kind))
+        }
+        if let rule = patch.addRule {
+            let added = try ProjectCatalog.adding(rule.kind, rule.value, to: key, in: projects)
+            projects = added.projects
+            summaries.append("Added the " + Self.word(rule.kind) + " rule \u{201C}\(added.value)\u{201D} to \(name)")
+        }
+        if let rule = patch.removeRule {
+            let removed = try ProjectCatalog.removing(rule.kind, rule.value, in: projects)
+            guard removed.entry.key == key else { throw ProjectCatalogError.unknownRule(rule.kind, removed.value) }
+            projects = removed.projects
+            summaries.append("Removed the " + Self.word(rule.kind) + " rule \u{201C}\(removed.value)\u{201D} from \(name)")
+        }
+        return summaries.count == 1 ? summaries[0] : nil
+    }
+
+    private static func word(_ kind: ProjectKind) -> String {
+        switch kind {
+        case .house: "your workplace"
+        case .company: "a company"
+        case .side: "a side project"
+        }
+    }
+
+    private static func word(_ kind: ProjectRuleKind) -> String {
+        switch kind {
+        case .domain: "domain"
+        case .repo: "repo"
+        case .urlPrefix: "URL prefix"
+        }
     }
 
     /// Takes the project out, with every positive rule that points at it; a negative rule may name

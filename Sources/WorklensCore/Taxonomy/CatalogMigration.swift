@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 
 /// The one-time move of an older catalog onto the model of #50 (#52), run once on the first launch
 /// of a build that has it. Every step is a `CatalogEditor` write by `.migration`, one change-log
@@ -229,8 +230,7 @@ public struct CatalogMigration: Sendable {
     private func rollBack(to snapshot: Snapshot, own: [Int64]) -> Bool {
         let restored: Bool
         do {
-            restored = try onlyThisRun(since: snapshot, own: own)
-                ? restore(snapshot, own: own) : revert(own)
+            restored = try restore(snapshot, own: own) ? true : revert(own)
         } catch {
             Log.storage.debug("catalog migration rollback failure: \(error)")
             return false
@@ -246,27 +246,29 @@ public struct CatalogMigration: Sendable {
 
     /// Whether nothing but this run has written the catalog since `snapshot`: no line by another
     /// actor, and the file's save counter moved once per line of the run, so no writer that
-    /// leaves no line (a hand edit, the CLI's `projects kind`) got in between either.
-    private func onlyThisRun(since snapshot: Snapshot, own: [Int64]) throws -> Bool {
+    /// leaves no line (a hand edit) got in between either. Read inside the restoring write, so an
+    /// editor (which saves the file under the same lock) cannot slip in before the old bytes go back.
+    private func onlyThisRun(since snapshot: Snapshot, own: [Int64], in db: GRDB.Database) throws -> Bool {
         guard let file = snapshot.file, let then = try? Taxonomy.decode(file) else { return false }
-        let foreign = try db.writer.read { db -> Int in
-            guard try db.tableExists("catalog_changes") else { return 0 }
-            return try Int.fetchOne(
+        if try db.tableExists("catalog_changes") {
+            let foreign = try Int.fetchOne(
                 db, sql: "SELECT COUNT(*) FROM catalog_changes WHERE id > ? AND actor != ?",
                 arguments: [snapshot.lastChange, CatalogActor.migration.rawValue]
             ) ?? 0
+            guard foreign == 0 else { return false }
         }
-        guard foreign == 0 else { return false }
         guard let data = try? Data(contentsOf: taxonomy.fileURL), let now = try? Taxonomy.decode(data) else {
             return false
         }
         return now.version == then.version + own.count
     }
 
-    /// The snapshot back in one write.
+    /// The snapshot back in one write, when `onlyThisRun` holds inside it; false, having written
+    /// nothing, when it does not.
     private func restore(_ snapshot: Snapshot, own: [Int64]) throws -> Bool {
         guard let file = snapshot.file else { return false }
-        try db.writer.write { db in
+        return try db.writer.write { db -> Bool in
+            guard try onlyThisRun(since: snapshot, own: own, in: db) else { return false }
             for row in snapshot.assignments {
                 try db.execute(
                     sql: "UPDATE project_assignments SET project_key = ? WHERE id = ? AND project_key != ?",
@@ -282,8 +284,8 @@ public struct CatalogMigration: Sendable {
                 }
             }
             try taxonomy.restore(file)
+            return true
         }
-        return true
     }
 
     /// The run's own lines taken back, newest first; another writer's change and line stay.
@@ -515,12 +517,14 @@ public struct CatalogMigration: Sendable {
         ]
     }
 
-    /// A spelling that reads as a sentence (more than 6 words, or ending in a full stop): a
-    /// describer's line that got kept as an alias, not a name an organisation goes by.
+    /// A spelling that reads as a sentence (more than 6 words, or 4 or more ending in a full stop):
+    /// a describer's line that got kept as an alias, not a name an organisation goes by. A short
+    /// name with a stop ("Acme Inc.", "Foo Co. Ltd.") is a name.
     static func isSentence(_ spelling: String) -> Bool {
         let trimmed = spelling.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.hasSuffix(".") { return true }
-        return trimmed.split(whereSeparator: \.isWhitespace).count > 6
+        let words = trimmed.split(whereSeparator: \.isWhitespace).count
+        if trimmed.hasSuffix("."), words >= 4 { return true }
+        return words > 6
     }
 
     private static func hasOwnRules(_ entry: ProjectEntry) -> Bool {
