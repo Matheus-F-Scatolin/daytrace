@@ -44,6 +44,8 @@ final class SettingsFloatingMenu {
     private var observers: [NSObjectProtocol] = []
     private var finished = false
     private var picking = false
+    /// Where the pointer was as the menu opened: the row under it is not highlighted until it moves.
+    private var pointer = RestingPointer(x: NSEvent.mouseLocation.x, y: NSEvent.mouseLocation.y)
 
     /// Opens the menu from `anchor`, the value box, closing any other one first. `chosen` is the
     /// row of the choice in force; `byKeyboard` shows the highlight on it at once. `onPick` gets
@@ -95,12 +97,11 @@ final class SettingsFloatingMenu {
         let gap: CGFloat = 6
         let screen = (parent.screen ?? NSScreen.main)?.visibleFrame ?? parent.frame
         let window = parent.frame
-        // A list taller than the screen scrolls inside the menu.
-        let room = screen.height - 40
-        if height > room {
-            model.viewport = room - (height - model.contentHeight)
-            height = room
-            model.byKey { _ in }
+        // A long list scrolls inside the menu, which opens on the choice in force.
+        let fitted = MenuFit.height(wanted: height, screen: screen.height)
+        if fitted < height {
+            model.open(viewport: fitted - (height - model.contentHeight))
+            height = fitted
         }
         let belowTop = anchor.minY - gap
         let aboveBottom = anchor.maxY + gap
@@ -118,7 +119,10 @@ final class SettingsFloatingMenu {
         root.rowAt = { [weak self] point in self?.row(at: point) }
         root.hovered = { [weak self] row in self?.hover(row) }
         root.picked = { [weak self] row in self?.pick(row) }
-        root.scrolled = { [weak self] by in self?.model.scroll(by: by) }
+        root.scrolled = { [weak self] by, row in
+            self?.model.scroll(by: by)
+            self?.hover(row())
+        }
         panel.contentView = root
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -253,7 +257,8 @@ final class SettingsFloatingMenu {
     }
 
     private func hover(_ row: Int?) {
-        guard !picking, model.cursor.highlighted != row else { return }
+        let at = NSEvent.mouseLocation
+        guard pointer.isMoving(x: at.x, y: at.y), !picking, model.cursor.highlighted != row else { return }
         model.cursor.hover(row)
     }
 
@@ -288,7 +293,8 @@ final class SettingsFloatingMenu {
         var rowAt: (NSPoint) -> Int? = { _ in nil }
         var hovered: (Int?) -> Void = { _ in }
         var picked: (Int) -> Void = { _ in }
-        var scrolled: (CGFloat) -> Void = { _ in }
+        /// How far, and the row under the pointer once it has.
+        var scrolled: (CGFloat, () -> Int?) -> Void = { _, _ in }
 
         init(hosting: NSView) {
             super.init(frame: .zero)
@@ -328,7 +334,7 @@ final class SettingsFloatingMenu {
         override func mouseDragged(with event: NSEvent) { hovered(row(event)) }
         override func mouseExited(with event: NSEvent) { hovered(nil) }
 
-        override func scrollWheel(with event: NSEvent) { scrolled(-event.scrollingDeltaY) }
+        override func scrollWheel(with event: NSEvent) { scrolled(-event.scrollingDeltaY) { row(event) } }
 
         /// Taken, so the press is not passed on, and `mouseUp` comes here.
         override func mouseDown(with event: NSEvent) {}
@@ -572,7 +578,7 @@ final class SettingsFloatingMenuModel: ObservableObject {
     @Published var cursor: MenuCursor
     @Published var chosen: Int?
     /// The rows' height on screen when they do not all fit; nil when they do.
-    @Published var viewport: CGFloat?
+    @Published private(set) var viewport: CGFloat?
     @Published private(set) var scrolled: CGFloat = 0
     /// Each row's top, under its heading or hairline.
     private let tops: [CGFloat]
@@ -604,6 +610,14 @@ final class SettingsFloatingMenuModel: ObservableObject {
         if let viewport, y > viewport { return nil }
         let y = y + scrolled
         return tops.firstIndex { y >= $0 && y < $0 + SettingsFloatingMenu.MenuList.rowHeight }
+    }
+
+    /// Only `viewport` of the rows shows, around the choice in force.
+    func open(viewport: CGFloat) {
+        self.viewport = viewport
+        scrolled = MenuFit.opening(
+            top: chosen.map { top(of: $0) }, rowHeight: SettingsFloatingMenu.MenuList.rowHeight,
+            viewport: viewport, content: contentHeight)
     }
 
     func scroll(by distance: CGFloat) {

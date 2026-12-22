@@ -88,4 +88,25 @@ struct MenuCursorTests {
         #expect(MotionToken.menuGlide < 0.32)
         #expect(MotionToken.menuSlide <= 8)
     }
+
+    @Test("a long menu stops at its maximum height and opens on the choice in force (A13)")
+    func longMenu() {
+        #expect(MenuFit.height(wanted: 190, screen: 1000) == 190)
+        #expect(MenuFit.height(wanted: 1200, screen: 1000) == MenuFit.maximumHeight)
+        #expect(MenuFit.height(wanted: 1200, screen: 300) == 260)
+        func opening(_ top: Double?) -> Double {
+            MenuFit.opening(top: top, rowHeight: 30, viewport: 350, content: 1200)
+        }
+        #expect(opening(nil) == 0)
+        #expect(opening(24) == 0)
+        #expect(opening(600) == 440)
+        #expect(opening(1170) == 850)
+    }
+
+    @Test("a pointer the menu opened under counts for nothing until it moves (A13)")
+    func restingPointer() {
+        var pointer = RestingPointer(x: 100, y: 100)
+        let answers = [(100.0, 100.0), (100.5, 100), (100, 103), (100, 100)].map { pointer.isMoving(x: $0.0, y: $0.1) }
+        #expect(answers == [false, false, true, true])
+    }
 }

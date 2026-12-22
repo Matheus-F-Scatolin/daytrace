@@ -68,3 +68,42 @@ public struct MenuCursor: Equatable, Sendable {
         highlighted ?? chosen.flatMap { (0..<count).contains($0) ? $0 : nil }
     }
 }
+
+/// How much of a long floating menu shows, and where it opens (UX 25): it never grows past
+/// `maximumHeight`, scrolls inside, and opens with the choice in force in view.
+public enum MenuFit {
+    /// About eleven rows: enough to choose from without covering the window it opened in.
+    public static let maximumHeight = 360.0
+
+    /// The menu's height when its rows want `wanted`, on a screen `screen` high.
+    public static func height(wanted: Double, screen: Double) -> Double {
+        min(wanted, maximumHeight, screen - 40)
+    }
+
+    /// How far down the list is scrolled as the menu opens: the chosen row in the middle, as near
+    /// as the ends allow, or the top when nothing is chosen. `top` is that row's own top.
+    public static func opening(top: Double?, rowHeight: Double, viewport: Double, content: Double) -> Double {
+        guard let top else { return 0 }
+        return max(0, min(top + rowHeight / 2 - viewport / 2, content - viewport))
+    }
+}
+
+/// Tells a pointer that moved from one a menu merely opened under, so a menu never opens with the
+/// row that happens to be there highlighted as if it were the choice.
+public struct RestingPointer: Equatable, Sendable {
+    private let x: Double, y: Double
+    /// True from the first real move on, wherever the pointer goes after it.
+    public private(set) var moved = false
+
+    public init(x: Double, y: Double) {
+        self.x = x
+        self.y = y
+    }
+
+    /// The pointer is at this point, in the space of `init`. A move of a point or less is the hand
+    /// resting on the mouse. Returns `moved`.
+    public mutating func isMoving(x: Double, y: Double) -> Bool {
+        if hypot(x - self.x, y - self.y) > 1 { moved = true }
+        return moved
+    }
+}
