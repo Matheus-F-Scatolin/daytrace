@@ -291,6 +291,8 @@ struct WaterfallChart: View {
     @State private var shown: Int?
     @State private var tipVisible = false
     @State private var pointerInPlot = false
+    /// The bar the mouse is held on. It dips, and opens when the mouse is let go on it.
+    @GestureState private var pressed: Int?
     @State private var pointerOnTip = false
     /// E6: the app picked out in the pinned Others bar's list, when Weeks opened it for an app
     /// that is inside Others on this day.
@@ -450,13 +452,21 @@ struct WaterfallChart: View {
         }
         // Today detail A: a click reads the bar in its own window rather than unfolding every
         // summary inside the card. A card Weeks pinned lets go, since the window says more.
-        .onTapGesture(coordinateSpace: .local) { point in
-            let index = column(at: point.x, gap: gap)
-            keyboardFocus = false
-            focused = true
-            pinned = nil
-            openDetail(index)
-        }
+        // Held, the bar dips, as a button does; let go anywhere but on it and nothing opens.
+        .gesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                .updating($pressed) { drag, held, _ in
+                    held = pressedColumn(drag, width: width, gap: gap)
+                }
+                .onEnded { drag in
+                    guard let index = pressedColumn(drag, width: width, gap: gap) else { return }
+                    keyboardFocus = false
+                    focused = true
+                    pinned = nil
+                    openDetail(index)
+                }
+        )
+        .modifier(PointingHandCursor())
         .overlay(alignment: .topLeading) {
             if let index = tipBar, steps.indices.contains(index) {
                 let step = steps[index]
@@ -514,6 +524,14 @@ struct WaterfallChart: View {
             localized: "Left and right arrows move between bars; Return opens one in its own window.",
             comment: "VoiceOver hint on the Today chart"
         ))
+    }
+
+    /// The column a press began on, while the pointer is still over it.
+    private func pressedColumn(_ drag: DragGesture.Value, width: CGFloat, gap: CGFloat) -> Int? {
+        let plot = CGRect(x: 0, y: 0, width: width, height: plotHeight)
+        guard !steps.isEmpty, plot.contains(drag.location) else { return nil }
+        let index = column(at: drag.startLocation.x, gap: gap)
+        return column(at: drag.location.x, gap: gap) == index ? index : nil
     }
 
     private func column(at x: CGFloat, gap: CGFloat) -> Int {
@@ -595,6 +613,8 @@ struct WaterfallChart: View {
                     .delay(Double(index) * 0.09),
                 value: risen
             )
+            .scaleEffect(Theme.Motion.pressScale(pressed == index, reduceMotion: reduceMotion), anchor: .bottom)
+            .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: pressed)
             .opacity(dims(index) ? 0.42 : 1)
             .overlay {
                 if focused, keyboardFocus, opened == index {
@@ -604,6 +624,8 @@ struct WaterfallChart: View {
             .accessibilityElement()
             .accessibilityLabel("\(step.name), \(Waterfall.duration(step.minutes))")
             .accessibilityValue(chart.sentence(for: step) ?? "")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { openDetail(index) }
     }
 
     private func fill(_ step: Waterfall.Step) -> Color {
