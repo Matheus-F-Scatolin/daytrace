@@ -203,7 +203,6 @@
 "Ask macOS for calendar access…" = "Ask macOS for calendar access…";
 "Ask macOS for notifications…" = "Ask macOS for notifications…";
 "Asleep" = "Asleep";
-"At %@ on the strip above." = "At %@ on the strip above.";
 "At its limit; Daytrace tries again at %@." = "At its limit; Daytrace tries again at %@.";
 "Audio. Nothing in Daytrace opens a microphone." = "Audio. Nothing in Daytrace opens a microphone.";
 "Available in every new chat." = "Available in every new chat.";
@@ -760,7 +759,6 @@
 "Pick one. You can add others later in Settings." = "Pick one. You can add others later in Settings.";
 "Picture only" = "Picture only";
 "Picture quality" = "Picture quality";
-"Point at a moment to find it on the strip." = "Point at a moment to find it on the strip.";
 "Points at a build that is gone" = "Points at a build that is gone";
 "Press Space to record a new combination; Escape cancels." = "Press Space to record a new combination; Escape cancels.";
 "Press keys…" = "Press keys…";
@@ -1299,3 +1297,9 @@
 "Delete %@ screenshots from before %@? Their timelines go too." = "Delete %@ screenshots from before %@? Their timelines go too.";
 "This deletes about %@ of your oldest screenshots, up to %@. Your timeline stays." = "This deletes about %@ of your oldest screenshots, up to %@. Your timeline stays.";
 "Daytrace couldn't check what this would delete. Try again." = "Daytrace couldn't check what this would delete. Try again.";
+"No project" = "No project";
+"Chooses the project this moment is filed under" = "Chooses the project this moment is filed under";
+"Project: %@" = "Project: %@";
+"Moved %@ out of %@" = "Moved %@ out of %@";
+"Took %@ out of its project" = "Took %@ out of its project";
+"Shows only this app. Press again for all of them" = "Shows only this app. Press again for all of them";

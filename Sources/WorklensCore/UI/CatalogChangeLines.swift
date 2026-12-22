@@ -263,6 +263,9 @@ public enum CatalogChangeLines {
                     "%@, %@-%@", Format.shortDate(from, timeZone: timeZone, locale: locale),
                     Format.clock(from, timeZone: timeZone, locale: locale), Format.clock(to, timeZone: timeZone, locale: locale)
                 )
+                if project == ProjectAssignment.noProject {
+                    return L10n.format("Took %@ out of its project", range)
+                }
                 return L10n.format("Filed %@ under %@", range, read.projectName(project))
             }
         case .entityUpdate:

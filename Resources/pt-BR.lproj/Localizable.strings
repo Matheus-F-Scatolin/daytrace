@@ -911,8 +911,6 @@
 "%1$@ · %2$@" = "%1$@ · %2$@";
 "%1$@ in %2$@, from %3$@ to %4$@" = "%1$@ em %2$@, das %3$@ às %4$@";
 "%1$@ to %2$@" = "%1$@ às %2$@";
-"Point at a moment to find it on the strip." = "Aponte para um momento para achá-lo na faixa.";
-"At %@ on the strip above." = "Às %@ na faixa acima.";
 "Click a bar on Today to read it here." = "Clique em uma barra em Hoje para lê-la aqui.";
 "Previous: %@" = "Anterior: %@";
 "Next: %@" = "Próximo: %@";
@@ -1038,3 +1036,12 @@
 "Delete %@ screenshots from before %@? Their timelines go too." = "Apagar %@ capturas de antes de %@? As linhas do tempo delas também vão.";
 "This deletes about %@ of your oldest screenshots, up to %@. Your timeline stays." = "Isso apaga cerca de %@ das suas capturas mais antigas, até %@. Sua linha do tempo fica.";
 "Daytrace couldn't check what this would delete. Try again." = "O Daytrace não conseguiu verificar o que isso apagaria. Tente de novo.";
+"No project" = "Sem projeto";
+"No group" = "Sem grupo";
+"Chooses the project this moment is filed under" = "Escolhe o projeto em que este momento fica";
+"Project: %@" = "Projeto: %@";
+"Moved %@ to %@" = "%@ movido para %@";
+"Moved %@ out of %@" = "%@ retirado de %@";
+"Filed %@ under %@" = "%@ registrado em %@";
+"Took %@ out of its project" = "%@ retirado do projeto";
+"Shows only this app. Press again for all of them" = "Mostra só este app. Pressione de novo para ver todos";
