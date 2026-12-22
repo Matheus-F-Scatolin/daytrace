@@ -13,7 +13,7 @@ Settings → Advanced → **Another MCP client**.
 
 **Settings → Connections → Claude Desktop → Connect** does the whole setup. It says what it found first
 (not connected, connected to this app, connected to another build, pointing at a build that is
-gone, or a file it cannot read), asks before touching the file, copies that file aside with a
+gone, or a file it cannot read), copies that file aside with a
 timestamp, and merges only its own `mcpServers.daytrace` entry — every other server you have keeps
 working. An entry an older build added as `worklens` is moved to `daytrace` on that Connect, so the
 connector list says Daytrace; one you renamed yourself keeps your name. Then it runs the server in process and says only what to do next — or, if the server did
@@ -21,11 +21,12 @@ not come up, why. **Disconnect** is the mirror: the same backup, and only that o
 out. `daytrace mcp install` is the same thing from a terminal, and `daytrace mcp install --print`
 prints the entry and changes nothing.
 
-Two things are still yours: saying yes to the dialog, and **quitting Claude Desktop before you
-connect, then opening it again**. It reads that file only at launch, and while it is open it
-writes its own settings back over the file, which would undo the entry within minutes — so
-**Connect** writes nothing while Claude Desktop is running and says so, and so does
-`daytrace mcp install`. Daytrace will not quit it for you.
+One thing is still yours: **quitting Claude Desktop and opening it again**. It reads that file only
+at launch, and while it is open it writes its own settings back over the file, which would undo
+the entry within minutes. So **Connect** and **Disconnect** pressed while Claude Desktop is running
+wait: the row says "Connects as soon as you quit Claude Desktop", with **Cancel**, and the entry is
+written once that app has really closed, as long as Daytrace is still running. `daytrace mcp install`
+writes nothing while it is open and says so. Daytrace will not quit it for you.
 
 Then ask it *"what did I work on yesterday?"*. It should call `timeline` and answer from the
 day's blocks rather than guessing.

@@ -266,36 +266,38 @@ struct PlanUsageLedgerTests {
         #expect(abs((gemini?.costUSD ?? 0) - 0.0009) < 1e-9)
     }
 
-    @Test("Usage has a card per way in the order, dollars for Gemini only (C3)")
-    func providerCards() {
-        let cards = UsageSummary.providerCards(
-            order: [.claude, .codex, .gemini],
-            usage: [
-                "claude": ProviderUsage(
-                    calls: 71, screenshots: 150, promptTokens: 391_983, outputTokens: 31_390, cachedTokens: 27_974),
-                "gemini": ProviderUsage(calls: 1, screenshots: 1, costUSD: 0.0008, promptTokens: 1_612, outputTokens: 96),
-            ],
-            range: .today,
-            locale: Format.fixed)
-        #expect(cards.map(\.provider) == ["claude", "codex", "gemini"])
-        #expect(cards.map(\.title) == ["Claude plan", "ChatGPT plan", "Gemini API key"])
-        let claude = cards[0]
-        #expect(claude.screenshots == 150)
-        #expect(claude.screenshotsWord == "screenshots")
-        #expect(claude.figures.map { $0.before + $0.value + $0.after }
-            == ["392k sent", "31k returned", "about 2.6k per screenshot"])
-        #expect(claude.figures[0].value == "392k")
-        #expect(claude.money == nil)
+    @Test("Usage has one card per service, whatever the range (UX 39)")
+    func services() {
+        let week = ["claude": ProviderUsage(calls: 3, screenshots: 9), "codex": ProviderUsage(calls: 1, screenshots: 2)]
+        #expect(UsageSummary.services(order: [.claude, .codex, .gemini], week: week, spent: 0) == ["claude", "codex", "gemini"])
+        #expect(UsageSummary.services(order: [.claude], week: week, spent: 0) == ["claude", "codex"])
+        #expect(UsageSummary.services(order: [.claude], week: week, spent: 0.01) == ["claude", "gemini", "codex"])
+        #expect(UsageSummary.services(order: [], week: [:], spent: 0) == ["gemini"])
+    }
+
+    @Test("a service's line, its tooltip, and the cost for a key only (UX 39)")
+    func serviceLine() {
+        let claude = UsageSummary.serviceLine(
+            "claude",
+            usage: ProviderUsage(calls: 71, screenshots: 412, promptTokens: 391_983, outputTokens: 31_390, cachedTokens: 27_974),
+            range: .today, locale: Format.fixed)
+        #expect(claude.figures.map(\.text) == ["412 screenshots", "392k sent", "31k returned"])
+        #expect(claude.figures[1].value == "392k")
         #expect(claude.empty == nil)
-        #expect(abs(claude.freshFraction + claude.cachedFraction + claude.returnedFraction - 1) < 1e-9)
-        #expect(claude.tooltip.map(\.label) == ["Sent", "from cache", "Returned", "Calls"])
+        #expect(claude.tooltip.map(\.label) == ["Sent", "from cache", "Returned"])
         #expect(claude.tooltip[1].value == "28k")
-        #expect(cards[1].empty == "Nothing summarized today")
-        #expect(cards[1].money == nil)
-        #expect(cards[2].money == "$0.0008")
-        #expect(cards[2].screenshotsWord == "screenshot")
-        let week = UsageSummary.providerCards(order: [.codex], usage: [:], range: .week, locale: Format.fixed)
-        #expect(week.first?.empty == "Nothing summarized in the last 7 days")
+        #expect(claude.spoken == "412 screenshots, 392k sent, 31k returned, 28k from cache")
+
+        let gemini = UsageSummary.serviceLine(
+            "gemini", usage: ProviderUsage(calls: 1, screenshots: 1, costUSD: 0.0008, promptTokens: 1_612, outputTokens: 96),
+            range: .week, locale: Format.fixed)
+        #expect(gemini.figures[0].text == "1 screenshot")
+        #expect(gemini.tooltip.map(\.label) == ["Sent", "Returned", "Cost"])
+        #expect(gemini.tooltip.last?.value == "$0.0008")
+
+        #expect(UsageSummary.serviceLine("codex", usage: nil, range: .today).empty == "Nothing summarized today")
+        #expect(UsageSummary.serviceLine("codex", usage: ProviderUsage(), range: .week).spoken
+            == "Nothing summarized in the last 7 days")
     }
 }
 

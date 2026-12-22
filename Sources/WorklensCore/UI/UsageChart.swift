@@ -20,6 +20,14 @@ public struct UsageChart: Sendable, Equatable {
         public func segments(_ metric: UsageSummary.Metric) -> [UsageSummary.Segment] { segments[metric] ?? [] }
         public func total(_ metric: UsageSummary.Metric) -> Double { totals[metric] ?? 0 }
 
+        /// UX 42: something was summarized or spent on the day, so a click on it opens it on Today.
+        public var opensDay: Bool { totals.values.contains { $0 > 0 } }
+
+        /// What VoiceOver calls opening it: `Open Thursday, December 18`.
+        public func openLabel(timeZone: TimeZone = .current, locale: Locale = .autoupdatingCurrent) -> String {
+            ReaderShellCopy.openDay(ReaderShellCopy.dayTitle(day, timeZone: timeZone, locale: locale))
+        }
+
         /// The card's figures read out: `57 screenshots, Claude plan 57 screenshots`.
         public func spokenValue(_ metric: UsageSummary.Metric) -> String {
             guard let tip = tooltips[metric] else { return "" }

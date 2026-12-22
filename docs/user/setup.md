@@ -196,7 +196,7 @@ it. Four pages:
 2. **Screen Recording**, which macOS only hands to a copy of Daytrace that starts *after* you
    allow it. One button walks you through: **Allow Screen Recording** asks macOS, waits while
    you are in System Settings, and when you come back counts three seconds down to a relaunch
-   that picks the grant up (**Not now** holds it). **Trouble?** has **Open System Settings** and
+   that picks the grant up (**I haven't turned it on yet** goes back to waiting). **Trouble?** has **Open System Settings** and
    **Check again**. **Skip for now** leaves it for later; the menu keeps offering the grant.
 3. **How Daytrace summarizes.** Three tiles: **Claude**, **ChatGPT** and **Gemini**, each with
    one line and a pill with the same words Settings → Connections uses (**Connected**, **Not
@@ -204,14 +204,15 @@ it. Four pages:
    is signed in, then the plan ("Signed in with your Claude Max plan" beside **Not connected**:
    signed in on this Mac, not yet used by Daytrace). A plan already signed in is ringed and open,
    and the footer's button says **Use my Claude plan**: one press connects it and moves on. Click
-   another tile to open it: a plan not signed in shows its sign-in command with **Copy** and
-   **Open Terminal** (you sign in there, come back, and the tile checks again), and Gemini opens
+   another tile to open it: a plan not signed in shows its sign-in command and **Copy and
+   open Terminal**: you paste it and sign in there, and when you come back the plan whose command
+   you copied connects by itself, which starts sending it your screenshots. Gemini opens
    straight to its key field, so pasting the key is the whole step. **I'll pick one later** skips
    the page.
 4. **Ready.** Its first line says what is still off ("You're set", or one or two things still
    off), and a checklist shows which: **Screen Recording**, **Summaries** (with the way Daytrace
-   tries first) and, optionally, **Claude Desktop**, which **Connect…** adds Daytrace to in one
-   click. **Show me around** closes the window and runs the tour over a week of made-up days;
+   tries first) and, optionally, **Claude Desktop**, which **Connect** adds Daytrace to in one
+   click (while Claude Desktop is open, it waits until you quit it). **Show me around** closes the window and runs the tour over a week of made-up days;
    **Skip tour** opens your own Today instead. Either one is what starts capture: until you press one, nothing
    is recorded. Accessibility and browser access are optional and live in
    Settings → Capture → Access. **Open Daytrace when you log in** is on unless you turn it off, so
@@ -252,8 +253,8 @@ of these three is enough, and you can connect more than one.
 
 | Way | What it uses | What you do |
 |---|---|---|
-| **Claude subscription** | your Claude plan (Pro, Max, Team), through the `claude` command of [Claude Code](https://code.claude.com/docs/en/setup) | install Claude Code, run `claude auth login` in Terminal, then **Connect** |
-| **ChatGPT subscription** | your ChatGPT plan, through the `codex` command of [Codex](https://openai.com/codex/) | install Codex, run `codex login` in Terminal, then **Connect** |
+| **Claude subscription** | your Claude plan (Pro, Max, Team), through the `claude` command of [Claude Code](https://code.claude.com/docs/en/setup) | install Claude Code, run `claude auth login` in Terminal, then come back (**Connect** if you did not copy the command from Daytrace) |
+| **ChatGPT subscription** | your ChatGPT plan, through the `codex` command of [Codex](https://openai.com/codex/) | install Codex, run `codex login` in Terminal, then come back (**Connect** if you did not copy the command from Daytrace) |
 | **Gemini API key** | `GEMINI_API_KEY`, billed to you by Google per screenshot | <https://aistudio.google.com/apikey> → create a key **in a billing-enabled project**, then paste it |
 
 **You sign in yourself.** Daytrace never runs `claude auth login` or `codex login`, never reads
@@ -290,8 +291,9 @@ them, and why `DATA_DIR` is the one key Daytrace never writes for itself, are in
 ## Uninstall
 
 From the app: Settings → Advanced → **Uninstall Daytrace…**. The sheet lists what goes before
-anything is removed, with **Also delete your data** unticked; ticking it asks once more, since
-that cannot be undone (**Keep my data** there still uninstalls, without the data). **Uninstall** quits Daytrace, removes the list and ends with a window
+anything is removed, with **Also delete your data** unticked; ticking it says what goes for good,
+and the button then reads **Uninstall and delete data**. **Cancel** or Esc always just closes the
+sheet. **Uninstall** quits Daytrace, removes the list and ends with a window
 saying how it went and what, if anything, is left for you. It runs the copy of the script inside
 the app, so it does not need the source folder.
 

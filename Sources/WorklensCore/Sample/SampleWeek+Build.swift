@@ -159,6 +159,16 @@ extension SampleWeek {
             for capture in content.captures { try capture.insert(db) }
             for event in content.events { try event.insert(db) }
             for block in content.blocks { try block.insert(db) }
+            // One frame of each stretch carries its sentence and title into the search, so ⌘F finds
+            // in the sample what the detail window says.
+            let first = Dictionary(content.captures.map { ($0.capturedAt, $0) }, uniquingKeysWith: { a, _ in a })
+            for block in content.blocks where block.source == .screen {
+                guard let capture = first[block.startAt] else { continue }
+                try SearchIndex.set(
+                    db, captureId: capture.id, day: block.day, kind: .description, text: block.summaryMd)
+                try SearchIndex.set(
+                    db, captureId: capture.id, day: block.day, kind: .title, text: capture.windowTitle)
+            }
         }
         try AppStateStore(db).set(markerKey, "true")
     }

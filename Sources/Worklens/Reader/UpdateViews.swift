@@ -210,37 +210,68 @@ private struct UpdateOverlays: ViewModifier {
     }
 }
 
-/// "Updated just now · What changed", dark on the ivory page, gone after a few seconds.
+/// "Updated just now · What changed", dark on the ivory page. It stays while the pointer is on it
+/// and leaves by itself otherwise; What changed unfolds the pill to the change's one-line title.
 private struct UpdateToastView: View {
     @ObservedObject var flow: UpdateFlow
     let toast: UpdateFlow.Toast
     @State private var expanded = false
+    @State private var hovered = false
+    @State private var pointerLeft = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var hold: Double? {
+        UpdatePending.toastHold(hovered: hovered, expanded: expanded, pointerLeft: pointerLeft)
+    }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(expanded ? (toast.detail ?? toast.text) : toast.text)
-            if toast.detail != nil, !expanded {
-                Button(String(localized: "What changed", comment: "Toast link")) { expanded = true }
-                    .buttonStyle(.plain)
-                    .underline()
-                    .opacity(0.85)
+        // Both texts share the leading edge while one fades into the other.
+        ZStack(alignment: .leading) {
+            if expanded {
+                Text(toast.detail ?? toast.text)
+                    .transition(.opacity.animation(Theme.Motion.crossfade))
+            } else {
+                HStack(spacing: 8) {
+                    Text(toast.text)
+                    if toast.detail != nil {
+                        Button(String(localized: "What changed", comment: "Toast link")) { unfold() }
+                            .buttonStyle(.plain)
+                            .underline()
+                            .opacity(0.85)
+                    }
+                }
+                .fixedSize()
+                .transition(.opacity.animation(Theme.Motion.crossfade))
             }
         }
+        .lineLimit(1)
         .font(ReaderTheme.Size.chip)
         .foregroundStyle(ReaderTheme.canvas)
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
+        .clipShape(RoundedRectangle(cornerRadius: ReaderTheme.Radius.pill))
         .background(
             RoundedRectangle(cornerRadius: ReaderTheme.Radius.pill).fill(ReaderTheme.text)
                 .shadow(color: ReaderTheme.tooltipShadow, radius: 9, y: 4)
         )
-        .frame(maxWidth: Theme.ReaderWindow.cardWidth)
-        .task(id: expanded) {
-            // Leaves by itself: 3.4 s, or a little longer once you asked what changed.
-            try? await Task.sleep(for: .seconds(expanded ? 6 : 3.4))
+        .onHover { inside in
+            pointerLeft = hovered && !inside
+            hovered = inside
+        }
+        .frame(maxWidth: expanded ? Theme.ReaderWindow.toastWidth : Theme.ReaderWindow.cardWidth)
+        .task(id: hold) {
+            guard let hold else { return }
+            try? await Task.sleep(for: .seconds(hold))
+            // A cancelled wait (the pointer came back, or What changed) is not the end of it.
+            guard !Task.isCancelled else { return }
             flow.dismissToast(toast.id)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func unfold() {
+        pointerLeft = false
+        withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { expanded = true }
     }
 }
 

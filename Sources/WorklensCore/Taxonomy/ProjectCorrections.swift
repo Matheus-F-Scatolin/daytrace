@@ -202,7 +202,7 @@ public enum ProjectCorrections {
         lines += list.assignments.isEmpty
             ? ["  none yet: `daytrace projects assign --from <time> --to <time> --project <key> --dry-run`"]
             : list.assignments.map {
-                "  \($0.id)  \(stamp($0.from, timeZone)) to \(stamp($0.to, timeZone))  \($0.projectKey)"
+                "  \($0.id)  \(stamp($0.from, timeZone)) to \(stamp($0.to, timeZone))  \($0.projectKey == ProjectAssignment.noProject ? "(no project)" : $0.projectKey)"
             }
         return lines
     }

@@ -60,12 +60,15 @@ struct UninstallPlanTests {
         #expect(!UninstallPlan.dataLine(kilobytes: 1024, days: nil).contains("days"))
     }
 
-    @Test("the second confirmation names the days, and never says 0 days")
-    func question() {
-        #expect(UninstallPlan.deleteDataQuestion(days: 41) == "Delete 41 days of data too?")
-        #expect(UninstallPlan.deleteDataQuestion(days: 1) == "Delete 1 day of data too?")
-        #expect(UninstallPlan.deleteDataQuestion(days: 0) == "Delete your data too?")
-        #expect(UninstallPlan.deleteDataQuestion(days: nil) == "Delete your data too?")
+    @Test("the ticked checkbox says what goes and that it is for good, and never says 0 days")
+    func warning() {
+        #expect(UninstallPlan.deleteDataWarning(days: 110)
+            == "110 days of screenshots, summaries and settings go too. This cannot be undone.")
+        #expect(UninstallPlan.deleteDataWarning(days: 1).hasPrefix("1 day of screenshots"))
+        for days in [0, nil] as [Int?] {
+            #expect(UninstallPlan.deleteDataWarning(days: days)
+                == "Your screenshots, summaries and settings go too. This cannot be undone.")
+        }
     }
 
     @Test("a path in the home folder reads with a tilde, and nothing else does")

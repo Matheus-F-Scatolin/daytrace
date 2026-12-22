@@ -14,6 +14,10 @@ import WorklensCore
 /// release only, since a save rebuilds the summarizers.
 struct ClaudePlanCard: View {
     @ObservedObject var model: AppModel
+    let range: UsageSummary.Range
+    /// UX 59: whether the windows fill in: the first visit to Usage only.
+    let opens: Bool
+    @State private var raised = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The handle's stop while it is held, and after it is let go until the saved value comes
     /// back from the reload. Dropping it at once showed the old value for the length of the
@@ -52,7 +56,7 @@ struct ClaudePlanCard: View {
                     )
                     .padding(.top, 14)
                     ForEach(meter.windows) { window in
-                        PlanWindowRow(window: window, threshold: meter.threshold)
+                        PlanWindowRow(window: window, threshold: meter.threshold, opens: opens)
                     }
                     Text(PlanThreshold.caption(threshold, locale: .autoupdatingCurrent))
                         .font(ReaderTheme.Size.small)
@@ -81,9 +85,11 @@ struct ClaudePlanCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 10)
                 }
+                ServiceLineView(model: model, provider: SummaryProvider.claude.rawValue, range: range, raised: $raised)
             }
             .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: strip)
         }
+        .zIndex(raised ? 1 : 0)
         // The reload that follows a save lands a moment later; the held stop gives way only then.
         .onChange(of: model.config.subscriptionHeadroomPercent) { _, saved in
             if draft == saved { draft = nil }
@@ -191,11 +197,14 @@ private struct LiveBadge: View {
     }
 }
 
-/// C7: your ChatGPT plan, plainly. `codex exec` reports no plan windows, so in place of a meter
-/// there is a dashed empty track and one sentence saying why; after the plan says it is at its
-/// limit, when Daytrace tries again. No percentage and no estimate.
+/// C7, UX 39: your ChatGPT plan. `codex exec` reports no plan windows, so there is no meter; an
+/// info mark by the title says why, and after the plan says it is at its limit, a line says when
+/// Daytrace tries again. No percentage and no estimate.
 struct CodexPlanCard: View {
     @ObservedObject var model: AppModel
+    let range: UsageSummary.Range
+    @State private var raised = false
+    @State private var explaining = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -204,71 +213,53 @@ struct CodexPlanCard: View {
                 skips: model.summarySkips, now: context.date,
                 timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent
             )
-            PlanCardFrame(brand: .openAI, title: String(localized: "Your ChatGPT plan", comment: "Usage card")) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(String(localized: "How full", comment: "Usage card: a plan's fill"))
-                            .font(ReaderTheme.Size.control)
-                            .foregroundStyle(ReaderTheme.text)
-                        Spacer(minLength: 0)
-                        Text(String(localized: "Not shared", comment: "Usage card: ChatGPT's fill"))
-                            .font(ReaderTheme.Size.control.weight(.medium))
-                            .foregroundStyle(ReaderTheme.faint)
+            PlanCardFrame(
+                brand: .openAI, title: String(localized: "Your ChatGPT plan", comment: "Usage card"),
+                accessory: { notShared }
+            ) {
+                if let limit {
+                    Label {
+                        Text(limit)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
                     }
-                    Capsule()
-                        .strokeBorder(
-                            limit == nil ? ReaderTheme.faint : ReaderTheme.warn,
-                            style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])
-                        )
-                        .frame(height: 10)
-                        .padding(.top, 6)
-                        .accessibilityHidden(true)
-                    message(limit)
-                        .padding(.top, 6)
-                        .id(limit == nil)
-                        .transition(.opacity)
+                    .font(ReaderTheme.Size.small)
+                    .foregroundStyle(ReaderTheme.warn)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 10)
+                    .transition(.opacity)
                 }
-                .padding(.top, 12)
-                .accessibilityElement(children: .combine)
-                Text(PlanMeter.usageLine(
-                    model.summaryUsageToday[SummaryProvider.codex.rawValue], locale: .autoupdatingCurrent
-                ))
-                .font(ReaderTheme.Size.small)
-                .foregroundStyle(ReaderTheme.muted)
-                .monospacedDigit()
-                .contentTransition(reduceMotion ? .opacity : .numericText())
-                .padding(.top, 8)
+                ServiceLineView(model: model, provider: SummaryProvider.codex.rawValue, range: range, raised: $raised)
             }
             .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: limit)
-            .animation(
-                Theme.Motion.animation(.number, reduceMotion: reduceMotion),
-                value: model.summaryUsageToday[SummaryProvider.codex.rawValue]
-            )
         }
+        .zIndex(raised || explaining ? 1 : 0)
     }
 
-    @ViewBuilder private func message(_ limit: String?) -> some View {
-        if let limit {
-            Label {
-                Text(limit)
-            } icon: {
-                Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+    private var notShared: some View {
+        Image(systemName: "info.circle")
+            .font(ReaderTheme.Size.rowDetail)
+            .foregroundStyle(ReaderTheme.faint)
+            .contentShape(Rectangle())
+            .onHover { explaining = $0 }
+            .overlay(alignment: .topTrailing) {
+                if explaining {
+                    ReaderTooltip(title: PlanMeter.codexNotShared, value: "")
+                        .fixedSize()
+                        .alignmentGuide(.top) { _ in -22 }
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
             }
-            .font(ReaderTheme.Size.small)
-            .foregroundStyle(ReaderTheme.warn)
-            .fixedSize(horizontal: false, vertical: true)
-        } else {
-            Text(PlanMeter.codexNotShared)
-                .font(ReaderTheme.Size.small)
-                .foregroundStyle(ReaderTheme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: explaining)
+            .accessibilityElement()
+            .accessibilityLabel(PlanMeter.codexNotShared)
     }
 }
 
 /// The boxed card a plan sits in: its brand mark and name, then whatever it shows.
 struct PlanCardFrame<Content: View, Accessory: View>: View {
-    /// None for a summarizer Daytrace has no mark for (C3's provider cards).
+    /// None for a summarizer Daytrace has no mark for.
     let brand: BrandMark?
     let title: String
     @ViewBuilder var accessory: Accessory
@@ -294,7 +285,7 @@ struct PlanCardFrame<Content: View, Accessory: View>: View {
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fit)
                         .frame(width: 16, height: 16)
-                        .foregroundStyle(ReaderTheme.ink)
+                        .foregroundStyle(ReaderTheme.text)
                         .accessibilityHidden(true)
                 }
                 Text(title)
@@ -328,8 +319,14 @@ private struct PlanWindowRow: View {
     let window: PlanMeter.Window
     let threshold: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
+    @State private var shown: Bool
     @State private var delta: Int?
+
+    init(window: PlanMeter.Window, threshold: Double?, opens: Bool) {
+        self.window = window
+        self.threshold = threshold
+        _shown = State(initialValue: !opens)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -378,7 +375,8 @@ private struct PlanWindowRow: View {
         .accessibilityLabel(window.label)
         .accessibilityValue([window.value, window.resetLine, window.note].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         .onAppear {
-            // The meters fill in once, as the page arrives; under Reduce Motion they are simply there.
+            // The meters fill in on the first visit (UX 59); under Reduce Motion they are simply there.
+            guard !shown else { return }
             if reduceMotion { shown = true } else { DispatchQueue.main.async { shown = true } }
         }
         .onChange(of: window.fraction) { old, new in
@@ -500,7 +498,8 @@ private struct ZoneHatch: View {
 
 /// C5: the handle above the plan's windows. It snaps through `PlanThreshold.stops` with a tick
 /// of the trackpad and a small bounce, follows the pointer while held, and hands its stop to
-/// `onCommit` only when let go. The arrow keys, Home and End move it a stop at a time and save
+/// `onCommit` only when let go. UX 60: only the knob drags, from where you took hold of it; a
+/// press on a stop glides there, and a press anywhere else does nothing. The arrow keys, Home and End move it a stop at a time and save
 /// at once, and VoiceOver adjusts it like a slider.
 private struct PlanThresholdScale: View {
     /// The stop shown: the held one while dragging, else the saved one.
@@ -516,7 +515,11 @@ private struct PlanThresholdScale: View {
     @State private var start: Int?
     /// The stop the knob last snapped to during this drag.
     @State private var snapped: Int?
-    @State private var bump = false
+    /// What this press turned out to be, decided once, where it landed.
+    @State private var press: PlanThreshold.Press?
+    /// Down while the button is: a drag the system takes away ends here without `onEnded`.
+    @GestureState private var pressing = false
+    @State private var overKnob = false
     @FocusState private var focused: Bool
 
     /// Room for the label above the knob, the knob on the rail, and the stop numbers under it.
@@ -578,7 +581,17 @@ private struct PlanThresholdScale: View {
             .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.press), value: knobScale)
             .frame(width: width, height: Self.height, alignment: .topLeading)
             .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                guard enabled, case let .active(point) = phase else { return overKnob = false }
+                overKnob = PlanThreshold.holdsKnob(
+                    x: point.x, y: point.y, width: width, value: value, knobY: Self.knobY)
+            }
+            .thresholdCursor(over: overKnob || held != nil, holding: held != nil)
             .gesture(drag(width: width), including: enabled ? .all : .none)
+            .onChange(of: pressing) { _, down in
+                // A turn later, so a press that was let go has already been through `onEnded`.
+                if !down { DispatchQueue.main.async { if !pressing { abandon() } } }
+            }
         }
         .frame(height: Self.height)
         .focusable(enabled)
@@ -607,20 +620,20 @@ private struct PlanThresholdScale: View {
         }
     }
 
-    /// Held, the knob grows a little; each stop it snaps to bumps it once more.
-    private var knobScale: CGFloat {
-        guard !reduceMotion, held != nil else { return 1 }
-        return bump ? 1.36 : 1.2
-    }
+    private static let knobY = Double(labelHeight + knob / 2)
+
+    /// Held, the knob grows a little.
+    private var knobScale: CGFloat { !reduceMotion && held != nil ? 1.2 : 1 }
 
     private func drag(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($pressing) { _, down, _ in down = true }
             .onChanged { gesture in
-                if start == nil {
-                    start = value
-                    focused = true
-                }
-                let percent = min(max(Double(gesture.location.x / max(width, 1)) * 100, 50), 100)
+                if press == nil { begin(at: gesture.startLocation, width: width) }
+                guard case let .grab(offset) = press else { return }
+                guard let percent = PlanThreshold.held(
+                    x: gesture.location.x, offset: offset, width: width,
+                    moved: snapped != nil || gesture.translation.width != 0) else { return }
                 held = percent
                 let stop = PlanThreshold.snap(percent)
                 if stop != (snapped ?? value) {
@@ -629,6 +642,8 @@ private struct PlanThresholdScale: View {
                 }
             }
             .onEnded { _ in
+                defer { press = nil }
+                guard case .grab = press else { return }
                 let stop = snapped ?? start ?? value
                 start = nil
                 snapped = nil
@@ -638,18 +653,55 @@ private struct PlanThresholdScale: View {
             }
     }
 
-    /// To a new stop: a tick of the trackpad and a bump, then the meters follow. Saved at once
-    /// from the keyboard; from the pointer, only when it lets go.
+    /// The press ended without being let go: back to the stop it began on, with nothing saved.
+    private func abandon() {
+        guard press != nil else { return }
+        press = nil
+        guard let from = start else { return }
+        start = nil
+        snapped = nil
+        held = nil
+        onCommit(from)
+    }
+
+    private func begin(at point: CGPoint, width: CGFloat) {
+        let landed = PlanThreshold.press(
+            x: point.x, y: point.y, width: width, value: value,
+            knobY: Self.knobY, stopsY: Double(Self.labelHeight))
+        press = landed
+        switch landed {
+        case .grab:
+            focused = true
+            start = value
+            held = Double(value)
+        case let .go(stop):
+            focused = true
+            move(to: stop, save: true)
+        case .nothing:
+            break
+        }
+    }
+
+    /// To a new stop: a tick of the trackpad, then the meters follow. Saved at once from the
+    /// keyboard or a press on a stop; from a drag, only when it lets go.
     private func move(to stop: Int, save: Bool) {
         guard stop != value || save else { return }
         if stop != value {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
             onChange(stop)
-            if held != nil, !reduceMotion {
-                bump = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { bump = false }
-            }
         }
         if save { onCommit(stop) }
+    }
+}
+
+extension View {
+    /// The open hand over the knob, closed while it is held (macOS 15 and later).
+    @ViewBuilder
+    fileprivate func thresholdCursor(over: Bool, holding: Bool) -> some View {
+        if #available(macOS 15.0, *) {
+            pointerStyle(over ? (holding ? .grabActive : .grabIdle) : nil)
+        } else {
+            self
+        }
     }
 }

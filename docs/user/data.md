@@ -46,7 +46,9 @@ A pass runs with the rest of the quarter-hourly housekeeping and deletes the scr
 summaries, the stored window text and the app-by-app sessions older than that many days. **Today
 and yesterday are never touched**, whatever the number says, and neither are your timelines,
 calendar events or what the models cost. Settings → Privacy → **Keep history for** shows
-the number in force and changes it.
+the number in force and changes it. A shorter time there says how many screenshots would go and
+asks first; once you agree they go straight away. The same goes for a smaller **Screenshots on
+disk** in Settings → Usage. A number you change in a file is not asked about.
 
 The activity blocks stay as the record of a day whose screenshots have gone — a pass never
 rebuilds a timeline from frames it just deleted. If you want the summaries gone too, set

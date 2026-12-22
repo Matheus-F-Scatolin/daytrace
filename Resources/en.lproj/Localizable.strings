@@ -92,7 +92,6 @@
 "%@ things need you" = "%@ things need you";
 "%@ times today" = "%@ times today";
 "%@ tokens" = "%@ tokens";
-"%@ tokens sent and %@ returned, on your %@ plan" = "%@ tokens sent and %@ returned, on your %@ plan";
 "%@ uses an API key, not your plan" = "%@ uses an API key, not your plan";
 "%@ was taken back before, so Daytrace does not bring it back under that name." = "%@ was taken back before, so Daytrace does not bring it back under that name.";
 "%@ · %@" = "%@ · %@";
@@ -204,7 +203,6 @@
 "Ask macOS for calendar access…" = "Ask macOS for calendar access…";
 "Ask macOS for notifications…" = "Ask macOS for notifications…";
 "Asleep" = "Asleep";
-"At %@ on the strip above." = "At %@ on the strip above.";
 "At its limit; Daytrace tries again at %@." = "At its limit; Daytrace tries again at %@.";
 "Audio. Nothing in Daytrace opens a microphone." = "Audio. Nothing in Daytrace opens a microphone.";
 "Available in every new chat." = "Available in every new chat.";
@@ -222,7 +220,6 @@
 "Calendar" = "Calendar";
 "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here." = "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here.";
 "Calendar is paused until you reconnect." = "Calendar is paused until you reconnect.";
-"Calls" = "Calls";
 "Can't use Internet Accounts?" = "Can't use Internet Accounts?";
 "Cancel" = "Cancel";
 "Capture" = "Capture";
@@ -240,7 +237,6 @@
 "Change key" = "Change key";
 "Change the order on Connections" = "Change the order on Connections";
 "Change…" = "Change…";
-"ChatGPT does not share how full your plan is with Daytrace. Daytrace stops only when ChatGPT says the limit is reached." = "ChatGPT does not share how full your plan is with Daytrace. Daytrace stops only when ChatGPT says the limit is reached.";
 "ChatGPT model" = "ChatGPT model";
 "ChatGPT plan" = "ChatGPT plan";
 "ChatGPT subscription" = "ChatGPT subscription";
@@ -434,7 +430,6 @@
 "Delete sensitive screenshots at once" = "Delete sensitive screenshots at once";
 "Delete synced data…" = "Delete synced data…";
 "Delete the last hour?" = "Delete the last hour?";
-"Delete your data too?" = "Delete your data too?";
 "Deleted %@" = "Deleted %@";
 "Deleted synced data" = "Deleted synced data";
 "Delete…" = "Delete…";
@@ -517,7 +512,6 @@
 "How Daytrace summarizes" = "How Daytrace summarizes";
 "How did today go?" = "How did today go?";
 "How each screenshot gets its one-line summary." = "How each screenshot gets its one-line summary.";
-"How full" = "How full";
 "How much Daytrace writes to its log file." = "How much Daytrace writes to its log file.";
 "How often" = "How often";
 "How to fix it…" = "How to fix it…";
@@ -528,7 +522,6 @@
 "If you cannot find the menu-bar icon…" = "If you cannot find the menu-bar icon…";
 "In Application Support" = "In Application Support";
 "In Granola, open Settings → API keys and create a personal key." = "In Granola, open Settings → API keys and create a personal key.";
-"In Terminal:" = "In Terminal:";
 "In a meeting, every" = "In a meeting, every";
 "In use" = "In use";
 "In your Library folder" = "In your Library folder";
@@ -550,7 +543,6 @@
 "Keep Daytrace in the Dock" = "Keep Daytrace in the Dock";
 "Keep going" = "Keep going";
 "Keep history for" = "Keep history for";
-"Keep my data" = "Keep my data";
 "Keep the Google sign-in in" = "Keep the Google sign-in in";
 "Keeps a long read or a video on the timeline." = "Keeps a long read or a video on the timeline.";
 "Key" = "Key";
@@ -652,7 +644,6 @@
 "Not installed" = "Not installed";
 "Not now" = "Not now";
 "Not set up" = "Not set up";
-"Not shared" = "Not shared";
 "Not synced yet" = "Not synced yet";
 "Nothing changed: it was already that way." = "Nothing changed: it was already that way.";
 "Nothing else" = "Nothing else";
@@ -720,7 +711,6 @@
 "Open Login Items" = "Open Login Items";
 "Open Login Items…" = "Open Login Items…";
 "Open System Settings" = "Open System Settings";
-"Open Terminal" = "Open Terminal";
 "Open Usage" = "Open Usage";
 "Open file" = "Open file";
 "Open it again" = "Open it again";
@@ -735,7 +725,6 @@
 "Optional. No browser Daytrace can read an address from is installed." = "Optional. No browser Daytrace can read an address from is installed.";
 "Optional. Not now: the menu and the gear stop pointing at it." = "Optional. Not now: the menu and the gear stop pointing at it.";
 "Optional. Open a browser to see whether it shares page addresses." = "Optional. Open a browser to see whether it shares page addresses.";
-"Optional: ask Claude about your days." = "Optional: ask Claude about your days.";
 "Or do it yourself" = "Or do it yourself";
 "Other" = "Other";
 "Other people's screens or accounts. Only the frontmost window of your own session." = "Other people's screens or accounts. Only the frontmost window of your own session.";
@@ -770,7 +759,6 @@
 "Pick one. You can add others later in Settings." = "Pick one. You can add others later in Settings.";
 "Picture only" = "Picture only";
 "Picture quality" = "Picture quality";
-"Point at a moment to find it on the strip." = "Point at a moment to find it on the strip.";
 "Points at a build that is gone" = "Points at a build that is gone";
 "Press Space to record a new combination; Escape cancels." = "Press Space to record a new combination; Escape cancels.";
 "Press keys…" = "Press keys…";
@@ -788,7 +776,6 @@
 "Pull the week together from the days that have data." = "Pull the week together from the days that have data.";
 "Pulling" = "Pulling";
 "Put what you shipped beside the time each project took." = "Put what you shipped beside the time each project took.";
-"Quit Claude Desktop to connect" = "Quit Claude Desktop to connect";
 "Quit Daytrace" = "Quit Daytrace";
 "Quit Daytrace and open it again to finish." = "Quit Daytrace and open it again to finish.";
 "Raise to %@" = "Raise to %@";
@@ -804,7 +791,6 @@
 "Reading the last %@ days…" = "Reading the last %@ days…";
 "Reading this Mac's calendars" = "Reading this Mac's calendars";
 "Ready" = "Ready";
-"Ready to connect" = "Ready to connect";
 "Reconnect" = "Reconnect";
 "Reconnect Claude…" = "Reconnect Claude…";
 "Reconnect Google…" = "Reconnect Google…";
@@ -823,7 +809,6 @@
 "Remove an alias" = "Remove an alias";
 "Removed %@" = "Removed %@";
 "Removed a rule for %@: %@" = "Removed a rule for %@: %@";
-"Removed alias %@" = "Removed alias %@";
 "Removed the alias “%@” from %@" = "Removed the alias “%@” from %@";
 "Removing… Daytrace quits in a moment, and a window says how it went." = "Removing… Daytrace quits in a moment, and a window says how it went.";
 "Renamed the group “%@” to %@" = "Renamed the group “%@” to %@";
@@ -926,7 +911,6 @@
 "Source" = "Source";
 "Sources" = "Sources";
 "Sources you connect" = "Sources you connect";
-"Spent today" = "Spent today";
 "Split the week's tracked time across projects." = "Split the week's tracked time across projects.";
 "Start a new session to use it." = "Start a new session to use it.";
 "Start capturing" = "Start capturing";
@@ -985,7 +969,6 @@
 "The JSON to paste into any other app that speaks MCP." = "The JSON to paste into any other app that speaks MCP.";
 "The curator" = "The curator";
 "The database was busy" = "The database was busy";
-"The database, the screenshots and your settings go for good. This cannot be undone." = "The database, the screenshots and your settings go for good. This cannot be undone.";
 "The daytrace command" = "The daytrace command";
 "The disk is full" = "The disk is full";
 "The entries in %@" = "The entries in %@";
@@ -1047,7 +1030,6 @@
 "Today on your %@ plan" = "Today on your %@ plan";
 "Today's budget is spent: they are summarized after midnight, or once you raise it." = "Today's budget is spent: they are summarized after midnight, or once you raise it.";
 "Tokens" = "Tokens";
-"Tokens sent and returned" = "Tokens sent and returned";
 "Tonight" = "Tonight";
 "Took %@ off Never look at" = "Took %@ off Never look at";
 "Took %@ out of %@" = "Took %@ out of %@";
@@ -1195,17 +1177,13 @@
 "Your week" = "Your week";
 "Your whole Claude plan, including your own chats, not only Daytrace." = "Your whole Claude plan, including your own chats, not only Daytrace.";
 "You’re set. Here is where your days show up." = "You’re set. Here is where your days show up.";
-"about %@ per screenshot" = "about %@ per screenshot";
 "also %@" = "also %@";
-"and %@ on your %@ plan" = "and %@ on your %@ plan";
-"and %@ on your plans" = "and %@ on your plans";
 "capturing every %@" = "capturing every %@";
 "capturing since %@" = "capturing since %@";
 "compiling" = "compiling";
 "every %@" = "every %@";
 "every %@ minutes" = "every %@ minutes";
 "from cache" = "from cache";
-"hidden" = "hidden";
 "in Low Power Mode" = "in Low Power Mode";
 "installing" = "installing";
 "its group" = "its group";
@@ -1223,10 +1201,7 @@
 "pulling" = "pulling";
 "read" = "read";
 "screenshot" = "screenshot";
-"screenshot summarized today" = "screenshot summarized today";
 "screenshots" = "screenshots";
-"screenshots summarized today" = "screenshots summarized today";
-"shown" = "shown";
 "something unexpected went wrong" = "something unexpected went wrong";
 "spent today of a %@ daily budget · %@ left" = "spent today of a %@ daily budget · %@ left";
 "spent today of a %@ daily budget · over budget" = "spent today of a %@ daily budget · over budget";
@@ -1247,3 +1222,89 @@
 "“%@”, its key and its trust setting" = "“%@”, its key and its trust setting";
 "← → to change day" = "← → to change day";
 "⌥⇧P pauses everything instantly" = "⌥⇧P pauses everything instantly";
+
+/* UX today */
+"%1$@ in %2$@" = "%1$@ in %2$@";
+"Time you were at your Mac or in a meeting." = "Time you were at your Mac or in a meeting.";
+"Times you moved from one app to another." = "Times you moved from one app to another.";
+"Your longest focus block, %@." = "Your longest focus block, %@.";
+
+/* UX weeks */
+"%lld more" = "%lld more";
+"Back to this week" = "Back to this week";
+
+/* UX settings */
+"%@ changes" = "%@ changes";
+"1 change" = "1 change";
+"%@ of %@ today" = "%@ of %@ today";
+"%@ today, with no daily budget" = "%@ today, with no daily budget";
+"%@ refused this key. Check you pasted the whole thing, and that its project has billing enabled." = "%@ refused this key. Check you pasted the whole thing, and that its project has billing enabled.";
+"Adds Daytrace to its settings, to ask about your days." = "Adds Daytrace to its settings, to ask about your days.";
+"Adds Daytrace to your Claude Desktop settings." = "Adds Daytrace to your Claude Desktop settings.";
+"ChatGPT doesn't share how full your plan is" = "ChatGPT doesn't share how full your plan is";
+"Connects as soon as you quit %@" = "Connects as soon as you quit %@";
+"Disconnects as soon as you quit %@" = "Disconnects as soon as you quit %@";
+"Copied. Paste it in Terminal" = "Copied. Paste it in Terminal";
+"Copy and open Terminal" = "Copy and open Terminal";
+"Cost" = "Cost";
+"Couldn't disconnect. Your key is still saved." = "Couldn't disconnect. Your key is still saved.";
+"Couldn't disconnect. Your sign-in is still saved." = "Couldn't disconnect. Your sign-in is still saved.";
+"Couldn't reach Google. Nothing was saved." = "Couldn't reach Google. Nothing was saved.";
+"Moved %@ to %@, a new group" = "Moved %@ to %@, a new group";
+"Name of the new group" = "Name of the new group";
+"New group…" = "New group…";
+"Not signed in yet. Finish in Terminal, then come back." = "Not signed in yet. Finish in Terminal, then come back.";
+"Open settings file" = "Open settings file";
+"Paste with ⌘V and press Return" = "Paste with ⌘V and press Return";
+"Remove the alias %@" = "Remove the alias %@";
+"Rename" = "Rename";
+"Save anyway" = "Save anyway";
+"See all" = "See all";
+"Services" = "Services";
+"Your Gemini API key" = "Your Gemini API key";
+
+/* UX capture */
+"Couldn't capture" = "Couldn't capture";
+"Nothing new on this screen" = "Nothing new on this screen";
+"Not captured: on your never-capture list" = "Not captured: on your never-capture list";
+"Not captured: the screen is locked" = "Not captured: the screen is locked";
+"Not captured: no text in this window" = "Not captured: no text in this window";
+"Not captured: couldn't check this page" = "Not captured: couldn't check this page";
+"Not captured: no window in front" = "Not captured: no window in front";
+"Not captured: the window changed" = "Not captured: the window changed";
+"Not captured this time" = "Not captured this time";
+"Pause for longer" = "Pause for longer";
+"Start" = "Start";
+"I haven't turned it on yet" = "I haven't turned it on yet";
+"The update didn't build. Try again from the menu." = "The update didn't build. Try again from the menu.";
+"Updated" = "Updated";
+"Uninstall and delete data" = "Uninstall and delete data";
+"Your screenshots, summaries and settings go too. This cannot be undone." = "Your screenshots, summaries and settings go too. This cannot be undone.";
+"Deleted 1 screenshot from the last 10 minutes." = "Deleted 1 screenshot from the last 10 minutes.";
+"Deleted %@ screenshots from the last 10 minutes." = "Deleted %@ screenshots from the last 10 minutes.";
+"Deleted 1 screenshot from the last hour." = "Deleted 1 screenshot from the last hour.";
+"Deleted %@ screenshots from the last hour." = "Deleted %@ screenshots from the last hour.";
+"Deleted 1 screenshot from today." = "Deleted 1 screenshot from today.";
+"Deleted %@ screenshots from today." = "Deleted %@ screenshots from today.";
+"Deleted 1 screenshot from the days you chose." = "Deleted 1 screenshot from the days you chose.";
+"Deleted %@ screenshots from the days you chose." = "Deleted %@ screenshots from the days you chose.";
+"Couldn't finish deleting" = "Couldn't finish deleting";
+"Keep %@" = "Keep %@";
+"Delete and use %@" = "Delete and use %@";
+"Delete 1 screenshot from before %@? Timelines stay." = "Delete 1 screenshot from before %@? Timelines stay.";
+"Delete %@ screenshots from before %@? Timelines stay." = "Delete %@ screenshots from before %@? Timelines stay.";
+"Delete 1 screenshot from before %@? Its timeline goes too." = "Delete 1 screenshot from before %@? Its timeline goes too.";
+"Delete %@ screenshots from before %@? Their timelines go too." = "Delete %@ screenshots from before %@? Their timelines go too.";
+"This deletes about %@ of your oldest screenshots, up to %@. Your timeline stays." = "This deletes about %@ of your oldest screenshots, up to %@. Your timeline stays.";
+"Daytrace couldn't check what this would delete. Try again." = "Daytrace couldn't check what this would delete. Try again.";
+"No project" = "No project";
+"Chooses the project this moment is filed under" = "Chooses the project this moment is filed under";
+"Project: %@" = "Project: %@";
+"Moved %@ out of %@" = "Moved %@ out of %@";
+"Took %@ out of its project" = "Took %@ out of its project";
+"Shows only this app. Press again for all of them" = "Shows only this app. Press again for all of them";
+"Previous month" = "Previous month";
+"Next month" = "Next month";
+"Opens a month to pick from" = "Opens a month to pick from";
+"Find a moment" = "Find a moment";
+"Nothing found for “%@”." = "Nothing found for “%@”.";

@@ -103,8 +103,10 @@ extension SetupProgress {
     /// - Parameter claudeDesktopConnected: Claude Desktop's configuration already points at this
     ///   app. The row then reads as done, a check, rather than as an optional extra beside a
     ///   Connected pill.
+    /// - Parameter claudeDesktopLine: what that row says for now instead of its own line, while it
+    ///   waits for Claude Desktop to quit or has just connected (UX 41).
     public func readyChecklist(
-        order: [SummaryProvider], claudeDesktopConnected: Bool = false
+        order: [SummaryProvider], claudeDesktopConnected: Bool = false, claudeDesktopLine: String? = nil
     ) -> [SetupChecklistRow] {
         [
             SetupChecklistRow(
@@ -124,9 +126,9 @@ extension SetupProgress {
                 item: .claudeDesktop,
                 kind: claudeDesktopConnected ? .on : .optional,
                 title: L10n.string("Claude Desktop"),
-                detail: claudeDesktopConnected
+                detail: claudeDesktopLine ?? (claudeDesktopConnected
                     ? L10n.string("Ask Claude about your days.")
-                    : L10n.string("Optional: ask Claude about your days.")),
+                    : L10n.string("Adds Daytrace to its settings, to ask about your days."))),
         ]
     }
 }

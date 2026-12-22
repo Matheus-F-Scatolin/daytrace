@@ -104,6 +104,11 @@ enum ReaderTheme {
         static let detailTitle: Font = serif(26)
         static let detailFigure: Font = .system(size: 20, weight: .semibold)
         static let moment: Font = .system(size: 13.5)
+        /// What you type in the ⌘F field.
+        static let findQuery: Font = .system(size: 15)
+        /// The month's name under the date, and its ‹ ›.
+        static let monthTitle: Font = serif(17)
+        static let monthChevron: Font = .system(size: 11, weight: .semibold)
         /// The day letters in Getting started's small drawing of a week.
         static let miniature: Font = .system(size: 7)
     }
@@ -136,10 +141,15 @@ extension NSColor {
 struct ReaderTooltip: View {
     let title: String
     let value: String
+    /// UX 26: the block or meeting clicked on Weeks, before anything else: its time in the accent,
+    /// and what you were doing in it.
+    var lead: (time: String, text: String?)? = nil
     /// What you were doing, in a line or two under the heading (#357). Wrapped at a fixed
     /// width, so a long summary grows the tooltip downwards rather than across the page.
     var detail: String? = nil
     var rows: [(label: String, value: String)] = []
+    /// One muted row under `rows` for the ones they leave out: `6 more`, `25m`.
+    var rest: (label: String, value: String)? = nil
     var sentences: [String] = []
     /// I2: what you were doing, several times over, each with the time it started. Said in
     /// place of `detail` when there are two or more.
@@ -182,6 +192,25 @@ struct ReaderTooltip: View {
                     .contentTransition(rollsValue && !reduceMotion ? .numericText() : .opacity)
             }
             .font(ReaderTheme.Size.control)
+            if let lead {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(lead.time)
+                        .fontWeight(.semibold)
+                        .monospacedDigit()
+                        .foregroundStyle(ReaderTheme.accentInk)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let text = lead.text {
+                        Text(text)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !moments.isEmpty || detail != nil || !rows.isEmpty || !sentences.isEmpty {
+                        Rectangle().fill(ReaderTheme.line).frame(height: 1).padding(.top, 6)
+                    }
+                }
+                .frame(width: 230, alignment: .leading)
+            }
             if !moments.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(Array(moments.enumerated()), id: \.offset) { _, moment in
@@ -216,6 +245,14 @@ struct ReaderTooltip: View {
                         }
                         .fontWeight(picked ? .semibold : .regular)
                     }
+                    if let rest {
+                        HStack(spacing: 18) {
+                            Text(rest.label)
+                            Spacer(minLength: 0)
+                            Text(rest.value).monospacedDigit()
+                        }
+                        .foregroundStyle(ReaderTheme.muted)
+                    }
                 }
             }
             ForEach(sentences, id: \.self) { Text($0).foregroundStyle(ReaderTheme.muted) }
@@ -249,6 +286,7 @@ extension View {
             RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel).fill(ReaderTheme.surface)
                 .shadow(color: ReaderTheme.tooltipShadow, radius: pinned ? 16 : 12, y: pinned ? 8 : 6)
         )
+        .darkEdge(cornerRadius: ReaderTheme.Radius.panel, isShown: !pinned)
         .overlay(
             RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel)
                 .strokeBorder(ReaderTheme.accent.opacity(0.55), lineWidth: 1.5)
@@ -257,23 +295,52 @@ extension View {
     }
 }
 
+extension View {
+    /// A hairline just inside something that floats, in dark mode only: a black shadow barely
+    /// lifts a dark card off a dark page. Light mode draws nothing.
+    func darkEdge(cornerRadius: CGFloat, isShown: Bool) -> some View {
+        modifier(DarkEdge(cornerRadius: cornerRadius, isShown: isShown))
+    }
+}
+
+private struct DarkEdge: ViewModifier {
+    let cornerRadius: CGFloat
+    let isShown: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content.overlay(
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(ReaderTheme.line, lineWidth: 1)
+                .opacity(isShown && colorScheme == .dark ? 1 : 0)
+                .allowsHitTesting(false)
+        )
+    }
+}
+
 /// One tooltip card that glides from bar to bar and morphs into each bar's tooltip (the Today
-/// chart). The card takes the new content's size in the same transaction that moves it, so the
-/// two travel together; inside, the old content fades out fast as the card sets off and the new
-/// fades in as it settles, and both are clipped to the card, so no text is ever drawn outside
-/// it or ahead of it. Under Reduce Motion the card jumps and the new content crossfades in.
+/// chart), or from block to block on Weeks. The card takes the new content's size in the same
+/// transaction that moves it, so the two travel together; inside, the old content fades out fast
+/// as the card sets off and the new fades in as it settles, and both are clipped to the card, so
+/// no text is ever drawn outside it or ahead of it. Under Reduce Motion the card jumps and the
+/// new content crossfades in.
 struct ReaderMorphingTooltip<Content: View>: View {
-    /// What the content is of (the bar): a new value swaps the content, the same one updates it.
-    let id: Int
+    /// What the content is of (the bar's `Waterfall.Step.id`, the block): a new value swaps the
+    /// content, the same one updates it, wherever its bar has moved to.
+    let id: AnyHashable
     let pinned: Bool
+    /// How long the new content waits before it fades in: the glide's last stretch, unless the
+    /// card is one line that has nowhere to travel.
+    var settle = 0.12
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel)
-        SizedToCurrentLayout(current: id) {
+        let key = "\(id)"
+        SizedToCurrentLayout(current: key) {
             content
-                .layoutValue(key: MorphingContentID.self, value: id)
+                .layoutValue(key: MorphingContentID.self, value: key)
                 .id(id)
                 .transition(transition)
         }
@@ -286,26 +353,25 @@ struct ReaderMorphingTooltip<Content: View>: View {
             return .asymmetric(insertion: .opacity.animation(Theme.Motion.crossfade), removal: .identity)
         }
         return .asymmetric(
-            insertion: .opacity.animation(.easeOut(duration: Self.fadeIn).delay(Self.fadeInDelay)),
+            insertion: .opacity.animation(.easeOut(duration: Self.fadeIn).delay(settle)),
             removal: .opacity.animation(.easeOut(duration: Self.fadeOut))
         )
     }
 
     /// The old content is gone within the first moments of the glide…
     private static var fadeOut: Double { 0.07 }
-    /// …and the new one comes in over the glide's last stretch, as the card settles.
-    private static var fadeInDelay: Double { 0.12 }
+    /// …and the new one comes in after `settle`, over this long.
     private static var fadeIn: Double { 0.16 }
 }
 
 private struct MorphingContentID: LayoutValueKey {
-    static let defaultValue = Int.min
+    static let defaultValue = ""
 }
 
 /// Sizes itself to the current content only, so content on its way out never holds the card
 /// open; everything sits at the top leading corner.
 private struct SizedToCurrentLayout: Layout {
-    let current: Int
+    let current: String
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let shown = subviews.first { $0[MorphingContentID.self] == current } ?? subviews.last
@@ -330,13 +396,14 @@ struct ReaderChevron: View {
     let enabled: Bool
     /// Pressed while there is nothing further this way.
     var atEnd: (() -> Void)?
+    var font: Font = ReaderTheme.Size.rowTitle.weight(.medium)
     let action: () -> Void
     @State private var hovered = false
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(ReaderTheme.Size.rowTitle.weight(.medium))
+                .font(font)
         }
         .buttonStyle(ReaderChevronStyle(hovered: hovered && enabled))
         .disabled(!enabled)

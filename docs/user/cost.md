@@ -61,8 +61,8 @@ What a plan spends is its own usage window. Daytrace leaves the last part of it 
 once Claude says a five-hour or weekly window is 80% used (`SUBSCRIPTION_HEADROOM_PERCENT`,
 Settings → Advanced → **Summaries**), it stops summarizing through Claude until that window resets.
 ChatGPT does not report its windows, so it is used until it hits its limit. Settings → Usage →
-**Summaries today** shows the calls and screenshots each way handled today, with dollars only
-for Gemini. Batching (`SUMMARY_BATCH`) is what makes a plan's window last: several screenshots go
+**Services** has one card per way to summarize, with what it handled today or this week, and dollars
+only for Gemini. Batching (`SUMMARY_BATCH`) is what makes a plan's window last: several screenshots go
 into one call.
 
 ## Reading the spend table

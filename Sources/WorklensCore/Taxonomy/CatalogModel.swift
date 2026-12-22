@@ -504,6 +504,7 @@ public enum CatalogOperation: Sendable, Equatable {
     case dropRule(id: String)
     /// `assign`: files `[from, to)` under `project`; a row in `project_assignments` whose
     /// `created_by` is the actor.
+    /// `ProjectAssignment.noProject` files it under none (UX 25).
     case assign(from: Date, to: Date, project: String)
     /// `entity_update`.
     case updateEntity(key: String, CatalogEntityPatch)

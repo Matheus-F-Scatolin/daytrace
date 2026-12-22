@@ -231,6 +231,26 @@ public enum QuickDelete: String, CaseIterable, Sendable {
         }
     }
 
+    /// What the row says once the erase has come back: `Deleted 23 screenshots from the last hour.`
+    public func done(count: Int, locale: Locale = .autoupdatingCurrent) -> String {
+        let n = Format.count(count, locale: locale)
+        switch (self, count == 1) {
+        case (.tenMinutes, true): return L10n.string("Deleted 1 screenshot from the last 10 minutes.")
+        case (.tenMinutes, false): return L10n.format("Deleted %@ screenshots from the last 10 minutes.", n)
+        case (.hour, true): return L10n.string("Deleted 1 screenshot from the last hour.")
+        case (.hour, false): return L10n.format("Deleted %@ screenshots from the last hour.", n)
+        case (.today, true): return L10n.string("Deleted 1 screenshot from today.")
+        case (.today, false): return L10n.format("Deleted %@ screenshots from today.", n)
+        }
+    }
+
+    /// The same for Choose days….
+    public static func doneDays(count: Int, locale: Locale = .autoupdatingCurrent) -> String {
+        count == 1
+            ? L10n.string("Deleted 1 screenshot from the days you chose.")
+            : L10n.format("Deleted %@ screenshots from the days you chose.", Format.count(count, locale: locale))
+    }
+
     /// What the row says when the stretch holds nothing.
     public var nothingToDelete: String {
         switch self {

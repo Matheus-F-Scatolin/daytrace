@@ -213,6 +213,8 @@ enum Theme {
         /// How wide a centred sentence on a status card is allowed to get before it stops being
         /// readable.
         static let cardWidth: CGFloat = 380
+        /// The update toast once What changed has unfolded it: one line, however long the title.
+        static let toastWidth: CGFloat = 560
     }
 
     /// Today detail A: one Today bar read in full. About the prototype's 640 by 616, and never

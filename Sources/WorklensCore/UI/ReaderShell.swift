@@ -82,6 +82,8 @@ public enum ReaderShellCopy {
     public static let backToToday = L10n.string("Back to today")
     /// The capsule on a day a click on Weeks opened: back to that week.
     public static let backToWeek = L10n.string("Back to week")
+    /// The capsule on Weeks when another week is on screen.
+    public static let backToThisWeek = L10n.string("Back to this week")
     public static let todayNothing = L10n.string("Nothing recorded on this day yet.")
     public static let weekNothing = L10n.string("Nothing recorded in this week yet.")
     /// Under an empty Today or this week's empty Weeks while capture is running: nothing is
@@ -127,6 +129,27 @@ public enum ReaderShellCopy {
         return formatter.string(from: start)
     }
 
+    /// The titles the widest day can have, for the slot the date stands in: every weekday in
+    /// every month, on two-digit days.
+    public static func dayTitleSamples(locale: Locale = .current) -> [String] {
+        (1...12).flatMap { month in
+            (22...28).map { dayTitle(String(format: "2026-%02d-%02d", month, $0), locale: locale) }
+        }
+    }
+
+    /// What `Active time` and `Context switches` count. A switch is a change of app: moving
+    /// between two tasks in one app is not one (`StatsAggregator.switchPairs`).
+    public static let activeTimeMeaning = L10n.string("Time you were at your Mac or in a meeting.")
+    public static let contextSwitchesMeaning = L10n.string("Times you moved from one app to another.")
+    /// `09:30-10:45 in Claude Desktop`.
+    public static func focusWhen(_ range: String, app: String) -> String {
+        L10n.format("%1$@ in %2$@", range, app)
+    }
+    /// The detail window's line under the strip, opened from the fact.
+    public static func focusMarked(_ range: String) -> String {
+        L10n.format("Your longest focus block, %@.", range)
+    }
+
     /// `42% of your active time`.
     public static func share(_ percent: Int) -> String {
         L10n.format("%lld%% of your active time", percent)
@@ -140,5 +163,10 @@ public enum ReaderShellCopy {
     /// `3 more apps`, for the row that stands for the apps the stats did not name one by one.
     public static func moreApps(_ count: Int) -> String {
         L10n.plural(count: count, one: "%lld more app", other: "%lld more apps")
+    }
+
+    /// `6 more`, for the row under the apps a card on Weeks names, beside their minutes.
+    public static func more(_ count: Int) -> String {
+        L10n.format("%lld more", count)
     }
 }

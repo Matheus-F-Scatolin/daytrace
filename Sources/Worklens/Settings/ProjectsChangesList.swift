@@ -5,6 +5,8 @@ import WorklensCore
 /// plain words (`CatalogChangeLines`), who made it (you, Daytrace, the curator, an agent by its
 /// name, the move to groups) and when, each with Undo while it can be undone.
 ///
+/// UX 38: folded, it is one row with the newest line; "See all" unfolds the rest by day.
+///
 /// Nothing here badges or nags: the list is there for whoever scrolls to it. A refused Undo says
 /// why under its line, in the editor's reason put in plain words (`ProjectsCopy`).
 struct ProjectsChangesList: View {
@@ -18,6 +20,9 @@ struct ProjectsChangesList: View {
     @State private var refusal: (id: Int64, sentence: String)?
     @State private var shakes: [Int64: Int] = [:]
     @State private var loadFailed = false
+    @State private var isOpen = false
+    /// Every change in the log, not only the lines shown.
+    @State private var total = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let page = 20
@@ -34,17 +39,38 @@ struct ProjectsChangesList: View {
             } else if lines.isEmpty {
                 emptyLine(String(localized: "Nothing has changed yet.", comment: "Label"))
             }
-            ForEach(lines) { line in
-                row(line)
-                    .transition(Theme.Motion.transition(.opacity, reduceMotion: reduceMotion))
-            }
-            if hasMore {
-                Button(String(localized: "Show older changes", comment: "Button")) {
-                    shown += Self.page * 2
-                    reload()
+            if let newest = lines.first {
+                head(newest)
+                if isOpen {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(CatalogChangeLines.days(lines, now: Date())) { day in
+                            Text(day.title)
+                                .font(ReaderTheme.Size.small.weight(.medium))
+                                .foregroundStyle(ReaderTheme.muted)
+                                .accessibilityAddTraits(.isHeader)
+                                .padding(.top, 15)
+                                .padding(.bottom, 5)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .overlay(alignment: .bottom) { SettingsHairline() }
+                            ForEach(day.lines) { line in
+                                ChangeRow(
+                                    line: line, refusal: refusal?.id == line.id ? refusal?.sentence : nil,
+                                    shakes: shakes[line.id] ?? 0, undo: { undo(line) }, dismiss: { refusal = nil }
+                                )
+                                .transition(Theme.Motion.transition(.opacity, reduceMotion: reduceMotion))
+                            }
+                        }
+                        if hasMore {
+                            Button(String(localized: "Show older changes", comment: "Button")) {
+                                shown += Self.page * 2
+                                reload()
+                            }
+                            .buttonStyle(.settings)
+                            .padding(.top, 12)
+                        }
+                    }
+                    .settingsReveal()
                 }
-                .buttonStyle(.settings)
-                .padding(.top, 12)
             }
         }
         .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: lines)
@@ -61,52 +87,33 @@ struct ProjectsChangesList: View {
             .overlay(alignment: .bottom) { SettingsHairline() }
     }
 
-    private func row(_ line: CatalogChangeLine) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(line.sentence)
-                        .font(ReaderTheme.Size.rowTitle)
-                        .foregroundStyle(line.undone ? ReaderTheme.muted : ReaderTheme.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(CatalogChangeLines.detail(line, now: Date()))
-                        .font(ReaderTheme.Size.rowDetail)
-                        .foregroundStyle(ReaderTheme.muted)
-                }
-                .accessibilityElement(children: .combine)
-                .settingsShake(shakes[line.id] ?? 0, reduceMotion: reduceMotion)
-                Spacer(minLength: 0)
-                if line.undone {
-                    SettingsValueText(String(localized: "Undone", comment: "Label"))
-                } else if line.canUndo {
-                    Button(String(localized: "Undo", comment: "Button")) { undo(line) }
-                        .buttonStyle(.settings)
-                        .accessibilityLabel(L10n.format("Undo: %@", line.sentence))
-                }
-            }
-            .padding(.vertical, 10)
-            .frame(minHeight: 52)
-            if let refusal, refusal.id == line.id {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .foregroundStyle(ReaderTheme.warn)
-                        .font(ReaderTheme.Size.small)
-                        .accessibilityHidden(true)
-                    Text(refusal.sentence)
-                        .font(ReaderTheme.Size.rowDetail)
+    /// The one row that always shows: the newest line, or how many there are once it is open.
+    private func head(_ newest: CatalogChangeLine) -> some View {
+        HStack(spacing: 14) {
+            ZStack(alignment: .leading) {
+                if isOpen {
+                    Text(CatalogChangeLines.total(max(total, lines.count)))
                         .foregroundStyle(ReaderTheme.text)
+                        .transition(.opacity)
+                } else {
+                    (Text(newest.sentence).foregroundColor(ReaderTheme.text)
+                        + Text(verbatim: " \u{00B7} " + CatalogChangeLines.detail(newest, now: Date()))
+                        .font(ReaderTheme.Size.small)
+                        .foregroundColor(ReaderTheme.muted))
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    Button(String(localized: "Dismiss", comment: "Button")) { self.refusal = nil }
-                        .buttonStyle(.settingsMutedLink)
+                        .transition(.opacity)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel).fill(ReaderTheme.accentSoft))
-                .padding(.bottom, 10)
-                .transition(Theme.Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
             }
+            .font(ReaderTheme.Size.rowTitle)
+            .animation(Theme.Motion.crossfade, value: isOpen)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            SettingsDisclosureButton(
+                title: isOpen ? String(localized: "Hide", comment: "Button") : String(localized: "See all", comment: "Button"),
+                isOpen: $isOpen,
+                accessibilityName: String(localized: "What changed", comment: "Settings group"))
         }
+        .padding(.vertical, 10)
+        .frame(minHeight: 52)
         .overlay(alignment: .bottom) { SettingsHairline() }
     }
 
@@ -131,6 +138,7 @@ struct ProjectsChangesList: View {
     private func reload() {
         guard let editor = model.catalogEditor, let taxonomy = model.taxonomy else {
             lines = []
+            total = 0
             hasMore = false
             return
         }
@@ -138,6 +146,7 @@ struct ProjectsChangesList: View {
             let changes = try editor.changes(limit: shown + 1)
             hasMore = changes.count > shown
             lines = CatalogChangeLines.lines(Array(changes.prefix(shown)), names: CatalogChangeLines.Names(taxonomy.current))
+            total = try editor.changeCount()
             loadFailed = false
         } catch {
             Log.ui.warn("could not read the project change log (\(type(of: error)))")
@@ -146,5 +155,76 @@ struct ProjectsChangesList: View {
             loadFailed = true
         }
         if let refusal, !lines.contains(where: { $0.id == refusal.id }) { self.refusal = nil }
+    }
+}
+
+/// One change under its day: what, who and when, and Undo as a quiet link that takes the full
+/// text colour while the pointer is on the row.
+private struct ChangeRow: View {
+    let line: CatalogChangeLine
+    let refusal: String?
+    let shakes: Int
+    let undo: () -> Void
+    let dismiss: () -> Void
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 14) {
+                HStack(spacing: 14) {
+                    Text(line.sentence)
+                        .font(ReaderTheme.Size.rowTitle)
+                        .foregroundStyle(line.undone ? ReaderTheme.muted : ReaderTheme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(CatalogChangeLines.byline(line))
+                        .font(ReaderTheme.Size.small)
+                        .foregroundStyle(ReaderTheme.muted)
+                        .monospacedDigit()
+                        .fixedSize()
+                }
+                .accessibilityElement(children: .combine)
+                .settingsShake(shakes, reduceMotion: reduceMotion)
+                Group {
+                    if line.undone {
+                        Text(String(localized: "Undone", comment: "Label"))
+                            .font(ReaderTheme.Size.rowDetail)
+                            .foregroundStyle(ReaderTheme.faint)
+                    } else if line.canUndo {
+                        Button(String(localized: "Undo", comment: "Button"), action: undo)
+                            .buttonStyle(SettingsLinkStyle(muted: true, lifted: hovered))
+                            .accessibilityLabel(L10n.format("Undo: %@", line.sentence))
+                    }
+                }
+                .fixedSize()
+                .frame(minWidth: 46, alignment: .trailing)
+            }
+            .padding(.vertical, 6)
+            .frame(minHeight: 40)
+            if let refusal {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .foregroundStyle(ReaderTheme.warn)
+                        .font(ReaderTheme.Size.small)
+                        .accessibilityHidden(true)
+                    Text(refusal)
+                        .font(ReaderTheme.Size.rowDetail)
+                        .foregroundStyle(ReaderTheme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button(String(localized: "Dismiss", comment: "Button"), action: dismiss)
+                        .buttonStyle(.settingsMutedLink)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel).fill(ReaderTheme.accentSoft))
+                .padding(.bottom, 10)
+                .settingsReveal()
+            }
+        }
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .overlay(alignment: .bottom) { SettingsHairline() }
     }
 }

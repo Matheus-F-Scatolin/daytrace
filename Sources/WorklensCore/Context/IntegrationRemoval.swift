@@ -123,6 +123,23 @@ public enum IntegrationRemoval {
         }
     }
 
+    /// How a Disconnect ended, for the row that asked (UX 43).
+    public enum Outcome: Sendable, Equatable {
+        case disconnected
+        /// Something could not be cleared, so the credential is still there.
+        case failed
+        /// Not Daytrace's alone to end: this Mac's own calendars, or a key also set outside it.
+        case elsewhere
+    }
+
+    /// The row's line after a Disconnect that failed.
+    public static func failedLine(_ source: ContextSource) -> String {
+        switch source {
+        case .granola: L10n.string("Couldn't disconnect. Your key is still saved.")
+        case .calendar: L10n.string("Couldn't disconnect. Your sign-in is still saved.")
+        }
+    }
+
     /// Where you go to take the grant away at the other end. Daytrace cannot do this for you, so
     /// the card links to the page that can.
     public static func revokeURL(for source: ContextSource) -> URL {

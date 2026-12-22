@@ -45,6 +45,35 @@ struct WeekClickThroughTests {
         #expect(withMeetings.steps[found.index].kind == .meetings)
     }
 
+    /// UX 26: with no Meetings bar the call app has the time, so the click lands there.
+    @Test func aMeetingWithNoMeetingsBarLandsOnTheAppThatFilledItsTime() throws {
+        let zone = TimeZone(identifier: "UTC")!
+        let meeting = WeekCalendar.Meeting(title: "Weekly sync", start: 615, end: 645)
+        let focus = WaterfallFocus(day: "2026-12-12", meeting: meeting, timeZone: zone)
+        let clicked = try #require(focus.stretch)
+        #expect(clicked.heading(timeZone: zone) == "10:15 Weekly sync")
+        #expect(day.bar(for: focus) == nil)
+        var filled = day
+        filled.names = ["meet": "Google Meet", "gmail": "Gmail"]
+        filled.stretches = [
+            "meet": [.init(start: clicked.start, end: clicked.start.addingTimeInterval(1500))],
+            "gmail": [.init(start: clicked.start.addingTimeInterval(1500), end: clicked.end)],
+        ]
+        let found = try #require(filled.bar(for: focus))
+        #expect(filled.steps[found.index].kind == .others)
+        #expect(found.highlight == "Google Meet")
+    }
+
+    @Test func aBlockCarriesItsTimeAndItsSentence() throws {
+        let zone = TimeZone(identifier: "UTC")!
+        let block = WeekCalendar.Block(
+            category: .app("Gmail"), start: 870, end: 930, apps: [], summary: "Answers three threads."
+        )
+        let focus = try #require(WaterfallFocus(day: "2026-12-12", block: block, timeZone: zone))
+        #expect(focus.stretch?.heading(timeZone: zone) == "14:30-15:30")
+        #expect(focus.stretch?.text == "Answers three threads.")
+    }
+
     @Test func anOthersBlockOpensOnTheAppThatFilledMostOfIt() {
         let block = WeekCalendar.Block(
             category: .others, start: 600, end: 660,

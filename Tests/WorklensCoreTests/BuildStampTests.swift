@@ -38,6 +38,23 @@ struct BuildStampTests {
         #expect(BuildStamp(info: info(repoPath: "")).repoPath == nil)
     }
 
+    @Test("the title is the change in words, and never a merge's own subject")
+    func readableTitle() {
+        #expect(BuildStamp(info: info(subject: " MCP: rename with a new key ")).title == "MCP: rename with a new key")
+        #expect(BuildStamp(info: info(subject: "Merge remote-tracking branch 'origin/main' into x")).title == nil)
+        #expect(BuildStamp(info: info(subject: "Merged groups keep their order")).title == "Merged groups keep their order")
+        #expect(BuildStamp(info: info(subject: "")).title == nil)
+        #expect(BuildStamp(info: nil).title == nil)
+    }
+
+    @Test("the toast waits for the pointer, and longer once it is unfolded")
+    func toastHold() {
+        #expect(UpdatePending.toastHold(hovered: false, expanded: false, pointerLeft: false) == 3.4)
+        #expect(UpdatePending.toastHold(hovered: false, expanded: true, pointerLeft: false) == 6)
+        #expect(UpdatePending.toastHold(hovered: true, expanded: true, pointerLeft: false) == nil)
+        #expect(UpdatePending.toastHold(hovered: false, expanded: true, pointerLeft: true) == 2)
+    }
+
     @Test("reads what bundle.sh stamps")
     func readsStamp() {
         let stamp = BuildStamp(info: info())

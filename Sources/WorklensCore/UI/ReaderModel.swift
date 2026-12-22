@@ -169,10 +169,6 @@ public enum ReaderCopy {
     public static func detailTitle(_ name: String, day: String) -> String {
         L10n.format("%1$@ · %2$@", name, ReaderShellCopy.dayTitle(day, locale: .autoupdatingCurrent))
     }
-    public static let detailStripHint = L10n.string("Point at a moment to find it on the strip.")
-    public static func detailStripAt(_ clock: String) -> String {
-        L10n.format("At %@ on the strip above.", clock)
-    }
     public static let detailNothingOpen = L10n.string("Click a bar on Today to read it here.")
     public static func detailPrevious(_ name: String) -> String { L10n.format("Previous: %@", name) }
     public static func detailNext(_ name: String) -> String { L10n.format("Next: %@", name) }
@@ -236,6 +232,20 @@ public struct ReaderPaging: Equatable, Sendable {
         )
     }
 
+    /// The paging that reaches back to `day`, whole pages at a time, so a day picked from years ago
+    /// is loaded with everything between and ‹ › still step from it (UX 18). Unchanged when the
+    /// day is loaded already, or nothing is.
+    public func reaching(_ day: String, timeZone: TimeZone = .current) -> ReaderPaging {
+        var next = self
+        while let from = next.loadedFrom, day < from {
+            let after = Self.previousWindow(loadedFrom: from, timeZone: timeZone).after
+            guard after < from else { break }
+            next.loadedFrom = after
+            next.pagesLoaded += 1
+        }
+        return next
+    }
+
     /// How many calendar days a window covers, both ends included. The row limit of a bounded
     /// read is sized from this, so a `LIMIT` can never clip a day that is inside the window the
     /// list has loaded — the sidebar would otherwise lose its oldest days to a window that keeps
@@ -297,6 +307,14 @@ public enum ReaderTick {
             refreshIndex: indexCoversToday,
             rebuildDocument: open.map { holdsToday($0, today: today, timeZone: timeZone) } ?? false
         )
+    }
+
+    /// UX 20: whether a tick reads the detail window's day again by itself: it is on today, and no
+    /// Today page on screen is doing it (Weeks, an earlier day or a closed window does not).
+    public static func rebuildsDetail(
+        day: String?, page: ReaderSelection?, pageIsVisible: Bool, today: String
+    ) -> Bool {
+        day == today && !(pageIsVisible && page == .day(today))
     }
 
     /// Whether a page is one that changes: today, or the week holding it, whose chart and grid

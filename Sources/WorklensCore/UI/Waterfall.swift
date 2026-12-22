@@ -73,6 +73,9 @@ public struct Waterfall: Sendable, Equatable {
     /// The detail window's Meetings bar: the stretches of meetings no screen block covers, which
     /// is the time the Meetings bar counts. Disjoint, oldest first.
     public var offScreen: [Stretch] = []
+    /// The longest focus block itself, so the fact that names its length can also say when it
+    /// was and in what. Nil on a day without one, or a chart drawn from bare numbers.
+    public var focus: FocusBlock?
 
     /// One screen block: when it ran and what it was summarized as.
     public struct Stretch: Sendable, Equatable {
@@ -178,6 +181,8 @@ public struct Waterfall: Sendable, Equatable {
         chart.stretches = stretches(of: blocks)
         chart.names = Dictionary(uniqueKeysWithValues: chart.stretches.keys.map { ($0, labels.app($0)) })
         (chart.meetings, chart.offScreen) = meetingStretches(of: blocks)
+        chart.focus = stats.longestFocusBlock
+        if let key = chart.focus?.appKey { chart.names[key] = labels.app(key) }
         return chart
     }
 
@@ -343,16 +348,83 @@ public struct Waterfall: Sendable, Equatable {
         return min(steps.count - 1, max(0, start + offset))
     }
 
-    // MARK: The axis
-
-    /// The top of the axis: the tallest bar plus a little headroom, rounded up to an hour.
-    public var scaleMinutes: Int {
-        let tallest = max(steps.map(\.to).max() ?? 0, activeMinutes)
-        return max(60, Int((Double(tallest) / 60 + 0.4).rounded(.up)) * 60)
+    /// Where a bar went when the same day was read again: the slot that now holds `step`, or the
+    /// Others bar when its app was folded into it. Nil when the bar is gone.
+    public func index(following step: Step) -> Int? {
+        if let same = steps.firstIndex(where: { $0.id == step.id }) { return same }
+        guard step.kind == .app, others.contains(where: { $0.name == step.name }) else { return nil }
+        return steps.firstIndex { $0.kind == .others }
     }
 
-    /// Gridlines every two hours, zero included.
-    public var ticks: [Int] { Array(stride(from: 0, through: scaleMinutes, by: 120)) }
+    /// Whether a bar Weeks pinned lets go: once the pointer has moved, by more than a hand
+    /// resting on the mouse does, and is over another column.
+    public static func releasesPin(_ pinned: Int, column: Int, travelled: Double) -> Bool {
+        column != pinned && travelled >= pinSlack
+    }
+
+    /// In points: a pointer that moved less than this since the pin has not moved.
+    public static let pinSlack = 1.5
+
+    // MARK: The longest focus block
+
+    /// The bar the longest focus block belongs to: its app's, or Others when no bar names it.
+    public var focusBar: Int? {
+        guard let focus else { return nil }
+        return steps.firstIndex { $0.kind == .app && $0.key == focus.appKey }
+            ?? steps.firstIndex { $0.kind == .others }
+    }
+
+    /// When the longest focus block ran: `09:30-10:45`.
+    public func focusRange(timeZone: TimeZone, locale: Locale = Format.fixed) -> String? {
+        guard let focus else { return nil }
+        return Format.clock(focus.start, timeZone: timeZone, locale: locale)
+            + "-" + Format.clock(focus.end, timeZone: timeZone, locale: locale)
+    }
+
+    /// The first start and the last end of the day's active time: `09:00 to 17:10`.
+    public func dayRange(timeZone: TimeZone, locale: Locale = Format.fixed) -> String? {
+        let all = stretches.values.flatMap { $0 } + meetings
+        guard let start = all.map(\.start).min(), let end = all.map(\.end).max() else { return nil }
+        return L10n.format(
+            "%1$@ to %2$@",
+            Format.clock(start, timeZone: timeZone, locale: locale),
+            Format.clock(end, timeZone: timeZone, locale: locale)
+        )
+    }
+
+    // MARK: The axis
+
+    private var tallest: Int { max(steps.map(\.to).max() ?? 0, activeMinutes) }
+
+    /// How far apart the gridlines are: a quarter of an hour on a day up to an hour long, half
+    /// an hour up to two, an hour up to four, then two hours. An hour's day on a two-hour step
+    /// had a single line, at zero.
+    public var tickStep: Int {
+        switch tallest {
+        case ...60: return 15
+        case ...120: return 30
+        case ...240: return 60
+        default: return 120
+        }
+    }
+
+    /// The top of the axis: on a short day the tallest bar rounded up to a gridline, so it fills
+    /// the plot; past four hours the bar plus a little headroom, rounded up to an hour.
+    public var scaleMinutes: Int {
+        guard tallest > 240 else {
+            return max(tickStep, (tallest + tickStep - 1) / tickStep * tickStep)
+        }
+        return Int((Double(tallest) / 60 + 0.4).rounded(.up)) * 60
+    }
+
+    /// The gridlines, zero included.
+    public var ticks: [Int] { Array(stride(from: 0, through: scaleMinutes, by: tickStep)) }
+
+    /// A gridline's label: `15m`, `1h 30m`, `2h`. Zero takes the unit of the lines above it.
+    public func tickLabel(_ minutes: Int) -> String {
+        if minutes == 0 { return tickStep < 60 ? "0m" : "0h" }
+        return minutes.isMultiple(of: 60) ? Waterfall.hours(minutes) : Waterfall.duration(minutes)
+    }
 
     // MARK: Words
 
@@ -377,13 +449,13 @@ public struct Waterfall: Sendable, Equatable {
         return Int((Double(step.minutes) / Double(activeMinutes) * 100).rounded())
     }
 
-    /// What a bar's tooltip lists under its heading: Others its apps, Total the three facts.
-    /// App and Meetings bars carry a sentence instead — see `sentence(for:)`.
+    /// What a bar's tooltip lists under its heading: Others its apps.
+    /// App and Meetings bars carry a sentence instead (`sentence(for:)`), and Total the day's
+    /// start and end (`dayRange`): the three facts are already printed above the chart.
     public func rows(for step: Step) -> [(label: String, value: String)] {
         switch step.kind {
         case .others: return others.map { ($0.name, Waterfall.duration($0.minutes)) }
-        case .total: return facts
-        case .app, .meetings: return []
+        case .app, .meetings, .total: return []
         }
     }
 

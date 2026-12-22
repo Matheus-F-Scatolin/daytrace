@@ -10,10 +10,14 @@ import WorklensCore
 /// default button could be fired by a stray Return before anyone read it, and this panel names
 /// the stretch and the count in the title Return answers.
 ///
+/// The panel has to take the keyboard, so it brings Daytrace forward; once it has its answer,
+/// either one, the app you were in gets the front back.
+///
 /// Modal, and answers a Bool, like `AppModel.confirm`: the erase waits for it.
 @MainActor
 enum DeleteConfirmPanel {
     static func run(_ copy: DeleteConfirm) -> Bool {
+        let before = NSWorkspace.shared.frontmostApplication
         NSApp.activate(ignoringOtherApps: true)
         let panel = KeyPanel(
             contentRect: NSRect(x: 0, y: 0, width: 300, height: 140),
@@ -52,7 +56,17 @@ enum DeleteConfirmPanel {
         }
         NSApp.runModal(for: panel)
         panel.orderOut(nil)
+        giveBackFront(to: before)
         return answer
+    }
+
+    /// Puts the app that was in front before the question back in front. Nothing to do when that
+    /// was Daytrace itself (its own window was open), or when the app has quit meanwhile.
+    private static func giveBackFront(to app: NSRunningApplication?) {
+        guard let app, app != .current, !app.isTerminated else { return }
+        // Since macOS 14 an app is brought forward only if the active one yields to it.
+        NSApp.yieldActivation(to: app)
+        app.activate()
     }
 
     /// Under the Daytrace icon, kept on its screen. `MenuBarExtra` hands out no `NSStatusItem`,

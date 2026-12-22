@@ -41,7 +41,7 @@ extension CatalogDraft {
         case let .archive(project): try archive(project, today: today)
         case let .addRule(rule): try addRule(rule)
         case let .dropRule(id): try dropRule(id)
-        case let .assign(from, to, project): try assign(from: from, to: to, project: project)
+        case let .assign(from, to, project): try assign(from: from, to: to, project: project, actor: actor)
         case let .updateEntity(key, patch): try updateEntity(key, patch, actor: actor)
         case let .forgetEntity(key): try forgetEntity(key)
         case let .updateProject(key, patch): try updateProject(key, patch)
@@ -392,11 +392,14 @@ extension CatalogDraft {
         return PlannedChange(action: .dropRule, summary: "Dropped " + ruleWording(rule))
     }
 
-    private func assign(from: Date, to: Date, project: String) throws -> PlannedChange {
+    /// `ProjectAssignment.noProject` takes the stretch out of every project, and only you can.
+    private func assign(from: Date, to: Date, project: String, actor: CatalogActor) throws -> PlannedChange {
         guard from < to else { throw CatalogEditorError.emptyRange }
-        let index = try projectIndex(project)
+        let summary = project == ProjectAssignment.noProject && actor == .user
+            ? "Took a stretch out of its project"
+            : "Filed a stretch under \(projects[try projectIndex(project)].name)"
         return PlannedChange(
-            action: .assign, summary: "Filed a stretch under \(projects[index].name)",
+            action: .assign, summary: summary,
             op: .init(op: CatalogPayload.Op.assign, project: project, from: from, to: to),
             assignments: .insert(from: from, to: to, project: project)
         )

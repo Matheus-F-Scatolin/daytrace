@@ -23,6 +23,10 @@ final class SettingsFloatingMenu {
         let title: String
         /// Quiet words on the trailing side: `240 an hour` beside `15 seconds`.
         let aside: String?
+        /// A quiet heading over this row: the group its projects are in (UX 25).
+        var heading: String?
+        /// Set apart from the rows above by a hairline.
+        var divided = false
     }
 
     /// The menu on screen, if any.
@@ -84,13 +88,20 @@ final class SettingsFloatingMenu {
         let width = ceil(max(natural, model.minWidth))
         hosting.rootView = MenuList(model: model, width: width)
         let size = hosting.fittingSize
-        let height = size.height - margins.top - margins.bottom
+        var height = size.height - margins.top - margins.bottom
 
         // Below the box when it fits in the window, above it when only that fits (Language, at
         // the foot of Capture), below again when neither does.
         let gap: CGFloat = 6
         let screen = (parent.screen ?? NSScreen.main)?.visibleFrame ?? parent.frame
         let window = parent.frame
+        // A list taller than the screen scrolls inside the menu.
+        let room = screen.height - 40
+        if height > room {
+            model.viewport = room - (height - model.contentHeight)
+            height = room
+            model.byKey { _ in }
+        }
         let belowTop = anchor.minY - gap
         let aboveBottom = anchor.maxY + gap
         let fitsBelow = belowTop - height >= max(window.minY + 8, screen.minY)
@@ -98,13 +109,16 @@ final class SettingsFloatingMenu {
         let opensUp = !fitsBelow && fitsAbove
         var x = anchor.maxX - width
         x = min(max(x, screen.minX + 4), screen.maxX - width - 4)
-        let y = opensUp ? aboveBottom : belowTop - height
-        let frame = NSRect(x: x - margins.leading, y: y - margins.bottom, width: size.width, height: size.height)
+        let y = max(opensUp ? aboveBottom : belowTop - height, screen.minY + 4)
+        let frame = NSRect(
+            x: x - margins.leading, y: y - margins.bottom, width: size.width,
+            height: height + margins.top + margins.bottom)
 
         let root = RootView(hosting: hosting)
         root.rowAt = { [weak self] point in self?.row(at: point) }
         root.hovered = { [weak self] row in self?.hover(row) }
         root.picked = { [weak self] row in self?.pick(row) }
+        root.scrolled = { [weak self] by in self?.model.scroll(by: by) }
         panel.contentView = root
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -211,10 +225,10 @@ final class SettingsFloatingMenu {
             return .pass
         }
         switch code {
-        case 125: model.cursor.move(by: 1)  // ↓
-        case 126: model.cursor.move(by: -1)  // ↑
-        case 115, 116: model.cursor.moveToStart()  // Home, Page Up
-        case 119, 121: model.cursor.moveToEnd()  // End, Page Down
+        case 125: model.byKey { $0.move(by: 1) }  // ↓
+        case 126: model.byKey { $0.move(by: -1) }  // ↑
+        case 115, 116: model.byKey { $0.moveToStart() }  // Home, Page Up
+        case 119, 121: model.byKey { $0.moveToEnd() }  // End, Page Down
         case 36, 76, 49:  // Return, Enter, Space
             if let row = model.cursor.target(chosen: model.chosen) { pick(row) } else { close() }
         case 53: close()  // Escape
@@ -235,8 +249,7 @@ final class SettingsFloatingMenu {
         let x = point.x - margins.leading
         let y = point.y - margins.top - MenuList.inset
         guard x >= 0, x <= panel.frame.width - margins.leading - margins.trailing, y >= 0 else { return nil }
-        let row = Int(floor(y / MenuList.rowHeight))
-        return model.rows.indices.contains(row) ? row : nil
+        return model.row(atY: y)
     }
 
     private func hover(_ row: Int?) {
@@ -275,6 +288,7 @@ final class SettingsFloatingMenu {
         var rowAt: (NSPoint) -> Int? = { _ in nil }
         var hovered: (Int?) -> Void = { _ in }
         var picked: (Int) -> Void = { _ in }
+        var scrolled: (CGFloat) -> Void = { _ in }
 
         init(hosting: NSView) {
             super.init(frame: .zero)
@@ -314,6 +328,8 @@ final class SettingsFloatingMenu {
         override func mouseDragged(with event: NSEvent) { hovered(row(event)) }
         override func mouseExited(with event: NSEvent) { hovered(nil) }
 
+        override func scrollWheel(with event: NSEvent) { scrolled(-event.scrollingDeltaY) }
+
         /// Taken, so the press is not passed on, and `mouseUp` comes here.
         override func mouseDown(with event: NSEvent) {}
 
@@ -337,6 +353,8 @@ final class SettingsFloatingMenu {
         static let margins = EdgeInsets(top: 18, leading: 30, bottom: 44, trailing: 30)
         static let inset: CGFloat = 5
         static let rowHeight: CGFloat = 30
+        static let headingHeight: CGFloat = 24
+        static let dividerHeight: CGFloat = 9
         static let footerHeight: CGFloat = 32
         static let minimumWidth: CGFloat = 180
 
@@ -347,10 +365,15 @@ final class SettingsFloatingMenu {
             VStack(spacing: 0) {
                 VStack(spacing: 0) {
                     ForEach(Array(model.rows.enumerated()), id: \.offset) { index, row in
+                        if row.divided { divider }
+                        if let heading = row.heading { self.heading(heading) }
                         MenuRow(row: row, chosen: model.chosen == index)
                     }
                 }
                 .background(alignment: .top) { highlight }
+                .offset(y: -model.scrolled)
+                .frame(height: model.viewport, alignment: .top)
+                .clipped()
                 .padding(Self.inset)
                 if model.hasSamples { footer }
             }
@@ -361,13 +384,33 @@ final class SettingsFloatingMenu {
             .accessibilityLabel(model.label)
         }
 
+        private var divider: some View {
+            Rectangle()
+                .fill(ReaderTheme.line)
+                .frame(height: 1)
+                .padding(.horizontal, 7)
+                .frame(height: Self.dividerHeight)
+                .accessibilityHidden(true)
+        }
+
+        private func heading(_ title: String) -> some View {
+            Text(title)
+                .font(ReaderTheme.Size.axis)
+                .foregroundStyle(ReaderTheme.muted)
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .padding(.top, 4)
+                .frame(maxWidth: .infinity, minHeight: Self.headingHeight, maxHeight: Self.headingHeight, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+        }
+
         /// One wash that moves from row to row rather than a wash per row, so it glides. Under
         /// Reduce Motion it jumps and only fades.
         private var highlight: some View {
             RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment, style: .continuous)
                 .fill(ReaderTheme.active.opacity(0.8))
                 .frame(height: Self.rowHeight)
-                .offset(y: CGFloat(model.cursor.index) * Self.rowHeight)
+                .offset(y: model.top(of: model.cursor.index))
                 .opacity(model.cursor.visible ? 1 : 0)
                 .animation(reduceMotion ? nil : Self.glide, value: model.cursor.index)
                 .animation(
@@ -528,6 +571,12 @@ final class SettingsFloatingMenuModel: ObservableObject {
     let minWidth: CGFloat
     @Published var cursor: MenuCursor
     @Published var chosen: Int?
+    /// The rows' height on screen when they do not all fit; nil when they do.
+    @Published var viewport: CGFloat?
+    @Published private(set) var scrolled: CGFloat = 0
+    /// Each row's top, under its heading or hairline.
+    private let tops: [CGFloat]
+    let contentHeight: CGFloat
 
     init(label: String, rows: [SettingsFloatingMenu.Row], samples: [String?], chosen: Int?, byKeyboard: Bool, minWidth: CGFloat) {
         self.label = label
@@ -536,6 +585,39 @@ final class SettingsFloatingMenuModel: ObservableObject {
         self.minWidth = minWidth
         self.chosen = chosen
         cursor = MenuCursor(count: rows.count, chosen: chosen, showing: byKeyboard)
+        var tops: [CGFloat] = []
+        var y: CGFloat = 0
+        for row in rows {
+            if row.divided { y += SettingsFloatingMenu.MenuList.dividerHeight }
+            if row.heading != nil { y += SettingsFloatingMenu.MenuList.headingHeight }
+            tops.append(y)
+            y += SettingsFloatingMenu.MenuList.rowHeight
+        }
+        self.tops = tops
+        contentHeight = y
+    }
+
+    func top(of row: Int) -> CGFloat { tops.indices.contains(row) ? tops[row] : 0 }
+
+    /// The row at a height inside the rows' area; nil on a heading, a hairline or past the end.
+    func row(atY y: CGFloat) -> Int? {
+        if let viewport, y > viewport { return nil }
+        let y = y + scrolled
+        return tops.firstIndex { y >= $0 && y < $0 + SettingsFloatingMenu.MenuList.rowHeight }
+    }
+
+    func scroll(by distance: CGFloat) {
+        guard let viewport else { return }
+        scrolled = min(max(0, scrolled + distance), max(0, contentHeight - viewport))
+    }
+
+    /// Moves the highlight by the keys, keeping it in view.
+    func byKey(_ move: (inout MenuCursor) -> Void) {
+        move(&cursor)
+        guard let viewport else { return }
+        let top = top(of: cursor.index), bottom = top + SettingsFloatingMenu.MenuList.rowHeight
+        if top < scrolled { scroll(by: top - scrolled) }
+        if bottom > scrolled + viewport { scroll(by: bottom - scrolled - viewport) }
     }
 
     var hasSamples: Bool { samples.contains { $0 != nil } }

@@ -130,6 +130,51 @@ public enum CatalogChangeLines {
         L10n.format("%@ · %@", line.who, when(line.at, now: now, timeZone: timeZone, locale: locale))
     }
 
+    /// UX 38: the lines of one day, under its heading.
+    public struct Day: Equatable, Sendable, Identifiable {
+        /// `YYYY-MM-DD`.
+        public let id: String
+        /// "Today", "Yesterday", "Wednesday, October 7", with the year when it is not this one.
+        public let title: String
+        public let lines: [CatalogChangeLine]
+    }
+
+    /// `lines` (newest first) grouped by day.
+    public static func days(
+        _ lines: [CatalogChangeLine], now: Date, timeZone: TimeZone = .current, locale: Locale = .autoupdatingCurrent
+    ) -> [Day] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let today = DayBoundaries.dayString(now, timeZone: timeZone)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: now).map { DayBoundaries.dayString($0, timeZone: timeZone) }
+        var order: [String] = []
+        var byDay: [String: [CatalogChangeLine]] = [:]
+        for line in lines {
+            let day = DayBoundaries.dayString(line.at, timeZone: timeZone)
+            if byDay[day] == nil { order.append(day) }
+            byDay[day, default: []].append(line)
+        }
+        return order.map { day in
+            let title: String = switch day {
+            case today: L10n.string("Today")
+            case yesterday: L10n.string("Yesterday")
+            case _ where day.prefix(4) == today.prefix(4): ReaderShellCopy.dayTitle(day, timeZone: timeZone, locale: locale)
+            default: DayTitle.longDay(day, timeZone: timeZone, locale: locale)
+            }
+            return Day(id: day, title: title, lines: byDay[day] ?? [])
+        }
+    }
+
+    /// Under a day's heading, only the time is left to say: "You · 14:05".
+    public static func byline(_ line: CatalogChangeLine, timeZone: TimeZone = .current, locale: Locale = .autoupdatingCurrent) -> String {
+        L10n.format("%@ · %@", line.who, Format.clock(line.at, timeZone: timeZone, locale: locale))
+    }
+
+    /// The head of the open list: "12 changes".
+    public static func total(_ count: Int, locale: Locale = .autoupdatingCurrent) -> String {
+        count == 1 ? L10n.string("1 change") : L10n.format("%@ changes", Format.count(count, locale: locale))
+    }
+
     /// A rule, as the row's "Remove a rule" menu and the log name it: "Window title: launch".
     public static func ruleLabel(_ rule: CatalogRule) -> String {
         let kind = switch rule.kind {
@@ -156,6 +201,13 @@ public enum CatalogChangeLines {
         }
         guard let before = try? CatalogPayload.decode(change.before), let after = try? CatalogPayload.decode(change.after) else {
             return change.summary
+        }
+        // UX 37: a group made for one project, and the project moved into it, as one line.
+        if after.op?.op == CatalogPayload.Op.batch, change.action == .setGroup {
+            let read = Reader(before: before, after: after, names: names)
+            if let group = read.created(\.groups), let (_, project) = read.changedProject(), project.group == group.key {
+                return L10n.format("Moved %@ to %@, a new group", project.name, group.name)
+            }
         }
         // The move to groups writes its own sentence for each line: what moved and what that
         // means for the time it shows. So does a line of several changes (an agent's group with
@@ -211,6 +263,9 @@ public enum CatalogChangeLines {
                     "%@, %@-%@", Format.shortDate(from, timeZone: timeZone, locale: locale),
                     Format.clock(from, timeZone: timeZone, locale: locale), Format.clock(to, timeZone: timeZone, locale: locale)
                 )
+                if project == ProjectAssignment.noProject {
+                    return L10n.format("Took %@ out of its project", range)
+                }
                 return L10n.format("Filed %@ under %@", range, read.projectName(project))
             }
         case .entityUpdate:

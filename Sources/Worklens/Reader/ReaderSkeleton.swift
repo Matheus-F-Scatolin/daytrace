@@ -9,13 +9,27 @@ struct ReaderSkeleton: View {
     let place: ReaderPlace
     /// Off on Today while its own header is already up above it.
     var showsTitle = true
+    /// Today's plot, when the page around it has already measured itself. Nil is the whole page,
+    /// which measures its own.
+    var plotHeight: CGFloat?
 
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ghosts
-            .overlay { if !reduceMotion { shimmer.mask { ghosts } } }
+        Group {
+            if let plotHeight {
+                shimmering(ghosts(plot: plotHeight, grid: 0))
+            } else {
+                GeometryReader { geometry in
+                    let page = Double(geometry.size.height)
+                    shimmering(ghosts(
+                        plot: CGFloat(ReaderLayout.plotHeight(page: page)),
+                        grid: CGFloat(ReaderLayout.gridHeight(page: page - ReaderLayout.weekHeader))
+                    ))
+                }
+            }
+        }
             .opacity(shown ? 1 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .task {
@@ -29,11 +43,15 @@ struct ReaderSkeleton: View {
             .accessibilityLabel(String(localized: "Loading", comment: "VoiceOver: a reader page still building"))
     }
 
+    private func shimmering(_ ghosts: some View) -> some View {
+        ghosts.overlay { if !reduceMotion { shimmer.mask { ghosts } } }
+    }
+
     @ViewBuilder
-    private var ghosts: some View {
+    private func ghosts(plot: CGFloat, grid: CGFloat) -> some View {
         switch place {
-        case .today: today
-        case .weeks: weeks
+        case .today: today(plot: plot)
+        case .weeks: weeks(grid: grid)
         }
     }
 
@@ -46,7 +64,7 @@ struct ReaderSkeleton: View {
     /// The bars' heights, as fractions of the plot: the shape of an ordinary day.
     private static let barHeights: [CGFloat] = [0.58, 0.40, 0.30, 0.22, 0.26, 0.92]
 
-    private var today: some View {
+    private func today(plot: CGFloat) -> some View {
         VStack(spacing: 12) {
             if showsTitle { ghost(width: 260, height: 30).padding(.top, 24) }
             HStack(spacing: 28) {
@@ -61,15 +79,15 @@ struct ReaderSkeleton: View {
                     ForEach(0..<4, id: \.self) { line in
                         Rectangle().fill(ReaderTheme.line)
                             .frame(width: width, height: 1)
-                            .offset(x: 34, y: CGFloat(line) * 100)
+                            .offset(x: 34, y: CGFloat(line) * plot / 3)
                     }
                     ForEach(Array(Self.barHeights.enumerated()), id: \.offset) { index, height in
-                        ghost(width: gap * 0.56, height: 300 * height)
-                            .offset(x: 34 + CGFloat(index) * gap + gap * 0.22, y: 300 * (1 - height))
+                        ghost(width: gap * 0.56, height: plot * height)
+                            .offset(x: 34 + CGFloat(index) * gap + gap * 0.22, y: plot * (1 - height))
                     }
                 }
             }
-            .frame(height: 300)
+            .frame(height: plot)
             .padding(.top, 30)
         }
         .frame(maxWidth: ReaderTheme.columnWidth)
@@ -78,7 +96,7 @@ struct ReaderSkeleton: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var weeks: some View {
+    private func weeks(grid: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if showsTitle {
                 ghost(width: 300, height: 26).padding(.top, 18)
@@ -99,7 +117,7 @@ struct ReaderSkeleton: View {
                     }
                 }
             }
-            .frame(height: 420)
+            .frame(height: grid)
             .padding(.top, 24)
         }
         .padding(.horizontal, 28)

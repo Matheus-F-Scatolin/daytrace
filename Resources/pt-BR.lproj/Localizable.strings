@@ -165,7 +165,6 @@
 "%@ first, then %@" = "%@ primeiro, depois %@";
 "%@ first, then %@, then %@" = "%@ primeiro, depois %@, depois %@";
 "Claude Desktop" = "Claude Desktop";
-"Optional: ask Claude about your days." = "Opcional: pergunte ao Claude sobre os seus dias.";
 "Ask Claude about your days." = "Pergunte ao Claude sobre os seus dias.";
 "Calendar" = "Agenda";
 "The reader opens from the ring in your menu bar." = "O leitor abre pelo anel na barra de menus.";
@@ -388,7 +387,6 @@
 "No bill from Daytrace: summaries count against your plan's usage limits, like your own use does." = "Nenhuma cobrança do Daytrace: os resumos contam nos limites de uso do seu plano, como o seu próprio uso.";
 "Nothing is set up to summarize your screenshots: they are saved but not summarized. Connect Claude, ChatGPT or a Gemini key in Settings → Connections; docs/user/setup.md#summaries explains the three." = "Nada está configurado para resumir as suas capturas: elas ficam salvas, mas sem resumo. Conecte o Claude, o ChatGPT ou uma chave do Gemini em Ajustes → Conexões; docs/user/setup.md#summaries explica as três opções.";
 "Open Connections…" = "Abrir Conexões…";
-"Open Terminal" = "Abrir o Terminal";
 "Paste a key from a billing-enabled Gemini project." = "Cole uma chave de um projeto do Gemini com faturamento ativado.";
 "Pay Google per screenshot, about $3 a month" = "Pague ao Google por captura, cerca de US$ 3 por mês";
 "Pick how Daytrace summarizes to get started" = "Escolha como o Daytrace resume para começar";
@@ -470,9 +468,6 @@
 "Claude plan · %@ · %@ summarizes until %@" = "Plano Claude · %@ · o %@ resume até %@";
 "Claude plan · %@ · nothing is summarized until %@" = "Plano Claude · %@ · nada é resumido até %@";
 "Your whole Claude plan, including your own chats, not only Daytrace." = "Todo o seu plano Claude, incluindo as suas próprias conversas, não só o Daytrace.";
-"How full" = "Quão cheio";
-"Not shared" = "Não informado";
-"ChatGPT does not share how full your plan is with Daytrace. Daytrace stops only when ChatGPT says the limit is reached." = "O ChatGPT não informa ao Daytrace o quanto o seu plano está cheio. O Daytrace só para quando o ChatGPT diz que o limite foi atingido.";
 "At its limit; Daytrace tries again at %@." = "No limite; o Daytrace tenta de novo às %@.";
 "%@ sent" = "%@ enviados";
 "%@ returned" = "%@ recebidos";
@@ -537,8 +532,6 @@
 "Its macOS permissions" = "As permissões do macOS";
 "Its preferences and caches" = "As preferências e os caches";
 "Its signing certificate" = "O certificado de assinatura";
-"Keep my data" = "Manter meus dados";
-"Delete your data too?" = "Apagar seus dados também?";
 "Daytrace wasn't removed. What happened is in %@." = "O Daytrace não foi removido. O que aconteceu está em %@.";
 "Looking at what Daytrace put on this Mac…" = "Vendo o que o Daytrace colocou neste Mac…";
 "Nothing of Daytrace's setup is on this Mac apart from your data." = "Nada da instalação do Daytrace está neste Mac, além dos seus dados.";
@@ -547,7 +540,6 @@
 "Screen Recording, Accessibility and Automation" = "Gravação de Tela, Acessibilidade e Automação";
 "Shows what goes before anything is removed, and keeps your data unless you say so." = "Mostra o que sai antes de remover qualquer coisa, e mantém os seus dados a menos que você diga o contrário.";
 "The Google Calendar sign-in" = "O acesso ao Google Agenda";
-"The database, the screenshots and your settings go for good. This cannot be undone." = "O banco de dados, as capturas e os seus ajustes saem de vez. Isso não pode ser desfeito.";
 "The entries in %@" = "As entradas no %@";
 "The entry in %@" = "A entrada no %@";
 "The source it updates from" = "O código-fonte de onde ele se atualiza";
@@ -652,8 +644,6 @@
 
 /* Connections: Claude Desktop waits for a quit (B6) */
 "Connected just now" = "Conectado agora";
-"Quit Claude Desktop to connect" = "Feche o Claude Desktop para conectar";
-"Ready to connect" = "Pronto para conectar";
 "Open %@" = "Abrir o %@";
 
 /* Connections: the Calendar sheet shows only the path that applies (B2) */
@@ -776,24 +766,15 @@
 "The shortcut %@ for opening Daytrace is taken by another app: pick a different one in Settings → General." = "O atalho %@ para abrir o Daytrace já é usado por outro app: escolha outro em Ajustes → Geral.";
 "The pause hotkey %@ is taken by another app: pick a different one in Settings → General." = "O atalho de pausa %@ já é usado por outro app: escolha outro em Ajustes → Geral.";
 "Not capturing" = "Sem capturar";
-"%@ tokens sent and %@ returned, on your %@ plan" = "%@ tokens enviados e %@ recebidos, no seu plano %@";
 "Gemini pauses here for the day; your %@ plan keeps summarizing." = "O Gemini para aqui pelo resto do dia; seu plano %@ continua resumindo.";
 "Past it, your %@ plan takes over until tomorrow." = "Passando disso, seu plano %@ assume até amanhã.";
-"Spent today" = "Gasto hoje";
-"and %@ on your %@ plan" = "e %@ no seu plano %@";
-"and %@ on your plans" = "e %@ nos seus planos";
-"screenshot summarized today" = "captura de tela resumida hoje";
-"screenshots summarized today" = "capturas de tela resumidas hoje";
 "7 days" = "7 dias";
-"Calls" = "Chamadas";
 "ChatGPT plan" = "Plano ChatGPT";
 "Claude plan" = "Plano Claude";
 "Nothing summarized in the last 7 days" = "Nada resumido nos últimos 7 dias";
 "Range" = "Período";
 "Returned" = "Recebidos";
 "Sent" = "Enviados";
-"Tokens sent and returned" = "Tokens enviados e recebidos";
-"about %@ per screenshot" = "cerca de %@ por captura de tela";
 "from cache" = "do cache";
 "screenshot" = "captura de tela";
 "screenshots" = "capturas de tela";
@@ -882,8 +863,6 @@
 "Nothing goes out for a summary until you connect a way to summarize on Connections." = "Nada sai para um resumo até você conectar uma forma de resumir em Conexões.";
 "The tour" = "O tour";
 "Welcome window" = "Janela de boas-vindas";
-"hidden" = "oculto";
-"shown" = "visível";
 "Change…" = "Mudar…";
 "Choose a folder" = "Escolher uma pasta";
 "Choose the folder Daytrace keeps your days in. A new history starts there; the days you have stay in the old folder." = "Escolha a pasta onde o Daytrace guarda seus dias. Um histórico novo começa lá; os dias que você já tem ficam na pasta antiga.";
@@ -901,7 +880,6 @@
 "Undone" = "Desfeito";
 "Took %@ off Never look at" = "Você tirou %@ de Never look at";
 "Daytrace could not put it back. Add it again below." = "O Daytrace não conseguiu colocar de volta. Adicione de novo abaixo.";
-"Removed alias %@" = "Apelido %@ removido";
 "Merge" = "Mesclar";
 "1 stretch" = "1 trecho";
 "%@ stretches" = "%@ trechos";
@@ -916,7 +894,6 @@
 "Back to week" = "Voltar para a semana";
 "Loading" = "Carregando";
 "← → to change day" = "← → para mudar de dia";
-"Pinned. Esc or a click elsewhere closes it." = "Fixado. Esc ou um clique fora fecha.";
 "Open Connections" = "Abrir Conexões";
 "Open Usage" = "Abrir Uso";
 "Your day fills in here as each one is summarized." = "Seu dia aparece aqui conforme cada uma é resumida.";
@@ -934,8 +911,6 @@
 "%1$@ · %2$@" = "%1$@ · %2$@";
 "%1$@ in %2$@, from %3$@ to %4$@" = "%1$@ em %2$@, das %3$@ às %4$@";
 "%1$@ to %2$@" = "%1$@ às %2$@";
-"Point at a moment to find it on the strip." = "Aponte para um momento para achá-lo na faixa.";
-"At %@ on the strip above." = "Às %@ na faixa acima.";
 "Click a bar on Today to read it here." = "Clique em uma barra em Hoje para lê-la aqui.";
 "Previous: %@" = "Anterior: %@";
 "Next: %@" = "Próximo: %@";
@@ -978,7 +953,6 @@
 "How each screenshot gets its one-line summary." = "Como cada captura ganha o seu resumo de uma linha.";
 "If %@ and %@ can't answer" = "Se o %@ e o %@ não puderem responder";
 "If %@ can't answer" = "Se o %@ não puder responder";
-"In Terminal:" = "No Terminal:";
 "In use" = "Em uso";
 "It joins the end of your order. Each screenshot still goes to one service only: the first that answers." = "Entra no fim da sua ordem. Cada captura continua indo para um serviço só: o primeiro que responder.";
 "Move down" = "Mover para baixo";
@@ -987,3 +961,92 @@
 "Only %@ summarizes your screenshots. If it can't answer, they wait until it can." = "Só o %@ resume suas capturas. Se ele não puder responder, elas esperam até ele poder.";
 "Through Claude Code on this Mac. No extra cost." = "Pelo Claude Code neste Mac. Sem custo extra.";
 "Through Codex on this Mac. No extra cost." = "Pelo Codex neste Mac. Sem custo extra.";
+
+/* UX today */
+"%1$@ in %2$@" = "%1$@ no %2$@";
+"Time you were at your Mac or in a meeting." = "Tempo em que você estava no Mac ou em reunião.";
+"Times you moved from one app to another." = "Vezes em que você passou de um app para outro.";
+"Your longest focus block, %@." = "Seu maior bloco de foco, %@.";
+
+/* UX weeks */
+"%lld more" = "mais %lld";
+"Back to this week" = "Voltar para esta semana";
+
+/* UX settings */
+"%@ changes" = "%@ mudanças";
+"1 change" = "1 mudança";
+"%@ of %@ today" = "%@ de %@ hoje";
+"%@ today, with no daily budget" = "%@ hoje, sem orçamento diário";
+"%@ refused this key. Check you pasted the whole thing, and that its project has billing enabled." = "O %@ recusou esta chave. Confira se você colou a chave inteira e se o projeto dela tem o faturamento ativado.";
+"Adds Daytrace to its settings, to ask about your days." = "Adiciona o Daytrace aos ajustes dele, para você perguntar sobre os seus dias.";
+"Adds Daytrace to your Claude Desktop settings." = "Adiciona o Daytrace aos ajustes do seu Claude Desktop.";
+"ChatGPT doesn't share how full your plan is" = "O ChatGPT não informa quanto do seu plano já foi usado";
+"Connects as soon as you quit %@" = "Conecta assim que você encerrar o %@";
+"Disconnects as soon as you quit %@" = "Desconecta assim que você encerrar o %@";
+"Copied. Paste it in Terminal" = "Copiado. Cole no Terminal";
+"Copy and open Terminal" = "Copiar e abrir o Terminal";
+"Cost" = "Custo";
+"Couldn't disconnect. Your key is still saved." = "Não foi possível desconectar. A sua chave continua salva.";
+"Couldn't disconnect. Your sign-in is still saved." = "Não foi possível desconectar. O seu login continua salvo.";
+"Couldn't reach Google. Nothing was saved." = "Não foi possível falar com o Google. Nada foi salvo.";
+"Moved %@ to %@, a new group" = "%@ movido para %@, um grupo novo";
+"Name of the new group" = "Nome do novo grupo";
+"New group…" = "Novo grupo…";
+"Not signed in yet. Finish in Terminal, then come back." = "Você ainda não entrou. Termine no Terminal e depois volte aqui.";
+"Open settings file" = "Abrir o arquivo de ajustes";
+"Paste with ⌘V and press Return" = "Cole com ⌘V e pressione Return";
+"Remove the alias %@" = "Remover o apelido %@";
+"Rename" = "Renomear";
+"Save anyway" = "Salvar mesmo assim";
+"See all" = "Ver tudo";
+"Services" = "Serviços";
+"Your Gemini API key" = "A sua chave de API do Gemini";
+
+/* UX capture */
+"Couldn't capture" = "Não foi possível capturar";
+"Nothing new on this screen" = "Nada de novo nesta tela";
+"Not captured: on your never-capture list" = "Não capturado: está na sua lista de nunca capturar";
+"Not captured: the screen is locked" = "Não capturado: a tela está bloqueada";
+"Not captured: no text in this window" = "Não capturado: janela sem texto";
+"Not captured: couldn't check this page" = "Não capturado: página não verificada";
+"Not captured: no window in front" = "Não capturado: nenhuma janela na frente";
+"Not captured: the window changed" = "Não capturado: a janela mudou";
+"Not captured this time" = "Não capturado desta vez";
+"Pause for longer" = "Pausar por mais tempo";
+"Start" = "Começar";
+"I haven't turned it on yet" = "Ainda não ativei";
+"The update didn't build. Try again from the menu." = "A atualização não compilou. Tente de novo pelo menu.";
+"Updated" = "Atualizado";
+"Uninstall and delete data" = "Desinstalar e apagar dados";
+"Your screenshots, summaries and settings go too. This cannot be undone." = "Suas capturas, resumos e ajustes também vão. Isso não pode ser desfeito.";
+"Deleted 1 screenshot from the last 10 minutes." = "1 captura dos últimos 10 minutos apagada.";
+"Deleted %@ screenshots from the last 10 minutes." = "%@ capturas dos últimos 10 minutos apagadas.";
+"Deleted 1 screenshot from the last hour." = "1 captura da última hora apagada.";
+"Deleted %@ screenshots from the last hour." = "%@ capturas da última hora apagadas.";
+"Deleted 1 screenshot from today." = "1 captura de hoje apagada.";
+"Deleted %@ screenshots from today." = "%@ capturas de hoje apagadas.";
+"Deleted 1 screenshot from the days you chose." = "1 captura dos dias escolhidos apagada.";
+"Deleted %@ screenshots from the days you chose." = "%@ capturas dos dias escolhidos apagadas.";
+"Couldn't finish deleting" = "Não foi possível terminar de apagar";
+"Keep %@" = "Manter %@";
+"Delete and use %@" = "Apagar e usar %@";
+"Delete 1 screenshot from before %@? Timelines stay." = "Apagar 1 captura de antes de %@? As linhas do tempo ficam.";
+"Delete %@ screenshots from before %@? Timelines stay." = "Apagar %@ capturas de antes de %@? As linhas do tempo ficam.";
+"Delete 1 screenshot from before %@? Its timeline goes too." = "Apagar 1 captura de antes de %@? A linha do tempo dela também vai.";
+"Delete %@ screenshots from before %@? Their timelines go too." = "Apagar %@ capturas de antes de %@? As linhas do tempo delas também vão.";
+"This deletes about %@ of your oldest screenshots, up to %@. Your timeline stays." = "Isso apaga cerca de %@ das suas capturas mais antigas, até %@. Sua linha do tempo fica.";
+"Daytrace couldn't check what this would delete. Try again." = "O Daytrace não conseguiu verificar o que isso apagaria. Tente de novo.";
+"No project" = "Sem projeto";
+"No group" = "Sem grupo";
+"Chooses the project this moment is filed under" = "Escolhe o projeto em que este momento fica";
+"Project: %@" = "Projeto: %@";
+"Moved %@ to %@" = "%@ movido para %@";
+"Moved %@ out of %@" = "%@ retirado de %@";
+"Filed %@ under %@" = "%@ registrado em %@";
+"Took %@ out of its project" = "%@ retirado do projeto";
+"Shows only this app. Press again for all of them" = "Mostra só este app. Pressione de novo para ver todos";
+"Previous month" = "Mês anterior";
+"Next month" = "Próximo mês";
+"Opens a month to pick from" = "Abre um mês para você escolher o dia";
+"Find a moment" = "Encontre um momento";
+"Nothing found for “%@”." = "Nada encontrado para “%@”.";

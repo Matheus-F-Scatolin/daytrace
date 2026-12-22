@@ -114,6 +114,12 @@ final class AppModel: ObservableObject {
     /// row saves one it accepts. Kept here rather than in each row, so a row redrawn by a reload
     /// still shows why its last value was refused.
     @Published var settingsFailures: [String: String] = [:]
+    /// A key the connect panel just checked and saved: its new row says "Verified just now" and
+    /// clears this.
+    @Published var settingsVerifiedKey: KeyProvider?
+    /// Claude Desktop's row, shared by Settings and the welcome window. It lives here so a Connect
+    /// waiting for that app to quit outlives the page it was pressed on (UX 41).
+    private(set) lazy var claudeDesktop = MCPClientModel(app: self, client: .claudeDesktop)
     /// #286: when today's first screenshot was taken, for General's "capturing since". Read when
     /// General appears, never on a render.
     @Published var settingsFirstCapture: Date?
@@ -1287,7 +1293,11 @@ final class AppModel: ObservableObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.recheckPermissions()
-                Task { await self?.refreshCounters() }
+                Task {
+                    await self?.refreshCounters()
+                    // Slept past midnight: an open Today is on the new day at once, not at the next tick.
+                    await self?.runReaderTick()
+                }
             }
         }
     }
@@ -1301,12 +1311,14 @@ final class AppModel: ObservableObject {
     /// frame counts and its timeline. `ReaderTick.decide` is the whole rule, asserted without a
     /// window.
     private func runReaderTick() async {
+        await refreshDetailOffPage()
         guard readerIsVisible else { return }
         let decision = ReaderTick.decide(
             open: readerSelection, today: DayBoundaries.dayString(Date())
         )
         if decision.refreshIndex { await refreshReaderIndex() }
         readerCache.dropHoldingToday(DayBoundaries.dayString(Date()))
+        if rollReaderToToday() { return }
         if decision.rebuildDocument { loadReaderDocument() }
     }
 
@@ -1728,7 +1740,8 @@ final class AppModel: ObservableObject {
     }
 
     /// The menu's "Pause" submenu (#136). Picking another duration while paused replaces the
-    /// deadline rather than resuming first, which is how a pause is extended.
+    /// deadline rather than resuming first, which is how a pause is extended; the menu offers
+    /// only the choices that end later (`PauseChoice.offered`).
     func pause(_ choice: PauseChoice) {
         switch choice {
         case .fifteenMinutes, .oneHour:
@@ -1797,6 +1810,7 @@ final class AppModel: ObservableObject {
                     error: "Capture failed: check Screen Recording permission.",
                     action: .grantScreenRecording, origin: .captureNow
                 )
+                self.answerCaptureNow(result.decision)
             } else if let skipped = MenuModel.captureNowSkippedLine(result.decision) {
                 self.resolve(.captureNow)
                 // A forced tick still collects nothing for its own reasons — a blocklisted app
@@ -1805,6 +1819,7 @@ final class AppModel: ObservableObject {
                 // must never claim falsely. A1: and it is not a check either — the menu draws it
                 // with the info glyph, as something that did not happen.
                 self.note(notice: skipped, menu: MenuLine.splitting(skipped))
+                self.answerCaptureNow(result.decision)
             } else {
                 // #136: it said nothing when it worked, so "Capture now" was a button with no
                 // answer. One passing line, the same one the menu uses for everything else that
@@ -1818,6 +1833,14 @@ final class AppModel: ObservableObject {
             }
             await self.refreshCounters()
         }
+    }
+
+    /// Why Capture now collected nothing, on the HUD: the menu has closed by then, and without
+    /// this the reason waited in a row nobody had a cause to open. A capture that worked stays
+    /// with the icon's blink alone.
+    private func answerCaptureNow(_ decision: TickDecision) {
+        guard let hud = MenuModel.captureNowHUD(decision) else { return }
+        HUD.shared.show(.line(symbol: hud.glyph.symbol, text: hud.text), hold: MenuBarMotion.hudReadHold)
     }
 
     /// "Sync integrations now" (#19): one round over every configured source, ignoring backoff.
@@ -2124,9 +2147,9 @@ final class AppModel: ObservableObject {
 
     /// Asks the provider whether it knows this key: one free models-list `GET`, no tokens, and a
     /// $0 row in `llm_calls` so the call is as auditable as any other (#124). Nil when no key is
-    /// set — there is nothing to ask about.
-    func verifyCredential(_ provider: KeyProvider) async -> AccountVerification? {
-        guard let key = provider.value(in: config), !key.isEmpty else { return nil }
+    /// set — there is nothing to ask about. `typed` asks about a key that is not saved yet.
+    func verifyCredential(_ provider: KeyProvider, typed: String? = nil) async -> AccountVerification? {
+        guard let key = typed ?? provider.value(in: config), !key.isEmpty else { return nil }
         let cost = self.cost
         let verifier = AccountVerifier(record: { call in
             do { try await cost?.record(call) } catch {
@@ -2548,6 +2571,22 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Settings asked before it kept less, and you said yes: once the reload that saved the new
+    /// value is done, the pass runs now rather than at the next quarter of an hour, so the size
+    /// on the page goes down while you look at it.
+    func sweepNow(_ limit: KeepLess) {
+        Task { [weak self] in
+            await self?.reloadTask?.value
+            switch limit {
+            case .history:
+                await self?.ageOutHistory()
+                await self?.refreshScreenshotBytes()
+            case .disk:
+                await self?.sweepScreenshots()
+            }
+        }
+    }
+
     /// Brings `DATA_DIR/screenshots` back under budget, oldest whole day first.
     private func sweepScreenshots() async {
         guard let disk else { return }
@@ -2667,8 +2706,8 @@ final class AppModel: ObservableObject {
     /// notifications off — an ordinary setting for an app like this — nothing happened on
     /// screen, and with them on the banners piled up in Notification Center.
     ///
-    /// Now a HUD like the volume overlay answers: the lens and one word, "Paused" or
-    /// "Capturing", which VoiceOver hears too. The notice keeps the record for Settings' Activity
+    /// Now the HUD's small pill answers, "Paused until you resume" or "Capturing", which
+    /// VoiceOver hears too. The notice keeps the record for Settings' Activity
     /// list. A banner is posted only when the press resumed capture with Screen Recording
     /// missing: the HUD then says "Not capturing", the reason needs explaining, and the banner's
     /// click opens the pane.
@@ -2677,7 +2716,7 @@ final class AppModel: ObservableObject {
         let body = paused ? NotificationCopy.pausedBody : NotificationCopy.capturingBody
         note(notice: "\(word): \(body)")
         let hud = NotificationCopy.hotkeyHUD(paused: paused, screenRecording: screenRecording)
-        HUD.shared.show(.state(hud.icon, hud.word))
+        HUD.shared.show(.line(symbol: hud.glyph.symbol, text: hud.text))
         if NotificationCopy.hotkeyPostsBanner(resumed: !paused, screenRecording: screenRecording) {
             Notifier.post(
                 title: ScreenRecordingCopy.notificationTitle(everGranted: screenRecordingEverGranted),
@@ -2723,15 +2762,22 @@ final class AppModel: ObservableObject {
     /// Settings → Privacy → "Delete data for a date range…", inclusive of both days.
     /// `confirmed`: #286's Privacy page asks inline, with the same count, before it calls this;
     /// every other caller gets the alert.
-    func eraseDays(from: String, to: String, confirmed: Bool = false) {
-        guard let eraser else { return note(error: "No data directory is open.") }
+    /// `finished`: how many screenshots went, or nil when it failed, for the page that asked.
+    func eraseDays(
+        from: String, to: String, confirmed: Bool = false, finished: ((Int?) -> Void)? = nil
+    ) {
+        guard let eraser else {
+            finished?(nil)
+            return note(error: "No data directory is open.")
+        }
         guard let range = eraser.dayRange(from: from, to: to) else {
+            finished?(nil)
             // docs/copy.md: Daytrace is never "I".
             return note(error: "Daytrace could not read \(from)-\(to) as a pair of dates.")
         }
         // M2: the days as you read them ("Dec 1–15"), in your language, not two ISO dates.
         let label = Format.dayRange(from: range.from, to: range.to, locale: .autoupdatingCurrent)
-        erase(range: range, label: label, eraser: eraser, confirmed: confirmed)
+        erase(range: range, label: label, eraser: eraser, confirmed: confirmed, finished: finished)
     }
 
     /// How many screenshots `eraseDays(from:to:)` would delete — the number the inline confirm
@@ -2751,17 +2797,24 @@ final class AppModel: ObservableObject {
 
     /// F4: deletes the chip's stretch once the inline confirm said yes. `now` is the instant the
     /// count was taken, so what goes is what was counted.
-    func eraseQuick(_ quick: QuickDelete, now: Date) {
-        guard let eraser else { return note(error: "No data directory is open.") }
-        erase(range: quick.range(now: now), label: quick.eraseLabel, eraser: eraser, confirmed: true)
+    func eraseQuick(_ quick: QuickDelete, now: Date, finished: ((Int?) -> Void)? = nil) {
+        guard let eraser else {
+            finished?(nil)
+            return note(error: "No data directory is open.")
+        }
+        erase(
+            range: quick.range(now: now), label: quick.eraseLabel, eraser: eraser, confirmed: true,
+            finished: finished)
     }
 
     private func erase(
         range: (from: Date, to: Date), label: String, failed: String? = nil, eraser: DataEraser,
-        confirmed: Bool = false
+        confirmed: Bool = false, finished: ((Int?) -> Void)? = nil
     ) {
         let frames = (try? eraser.count(from: range.from, to: range.to)) ?? 0
-        guard frames > 0 else {
+        // Already confirmed goes ahead whatever the count says now: a Try again after half an
+        // erase may have no screenshots left and still have the rest to take.
+        guard confirmed || frames > 0 else {
             return note(notice: "Nothing recorded in \(label): nothing to delete.")
         }
         let spent = (try? eraser.spent(from: range.from, to: range.to)) ?? 0
@@ -2769,7 +2822,7 @@ final class AppModel: ObservableObject {
 
         runErase(
             range: range, label: label, failed: failed ?? L10n.format("Couldn't delete %@", label),
-            eraser: eraser, spent: spent)
+            eraser: eraser, spent: spent, finished: finished)
     }
 
     /// The erase itself, after the count and the confirm. Its own method so "Try again" (A2)
@@ -2779,7 +2832,7 @@ final class AppModel: ObservableObject {
     /// is above zero. `hud`: the menu's delete answers with the HUD, since no window is open.
     private func runErase(
         range: (from: Date, to: Date), label: String, failed: String, eraser: DataEraser,
-        spent: Double = 0, hud: Bool = false
+        spent: Double = 0, hud: Bool = false, finished: ((Int?) -> Void)? = nil
     ) {
         // #150: an erase over a wide range walks every screenshot on disk. It already said what
         // it deleted; what it never said was that it was still going.
@@ -2798,6 +2851,8 @@ final class AppModel: ObservableObject {
                     menu: MenuLine(title: done))
                 MenuBarIconMotion.shared.shutter()
                 if hud { HUD.shared.show(.line(symbol: "trash", text: done)) }
+                finished?(summary.frames)
+                await self.reloadReaderAfterErase()
                 await self.refreshCounters()
                 await self.refreshScreenshotBytes()
             } catch {
@@ -2805,8 +2860,10 @@ final class AppModel: ObservableObject {
                     failed: failed, error: error, origin: .erase(label),
                     retry: { [weak self] in
                         self?.runErase(
-                            range: range, label: label, failed: failed, eraser: eraser, spent: spent, hud: hud)
+                            range: range, label: label, failed: failed, eraser: eraser, spent: spent, hud: hud,
+                            finished: finished)
                     })
+                finished?(nil)
                 // The menu's Delete answered its success with the HUD; a failure needs the same
                 // place, or a confirmed delete that did nothing ends with nothing on screen.
                 if hud { HUD.shared.show(.line(symbol: StatusGlyph.warning.symbol, text: failed)) }
@@ -3374,6 +3431,7 @@ final class AppModel: ObservableObject {
         didSet {
             guard oldValue != readerSelection else { return }
             if case let .day(day)? = readerSelection { readerFocusDay = day }
+            readerFollow.look(at: readerSelection, today: DayBoundaries.dayString(Date()))
             readerBackToWeek = ReaderTodayLink.keeping(readerBackToWeek, after: readerSelection)
             loadReaderDocument()
         }
@@ -3381,27 +3439,50 @@ final class AppModel: ObservableObject {
     /// Which rail item the window is on (reader redesign). Today shows `readerFocusDay`; Weeks
     /// shows the week around it.
     @Published var readerPlace: ReaderPlace = .today
+    /// The month under the date, or the ⌘F field, while one is open over the page (UX 18, 19).
+    @Published var readerOverlay: ReaderOverlay?
+    /// Counts the jumps to a day (`go(to:)`), so a slow one gives way to the next.
+    var readerJump = 0
     /// The last day the reader was on, so Weeks → Today lands back on it.
     var readerFocusDay: String?
+    /// Whether the page on screen held today, so it moves on with the calendar.
+    var readerFollow = ReaderFollow()
+    /// Today's bars have stood up since the window opened: they rise once per opening.
+    var readerBarsStand = false
     /// E6: the bar Today pins open once its day is drawn, after a click on Weeks. The chart
     /// takes it (and clears it) when it draws that day.
     @Published var readerOpenBar: WaterfallFocus?
-    /// The week a click on Weeks opened the day on screen from, for Back to week. Gone once the
-    /// reader goes anywhere else.
+    /// The week a click on Weeks opened the day on screen from, for Back to week. Kept while you
+    /// step through that week's days, gone once the reader goes anywhere else.
     @Published var readerBackToWeek: ReaderTodayLink.WeekReturn?
     /// Today detail A: the bar the detail window reads, and the day's chart it was opened from.
     /// Set by a click on a Today bar (`openTodayDetail`); the window's ‹ › step it.
+    /// Nil closes the window.
     @Published var todayDetail: WaterfallDetailRequest?
+    /// UX 25: the detail window's own toast, so a move says itself there and not in Settings.
+    @Published var todayDetailToast: SettingsToast?
+    /// UX 25: bumped by a move or its Undo, so the window reads the day's projects again.
+    @Published var todayDetailFiling = 0
+    /// UX 2: bumped when the reader's kept pages are dropped, so a page being built from what was
+    /// there before is not kept after.
+    var readerCacheEpoch = 0
     /// The `Window(id:)` the detail window lives in.
     static let todayDetailWindowID = "today-detail"
     /// Where that week was scrolled to, as a unit point, while Weeks was on it; and the one the
     /// next Weeks page opens at, set by Back to week only. Not published: nothing redraws for it.
     var readerWeekScroll: (monday: String, anchor: UnitPoint)?
     var readerWeekScrollRestore: UnitPoint?
+    /// The day Back to week came from: Weeks washes its column once, and clears this.
+    var readerWeekReturnDay: String?
+    /// Bumped when the rail's Weeks is pressed on Weeks itself, which scrolls the grid to its top.
+    @Published var readerWeekToTop = 0
     @Published var readerDocument: ReaderDocument? {
         // E1: which way the page on screen just turned, read by the title and the week grid as
         // they draw the new page.
-        didSet { readerTurn = ReaderTurn.between(oldValue?.selection, readerDocument?.selection) }
+        didSet {
+            readerTurn = ReaderTurn.between(oldValue?.selection, readerDocument?.selection)
+            refreshTodayDetail(from: readerDocument)
+        }
     }
     /// E1: the turn the last `readerDocument` change made. Not published: it only ever changes
     /// with the document, which already redraws the page.
@@ -3430,7 +3511,12 @@ final class AppModel: ObservableObject {
     /// The reader is showing the invented sample week rather than your own days.
     @Published var isShowingSampleWeek = false {
         // A page read from one database is never drawn over the other's.
-        didSet { if oldValue != isShowingSampleWeek { resetReaderCache() } }
+        didSet {
+            guard oldValue != isShowingSampleWeek else { return }
+            resetReaderCache()
+            // UX 2: the detail window reads a day of the week that just left.
+            todayDetail = nil
+        }
     }
     /// The sample's own database, open while it is shown. Never the ledger, never handed to
     /// anything but the reader.
@@ -3515,6 +3601,13 @@ final class AppModel: ObservableObject {
         Task { await refreshSpendHistory() }
     }
 
+    /// ⌘, from the keyboard. With Settings already open it brings the window forward and leaves
+    /// you on the section you were reading, instead of jumping back to General. A window closed on
+    /// Settings still holds its section, and opening that one starts on General like any door.
+    func openSettingsFromKeyboard() {
+        if settingsSection != nil, readerIsVisible { frontHomeWindow() } else { openSettings() }
+    }
+
     /// The same, for a whole section.
     func openSettings(_ section: SettingsSection) {
         openSettings(SettingsTarget(section))
@@ -3523,6 +3616,8 @@ final class AppModel: ObservableObject {
     /// Esc on the Settings page, or a click on any rail place: back to the reading place you were
     /// on, which `readerPlace` never stopped holding.
     func closeSettings() {
+        // Weeks is drawn again when Settings goes: where you left it, not where it first opened.
+        if settingsSection != nil, readerPlace == .weeks { readerWeekScrollRestore = readerWeekScroll?.anchor }
         settingsSection = nil
         settingsHighlight = nil
     }

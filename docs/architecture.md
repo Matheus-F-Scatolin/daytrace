@@ -666,8 +666,8 @@ through `CatalogEditor` as `user`: rename, group, aliases (`ProjectPatch.addAlia
 stretches are filed by hand with `stretchesFiled`; a `company:<domain>` entry's domain joins
 `ignored_domains` in the same line). A `user` create lifts the never-again rule an earlier undo
 left. **What changed** lists `catalog_changes` newest first, one sentence each
-(`CatalogChangeLines`: who, what, when; the migration's own lines read as written), each with
-Undo; a refusal is a sentence (`ProjectsCopy`). The MCP server gains write tools (`create_project`,
+(`CatalogChangeLines`: who, what, when; the migration's own lines read as written), grouped by
+day behind **See all**, each with Undo; names are typed over in place (`ProjectNaming`); a refusal is a sentence (`ProjectsCopy`). The MCP server gains write tools (`create_project`,
 `revive`, `archive`, `merge`, `rename`, `set_group`, `create_group`, `make_organisation`,
 `not_a_project`, `add_rule`, and `assign` with `dry_run` on by default), plus `undo`, `changes`,
 `entities`, `projects` and `search_projects`, and `resources` (a brief per project): every write
@@ -780,7 +780,7 @@ strings from `Identifiers.new()` — except `ax_snapshots`, whose primary key *i
 | `WorklensCore/Cost/` | `CostGate` + `CostPolicy` (what the budget stops) + `AlwaysAllowCostGate` (the test default), and `CostTracker` — the real gate over `llm_calls`, and the only place today's spend is cached |
 | `WorklensCore/Privacy/` | `PrivacyPolicy` (bundle / title / host, in that precedence, returning the `skip_reason` a blocked frame carries), `TextRedactor` (the one place a credential or a payment instrument is taken out of a string, before it is stored or sent) , `DataEraser` (delete a stretch and leave the day consistent) |
 | `WorklensCore/Storage/DiskBudget.swift` | the screenshot disk budget: `daysToSweep` is pure over `[ScreenshotDay]`, `sweep()` is the filesystem half |
-| `WorklensCore/Privacy/Retention.swift` | #144's age policy, the other half of `DiskBudget`: `oldestKeptDay(days:today:timeZone:)` is pure over a clock — counting includes today, and the answer is clamped so today and yesterday survive any `RETENTION_DAYS` — and `sweep()` deletes `captures` (descriptions and `ax_snapshots` cascade), their JPEGs and `foreground_sessions` older than it. It deliberately does **not** rebuild the affected timelines, delete `friction_items` or write `app_state.last_erase`, which is what separates it from `DataEraser`: the blocks are the surviving record of an aged-out day, and the user did not erase anything. `RETENTION_KEEP_REPORTS=false` is the one path that also drops those days' blocks, `friction_items` rows (plain SQL, #299) and timeline files an older build wrote; reports are never deleted, whatever the setting. Both deletion paths share `CaptureStore.deleteRange`, `ForegroundSessionStore.deleteRange` and `ScreenshotPaths.unlink`, so the per-table rules cannot diverge |
+| `WorklensCore/Privacy/Retention.swift` | #144's age policy, the other half of `DiskBudget`: `oldestKeptDay(days:today:timeZone:)` is pure over a clock — counting includes today, and the answer is clamped so today and yesterday survive any `RETENTION_DAYS` — and `sweep()` deletes `captures` (descriptions and `ax_snapshots` cascade), their JPEGs and `foreground_sessions` older than it. It deliberately does **not** rebuild the affected timelines, delete `friction_items` or write `app_state.last_erase`, which is what separates it from `DataEraser`: the blocks are the surviving record of an aged-out day, and the user did not erase anything. `RETENTION_KEEP_REPORTS=false` is the one path that also drops those days' blocks, `friction_items` rows (plain SQL, #299) and timeline files an older build wrote; reports are never deleted, whatever the setting. `preview()` is the same cutoff and count with nothing deleted, and `DiskBudget.preview()` its twin for the disk limit: Settings asks with them (`Privacy/KeepLess.swift` words the questions) before it saves a value that keeps less, and `AppModel.sweepNow` runs the pass right after. Both deletion paths share `CaptureStore.deleteRange`, `ForegroundSessionStore.deleteRange` and `ScreenshotPaths.unlink`, so the per-table rules cannot diverge |
 | `WorklensCore/Util/FileLog.swift` | the file half of `Log`: one file per day under `DATA_DIR/logs`, buffered, pruned at 14 days, plus `Log.redactForLog` |
 | `WorklensCore/Util/InstanceLock.swift` | `flock` on `DATA_DIR/.lock`, so two Daytrace processes can never both capture into one history |
 | `WorklensCore/Config/DataDirLocation.swift` | whether `DATA_DIR` is somewhere SQLite can be trusted (#122): `check(_:home:probe:)` returns the provider ("iCloud Drive", "Dropbox", "a network volume"), the `Signal` that gave it away and the abbreviated path, plus the wording all three callers share (`menuMessage`, `explanation`, `fixAdvice`). Pure — the filesystem questions live in an injected `Probe`, so the tests cover every provider without a cloud folder |
@@ -1679,7 +1679,7 @@ group — instead of eighteen items separated by `Divider()`s. Whether `MenuBarE
 `Section` *header* is macOS's call; where it does not, a section still separates, which is the
 divider the file used before, so the grouping is safe either way. Four things moved or folded.
 The three sibling "Pause …" buttons became one `Menu("Pause")` over `PauseChoice`
-(`15 minutes` / `1 hour` / `Until tomorrow` / `Until I resume`), reachable *while paused*, which is what lets a pause be extended
+(`15 minutes` / `1 hour` / `Until tomorrow` / `Until I resume`), reachable *while paused* with only the choices that end later (`PauseChoice.offered`), which is what lets a pause be extended
 — `MenuModel.canPause` is true for `.paused` now. (#299 removed `activePauseChoice` and the
 optional-permission `advisoryLine`, which #231's menu stopped drawing; the optional grants live in
 Settings → Permissions only.) The build stamp and
@@ -1689,8 +1689,8 @@ menu: a pending update is a fact about the install, not a maintenance control), 
 carry key equivalents (⌘P pause/resume, ⌘N capture now, ⌘O reader, ⌘⌫ delete the
 last 10 minutes); these fire only while the menu is open — an
 `LSUIElement` app has no main menu — so they exist to be drawn at the right edge and read by
-VoiceOver. The one key that works with the menu shut is the global hotkey. Pressing the hotkey now answers on three channels — `note(notice:)`, the `HUD` (E9: the lens and
-"Paused" or "Capturing", a non-activating panel low on the screen; a notification is posted only
+VoiceOver. The one key that works with the menu shut is the global hotkey. Pressing the hotkey now answers on three channels — `note(notice:)`, the `HUD` (E9: a pill reading
+"Paused until you resume" or "Capturing", a non-activating panel low on the screen; a notification is posted only
 when the press resumed capture with Screen Recording missing), and
 an `NSAccessibility.announcementRequested` that is best-effort, since an announcement from a
 background app is not reliably spoken while another app is frontmost — and "Capture now" leaves a
@@ -1845,6 +1845,13 @@ a chat client onto data the MCP server already exposes, and this makes no model 
 it is where the app's own output is read, and it replaces `NSWorkspace.open` on a `.md` file rather
 than Claude Desktop. The menu opens it with **Open Daytrace** (⌘O); the two folder items moved
 to Settings → General under "Your data".
+
+**What lies over a page is `ReaderPageOverlays`**, one at a time, held in `AppModel.readerOverlay`:
+the month under the title (`ReaderCalendarCard`, with its grid and keys in
+`WorklensCore/UI/ReaderMonth.swift`) and the ⌘F field (`FindField`, answered by
+`WorklensCore/Search/MomentSearch.swift`: newest first, one row per stretch, redacted). It also
+hears the sideways swipe, whose rules are `WorklensCore/UI/SwipeTurn.swift`. Every way into a day
+from outside the page arrows goes through `AppModel+Navigate.swift`.
 
 **How the reader *works* is `Sources/Worklens/App/AppModel+Reader.swift` (#233).** Opening and
 selecting, stepping with ⌘← / ⌘→, the day-index read and the document build all live there.
@@ -2061,7 +2068,8 @@ principle.
 **Which build is running, and staying on the latest one.** `scripts/bundle.sh` stamps the
 bundle's own `Info.plist` with `WLCommit`, `WLCommitShort`, `WLPullRequest`, `WLCommitSubject`,
 `WLBuildDate`, `WLDirty` and `WLRepoPath` (#119), before `scripts/sign.sh` runs `codesign`,
-because the signature seals `Info.plist` and a later edit would break it; `BuildStamp` (in
+because the signature seals `Info.plist` and a later edit would break it. `WLCommitSubject` is
+the pull request's title, or empty when all git has is a merge's own subject; `BuildStamp` (in
 `WorklensCore/Util`) reads those keys back. The *bundle*
 carries the answer because a checkout's HEAD moves the moment you pull, and the question is which
 commit is running — `AppModel.versionLine` puts it in the menu (`0.1.0 · #105 · 0ae882e · updated

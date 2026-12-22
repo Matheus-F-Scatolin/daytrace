@@ -38,7 +38,7 @@ struct ScreenRecordingFlowTests {
         #expect(flow.phase == .countdown(3))
         #expect(flow.buttonTitle == "Relaunching in 3\u{2026}")
         #expect(flow.buttonEnabled && flow.buttonRelaunches)
-        #expect(flow.offersNotNow)
+        #expect(flow.offersNotYet)
         #expect(flow.hint == "Daytrace comes back on this page.")
 
         let relaunches1 = flow.tick()
@@ -79,21 +79,38 @@ struct ScreenRecordingFlowTests {
         #expect(waiting.phase == .waiting)
     }
 
-    @Test("Not now pauses the countdown on Relaunch to finish")
-    func notNow() {
+    @Test("I haven't turned it on yet goes back to waiting, and coming back counts down again")
+    func notYet() {
         var flow = fresh()
         flow.allow()
         flow.cameBack(granted: false)
-        flow.notNow()
+        flow.notYet()
+        #expect(flow.phase == .waiting)
+        #expect(!flow.offersNotYet && !flow.buttonRelaunches)
+        let relaunches = flow.tick()
+        #expect(!relaunches, "waiting never relaunches")
+        flow.cameBack(granted: false)
+        #expect(flow.phase == .countdown(ScreenRecordingFlow.countdownSeconds))
+        var idle = fresh()
+        idle.notYet()
+        #expect(idle.phase == .idle)
+    }
+
+    @Test("a relaunch that did not happen holds on Relaunch to finish")
+    func held() {
+        var flow = fresh()
+        flow.allow()
+        flow.cameBack(granted: false)
+        flow.relaunchDidNotHappen()
         #expect(flow.phase == .paused)
         #expect(flow.buttonTitle == "Relaunch to finish")
         #expect(flow.buttonEnabled && flow.buttonRelaunches)
-        #expect(!flow.offersNotNow)
+        #expect(!flow.offersNotYet)
         let relaunches4 = flow.tick()
         #expect(!relaunches4, "a paused flow never relaunches on its own")
     }
 
-    /// The page asks for `notNow()` when the relaunch it fired did not take this process away.
+    /// The page asks for `relaunchDidNotHappen()` when the relaunch it fired did not take this process away.
     @Test("a countdown that ran out without a relaunch lands on Relaunch to finish")
     func relaunchDidNotHappen() {
         var flow = fresh()
@@ -101,7 +118,7 @@ struct ScreenRecordingFlowTests {
         flow.cameBack(granted: false)
         while !flow.tick() {}
         #expect(flow.phase == .countdown(1))
-        flow.notNow()
+        flow.relaunchDidNotHappen()
         #expect(flow.phase == .paused)
         #expect(flow.buttonEnabled && flow.buttonRelaunches)
     }
@@ -137,7 +154,7 @@ struct ScreenRecordingFlowTests {
         var paused = fresh()
         paused.allow()
         paused.cameBack(granted: false)
-        paused.notNow()
+        paused.relaunchDidNotHappen()
         paused.openedSettings()
         #expect(paused.phase == .waiting)
 
@@ -163,7 +180,7 @@ struct ScreenRecordingFlowTests {
         capture()
         flow.allow(); capture()
         flow.cameBack(granted: false); capture()
-        flow.notNow(); capture()
+        flow.relaunchDidNotHappen(); capture()
         flow.permissionChanged(granted: true); capture()
         var stuck = fresh(canRelaunch: false)
         stuck.allow()

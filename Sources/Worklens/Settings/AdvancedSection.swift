@@ -15,7 +15,6 @@ struct AdvancedSection: View {
     @State private var provenanceShown = false
     /// Diagnostics (F2): the Gemini model and the prices date, read-only, folded away.
     @State private var diagnosticsShown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(model: AppModel) {
         self.model = model
@@ -169,28 +168,25 @@ struct AdvancedSection: View {
                 String(localized: "Diagnostics", comment: "Setting"),
                 detail: String(localized: "Gemini model and the date prices were checked.", comment: "Setting detail")
             ) {
-                Button(diagnosticsShown
-                    ? String(localized: "Hide", comment: "Button")
-                    : String(localized: "Show", comment: "Button")) {
-                    withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { diagnosticsShown.toggle() }
-                }
-                .buttonStyle(.settings)
-                .accessibilityValue(diagnosticsShown
-                    ? String(localized: "shown", comment: "VoiceOver")
-                    : String(localized: "hidden", comment: "VoiceOver"))
+                SettingsDisclosureButton(
+                    title: diagnosticsShown
+                        ? String(localized: "Hide", comment: "Button")
+                        : String(localized: "Show", comment: "Button"),
+                    isOpen: $diagnosticsShown,
+                    accessibilityName: String(localized: "Diagnostics", comment: "Setting"))
             }
             if diagnosticsShown {
                 SettingsRow(String(localized: "Gemini model", comment: "Setting")) {
                     SettingsValueText(model.config.describeModel)
                 }
-                .transition(Theme.Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
+                .settingsReveal()
                 SettingsRow(
                     String(localized: "Prices checked", comment: "Setting"),
                     detail: String(localized: "The spend on Usage uses these prices.", comment: "Setting detail")
                 ) {
                     SettingsValueText(ModelPricing.pricingVersion)
                 }
-                .transition(Theme.Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
+                .settingsReveal()
             }
         }
     }
@@ -241,7 +237,7 @@ struct AdvancedSection: View {
                 detail: String(localized: "Blanked out of a window title and an address before either leaves your Mac.", comment: "Setting detail")
             ) {
                 SettingsValueText(L10n.plural(count: model.config.redactExtraPatterns.count, one: "%lld pattern", other: "%lld patterns"))
-                Button(String(localized: "Edit…", comment: "Button")) { model.openConfigFile(model.settings.url) }
+                Button(String(localized: "Open settings file", comment: "Button")) { model.openConfigFile(model.settings.url) }
                     .buttonStyle(.settingsLink)
             }
             SettingsRow(

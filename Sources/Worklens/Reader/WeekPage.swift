@@ -11,8 +11,8 @@ struct WeekPage: View {
     /// D2: ‹ › or ← → pressed on the newest or oldest week nudges the title. The reader window
     /// owns it, because its keyboard shortcuts bump it too.
     var nudge: Binding<ReaderNudge> = .constant(ReaderNudge())
-    /// E6: the legend entry under the pointer, and the one a click keeps lit.
-    @State private var legendHovered: WeekCalendar.LegendKey?
+    /// E6: the legend entry the pointer rests on, and the one a click keeps lit.
+    @State private var legendFocused: WeekCalendar.LegendKey?
     @State private var legendKept: WeekCalendar.LegendKey?
     /// Where the grid opens scrolled to: where it was, after Back to week; else the top. Read once,
     /// when the page arrives.
@@ -33,18 +33,25 @@ struct WeekPage: View {
                 .padding(.top, 14)
                 .padding(.bottom, 18)
             if let calendar = document.calendar, !calendar.isEmpty {
-                ScrollView {
+                // The hours take the room the window has; the legend and the day headers stay up
+                // while they scroll.
+                GeometryReader { page in
                     VStack(alignment: .leading, spacing: 0) {
-                        WeekLegend(week: calendar, hovered: $legendHovered, kept: $legendKept)
-                        WeekGrid(model: model, week: calendar, legendFocus: legendHovered ?? legendKept)
-                            .tourAnchor(.week)
+                        WeekLegend(week: calendar, focused: $legendFocused, kept: $legendKept)
+                            .padding(.horizontal, WeekGrid.inset)
+                        WeekGrid(
+                            model: model, week: calendar, legendFocus: legendFocused ?? legendKept,
+                            gridHeight: CGFloat(ReaderLayout.gridHeight(page: Double(page.size.height))),
+                            scrollRestore: scrollRestore,
+                            // Remembered for Back to week, which returns to this week scrolled as it was.
+                            // Only a scroll reports itself, so where it opens and a week turned under
+                            // the same scroll (below) are written down too.
+                            scrolled: { model.readerWeekScroll = (weekKey, $0) }
+                        )
+                        .background { Color.clear.padding(.horizontal, WeekGrid.inset).tourAnchor(.week) }
                     }
-                    .padding(.horizontal, 28)
-                    .padding(.bottom, 36)
                 }
-                .defaultScrollAnchor(scrollRestore)
-                // Remembered for Back to week, which returns to this week scrolled as it was.
-                .modifier(WeekScrollMemory { model.readerWeekScroll = (weekKey, $0) })
+                .onAppear { model.readerWeekScroll = (weekKey, scrollRestore ?? .topLeading) }
                 .readerTurningDim(model.readerIsTurning)
             } else {
                 EmptyPageLines(
@@ -55,8 +62,22 @@ struct WeekPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        // A kept entry belongs to the week it was picked on: the next week has its own apps.
-        .onChange(of: weekKey) { _, _ in legendKept = nil }
+        // A kept entry stays while the next week has it too, so one app can be followed from week
+        // to week.
+        .onChange(of: weekKey) { _, _ in
+            legendKept = document.calendar?.keeping(legendKept)
+            // One only pointed at ends with its week: its entry may have moved from under the
+            // pointer, and would never hear it leave.
+            legendFocused = nil
+            model.readerWeekScroll?.monday = weekKey
+        }
+        // Esc lets go of the kept entry, as a second click does.
+        .background(ReaderEscape(isActive: legendKept != nil && model.settingsSection == nil) {
+            // During the tour Esc is the tour's.
+            guard legendKept != nil, model.tour.state == nil else { return false }
+            legendKept = nil
+            return true
+        })
     }
 
     private var weekKey: String {
@@ -68,10 +89,17 @@ struct WeekPage: View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    ReaderChevron(
-                        systemName: "chevron.left", label: ReaderShellCopy.previousWeek, key: "\u{2190}",
-                        enabled: model.canStepReader(by: 1), atEnd: { nudge.wrappedValue.bump(step: 1) }
-                    ) { model.stepWeek(by: 1) }
+                    // Side by side before the title, so neither moves as its length changes.
+                    HStack(spacing: 2) {
+                        ReaderChevron(
+                            systemName: "chevron.left", label: ReaderShellCopy.previousWeek, key: "\u{2190}",
+                            enabled: model.canStepReader(by: 1), atEnd: { nudge.wrappedValue.bump(step: 1) }
+                        ) { model.stepWeek(by: 1) }
+                        ReaderChevron(
+                            systemName: "chevron.right", label: ReaderShellCopy.nextWeek, key: "\u{2192}",
+                            enabled: model.canStepReader(by: -1), atEnd: { nudge.wrappedValue.bump(step: -1) }
+                        ) { model.stepWeek(by: -1) }
+                    }
                     // E1: pushes the way you travelled, with the grid under it.
                     ReaderTurningTitle(
                         key: weekKey,
@@ -81,12 +109,9 @@ struct WeekPage: View {
                         .readerTurningDim(model.readerIsTurning)
                         .readerNudge(nudge.wrappedValue)
                         .accessibilityAddTraits(.isHeader)
+                        .readerCalendarTitle(model)
                     // I7: the sample says so beside its title too.
                     if model.isShowingSampleWeek { SamplePill() }
-                    ReaderChevron(
-                        systemName: "chevron.right", label: ReaderShellCopy.nextWeek, key: "\u{2192}",
-                        enabled: model.canStepReader(by: -1), atEnd: { nudge.wrappedValue.bump(step: -1) }
-                    ) { model.stepWeek(by: -1) }
                 }
                 if let line = document.calendar?.line {
                     Text(line)
@@ -99,52 +124,113 @@ struct WeekPage: View {
             }
             Spacer(minLength: 12)
         }
+        // Over the header's far end rather than in it, so the title never moves as it comes and
+        // goes.
+        .overlay(alignment: .bottomTrailing) {
+            if offersBackToThisWeek {
+                ReturnCapsule(title: ReaderShellCopy.backToThisWeek, key: "T") { model.showTodayFromKeyboard() }
+                    .transition(Theme.Motion.transition(
+                        .asymmetric(
+                            insertion: .scale(scale: 0.6).combined(with: .opacity),
+                            removal: .scale(scale: 0.8).combined(with: .opacity)
+                        ),
+                        reduceMotion: reduceMotion
+                    ))
+            }
+        }
+        .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: offersBackToThisWeek)
     }
+
+    private var offersBackToThisWeek: Bool { model.readerOffersBackToThisWeek(from: weekKey) }
 }
 
 /// The week's named apps, Others when a block is drawn as Others, and the meeting swatch, above
 /// the grid.
 ///
-/// E6: each entry is a control. Hovering one dims every block and chip that is not it, so one
-/// app's week stands out; a click keeps it lit until a second click, or another week.
+/// E6: each entry is a control. Resting on one dims every block and chip that is not it, so one
+/// app's week stands out; a click keeps it lit until a second click, Esc, or a week without it.
+/// The entry itself lights at once; only the grid waits, so a pointer on its way past does not
+/// flash it.
 struct WeekLegend: View {
     let week: WeekCalendar.Week
-    @Binding var hovered: WeekCalendar.LegendKey?
+    /// The entry the grid dims for.
+    @Binding var focused: WeekCalendar.LegendKey?
     @Binding var kept: WeekCalendar.LegendKey?
+    /// The entry under the pointer.
+    @State private var hovered: WeekCalendar.LegendKey?
+    @State private var rest: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(week.top, id: \.self) { app in
-                item(
-                    .category(.app(app.name)), app.name,
-                    swatch: RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch).fill(Color(hex: app.colorHex))
-                )
+        // Entries both weeks share glide to their new places and the others fade. Under Reduce
+        // Motion nothing travels: the whole row crossfades to the next week's.
+        ZStack(alignment: .topLeading) {
+            HStack(spacing: 6) {
+                ForEach(week.legend, id: \.self) { key in
+                    item(key)
+                        .transition(.opacity.animation(.easeOut(duration: MotionToken.reducedDuration)))
+                }
             }
-            if week.days.contains(where: { $0.blocks.contains { $0.category == .others } }) {
-                item(
-                    .category(.others), ReaderShellCopy.others,
-                    swatch: RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch).fill(ReaderTheme.others)
-                )
-            }
-            item(
-                .meeting, ReaderShellCopy.meeting,
-                swatch: RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch).fill(ReaderTheme.surface)
-                    .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch).strokeBorder(ReaderTheme.faint))
-            )
+            .id(reduceMotion ? week.monday : "")
+            .transition(.opacity)
         }
+        .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: week.monday)
         .font(ReaderTheme.Size.rowDetail)
         .padding(.leading, -6)
         .padding(.bottom, 18)
+        .onChange(of: week.monday) { _, _ in
+            // Nothing waiting may light the grid for an entry of the week before.
+            rest?.cancel()
+            hovered = nil
+        }
+        .onDisappear { rest?.cancel() }
     }
 
-    private func item(_ key: WeekCalendar.LegendKey, _ name: String, swatch: some View) -> some View {
+    private func item(_ key: WeekCalendar.LegendKey) -> some View {
         WeekLegendEntry(
-            name: name, swatch: swatch, isLit: (hovered ?? kept) == key, isKept: kept == key
+            name: name(key), swatch: swatch(key), isLit: (hovered ?? kept) == key, isKept: kept == key
         ) {
             kept = kept == key ? nil : key
         }
         .onHover { inside in
-            if inside { hovered = key } else if hovered == key { hovered = nil }
+            if inside {
+                hovered = key
+                focus(key)
+            } else if hovered == key {
+                hovered = nil
+                focus(nil)
+            }
+        }
+    }
+
+    private func focus(_ key: WeekCalendar.LegendKey?) {
+        rest?.cancel()
+        let wait = WeekHover.legendWait(arriving: key != nil, isFocused: focused != nil)
+        guard wait > 0 else {
+            focused = key
+            return
+        }
+        rest = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled else { return }
+            focused = key
+        }
+    }
+
+    private func name(_ key: WeekCalendar.LegendKey) -> String {
+        switch key {
+        case let .category(category): return category.name
+        case .meeting: return ReaderShellCopy.meeting
+        }
+    }
+
+    @ViewBuilder
+    private func swatch(_ key: WeekCalendar.LegendKey) -> some View {
+        let shape = RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch)
+        switch key {
+        case .category(.others): shape.fill(ReaderTheme.others)
+        case let .category(category): shape.fill(Color(hex: week.colorHex(category)))
+        case .meeting: shape.fill(ReaderTheme.surface).overlay(shape.strokeBorder(ReaderTheme.faint))
         }
     }
 }
@@ -180,14 +266,24 @@ private struct WeekLegendEntry<Swatch: View>: View {
     }
 }
 
-/// Seven columns, 08:00 to 20:00 at forty points an hour. A week that runs earlier or later
-/// squeezes its wider window into the same height, so the whole week still fits without scrolling.
+/// Seven columns, 08:00 to 20:00 at forty points an hour or as tall as the window allows. A week
+/// that runs earlier or later squeezes its wider window into the same height. The day headers stay
+/// up while the hours scroll, with a hairline under them once they have.
 struct WeekGrid: View {
     @ObservedObject var model: AppModel
     let week: WeekCalendar.Week
     /// E6: the legend entry being looked at; everything else steps back.
     var legendFocus: WeekCalendar.LegendKey? = nil
+    /// The hours' height, from `ReaderLayout.gridHeight`.
+    let gridHeight: CGFloat
+    /// Where the hours open scrolled to, and where they are scrolled to from then on.
+    let scrollRestore: UnitPoint?
+    let scrolled: (UnitPoint) -> Void
+    /// The page's margin, kept inside so the scroller runs at the window's edge.
+    static let inset: CGFloat = 28
 
+    /// The hours have moved under the day headers.
+    @State private var isScrolled = false
     /// The block or chip under the pointer, as `day|b|id` or `day|m|id`.
     @State private var hot: String?
     /// I3: a frame of the README's hero loop, set only by `render-demo`.
@@ -196,8 +292,13 @@ struct WeekGrid: View {
     /// it is one view throughout, so it glides from block to block rather than popping.
     @State private var shownTip: String?
     @State private var tipVisible = false
+    /// The card's wait before it follows the pointer.
+    @State private var tipTask: Task<Void, Never>?
     /// E6: the day whose header is under the pointer; its column takes a faint wash.
     @State private var hoveredDay: String?
+    /// The day Back to week came from, its column washed for a moment.
+    @State private var returnedDay: String?
+    @State private var returnWash = false
     /// I2: on the tour's "Your week" stop a block's tooltip is held open, so the stop shows a
     /// sentence without anybody having to find a block.
     @ObservedObject private var tour = AppModel.shared.tour
@@ -205,8 +306,6 @@ struct WeekGrid: View {
 
     private let hoursWidth: CGFloat = 50
     private let headerHeight: CGFloat = 44
-    /// Twelve hours at forty points, whatever the week's window.
-    private let gridHeight: CGFloat = 12 * 40
     private var perMinute: CGFloat { gridHeight / CGFloat(week.windowEnd - week.windowStart) }
     /// The even hours inside the window, where the labels and the faint lines sit.
     private var evenHours: [Int] {
@@ -216,23 +315,78 @@ struct WeekGrid: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            let column = (geometry.size.width - hoursWidth) / CGFloat(max(1, week.days.count))
-            ZStack(alignment: .topLeading) {
-                hours
-                // E1: the week's days are one piece that turns with the week. It comes in 8 pt
-                // from the side you travelled from while the last week fades; the hour axis
-                // beside it stays put.
-                ZStack(alignment: .topLeading) {
+        VStack(spacing: 0) {
+            GeometryReader { geometry in
+                let column = self.column(in: geometry.size.width)
+                turning {
                     ForEach(Array(week.days.enumerated()), id: \.element.id) { index, day in
                         dayHeader(day, width: column)
                             .frame(width: column, height: headerHeight, alignment: .topLeading)
                             .offset(x: hoursWidth + CGFloat(index) * column)
-                        dayColumn(day, width: column)
-                            .frame(width: column, height: gridHeight, alignment: .topLeading)
-                            .offset(x: hoursWidth + CGFloat(index) * column, y: headerHeight)
                     }
                 }
+            }
+            .frame(height: headerHeight)
+            .padding(.horizontal, Self.inset)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(ReaderTheme.line).frame(height: 1)
+                    .opacity(isScrolled ? 1 : 0)
+                    .animation(.easeOut(duration: 0.12), value: isScrolled)
+                    .accessibilityHidden(true)
+            }
+            ScrollViewReader { scroll in
+                ScrollView {
+                    grid
+                        .padding(.horizontal, Self.inset)
+                        .padding(.bottom, 36)
+                        .background {
+                            GeometryReader { content in
+                                Color.clear.onChange(
+                                    of: content.frame(in: .named(Self.scrollSpace)).minY < -0.5, initial: true
+                                ) { _, moved in isScrolled = moved }
+                            }
+                        }
+                        .id(Self.top)
+                }
+                .coordinateSpace(name: Self.scrollSpace)
+                // Weeks pressed while it is already up: this week, from the top.
+                .onChange(of: model.readerWeekToTop) { _, _ in
+                    withAnimation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout)) {
+                        scroll.scrollTo(Self.top, anchor: .top)
+                    }
+                }
+                .defaultScrollAnchor(scrollRestore)
+                .modifier(WeekScrollMemory(record: scrolled))
+            }
+        }
+        .frame(minWidth: hoursWidth + 7 * 84)
+        // `initial`: a grid that arrives with a block already open (the tour's "Your week" stop)
+        // shows its card too; only a change used to.
+        .onChange(of: opened, initial: true) { _, new in aim(at: new) }
+        .onDisappear { tipTask?.cancel() }
+        .task(id: week.monday) { await washReturnedDay() }
+        .onChange(of: week.monday) { _, _ in
+            tipTask?.cancel()
+            hot = nil
+            shownTip = nil
+            tipVisible = false
+            hoveredDay = nil
+        }
+    }
+
+    private static let scrollSpace = "week-hours"
+    private static let top = "week-top"
+
+    private func column(in width: CGFloat) -> CGFloat {
+        (width - hoursWidth) / CGFloat(max(1, week.days.count))
+    }
+
+    /// E1: the week's days are one piece that turns with the week, headers and columns together.
+    /// It comes in 8 pt from the side you travelled from while the last week fades; the hour axis
+    /// beside it stays put.
+    private func turning(@ViewBuilder _ days: () -> some View) -> some View {
+        ZStack(alignment: .topLeading) {
+            ZStack(alignment: .topLeading, content: days)
                 .id(week.monday)
                 .transition(.asymmetric(
                     insertion: Theme.Motion.transition(
@@ -241,24 +395,53 @@ struct WeekGrid: View {
                     ),
                     removal: .opacity
                 ))
+        }
+        .animation(
+            reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: ReaderMotion.weekDuration),
+            value: week.monday
+        )
+    }
+
+    private var grid: some View {
+        GeometryReader { geometry in
+            let column = self.column(in: geometry.size.width)
+            ZStack(alignment: .topLeading) {
+                hours
+                turning {
+                    ForEach(Array(week.days.enumerated()), id: \.element.id) { index, day in
+                        dayColumn(day, width: column)
+                            .frame(width: column, height: gridHeight, alignment: .topLeading)
+                            .offset(x: hoursWidth + CGFloat(index) * column)
+                    }
+                }
             }
-            .animation(
-                reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: ReaderMotion.weekDuration),
-                value: week.monday
-            )
-            .overlay(alignment: .topLeading) { tooltip(column: column) }
+            // The card keeps itself inside what the scroll view shows. It reads that through a
+            // reader of its own, so scrolling places the card again and not the whole grid.
+            .overlay {
+                GeometryReader { proxy in
+                    tooltip(
+                        column: column,
+                        visible: proxy.bounds(of: .scrollView)
+                            ?? CGRect(x: 0, y: 0, width: geometry.size.width, height: geometry.size.height)
+                    )
+                }
+                .allowsHitTesting(false)
+            }
         }
-        .frame(minWidth: hoursWidth + 7 * 84)
-        .frame(height: headerHeight + gridHeight + 8)
-        // `initial`: a grid that arrives with a block already open (the tour's "Your week" stop)
-        // shows its card too; only a change used to.
-        .onChange(of: opened, initial: true) { old, new in present(new, from: old) }
-        .onChange(of: week.monday) { _, _ in
-            hot = nil
-            shownTip = nil
-            tipVisible = false
-            hoveredDay = nil
-        }
+        .frame(height: gridHeight + 8)
+    }
+
+    /// Back to week says where you were: that day's column washes in, holds, and fades. A fade
+    /// only, so it is the same under Reduce Motion.
+    private func washReturnedDay() async {
+        returnWash = false
+        guard let day = model.readerWeekReturnDay, week.days.contains(where: { $0.day == day }) else { return }
+        model.readerWeekReturnDay = nil
+        returnedDay = day
+        withAnimation(.easeOut(duration: WeekHover.returnWashIn)) { returnWash = true }
+        try? await Task.sleep(for: .seconds(WeekHover.returnWashIn + WeekHover.returnWashHold))
+        guard !Task.isCancelled else { return }
+        withAnimation(.easeOut(duration: WeekHover.returnWashOut)) { returnWash = false }
     }
 
     private var tourOpens: Bool { tour.state?.stop == .week }
@@ -270,13 +453,30 @@ struct WeekGrid: View {
         return hot
     }
 
+    /// Sends the card after the pointer. The block under it lifts at once; the first card waits a
+    /// moment, so crossing the grid does not flash one, and an open card outlives the gap between
+    /// two blocks. A card the tour or a demo frame holds open does not wait.
+    private func aim(at new: String?) {
+        tipTask?.cancel()
+        let held = demo != nil || (new != nil && tourOpens)
+        let wait = held ? 0 : WeekHover.cardWait(arriving: new != nil, isUp: tipVisible)
+        guard wait > 0 else { return present(new) }
+        tipTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled else { return }
+            present(new)
+        }
+    }
+
     /// Like Today's: the card fades in where it lands, glides between blocks, fades out in place.
-    private func present(_ new: String?, from old: String?) {
+    private func present(_ new: String?) {
         guard let new else {
-            withAnimation(Theme.Motion.crossfade) { tipVisible = false }
+            withAnimation(reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: WeekHover.cardFadeOut)) {
+                tipVisible = false
+            }
             return
         }
-        if old == nil || !tipVisible {
+        if !tipVisible {
             var still = Transaction()
             still.disablesAnimations = true
             withTransaction(still) { shownTip = new }
@@ -284,6 +484,13 @@ struct WeekGrid: View {
         } else {
             withAnimation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.select)) { shownTip = new }
         }
+    }
+
+    /// The grid stepping back for a legend entry, and a little slower coming back.
+    private var dimming: Animation {
+        reduceMotion
+            ? Theme.Motion.crossfade
+            : .easeOut(duration: legendFocus == nil ? WeekHover.dimOut : WeekHover.dimIn)
     }
 
     private func y(_ minute: Double) -> CGFloat { CGFloat(minute - week.windowStart) * perMinute }
@@ -332,7 +539,7 @@ struct WeekGrid: View {
                     .monospacedDigit()
                     .foregroundStyle(ReaderTheme.faint)
                     .frame(width: hoursWidth - 10, alignment: .trailing)
-                    .offset(y: headerHeight + y(Double(hour) * 60) - 7)
+                    .offset(y: y(Double(hour) * 60) - 7)
             }
         }
         .accessibilityHidden(true)
@@ -397,6 +604,12 @@ struct WeekGrid: View {
                 .opacity(hoveredDay == day.day ? 1 : 0)
                 .animation(Theme.Motion.wash(entering: hoveredDay == day.day, reduceMotion: reduceMotion), value: hoveredDay)
                 .accessibilityHidden(true)
+            if returnedDay == day.day {
+                Rectangle().fill(ReaderTheme.text.opacity(0.04))
+                    .frame(width: width, height: gridHeight)
+                    .opacity(returnWash ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
             // Faint lines every two hours, and the column's left edge.
             Rectangle().fill(ReaderTheme.line.opacity(0.7)).frame(width: width, height: 1)
             ForEach(evenHours, id: \.self) { hour in
@@ -430,6 +643,11 @@ struct WeekGrid: View {
                     Circle().fill(ReaderTheme.accent).frame(width: 10, height: 10).offset(x: -5)
                 }
                 .offset(y: y(now) - 1)
+                // Each minute it slides on rather than stepping; under Reduce Motion it steps.
+                .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.number), value: now)
+                // Over the blocks and chips, a lifted one too, and never in the pointer's way.
+                .zIndex(4)
+                .allowsHitTesting(false)
                 .accessibilityLabel(String(localized: "Now", comment: "VoiceOver"))
             }
         }
@@ -449,7 +667,11 @@ struct WeekGrid: View {
                 Text(block.category.name).fontWeight(.semibold).lineLimit(1)
             }
             if room >= 44 {
-                Text(WeekCalendar.range(block.start, block.end)).opacity(0.7).lineLimit(1)
+                // The times of the piece that is drawn, so the label agrees with the hours beside
+                // it when a meeting's chip covers part of the block. The card has the whole block.
+                Text(WeekCalendar.range(drawn.start, drawn.end)).opacity(0.7).lineLimit(1)
+                    // The narrowest window is a point or two short of both times.
+                    .minimumScaleFactor(0.85)
             }
         }
         .font(ReaderTheme.Size.chip)
@@ -461,16 +683,17 @@ struct WeekGrid: View {
         .frame(width: width - 8, height: height, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.block).fill(Color(hex: week.colorHex(block.category))))
         .clipped()
+        .darkEdge(cornerRadius: ReaderTheme.Radius.block, isShown: shown == id)
         // E6: the block lifts under the pointer. The shadow goes on after the clip, or the clip
         // would cut it off.
         .lifted(shown == id, by: 1.5, shadow: 0.2, radius: 6, y: 5, reduceMotion: reduceMotion)
         .opacity(legendFocus?.dims(block) == true ? 0.16 : 1)
-        .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: legendFocus)
+        .animation(dimming, value: legendFocus)
         .contentShape(Rectangle())
         .onHover { inside in
             if inside { hot = id } else if hot == id { hot = nil }
         }
-        .onTapGesture { openDay(day, block.focusTarget) }
+        .onTapGesture { openDay(day, WaterfallFocus(day: day.day, block: block, timeZone: .current)) }
         .modifier(PointingHandCursor())
         .modifier(DemoFill(progress: fill(day, block.id)))
         .offset(x: 4, y: y(drawn.start) + 1)
@@ -478,15 +701,15 @@ struct WeekGrid: View {
         .accessibilityElement()
         .accessibilityLabel("\(block.category.name), \(WeekCalendar.range(block.start, block.end))")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { openDay(day, block.focusTarget) }
+        .accessibilityAction { openDay(day, WaterfallFocus(day: day.day, block: block, timeZone: .current)) }
     }
 
     /// E6: a block or a chip opens its day with its bar pinned (the day page arrives with the
     /// reader's own page turn).
-    private func openDay(_ day: WeekCalendar.Day, _ target: WaterfallFocus.Target?) {
+    private func openDay(_ day: WeekCalendar.Day, _ focus: WaterfallFocus?) {
         guard day.hasData else { return }
         hot = nil
-        model.openDayFromWeek(day.day, opening: target)
+        model.openDayFromWeek(day.day, opening: focus)
     }
 
     private func meetingView(
@@ -518,12 +741,12 @@ struct WeekGrid: View {
         .clipped()
         .lifted(shown == id, by: 1, shadow: 0.14, radius: 4, y: 3, reduceMotion: reduceMotion)
         .opacity(legendFocus?.dimsMeetings == true ? 0.16 : 1)
-        .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: legendFocus)
+        .animation(dimming, value: legendFocus)
         .contentShape(Rectangle())
         .onHover { inside in
             if inside { hot = id } else if hot == id { hot = nil }
         }
-        .onTapGesture { openDay(day, .meetings) }
+        .onTapGesture { openDay(day, WaterfallFocus(day: day.day, meeting: meeting, timeZone: .current)) }
         .modifier(PointingHandCursor())
         .modifier(DemoFill(progress: fill(day, meeting.id)))
         .offset(x: 4, y: y(top) + 1)
@@ -532,56 +755,95 @@ struct WeekGrid: View {
         .accessibilityElement()
         .accessibilityLabel("\(meeting.title), \(WeekCalendar.range(meeting.start, meeting.end))")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { openDay(day, .meetings) }
+        .accessibilityAction { openDay(day, WaterfallFocus(day: day.day, meeting: meeting, timeZone: .current)) }
     }
 
-    /// The hovered block's apps, or the hovered meeting's time, beside it.
+    /// The hovered block's apps, or the hovered meeting's time, beside it: one card that glides
+    /// from block to block and morphs into each one's content, as Today's does.
     @ViewBuilder
-    private func tooltip(column: CGFloat) -> some View {
+    private func tooltip(column: CGFloat, visible: CGRect) -> some View {
         if let tip = demo == nil ? shownTip : shown, let found = lookup(tip) {
-            let flip = found.index >= week.days.count - 2
-            let x = hoursWidth + CGFloat(found.index) * column + (flip ? -8 : column + 8)
-            Group {
-                // I2: the sentence that says what the stretch was, above its apps.
-                if let block = found.block {
-                    ReaderTooltip(
-                        title: block.category.name,
-                        value: WeekCalendar.range(block.start, block.end),
-                        detail: block.summary,
-                        rows: block.apps.map { ($0.name, Waterfall.duration($0.minutes)) },
-                        showsWholeDetail: tourOpens
-                    )
-                } else if let meeting = found.meeting {
-                    ReaderTooltip(
-                        title: meeting.title,
-                        value: Waterfall.duration(meeting.minutes),
-                        detail: meeting.summary,
-                        sentences: [
-                            "\(ReaderShellCopy.meeting) · \(WeekCalendar.range(meeting.start, meeting.end))",
-                        ]
-                    )
-                }
+            let start = hoursWidth + CGFloat(found.index) * column
+            WeekCardPlacement(
+                blockTop: found.top, columnStart: start, columnEnd: start + column, visible: visible
+            ) {
+                ReaderMorphingTooltip(id: tip, pinned: false) { card(found) }
+                    .opacity(tipVisible || demo != nil ? 1 : 0)
             }
-            .alignmentGuide(.leading) { flip ? $0.width : 0 }
-            .offset(x: x, y: headerHeight + max(0, min(found.top, gridHeight - 140)))
-            .opacity(tipVisible || demo != nil ? 1 : 0)
         }
     }
 
-    private func lookup(
-        _ id: String
-    ) -> (index: Int, top: CGFloat, block: WeekCalendar.Block?, meeting: WeekCalendar.Meeting?)? {
+    @ViewBuilder
+    private func card(_ found: Found) -> some View {
+        // I2: the sentence that says what the stretch was, above its apps.
+        if let block = found.block {
+            let apps = WeekCalendar.cardApps(block.apps)
+            ReaderTooltip(
+                title: block.category.name,
+                value: WeekCalendar.range(block.start, block.end),
+                detail: block.summary,
+                rows: apps.named.map { ($0.name, Waterfall.duration($0.minutes)) },
+                rest: apps.rest.map { (ReaderShellCopy.more($0.count), Waterfall.duration($0.minutes)) },
+                showsWholeDetail: tourOpens,
+                chrome: false
+            )
+        } else if let meeting = found.meeting {
+            ReaderTooltip(
+                title: meeting.title,
+                value: Waterfall.duration(meeting.minutes),
+                detail: meeting.summary,
+                sentences: [
+                    "\(ReaderShellCopy.meeting) · \(WeekCalendar.range(meeting.start, meeting.end))",
+                ],
+                chrome: false
+            )
+        }
+    }
+
+    private typealias Found = (
+        index: Int, top: CGFloat, block: WeekCalendar.Block?, meeting: WeekCalendar.Meeting?
+    )
+
+    /// The block or chip `id` names, and where it is drawn from: the card lines up with that.
+    private func lookup(_ id: String) -> Found? {
         let parts = id.split(separator: "|", maxSplits: 2).map(String.init)
         guard parts.count == 3, let index = week.days.firstIndex(where: { $0.day == parts[0] })
         else { return nil }
         let day = week.days[index]
+        let placed = placement(day)
         if parts[1] == "b", let block = day.blocks.first(where: { $0.id == parts[2] }) {
-            return (index, y(block.start), block, nil)
+            return (index, y(placed.blocks[block.id]?.start ?? block.start), block, nil)
         }
         if let meeting = day.meetings.first(where: { $0.id == parts[2] }) {
-            return (index, y(max(week.windowStart, meeting.start)), nil, meeting)
+            let top = placed.meetings[meeting.id]?.start ?? max(week.windowStart, meeting.start)
+            return (index, y(top), nil, meeting)
         }
         return nil
+    }
+}
+
+/// Puts the card beside its block, measured, so it is whole inside what is on screen.
+private struct WeekCardPlacement: Layout {
+    let blockTop: CGFloat
+    let columnStart: CGFloat
+    let columnEnd: CGFloat
+    let visible: CGRect
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions(by: .zero)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for card in subviews {
+            let origin = WeekHover.cardOrigin(
+                size: card.sizeThatFits(.unspecified), blockTop: blockTop,
+                columnStart: columnStart, columnEnd: columnEnd, visible: visible
+            )
+            card.place(
+                at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
+                anchor: .topLeading, proposal: .unspecified
+            )
+        }
     }
 }
 

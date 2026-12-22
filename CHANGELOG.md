@@ -15,6 +15,37 @@ and opening a fresh empty one above it.
 ## [Unreleased]
 
 ### Added
+- **The window behind a Today bar follows your day.** It fills in as you work, keeps your place,
+  and its bar stays softly marked on Today. What you delete leaves it, and the page you are on,
+  at once. ‹ › sit side by side and never move, so you can click through the day.
+- **Point at the strip to find a moment.** The marker snaps to the nearest one and lights its row;
+  a click scrolls to it. On Others and Total each app has its own colour and a legend: point at an
+  app to dim the rest, click to keep only its moments, Esc to bring the others back.
+- **Move one stretch to another project where you read it.** Each moment shows its project under
+  the pointer; a click opens your projects, or takes the stretch out of any. Undo is in the
+  toast and in What changed.
+- **A click on Weeks remembers what you clicked.** Today's card leads with that block or meeting,
+  and the bar opens on that moment. A meeting on a day with no Meetings bar opens the app you
+  were in for most of it.
+- **The date opens a month.** Click the title on Today or Weeks to pick any day or week you have
+  data for, in all your history, with the pointer or with the arrow keys, Return and Esc.
+- **⌘F finds a moment.** Type a word on Today or Weeks and the newest matching moments are listed;
+  Return opens the day with the detail window at that moment.
+- **Two fingers turn the page.** A sideways swipe goes one day or one week back or on, once per
+  swipe.
+- **A day on the usage chart opens that day.** Click a bar in Settings to see it on Today.
+- **Today says when, and keeps up with the day.** Pointing at a fact above the chart says what it
+  counts; the longest focus block says when it was and in which app, lights its bar, and opens it
+  with the block marked. The Total card says when the day started and ended. A window left on
+  today moves on to the new day by itself, and Open today never shows the old page first.
+- **The charts fill the window.** Today's bars and the Weeks hours grow with it, short days get
+  gridlines every 15 minutes, half hour or hour, and the legend and day headers stay up while
+  Weeks scrolls.
+- **Daytrace asks before it deletes, and says what really happened.** A shorter **Keep history
+  for** or a smaller **Screenshots on disk** names what would go and waits for your answer.
+  Deleting a stretch counts down only once the screenshots are gone, and offers Try again when
+  it failed. Uninstall has one button that says whether your data goes too, and Esc always backs
+  out. Capture and update answers from the menu show in one small pill.
 - **The Claude plan card stays current while Daytrace leaves the plan alone.** Once a window
   passes the threshold, or while you are away, no summary brings a reading in, so the card froze
   at its last number or said "No reading". Daytrace now asks `claude -p /usage`, which Claude Code
@@ -50,6 +81,24 @@ and opening a fresh empty one above it.
   last two are refused while time is filed under the project.
 
 ### Changed
+- **Today moves less.** The arrows beside the date stay put from day to day, the bars rise once
+  per opening, a refresh settles bars in place with the open card, and holding an arrow turns
+  the dates without restarting the slide. The waiting line sits under the chart, and only when
+  something is in the way or more than 20 screenshots wait. A click on a bar no longer takes the
+  arrow keys from the days.
+- **Weeks is steadier under the pointer, and easier to find your way back on.** The card beside a
+  block stays whole on screen, glides from block to block, waits a moment before it first shows,
+  and names four apps and "6 more" when a block holds many. A block's times match the hours beside
+  it, and the now line shows over a meeting. An app you keep lit in the legend stays lit from week
+  to week until Esc, and crossing the legend no longer dims the grid. **Back to this week** appears
+  on any other week, Weeks after Settings is the week you were reading, and a day opened from
+  Weeks keeps **Back to week**, or Esc, while you step through that week. On Today, a bar shows the
+  pointing hand and dips while you hold it. In dark mode the cards have a thin edge.
+- **Settings asks for fewer presses.** Click a project's or a group's name to rename it, and an
+  alias's x to remove it; **Move to** can make a new group. Come back signed in after copying a
+  plan's sign-in command, in Settings or the welcome window, and that plan connects by itself.
+  Claude Desktop can be connected while it is open, and is once you quit it. A pasted key is
+  checked before its field closes. The plan's limit is a knob you drag or a stop you click.
 - **The Usage chart keeps up with the pointer.** Its thirty days are worked out when Daytrace
   reads the ledger, at launch and when Settings opens, so the page opens on a finished chart
   and moving across it redraws only the two bars whose shading changed.

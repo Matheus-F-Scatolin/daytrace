@@ -3,6 +3,10 @@ import GRDB
 
 /// A stretch of time you said was one project (#324): `worklens projects assign`.
 public struct ProjectAssignment: Sendable, Equatable, Codable {
+    /// The key of a stretch you took out of every project (UX 25). No project can have it: a
+    /// key is never empty.
+    public static let noProject = ""
+
     public var id: Int64
     public var from: Date
     public var to: Date

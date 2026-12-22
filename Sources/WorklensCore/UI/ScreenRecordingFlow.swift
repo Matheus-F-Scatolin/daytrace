@@ -11,10 +11,11 @@ import Foundation
 ///
 /// ```
 /// idle ──Allow──▶ waiting ──back in Daytrace──▶ countdown(3) ─▶ … ─▶ relaunch
-///                                    │                │ Not now
-///                                    │                ▼
-///                                    │             paused ──Relaunch to finish──▶ relaunch
-///                                    └── a grant this process can see ──▶ granted
+///                  ▲ │                              │ │
+///                  └─┼─ I haven't turned it on yet ─┘ │ the relaunch did not happen
+///                    │                                ▼
+///                    │                             paused ──Relaunch to finish──▶ relaunch
+///                    └── a grant this process can see ──▶ granted
 /// ```
 ///
 /// A grant the process does see (preflight updates on some macOS versions, and the relaunched
@@ -29,7 +30,7 @@ public struct ScreenRecordingFlow: Equatable, Sendable {
         case waiting
         /// You came back: Daytrace relaunches when this reaches zero, or when you press it.
         case countdown(Int)
-        /// You said Not now to the countdown, or this copy cannot relaunch itself.
+        /// The relaunch did not happen, or this copy cannot relaunch itself.
         case paused
         /// This process can see the grant.
         case granted
@@ -54,8 +55,8 @@ public struct ScreenRecordingFlow: Equatable, Sendable {
         phase = .waiting
     }
 
-    /// The Trouble? disclosure's Open System Settings: from anywhere but granted, the flow waits
-    /// for you to come back again.
+    /// Open System Settings, beside the hint or under Trouble?: from anywhere but granted, the
+    /// flow waits for you to come back again.
     public mutating func openedSettings() {
         guard phase != .granted else { return }
         phase = .waiting
@@ -82,8 +83,16 @@ public struct ScreenRecordingFlow: Equatable, Sendable {
         return false
     }
 
-    /// The countdown's Not now.
-    public mutating func notNow() {
+    /// "I haven't turned it on yet": back to waiting, with no relaunch. Restarting would only
+    /// come back on this page still off; coming back from System Settings counts down again.
+    public mutating func notYet() {
+        guard case .countdown = phase else { return }
+        phase = .waiting
+    }
+
+    /// The countdown ran out, or you pressed it, and this process is still here: hold on
+    /// "Relaunch to finish" rather than count down again.
+    public mutating func relaunchDidNotHappen() {
         guard case .countdown = phase else { return }
         phase = .paused
     }
@@ -147,8 +156,8 @@ public struct ScreenRecordingFlow: Equatable, Sendable {
         }
     }
 
-    /// Whether the countdown's Not now link shows.
-    public var offersNotNow: Bool {
+    /// Whether the countdown's "I haven't turned it on yet" link shows.
+    public var offersNotYet: Bool {
         if case .countdown = phase { return true }
         return false
     }

@@ -14,6 +14,13 @@ enum SearchQuery {
         return terms.isEmpty ? nil : terms.joined(separator: " ")
     }
 
+    /// The ⌘F field's expression (UX 19): every word is the start of one, so a list fills while the
+    /// word is still being typed. Quotes and stars typed there are only punctuation.
+    static func startsExpression(_ words: [String]) -> String? {
+        let terms = words.compactMap { quoted((text: $0, prefix: true)) }
+        return terms.isEmpty ? nil : terms.joined(separator: " ")
+    }
+
     /// Splits on whitespace, except inside a double-quoted run. A `*` immediately after a term is
     /// kept attached so `quoted` can see it; an unterminated quote runs to the end of the input.
     private static func split(_ raw: String) -> [(text: String, prefix: Bool)] {

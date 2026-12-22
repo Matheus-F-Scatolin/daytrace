@@ -38,8 +38,9 @@ The third page, **How Daytrace summarizes**, has three tiles: **Claude** (your C
 through Claude Code), **ChatGPT** (your ChatGPT plan through Codex) and **Gemini** (Google bills
 you per screenshot, about $3 a month). A plan already signed in on this Mac is ringed, and the
 footer's **Use my Claude plan** connects it and moves on in one press. A plan not signed in shows
-its sign-in command with **Copy** and **Open Terminal**: you sign in there yourself, and the tile
-checks again when you come back to the window. Gemini opens straight to its key field. Any one
+its sign-in command and **Copy and open Terminal**: you sign in there yourself, and when you come
+back to the window, the plan whose command you copied connects by itself and starts getting your
+screenshots. Gemini opens straight to its key field. Any one
 connected is enough; [setup.md](setup.md#summaries) compares them. If you skip the page, the menu
 says **Pick how Daytrace summarizes to get started** once setup is finished, and
 Settings → Connections → **Summaries** has the same three.
@@ -55,7 +56,8 @@ button reads **Waiting for you in System Settings…**.
 
 The grant reaches a copy of Daytrace that starts afterwards, so when you come back to Daytrace
 the button counts down, **Relaunching in 3…**, and Daytrace relaunches itself; press it to go at
-once, or **Not now** to leave it on **Relaunch to finish**. The welcome window comes back to the
+once, or **I haven't turned it on yet** to go back to waiting, with
+**Open System Settings** beside the line that says what to do. The welcome window comes back to the
 page you were on: with the grant, the button has become **Screen Recording is on.** beside a
 check that draws itself, and **Continue** lights up; if the answer did not take, one line at the
 top says *Screen Recording is still off.* and the button starts over. **Trouble?** under the button has **Open System Settings** and **Check again**.
@@ -145,7 +147,8 @@ The menu is one line of status, one tally, and at most one row asking to be fixe
   you every `PAUSE_REMINDER_HOURS` (4) that it is still paused, and the menu's first row becomes
   **Resume**. A pause with an end draws its own icon and counts down —
   `Paused · 12 minutes left` — so a pause that comes back by itself never looks like one that
-  stays off until you say otherwise.
+  stays off until you say otherwise. While paused, **Pause for longer** offers only the choices
+  that end later than the pause you are in.
 - **Working.** A thin arc joins whatever the icon was already showing while anything you set
   going — a sync, a reload, a deletion — is still running, and leaves when it finishes. It is a
   treatment over the state, not a state of its own: a paused Daytrace that is syncing still reads
@@ -163,7 +166,8 @@ The menu is one line of status, one tally, and at most one row asking to be fixe
 there) opens the window where you read your days. It has two pages, one icon each down its left
 edge. **Today** is the day so far as one chart: the time each app had on screen, the time in
 meetings, and what that adds up to. **Weeks** is the week as a grid of what you worked on, half
-an hour at a time. ← and → (or ⌘← and ⌘→) step to the day or the week before and after. Nothing in this window
+an hour at a time. ← and → (or ⌘← and ⌘→) step to the day or the week before and after, and so does
+a two-finger swipe sideways. Click the date to pick from a month, or press ⌘F to find a moment by a word. Nothing in this window
 calls a model, and an open page keeps itself up to date about once a minute.
 
 ## The tour

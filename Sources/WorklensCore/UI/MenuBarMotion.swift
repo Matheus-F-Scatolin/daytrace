@@ -37,6 +37,8 @@ public enum MenuBarMotion {
     public static let hudEnterScale = 0.92
     /// …holds this long, in seconds…
     public static let hudHold: TimeInterval = 1.1
+    /// …or this long when the line is a reason you have to read, not a word you expected…
+    public static let hudReadHold: TimeInterval = 1.8
     /// …and fades out over this long. A press while it is up restarts the hold.
     public static let hudFadeOut: TimeInterval = 0.3
 

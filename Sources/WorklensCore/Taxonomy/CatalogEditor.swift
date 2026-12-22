@@ -70,6 +70,9 @@ public struct CatalogEditor: Sendable {
         try CatalogChangeStore(db).recent(limit: limit)
     }
 
+    /// How many changes the log holds.
+    public func changeCount() throws -> Int { try CatalogChangeStore(db).count() }
+
     // MARK: Apply
 
     private func perform(
@@ -231,7 +234,8 @@ public struct CatalogEditor: Sendable {
                 to: &draft
             )
         case CatalogPayload.Op.assign:
-            guard let key = op.project, let from = op.from, let to = op.to else { return }
+            guard let key = op.project, key != ProjectAssignment.noProject, let from = op.from, let to = op.to
+            else { return }
             add(
                 CatalogRule(
                     kind: .stretch, match: Self.iso(from) + "/" + Self.iso(to), target: .project(key), negative: true,

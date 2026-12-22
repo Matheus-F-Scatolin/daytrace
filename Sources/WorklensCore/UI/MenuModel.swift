@@ -203,8 +203,8 @@ public struct MenuRow: Equatable, Sendable {
 ///
 /// The menu used to offer three sibling "Pause …" buttons that vanished the moment a pause
 /// started, so a pause could be ended but never extended. These are the four choices, drawn in
-/// one submenu that stays reachable while paused: choosing one while paused replaces the
-/// deadline.
+/// one submenu that stays reachable while paused, where only the ones that end later than the
+/// pause you are in are offered (`offered(while:now:timeZone:)`).
 public enum PauseChoice: String, Sendable, Equatable, CaseIterable {
     case fifteenMinutes
     case oneHour
@@ -229,6 +229,38 @@ public enum PauseChoice: String, Sendable, Equatable, CaseIterable {
         case .fifteenMinutes: return 15 * 60
         case .oneHour: return 3600
         case .untilTomorrow, .untilResumed: return nil
+        }
+    }
+
+    /// The choices worth offering now. While capturing, all four. While paused, only the ones
+    /// that end later than the pause you are in: "15 minutes" on a pause with fifty left would
+    /// cut it short, and capture would start again sooner than you asked. Empty for a pause with
+    /// no end, which nothing outlasts, and the menu then leaves the submenu out.
+    public static func offered(
+        while state: SchedulerState, now: Date, timeZone: TimeZone = .current
+    ) -> [PauseChoice] {
+        guard case let .paused(until) = state else { return allCases }
+        guard let until else { return [] }
+        return allCases.filter { choice in
+            guard let end = choice.end(from: now, timeZone: timeZone) else { return true }
+            // The menu counts in minutes, so a few seconds more is not a longer pause.
+            return end.timeIntervalSince(until) >= 60
+        }
+    }
+
+    /// When a pause started now would end, or nil for the one that has no end.
+    func end(from now: Date, timeZone: TimeZone) -> Date? {
+        switch self {
+        case .fifteenMinutes, .oneHour:
+            return seconds.map(now.addingTimeInterval)
+        case .untilTomorrow:
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            return calendar.nextDate(
+                after: now, matching: DateComponents(hour: 0, minute: 0, second: 0),
+                matchingPolicy: .nextTime)
+        case .untilResumed:
+            return nil
         }
     }
 }
@@ -480,8 +512,8 @@ public struct MenuModel: Equatable, Sendable {
     /// ceiling is what a banner about a budget should say.
     public let budgetRaiseTarget: Double?
 
-    /// Whether the "Pause" submenu can be opened. True while paused too (#136): choosing a
-    /// duration then replaces the deadline, which is how a pause gets extended.
+    /// Whether the "Pause" submenu can be opened. True while paused too (#136), which is
+    /// how a pause gets extended; `PauseChoice.offered` says which choices that leaves.
     public let canPause: Bool
     public let canResume: Bool
     public let canCaptureNow: Bool
@@ -808,6 +840,33 @@ public struct MenuModel: Equatable, Sendable {
             return L10n.string("Nothing new: this screen looks the same as the last one.")
         case .idle, .paused, .tooSoon, .error:
             return L10n.string("Not captured this time.")
+        }
+    }
+
+    /// The same answer for the HUD, short enough to read before it fades: the glyph and one line,
+    /// or nil when the capture worked and the icon has already said so.
+    public static func captureNowHUD(_ decision: TickDecision) -> (glyph: StatusGlyph, text: String)? {
+        switch decision {
+        case .describedPending, .budgetSkipped:
+            return nil
+        case .error:
+            return (.warning, L10n.string("Couldn't capture"))
+        case .unchanged:
+            return (.info, L10n.string("Nothing new on this screen"))
+        case .blocked:
+            return (.info, L10n.string("Not captured: on your never-capture list"))
+        case .locked:
+            return (.info, L10n.string("Not captured: the screen is locked"))
+        case .noText:
+            return (.info, L10n.string("Not captured: no text in this window"))
+        case .hostUnknown:
+            return (.info, L10n.string("Not captured: couldn't check this page"))
+        case .noWindow:
+            return (.info, L10n.string("Not captured: no window in front"))
+        case .focusChanged:
+            return (.info, L10n.string("Not captured: the window changed"))
+        case .idle, .paused, .tooSoon:
+            return (.info, L10n.string("Not captured this time"))
         }
     }
 
