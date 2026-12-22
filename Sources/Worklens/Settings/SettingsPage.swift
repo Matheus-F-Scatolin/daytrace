@@ -35,9 +35,13 @@ struct SettingsPage: View {
         .overlay { SummaryConnectPanelLayer(model: model, shown: $connectPanel) }
         .overlay(alignment: .bottom) { SettingsToastView(model: model) }
         .environment(\.summaryConnectPanel, $connectPanel)
-        // Esc closes the panel first, then leaves Settings.
+        // Esc closes the panel first, then the newest thing open on the page, then leaves Settings.
         .background(SettingsEscape {
-            if connectPanel { connectPanel = false } else { model.closeSettings() }
+            if connectPanel {
+                connectPanel = false
+            } else if !SettingsEscapeStack.shared.pressTop() {
+                model.closeSettings()
+            }
         })
         .onChange(of: section) { _, _ in connectPanel = false }
     }
@@ -458,8 +462,9 @@ private struct UndoButtonBody: View {
 
 // MARK: - Esc
 
-/// Esc leaves Settings for the reading place you came from — except while a text field, a
-/// shortcut recorder or a menu has the key, where Esc already means something.
+/// Esc closes what is open on the page (`SettingsEscapeStack`), then leaves Settings for the
+/// reading place you came from, except while a text field, a shortcut recorder or a menu has the
+/// key, where Esc already means something.
 ///
 /// A local key monitor rather than a `.keyboardShortcut(.escape)` button: a key equivalent fires
 /// before the focused field sees the key, so it would take Esc away from a half-typed key, and

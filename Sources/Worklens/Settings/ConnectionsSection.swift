@@ -11,14 +11,16 @@ import WorklensCore
 struct ConnectionsSection: View {
     @ObservedObject var model: AppModel
     @StateObject private var integrations: IntegrationsModel
-    @StateObject private var desktop: MCPClientModel
+    /// The app's own, not the page's: a Connect waiting for Claude Desktop to quit goes on
+    /// waiting after you leave Settings (UX 41).
+    @ObservedObject private var desktop: MCPClientModel
     @StateObject private var code: MCPClientModel
     @StateObject private var codex: MCPClientModel
 
     init(model: AppModel) {
         self.model = model
         _integrations = StateObject(wrappedValue: IntegrationsModel(app: model))
-        _desktop = StateObject(wrappedValue: MCPClientModel(app: model, client: .claudeDesktop))
+        desktop = model.claudeDesktop
         _code = StateObject(wrappedValue: MCPClientModel(app: model, client: .claudeCode))
         _codex = StateObject(wrappedValue: MCPClientModel(app: model, client: .codex))
     }
@@ -116,15 +118,12 @@ struct ConnectionGlyph: View {
 /// Claude Desktop, Claude Code or Codex: whether Daytrace is in its MCP configuration. Connect
 /// writes the client's own file after copying it aside. Disconnect for Claude Code and Codex
 /// acts at once, with Undo; Claude Desktop's asks first, inline, because Undo cannot write the
-/// entry back while that app is open.
+/// entry back while that app is open. Pressed while it is open, Claude Desktop's Connect and
+/// Disconnect wait for it to quit, with Cancel (UX 41); Daytrace never quits it.
 private struct AssistantRow: View {
     @ObservedObject var model: AppModel
     @ObservedObject var client: MCPClientModel
     @State private var confirmingDisconnect = false
-    /// One pulse on Connect when Claude Desktop quits and Connect lights up (B6).
-    @State private var pulse = false
-    /// The detail in green for a moment after a Connect that worked.
-    @State private var justConnected = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var connected: Bool { client.canDisconnect }
@@ -135,63 +134,54 @@ private struct AssistantRow: View {
     }
 
     /// Not installed, Connected (a check under it keeps the pill and spins in the gap ahead of
-    /// it, so nothing shifts, D4), Needs reconnecting for an entry of ours that points at another
-    /// copy, or Not connected.
-    private func clientPill(connected: Bool) -> some View {
-        let word: (text: String, kind: SettingsPill.Kind)
+    /// it, so nothing shifts, D4), or Needs reconnecting for an entry of ours that points at
+    /// another copy. None when a Connect button says it already (UX 43).
+    @ViewBuilder
+    private var clientPill: some View {
         if !client.claudeInstalled {
-            word = (String(localized: "Not installed", comment: "Pill"), .off)
+            SettingsPill(text: String(localized: "Not installed", comment: "Pill"), kind: .off)
         } else if connected {
             let status: StatusWord = pointsHere ? .connected : .needsReconnecting
-            word = (status.text, status.tone)
-        } else {
-            word = (StatusWord.notConnected.text, StatusWord.notConnected.tone)
+            SettingsPill(text: status.text, kind: status.tone)
+                .pillSpinner(pointsHere && client.busy)
+                .transition(.opacity)
         }
-        return SettingsPill(text: word.text, kind: word.kind)
-            .pillSpinner(connected && pointsHere && client.busy)
-    }
-
-    /// B6: Claude Desktop writes its old settings back while it is open, so nothing is written
-    /// until it quits. Daytrace never quits it; the button says what it waits for.
-    private var waitsForQuit: Bool { client.client == .claudeDesktop && client.claudeRunning }
-
-    private var quitReason: String {
-        String(localized: "Quit Claude Desktop to connect", comment: "Setting detail")
     }
 
     var body: some View {
         ConnectionRowStack {
             SettingsRow(
                 client.client.title,
-                detail: justConnected
-                    ? String(localized: "Connected just now", comment: "Setting detail")
-                    : detail,
+                detail: detail,
                 note: rowNote,
-                detailTone: justConnected ? .ok : .muted,
+                detailTone: client.justConnected && client.wish == nil ? .ok : .muted,
                 leading: { ConnectionGlyph(brand: client.client == .codex ? .openAI : .claude) }
             ) {
-                // F6: one pill whose words follow the client, so a change crossfades.
-                clientPill(connected: connected)
+                clientPill
                 if !client.claudeInstalled {
                     if let download = client.client.downloadURL {
                         Link(L10n.format("Get %@", client.client.title), destination: download)
                             .font(ReaderTheme.Size.control)
                             .foregroundStyle(ReaderTheme.accentInk)
                     }
+                } else if client.wish != nil {
+                    Button(String(localized: "Cancel", comment: "Button")) { client.cancelWish() }
+                        .buttonStyle(SummaryQuietButtonStyle())
+                        .transition(.opacity)
                 } else if connected {
                     if !pointsHere {
                         // An entry of ours that points at another copy, an older build or a path
                         // that moved: say so, and offer the one fix.
                         connectButton(client.actionTitle)
                     }
-                    more
+                    more.transition(.opacity)
                 } else {
-                    // While Claude Desktop is open the hover says why Connect waits (B6), and
-                    // only that: two tooltips on one button would race.
                     connectButton(String(localized: "Connect", comment: "Button"))
-                        .help(waitsForQuit ? "" : String(localized: "Daytrace copies that app's settings file aside, then adds only its own entry. Nothing else in it changes.", comment: "Alert body"))
+                        .help(String(localized: "Daytrace copies that app's settings file aside, then adds only its own entry. Nothing else in it changes.", comment: "Alert body"))
                 }
             }
+            .animation(Theme.Motion.crossfade, value: client.wish)
+            .animation(Theme.Motion.crossfade, value: connected)
         } tail: {
             if client.offersOpen, connected, !client.claudeRunning {
                 Button(L10n.format("Open %@", client.client.title)) { client.openClient() }
@@ -207,8 +197,7 @@ private struct AssistantRow: View {
                     confirm: {
                         setConfirming(false)
                         Task {
-                            await client.disconnect()
-                            if client.problem == nil {
+                            if await client.disconnect() {
                                 model.settingsToast(L10n.format("%@ disconnected", client.client.title))
                             }
                         }
@@ -217,40 +206,20 @@ private struct AssistantRow: View {
             }
         }
         .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: client.offersOpen)
-        .task { client.refresh() }
-        .onChange(of: client.claudeRunning) { wasRunning, running in
-            // Connect lights up with one pulse when Claude Desktop quits; none under Reduce Motion.
-            guard client.client == .claudeDesktop, wasRunning, !running, !connected || client.health != .pointsHere,
-                  !reduceMotion
-            else { return }
-            pulse = true
-        }
+        .task { client.arrive() }
     }
 
-    /// Connect or Reconnect: disabled with its reason while Claude Desktop is open (the reason
-    /// shows on hover too), and a spinner inside it, at its own size, while it writes.
+    /// Connect or Reconnect, live whether Claude Desktop is open or not (UX 41), with a spinner
+    /// inside it, at its own size, while it writes.
     private func connectButton(_ title: String) -> some View {
         Button {
-            Task { await connect() }
+            Task { await client.install() }
         } label: {
             BusyButtonLabel(title: title, busy: client.busy)
         }
         .buttonStyle(.settingsPrimary)
         .disabled(client.busy)
-        .disabled(waitsForQuit, because: quitReason)
-        .background { ConnectPulse(active: $pulse) }
-    }
-
-    private func connect() async {
-        await client.install()
-        guard client.problem == nil, case .pointsHere = client.health else { return }
-        justConnected = true
-        NSAccessibility.post(
-            element: NSApp as Any, notification: .announcementRequested,
-            userInfo: [.announcement: L10n.format("%@ connected", client.client.title)]
-        )
-        try? await Task.sleep(for: .seconds(1.7))
-        justConnected = false
+        .transition(.opacity)
     }
 
     private var more: some View {
@@ -274,8 +243,7 @@ private struct AssistantRow: View {
     private func disconnect() {
         guard client.client != .claudeDesktop else { return setConfirming(true) }
         Task {
-            await client.disconnect()
-            guard client.problem == nil else { return }
+            guard await client.disconnect() else { return }
             let client = client
             model.settingsToast(L10n.format("%@ disconnected", client.client.title)) {
                 Task { await client.install() }
@@ -284,16 +252,15 @@ private struct AssistantRow: View {
     }
 
     private var detail: String {
+        if let wish = client.wish { return wish.line(client.client.title) }
+        if client.justConnected { return String(localized: "Connected just now", comment: "Setting detail") }
         switch (client.client, connected) {
         case (.claudeDesktop, true):
-            if client.health != .pointsHere, client.claudeRunning { return quitReason }
             return String(localized: "Available in every new chat.", comment: "Setting detail")
         case (.claudeCode, true), (.codex, true):
             return String(localized: "Available in every new session.", comment: "Setting detail")
         case (.claudeDesktop, false):
-            return client.claudeRunning
-                ? quitReason
-                : String(localized: "Ready to connect", comment: "Setting detail")
+            return String(localized: "Adds Daytrace to your Claude Desktop settings.", comment: "Setting detail")
         case (.claudeCode, false):
             return String(localized: "Adds Daytrace to your Claude Code settings.", comment: "Setting detail")
         case (.codex, false):
@@ -311,31 +278,6 @@ private struct AssistantRow: View {
     }
 }
 
-/// One accent ring that grows out of Connect and fades, once, when it lights up (B6).
-private struct ConnectPulse: View {
-    @Binding var active: Bool
-    @State private var out = false
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: ReaderTheme.Radius.field)
-            .stroke(ReaderTheme.accent, lineWidth: 2)
-            .scaleEffect(out ? 1.35 : 1)
-            .opacity(active ? (out ? 0 : 0.7) : 0)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .onChange(of: active) { _, on in
-                guard on else { return }
-                out = false
-                withAnimation(.easeOut(duration: 0.7)) { out = true }
-                Task {
-                    try? await Task.sleep(for: .seconds(0.75))
-                    active = false
-                    out = false
-                }
-            }
-    }
-}
-
 // MARK: - Sources
 
 /// Granola and Google Calendar, then the Google account Calendar signs in with.
@@ -346,6 +288,10 @@ private struct SourcesGroup: View {
     @State private var deletePlan: IntegrationRemoval.Plan?
     /// The source whose Disconnect is asking, inline, under its row (B4).
     @State private var confirming: ContextSource?
+    /// The source being disconnected, once that has run past the quiet delay (UX 43).
+    @State private var disconnecting: ContextSource?
+    /// The source whose Disconnect failed: its row says so and offers it again.
+    @State private var disconnectFailed: ContextSource?
     /// For a moment after the browser said yes, the Calendar row's new line is green (B5).
     @State private var googleJustConnected = false
     @State private var googleJustConnectedReset: Task<Void, Never>?
@@ -374,6 +320,7 @@ private struct SourcesGroup: View {
         // A refused Test key stays under the row only until a sync answers for that key again.
         .onChange(of: integrations.justSynced) { _, synced in
             if let synced, keyCheck?.source == synced { clearKeyCheck() }
+            if let synced, disconnectFailed == synced { disconnectFailed = nil }
         }
         .sheet(item: $setupSource) { source in
             IntegrationSetupSheet(model: model, integrations: integrations, source: source)
@@ -405,17 +352,41 @@ private struct SourcesGroup: View {
                 // above "This Mac's calendars".
                 rowName(card),
                 detail: calendar?.detail ?? detail(card),
-                note: calendar.map { row in row.note.map { SettingsRowNote(text: $0, tone: .attention) } ?? note(card) } ?? note(card),
+                note: showsDisconnectFailed(card)
+                    ? nil
+                    : calendar.map { row in row.note.map { SettingsRowNote(text: $0, tone: .attention) } ?? note(card) } ?? note(card),
                 detailTone: justWorked(card) ? .ok : .muted,
                 leading: { ConnectionGlyph(systemName: glyph(card.source)) }
             ) {
+                if disconnecting == card.source {
+                    ProgressView()
+                        .controlSize(.small)
+                        .scaleEffect(0.7)
+                        .frame(width: 12, height: 12)
+                        .transition(.opacity)
+                        .accessibilityLabel(String(localized: "Working", comment: "VoiceOver"))
+                }
                 if let calendar {
                     calendarControls(card, calendar)
                 } else {
                     sourceControls(card)
                 }
             }
+            .animation(Theme.Motion.crossfade, value: disconnecting)
+            .animation(Theme.Motion.crossfade, value: card.isConfigured)
         } tail: {
+            if showsDisconnectFailed(card) {
+                HStack(spacing: 10) {
+                    Text(IntegrationRemoval.failedLine(card.source))
+                        .font(ReaderTheme.Size.rowDetail)
+                        .foregroundStyle(ReaderTheme.warn)
+                    Button(String(localized: "Try again", comment: "Button")) { Task { await disconnect(card) } }
+                        .buttonStyle(.settingsLink)
+                }
+                .padding(.leading, 42)
+                .padding(.bottom, 12)
+                .transition(.connectionReveal(reduceMotion: reduceMotion))
+            }
             if let calendar, calendar.waiting {
                 GoogleWaitingStrip(
                     reopen: { Task { await integrations.reopenGoogleConsent() } },
@@ -436,7 +407,7 @@ private struct SourcesGroup: View {
                     cancel: { setConfirming(nil) },
                     confirm: {
                         setConfirming(nil)
-                        Task { await integrations.disconnect(card.source) }
+                        Task { await disconnect(card) }
                     }
                 )
             }
@@ -444,6 +415,35 @@ private struct SourcesGroup: View {
         // The sign-in moving on (the strip opening, the pill and the address arriving) springs
         // into place, or only fades under Reduce Motion.
         .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: integrations.google)
+    }
+
+    /// The failure line stands only while the source is still connected: gone by another route, its
+    /// "still saved" would be wrong.
+    private func showsDisconnectFailed(_ card: IntegrationCard) -> Bool {
+        disconnectFailed == card.source && card.isConfigured
+    }
+
+    /// Disconnect answers like every other one (UX 43): a toast once it is out, a line and Try
+    /// again when it is not, and a spinner only when it takes a while.
+    private func disconnect(_ card: IntegrationCard) async {
+        let layout = Theme.Motion.animation(.layout, reduceMotion: reduceMotion)
+        withAnimation(layout) { disconnectFailed = nil }
+        let slow = Task {
+            try? await Task.sleep(for: .seconds(MotionToken.quietDelay))
+            if !Task.isCancelled { disconnecting = card.source }
+        }
+        let outcome = await integrations.disconnect(card.source)
+        slow.cancel()
+        disconnecting = nil
+        switch outcome {
+        case .disconnected:
+            model.settingsToast(L10n.format("%@ disconnected", rowName(card)))
+        case .failed:
+            withAnimation(layout) { disconnectFailed = card.source }
+            model.settingsAnnounce(IntegrationRemoval.failedLine(card.source))
+        case .elsewhere:
+            break
+        }
     }
 
     private func justWorked(_ card: IntegrationCard) -> Bool {
@@ -470,9 +470,13 @@ private struct SourcesGroup: View {
 
     @ViewBuilder
     private func sourceControls(_ card: IntegrationCard) -> some View {
-                // F6: one pill for the source's state, so a change crossfades.
-                let word = Self.pillWord(card)
-                SettingsPill(text: word.text, kind: word.kind)
+                // F6: one pill for the source's state, so a change crossfades. None beside a
+                // Connect button, which says it already (UX 43).
+                if card.state != .notSetUp {
+                    let word = Self.pillWord(card)
+                    SettingsPill(text: word.text, kind: word.kind)
+                        .transition(.opacity)
+                }
                 switch card.state {
                 case .notSetUp:
                     if inlineField(card) != nil {
@@ -518,9 +522,13 @@ private struct SourcesGroup: View {
     /// the action steps aside for the strip under the row.
     @ViewBuilder
     private func calendarControls(_ card: IntegrationCard, _ row: CalendarRow) -> some View {
-        // F6: one pill whose words follow the row, so a change crossfades.
-        let word = Self.pillWord(row)
-        SettingsPill(text: word.text, kind: word.kind)
+        // F6: one pill whose words follow the row, so a change crossfades. None beside a Connect
+        // button, which says it already (UX 43).
+        if !(row.pill == .notConnected && !row.waiting && (row.action == .setUp || row.action == .connectGoogle)) {
+            let word = Self.pillWord(row)
+            SettingsPill(text: word.text, kind: word.kind)
+                .transition(.opacity)
+        }
         if !row.waiting {
             switch row.action {
             case .setUp:
@@ -565,7 +573,10 @@ private struct SourcesGroup: View {
     private func setConfirming(_ source: ContextSource?) {
         withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) {
             confirming = source
-            if source != nil { keyEntry = nil }
+            if source != nil {
+                keyEntry = nil
+                disconnectFailed = nil
+            }
         }
     }
 

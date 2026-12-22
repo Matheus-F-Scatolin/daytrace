@@ -142,7 +142,7 @@ struct CodexPlanCardTests {
     func notShared() {
         #expect(PlanMeter.codexLimitLine(skips: [], now: now, timeZone: utc) == nil)
         #expect(PlanMeter.codexNotShared
-            == "ChatGPT does not share how full your plan is with Daytrace. Daytrace stops only when ChatGPT says the limit is reached.")
+            == "ChatGPT doesn't share how full your plan is")
         #expect(!PlanMeter.codexNotShared.contains("%"))
     }
 
@@ -169,16 +169,6 @@ struct CodexPlanCardTests {
         #expect(PlanMeter.codexLimitLine(skips: claude, now: now, timeZone: utc) == nil)
     }
 
-    @Test("screenshots and tokens today, or nothing summarized")
-    func usageLine() {
-        #expect(PlanMeter.usageLine(nil) == "Nothing summarized today")
-        #expect(PlanMeter.usageLine(ProviderUsage()) == "Nothing summarized today")
-        let usage = ProviderUsage(calls: 9, screenshots: 14, costUSD: 0, promptTokens: 39_210, outputTokens: 2_874)
-        #expect(PlanMeter.usageLine(usage) == "14 screenshots today · 39k sent · 2.9k returned")
-        #expect(PlanMeter.usageLine(ProviderUsage(calls: 1, screenshots: 1, promptTokens: 940, outputTokens: 12))
-            == "1 screenshot today · 940 sent · 12 returned")
-    }
-
     @Test("token counts at a glance")
     func tokens() {
         #expect(Format.tokens(-3) == "0")
@@ -197,6 +187,35 @@ struct CodexPlanCardTests {
 
 @Suite("Plan threshold handle (C5)")
 struct PlanThresholdTests {
+    @Test("a click on the knob moves nothing, even between two stops; a drag keeps its offset (UX 60)")
+    func heldKnob() {
+        // 73 from the file, on a strip 600 wide: its knob is at 438, pressed 4 to the right.
+        #expect(PlanThreshold.held(x: 442, offset: 4, width: 600, moved: false) == nil)
+        #expect(PlanThreshold.held(x: 442, offset: 4, width: 600, moved: true) == 73)
+        #expect(PlanThreshold.held(x: 0, offset: 4, width: 600, moved: true) == 50)
+        #expect(PlanThreshold.held(x: 900, offset: 4, width: 600, moved: true) == 100)
+        #expect(PlanThreshold.held(x: 442, offset: 4, width: 0, moved: true) == nil)
+    }
+
+    @Test("a press holds the knob, picks a stop, or does nothing (UX 60)")
+    func press() {
+        // The strip as the card draws it: 600 wide, the knob's centre at 32, ticks from 24 down.
+        func press(_ x: Double, _ y: Double, value: Int = 80) -> PlanThreshold.Press {
+            PlanThreshold.press(x: x, y: y, width: 600, value: value, knobY: 32, stopsY: 24)
+        }
+        #expect(press(486, 34) == .grab(offset: 6))
+        #expect(press(470, 26) == .grab(offset: -10))
+        // On 60's number, and just inside its reach.
+        #expect(press(360, 48) == .go(60))
+        #expect(press(374, 24) == .go(60))
+        // Between stops, over the label, left of the first stop, and the stop it is on already.
+        #expect(press(390, 48) == .nothing)
+        #expect(press(360, 12) == .nothing)
+        #expect(press(20, 40) == .nothing)
+        #expect(press(480, 50) == .nothing)
+        #expect(PlanThreshold.press(x: 0, y: 32, width: 0, value: 80, knobY: 32, stopsY: 24) == .nothing)
+    }
+
     @Test("a position along the meter snaps to the nearest stop, never below 50 or above 100")
     func snaps() {
         #expect(PlanThreshold.snap(0) == 50)

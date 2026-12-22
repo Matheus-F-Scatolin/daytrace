@@ -483,13 +483,13 @@ final class SetupKeysChoice: ObservableObject {
 ///
 /// Three compact tiles, each with its mark, one line of price and one status pill. The one already
 /// signed in is ringed and open, and the footer's primary button says **Use my Claude plan**.
-/// Picking another tile springs it open: the sign-in command and Copy for a plan not signed in,
-/// the key field already open for Gemini. Cost, sign-in and the training terms sit behind each
+/// Picking another tile springs it open: the sign-in command for a plan not signed in, the key
+/// field already open for Gemini. Cost, sign-in and the training terms sit behind each
 /// tile's info button, in `PRIVACY.md`'s words verbatim.
 ///
 /// Daytrace never signs a command in: a tile asks `claude auth status` or `codex login status`,
 /// and the page asks again whenever this window comes back to the front, which is when someone
-/// returns from Terminal. The Gemini tile is `AccountRowView` in its `.setupPage` layout, the
+/// returns from Terminal. A plan whose command was copied here then connects by itself (UX 40). The Gemini tile is `AccountRowView` in its `.setupPage` layout, the
 /// same paste, save and verify as before.
 struct SetupKeysPage: View {
     @ObservedObject var model: AppModel
@@ -504,7 +504,8 @@ struct SetupKeysPage: View {
                         model: model, connection: connection,
                         open: choice.selected == connection.provider,
                         refused: connection.provider.tool == nil && choice.geminiRefused,
-                        verdict: { choice.geminiRefused = Self.isRefusal($0) }
+                        verdict: { choice.geminiRefused = Self.isRefusal($0) },
+                        signedIn: { finish(connection.provider) }
                     ) { choice.pick(connection.provider) }
                 }
             }
@@ -518,6 +519,19 @@ struct SetupKeysPage: View {
         .onChange(of: model.summaryConnections) { _, connections in choice.follow(connections) }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refreshSubscriptionStatuses()
+        }
+    }
+
+    /// The plan whose command was copied here is signed in: its line is read for a moment, then it
+    /// connects, unless you have left the page, closed the window or the footer's button got there
+    /// first.
+    private func finish(_ provider: SummaryProvider) {
+        Task {
+            try? await Task.sleep(for: .seconds(SignInHandoff.hold))
+            guard model.setupWindowVisible, model.setupPage == .keys, !choice.connecting else { return }
+            choice.connecting = true
+            await model.connectSummaryProvider(provider)
+            choice.connecting = false
         }
     }
 
@@ -538,11 +552,13 @@ struct SetupSummaryTile: View {
     var refused = false
     /// The Gemini field's latest verdict, for the footer.
     var verdict: (KeyVerdict?) -> Void = { _ in }
+    /// Back from Terminal signed in, with this tile's command copied (UX 40): connect it.
+    var signedIn: () -> Void = {}
     let pick: () -> Void
 
     @State private var showingInfo = false
-    /// The sign-in command has been copied at least once, so the tile says it is waiting on
-    /// Terminal.
+    /// The sign-in command has been copied from this tile, so it says it is waiting on Terminal,
+    /// and coming back signed in connects it (UX 40).
     @State private var copied = false
     /// The pointer is over the tile: it lifts a point with a soft shadow, as the mock's tiles do.
     @State private var hovering = false
@@ -611,6 +627,10 @@ struct SetupSummaryTile: View {
         .onHover { hovering = $0 }
         .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: hovering)
         .task(id: model.subscriptionStatusTask != nil) { await followRecheck(model.subscriptionStatusTask != nil) }
+        .animation(Theme.Motion.crossfade, value: SignInHandoff.waitsForSignIn(connection.state))
+        .onChange(of: connection.state) { old, state in
+            if SignInHandoff.connectsByItself(copied: copied, from: old, to: state) { signedIn() }
+        }
     }
 
     /// Coming back from Terminal re-asks the command (D4), as Settings → Connections does: one
@@ -670,29 +690,7 @@ struct SetupSummaryTile: View {
                 .contentTransition(.opacity)
                 .animation(Theme.Motion.crossfade, value: showsRecheck)
             if let command = connection.loginCommand {
-                HStack(spacing: Theme.Space.row) {
-                    Text(command)
-                        .font(.system(.body, design: .monospaced))
-                        .textSelection(.enabled)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius).fill(ReaderTheme.list))
-                    // D4: the shared copy button, whose "Copied" goes back after a moment; the
-                    // waiting line under the row stays once a copy has been made.
-                    ConnectionCopyButton(title: SetupCopy.copyLabel, value: command) { copied = true }
-                    Button(SetupCopy.openTerminalLabel) { model.openTerminal() }
-                        .buttonStyle(.settings)
-                    Spacer(minLength: 0)
-                }
-            }
-            if copied {
-                HStack(spacing: Theme.Space.row) {
-                    SetupBreathingDot(color: ReaderTheme.accent)
-                    Text(SetupSummaryChoice.waitingInTerminal)
-                        .font(Theme.Text.metadata)
-                        .foregroundStyle(ReaderTheme.muted)
-                }
-                .transition(.opacity)
+                SignInCommand(model: model, command: command, layout: .tile, copied: $copied) { EmptyView() }
             }
         case .notInstalled:
             Text(connection.stateLine)
@@ -774,20 +772,21 @@ struct SetupSummaryTile: View {
 /// reader lives once this window is gone.
 struct SetupReadyPage: View {
     @ObservedObject var model: AppModel
-    @StateObject private var claude: ClaudeDesktopModel
-    @State private var confirming = false
+    @ObservedObject private var claude: ClaudeDesktopModel
     /// G4: how many rows have ticked in, one after another, when the page opens.
     @State private var revealed = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(model: AppModel) {
         self.model = model
-        _claude = StateObject(wrappedValue: ClaudeDesktopModel(app: model))
+        claude = model.claudeDesktop
     }
 
     private var rows: [SetupChecklistRow] {
         model.setupProgress.readyChecklist(
-            order: SummaryProviders.effective(model.config), claudeDesktopConnected: claudeConnected)
+            order: SummaryProviders.effective(model.config), claudeDesktopConnected: claudeConnected,
+            claudeDesktopLine: claude.wish?.line(claude.client.title)
+                ?? (claude.justConnected ? String(localized: "Connected just now", comment: "Setting detail") : nil))
     }
 
     /// Claude Desktop's configuration points at this app: its row is done, not optional.
@@ -822,17 +821,8 @@ struct SetupReadyPage: View {
             }
             .padding(Theme.Space.pane)
         }
-        .task { claude.refresh() }
+        .task { claude.arrive() }
         .task { await tickIn() }
-        .confirmationDialog(
-            String(localized: "Add Daytrace to Claude Desktop's configuration?", comment: "Alert"),
-            isPresented: $confirming
-        ) {
-            Button(String(localized: "Connect", comment: "Button")) {
-                Task { await claude.install() }
-            }
-            Button(String(localized: "Cancel", comment: "Button"), role: .cancel) {}
-        }
     }
 
     /// G4: the checklist's glyphs tick in one after another, so the last page reads as a list of
@@ -846,16 +836,9 @@ struct SetupReadyPage: View {
         }
     }
 
-    /// Connect… on a file with no entry of ours; Reconnect where the entry points elsewhere.
-    private var connectTitle: String {
-        if case .notInstalled = claude.health {
-            return String(localized: "Connect…", comment: "Button")
-        }
-        return claude.actionTitle
-    }
-
-    /// Connect… while Claude Desktop has no Daytrace entry, its status once it has one, and a
-    /// link to get it when it is not on this Mac.
+    /// Connect while Claude Desktop has no Daytrace entry, its status once it has one, and a link
+    /// to get it when it is not on this Mac. One press, no dialog: the row says what it adds.
+    /// Pressed while Claude Desktop is open it waits for the quit, with Cancel (UX 41).
     @ViewBuilder
     private var claudeAction: some View {
         HStack(spacing: Theme.Space.row) {
@@ -866,10 +849,13 @@ struct SetupReadyPage: View {
                     destination: ClaudeDesktopModel.downloadURL
                 )
                 .buttonStyle(.settingsLink)
+            } else if claude.wish != nil {
+                Button(String(localized: "Cancel", comment: "Button")) { claude.cancelWish() }
+                    .buttonStyle(.settings)
             } else if case .pointsHere = claude.health {
                 StatusBadge(level: claude.level, text: claude.statusText, subject: "Claude Desktop")
             } else {
-                Button(connectTitle) { confirming = true }
+                Button(claude.actionTitle) { Task { await claude.install() } }
                     .buttonStyle(.settings)
                     .disabled(claude.busy)
             }
@@ -922,6 +908,8 @@ struct SetupChecklistRowView<Accessory: View>: View {
                     .font(Theme.Text.metadata)
                     .foregroundStyle(ReaderTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.opacity)
+                    .animation(Theme.Motion.crossfade, value: row.detail)
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: Theme.Space.row)

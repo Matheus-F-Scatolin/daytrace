@@ -13,7 +13,8 @@ software, ever — there is no code in the repository that could send it.
 - **Everything lives in one folder on your Mac**, `DATA_DIR`. `rm -rf` it and Daytrace knows
   nothing about you.
 - **One destination sees your activity, the one you connect.** The service you connect summarizes each screenshot: Claude through your Claude plan, ChatGPT through your ChatGPT plan, or Google's Gemini API with your key. With more than one connected, the first in your order that answers summarizes; the
-  others see nothing until it cannot. The daily and weekly reports Daytrace used to write with
+  others see nothing until it cannot. You connect it by pressing **Connect**, by saving a key, or by
+  copying a plan's sign-in command in Daytrace and coming back signed in. The daily and weekly reports Daytrace used to write with
   Claude were removed on 2026-10-05.
 - **Everything else that leaves is optional**: GitHub, asked once every 15 minutes
   what `main` points at and nothing else, and the context sources you connect yourself. Each one

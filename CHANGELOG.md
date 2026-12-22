@@ -70,6 +70,11 @@ and opening a fresh empty one above it.
   on any other week, Weeks after Settings is the week you were reading, and a day opened from
   Weeks keeps **Back to week**, or Esc, while you step through that week. On Today, a bar shows the
   pointing hand and dips while you hold it. In dark mode the cards have a thin edge.
+- **Settings asks for fewer presses.** Click a project's or a group's name to rename it, and an
+  alias's x to remove it; **Move to** can make a new group. Come back signed in after copying a
+  plan's sign-in command, in Settings or the welcome window, and that plan connects by itself.
+  Claude Desktop can be connected while it is open, and is once you quit it. A pasted key is
+  checked before its field closes. The plan's limit is a knob you drag or a stop you click.
 - **The Usage chart keeps up with the pointer.** Its thirty days are worked out when Daytrace
   reads the ledger, at launch and when Settings opens, so the page opens on a finished chart
   and moving across it redraws only the two bars whose shading changed.

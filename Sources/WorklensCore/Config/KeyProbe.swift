@@ -72,14 +72,7 @@ public struct LiveKeyProbe: KeyProbing {
             let (_, response) = try await URLSession.worklens.data(for: request)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             let elapsed = Int(Date().timeIntervalSince(started) * 1000)
-            let verdict: KeyVerdict
-            switch code {
-            case 200: verdict = .accepted
-            case 401, 403: verdict = .rejected("HTTP \(code): the provider refused this key")
-            case 429: verdict = .accepted  // rate-limited is still a key it recognised
-            default: verdict = .unreachable("HTTP \(code)")
-            }
-            return KeyProbe(verdict: verdict, httpStatus: code, latencyMs: elapsed)
+            return KeyProbe(verdict: .answer(status: code), httpStatus: code, latencyMs: elapsed)
         } catch {
             // No status: there was no answer. The message is Foundation's, and carries the host
             // at worst — never the key, which only ever went into a header.

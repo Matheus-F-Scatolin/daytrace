@@ -174,6 +174,69 @@ struct ProjectsSettingsTests {
         #expect(all.allSatisfy { !$0.sentence.contains("—") && !$0.sentence.contains("–") })
     }
 
+    @Test("a new group and the move into it are one line and one undo")
+    func newGroupLine() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        let project = try #require(f.store.current.projectList.first { $0.key == "dt video" })
+        guard case let .create(operation, name) = ProjectNaming.newGroup("  Films ", for: project, in: f.store.current) else {
+            Issue.record("expected a new group")
+            return
+        }
+        #expect(name == "Films")
+        let result = try f.editor.apply(operation, actor: .user)
+        #expect(f.store.current.groupList.contains { $0.name == "Films" })
+        #expect(f.store.current.projectList.first { $0.key == "dt video" }?.group == ProjectEntry.fold("Films"))
+        #expect(try lines(f).map(\.sentence) == ["Moved Daytrace video to Films, a new group"])
+        #expect(try f.editor.changeCount() == 1)
+        try f.editor.undo(result.id, actor: .user)
+        #expect(!f.store.current.groupList.contains { $0.name == "Films" })
+        #expect(f.store.current.projectList.first { $0.key == "dt video" }?.group == nil)
+    }
+
+    @Test("New group with the name of a group there is moves to it, and the project's own does nothing")
+    func newGroupThatExists() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        let taxonomy = f.store.current
+        let project = try #require(taxonomy.projectList.first { $0.key == "daytrace" })
+        let own = try #require(taxonomy.groupList.first { $0.key == ProjectGroup.sideKey })
+        let other = try #require(taxonomy.groupList.first { $0.key != ProjectGroup.sideKey })
+        #expect(ProjectNaming.newGroup("   ", for: project, in: taxonomy) == .empty)
+        #expect(ProjectNaming.newGroup(own.name.uppercased(), for: project, in: taxonomy) == .already)
+        #expect(ProjectNaming.newGroup(other.name, for: project, in: taxonomy) == .move(other))
+    }
+
+    @Test("a name typed over another is saved, left alone, or refused with whose it is")
+    func typedNames() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        let taxonomy = f.store.current
+        #expect(ProjectNaming.project("acme", typed: " Acme ", in: taxonomy) == .same)
+        #expect(ProjectNaming.project("acme", typed: " ", in: taxonomy) == .empty)
+        #expect(ProjectNaming.project("acme", typed: "ACME", in: taxonomy) == .save("ACME"))
+        #expect(ProjectNaming.project("acme", typed: "Worklens", in: taxonomy) == .taken(by: "daytrace"))
+        let groups = taxonomy.groupList
+        #expect(ProjectNaming.group(groups[0].key, typed: groups[1].name, in: taxonomy) == .taken(by: groups[1].key))
+        #expect(ProjectNaming.group(groups[0].key, typed: "Films", in: taxonomy) == .save("Films"))
+    }
+
+    @Test("changes are grouped by day, with the year only on another year's days")
+    func changeDays() {
+        func line(_ id: Int64, _ daysAgo: Double) -> CatalogChangeLine {
+            CatalogChangeLine(
+                id: id, sentence: "x", who: "You", at: Self.now.addingTimeInterval(-daysAgo * 86_400), undone: false, canUndo: true)
+        }
+        let days = CatalogChangeLines.days(
+            [line(5, 0), line(4, 0), line(3, 1), line(2, 5), line(1, 400)], now: Self.now, timeZone: utc, locale: gb)
+        #expect(days.map { $0.lines.map(\.id) } == [[5, 4], [3], [2], [1]])
+        #expect(days.prefix(2).map(\.title) == ["Today", "Yesterday"])
+        #expect(!days[2].title.contains("202"))
+        #expect(days[3].title.contains("202"))
+        #expect(CatalogChangeLines.total(1, locale: gb) == "1 change")
+        #expect(CatalogChangeLines.total(1200, locale: gb) == "1,200 changes")
+    }
+
     @Test("an undo line quotes what it undid, and the line it undid shows undone with no Undo")
     func undoLines() throws {
         let f = try fixture()

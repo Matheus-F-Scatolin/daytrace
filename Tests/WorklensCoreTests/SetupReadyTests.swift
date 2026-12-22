@@ -66,7 +66,7 @@ struct SetupReadyTests {
         #expect(rows.map(\.kind) == [.off, .off, .optional])
         #expect(rows[0].detail == "Off. The menu keeps offering it.")
         #expect(rows[1].detail == "None yet. Settings \u{2192} Connections has them.")
-        #expect(rows[2].detail == "Optional: ask Claude about your days.")
+        #expect(rows[2].detail == "Adds Daytrace to its settings, to ask about your days.")
 
         let set = SetupProgress(screenRecording: true, summaries: true)
         let on = set.readyChecklist(order: [.claude])

@@ -5,12 +5,12 @@ import WorklensCore
 /// The ways of summarizing that are not in the order yet (A1), behind the small "+ Connect
 /// ChatGPT or Gemini" under the Summaries list, or "Connect a way to summarize" with none. A
 /// panel hangs from the top of Settings over a dimmed page: a click outside it, Escape or its ×
-/// closes it. It stays open while you go to Terminal to sign in, so Connect is there when you
-/// come back.
+/// closes it. It stays open while you go to Terminal to sign in.
 ///
-/// Each way connects the way it always has: a plan by its sign-in command in Terminal and then
-/// Connect, which asks the command again; Gemini by a key pasted in and checked with Google. A
-/// way that connects joins the end of the order and the panel closes.
+/// A plan connects by its sign-in command in Terminal: come back signed in, and the card whose
+/// command you copied finishes by itself (UX 40). Signed in already, Connect does it. Gemini
+/// connects by a key pasted in and checked with Google. A way that connects joins the end of the
+/// order and the panel closes.
 
 // MARK: - Opening it
 
@@ -83,7 +83,7 @@ struct SummaryConnectPanelLayer: View {
                     .onTapGesture { shown = false }
                     .accessibilityHidden(true)
                     .transition(.opacity)
-                SummaryConnectPanel(model: model) { shown = false }
+                SummaryConnectPanel(model: model, isOpen: { shown }) { shown = false }
                     .transition(Theme.Motion.transition(
                         .offset(y: -24).combined(with: .opacity), reduceMotion: reduceMotion))
             }
@@ -96,6 +96,8 @@ struct SummaryConnectPanelLayer: View {
 
 struct SummaryConnectPanel: View {
     @ObservedObject var model: AppModel
+    /// Whether the panel is still up, asked at the moment a sign-in is about to connect itself.
+    let isOpen: () -> Bool
     let close: () -> Void
     /// What was missing when it opened. Held, so a way that connects from here does not vanish
     /// from under the pointer before the panel closes.
@@ -135,7 +137,7 @@ struct SummaryConnectPanel: View {
                     if provider == .gemini {
                         GeminiOption(model: model, close: close)
                     } else {
-                        PlanOption(model: model, provider: provider, close: close)
+                        PlanOption(model: model, provider: provider, isOpen: isOpen, close: close)
                     }
                 }
             }
@@ -197,13 +199,19 @@ private struct OptionCard<Content: View>: View {
     }
 }
 
-/// Claude or ChatGPT: sign in with the command in Terminal, then Connect, which asks the command
-/// again and adds it only if it is signed in with a plan. Signed in already, Connect alone.
+/// Claude or ChatGPT: sign in with the command in Terminal and come back, and it connects by
+/// itself if the command was copied here (UX 40). Connect asks the command again and adds the
+/// plan only if it is signed in with one. Signed in already, Connect alone.
 private struct PlanOption: View {
     @ObservedObject var model: AppModel
     let provider: SummaryProvider
+    let isOpen: () -> Bool
     let close: () -> Void
     @State private var connecting = false
+    /// This card's command was copied while the panel was up.
+    @State private var copied = false
+    /// The sign-in was just seen and connects by itself after a moment, so Connect steps aside.
+    @State private var finishing = false
     /// Connect came back without connecting (D4): the state it was in when it did, so the line
     /// stays until the state moves on.
     @State private var refusedIn: SummaryConnection.State?
@@ -219,31 +227,63 @@ private struct PlanOption: View {
     var body: some View {
         let connection = connection
         OptionCard(title: title, blurb: blurb) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    how(connection)
-                    Spacer(minLength: 0)
-                    if connection.state != .notInstalled {
-                        Button(action: connect) {
-                            BusyButtonLabel(title: String(localized: "Connect", comment: "Button"), busy: connecting)
-                        }
-                        .buttonStyle(.settingsPrimary)
-                        .disabled(connecting || connection.state == .checking)
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                // Over each other, so signed out crossfades to signed in without a jump.
+                ZStack(alignment: .topLeading) {
+                    steps(connection)
+                        .id(SignInHandoff.waitsForSignIn(connection.state))
+                        .transition(.opacity)
                 }
                 .modifier(ShakeEffect(travel: shakes))
-                if refusedIn != nil {
-                    Text(SummaryConnection.refusedLine)
-                        .font(ReaderTheme.Size.small)
+                if let refusedIn {
+                    Text(SignInHandoff.refusal(refusedIn))
+                        .font(ReaderTheme.Size.rowDetail)
                         .foregroundStyle(ReaderTheme.warn)
-                        .transition(.opacity)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 10)
+                        .transition(.connectionReveal(reduceMotion: reduceMotion))
                 }
             }
             .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: refusedIn != nil)
+            .animation(Theme.Motion.crossfade, value: SignInHandoff.waitsForSignIn(connection.state))
         }
-        .onChange(of: connection.state) { _, state in
+        .onChange(of: connection.state) { old, state in
             if !connecting, let refusedIn, refusedIn != state { self.refusedIn = nil }
+            if !connecting, SignInHandoff.connectsByItself(copied: copied, from: old, to: state) { finish() }
         }
+    }
+
+    /// The command and its button while there is a sign-in to do; one line and Connect otherwise.
+    @ViewBuilder
+    private func steps(_ connection: SummaryConnection) -> some View {
+        if SignInHandoff.waitsForSignIn(connection.state), let command = connection.loginCommand {
+            SignInCommand(model: model, command: command, layout: .panel, copied: copiedHere) {
+                connectButton(connection).buttonStyle(.settings)
+            }
+        } else {
+            HStack(spacing: 8) {
+                how(connection)
+                Spacer(minLength: 0)
+                if connection.state != .notInstalled {
+                    connectButton(connection)
+                        .buttonStyle(.settingsPrimary)
+                        .opacity(finishing ? 0 : 1)
+                        .accessibilityHidden(finishing)
+                }
+            }
+        }
+    }
+
+    /// Every copy, not only the first, takes the "Not signed in yet" line away.
+    private var copiedHere: Binding<Bool> {
+        Binding(get: { copied }, set: { copied = $0; refusedIn = nil })
+    }
+
+    private func connectButton(_ connection: SummaryConnection) -> some View {
+        Button(action: connect) {
+            BusyButtonLabel(title: String(localized: "Connect", comment: "Button"), busy: connecting)
+        }
+        .disabled(connecting || finishing || connection.state == .checking)
     }
 
     private var title: String {
@@ -285,20 +325,19 @@ private struct PlanOption: View {
                 .frame(width: 12, height: 12)
                 .accessibilityHidden(true)
         case .signedOut, .notSubscription, .connected:
-            if let command = connection.loginCommand {
-                Text(String(localized: "In Terminal:", comment: "Label before a command"))
-                    .font(ReaderTheme.Size.rowDetail)
-                    .foregroundStyle(ReaderTheme.text.opacity(0.8))
-                Text(command)
-                    .font(.system(.footnote, design: .monospaced))
-                    .foregroundStyle(ReaderTheme.text)
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.tooltip, style: .continuous).fill(ReaderTheme.rail))
-                ConnectionCopyButton(title: String(localized: "Copy", comment: "Button"), value: command)
-                    .accessibilityHint(command)
-            }
+            EmptyView()
+        }
+    }
+
+    /// Back from Terminal, signed in, with this card's command copied: the green line is read for
+    /// a moment and the plan connects, unless the panel was closed meanwhile.
+    private func finish() {
+        finishing = true
+        model.settingsAnnounce(connection.shortStateLine())
+        Task {
+            try? await Task.sleep(for: .seconds(SignInHandoff.hold))
+            guard isOpen(), !connecting else { return finishing = false }
+            connect()
         }
     }
 
@@ -308,6 +347,7 @@ private struct PlanOption: View {
         Task {
             let connected = await model.connectSummaryProvider(provider, atEnd: true)
             connecting = false
+            finishing = false
             if connected {
                 close()
             } else {
@@ -319,12 +359,9 @@ private struct PlanOption: View {
     /// Connect was heard and did not go through: the controls shake once and a line says so.
     /// Under Reduce Motion the line is the whole answer.
     private func refuse() {
-        refusedIn = connection.state
-        NSAccessibility.post(
-            element: NSApp as Any,
-            notification: .announcementRequested,
-            userInfo: [.announcement: SummaryConnection.refusedLine]
-        )
+        let state = connection.state
+        refusedIn = state
+        model.settingsAnnounce(SignInHandoff.refusal(state))
         guard !reduceMotion else { return }
         withAnimation(.linear(duration: ShakeEffect.duration)) { shakes += 1 }
     }
@@ -364,9 +401,8 @@ private struct GeminiOption: View {
                 }
             } else if let row, row.isEditable {
                 GeminiKeyEntry(model: model, row: row, joiningAtEnd: true, escape: close) { accepted in
-                    if accepted {
-                        model.settingsToast(L10n.format("%@ connected", SummaryConnection.name(.gemini)))
-                    }
+                    if accepted { model.settingsVerifiedKey = .gemini }
+                    model.settingsToast(L10n.format("%@ connected", SummaryConnection.name(.gemini)))
                     close()
                 }
             }

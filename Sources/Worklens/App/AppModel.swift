@@ -114,6 +114,12 @@ final class AppModel: ObservableObject {
     /// row saves one it accepts. Kept here rather than in each row, so a row redrawn by a reload
     /// still shows why its last value was refused.
     @Published var settingsFailures: [String: String] = [:]
+    /// A key the connect panel just checked and saved: its new row says "Verified just now" and
+    /// clears this.
+    @Published var settingsVerifiedKey: KeyProvider?
+    /// Claude Desktop's row, shared by Settings and the welcome window. It lives here so a Connect
+    /// waiting for that app to quit outlives the page it was pressed on (UX 41).
+    private(set) lazy var claudeDesktop = MCPClientModel(app: self, client: .claudeDesktop)
     /// #286: when today's first screenshot was taken, for General's "capturing since". Read when
     /// General appears, never on a render.
     @Published var settingsFirstCapture: Date?
@@ -2129,9 +2135,9 @@ final class AppModel: ObservableObject {
 
     /// Asks the provider whether it knows this key: one free models-list `GET`, no tokens, and a
     /// $0 row in `llm_calls` so the call is as auditable as any other (#124). Nil when no key is
-    /// set — there is nothing to ask about.
-    func verifyCredential(_ provider: KeyProvider) async -> AccountVerification? {
-        guard let key = provider.value(in: config), !key.isEmpty else { return nil }
+    /// set — there is nothing to ask about. `typed` asks about a key that is not saved yet.
+    func verifyCredential(_ provider: KeyProvider, typed: String? = nil) async -> AccountVerification? {
+        guard let key = typed ?? provider.value(in: config), !key.isEmpty else { return nil }
         let cost = self.cost
         let verifier = AccountVerifier(record: { call in
             do { try await cost?.record(call) } catch {

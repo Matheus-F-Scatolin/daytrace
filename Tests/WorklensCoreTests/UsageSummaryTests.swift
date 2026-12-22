@@ -78,12 +78,8 @@ struct UsageSummaryTests {
         #expect(UsageSummary.ticks(for: [tiny]) == [0, 0.01, 0.02, 0.03])
     }
 
-    @Test("the budget line says what is left, what is over, or that there is no budget")
-    func budgetLine() {
-        let us = Locale(identifier: "en_US")
-        #expect(UsageSummary.budgetLine(spent: 0.42, budget: 2, locale: us) == "spent today of a $2.00 daily budget · $1.58 left")
-        #expect(UsageSummary.budgetLine(spent: 2.5, budget: 2, locale: us) == "spent today of a $2.00 daily budget · over budget")
-        #expect(UsageSummary.budgetLine(spent: 1, budget: 0, locale: us) == "spent today · no daily budget")
+    @Test("the meter is full at the budget, and empty without one")
+    func fraction() {
         #expect(UsageSummary.fraction(spent: 3, budget: 2) == 1)
         #expect(UsageSummary.fraction(spent: 1, budget: 0) == 0)
     }
@@ -99,29 +95,10 @@ struct UsageSummaryTests {
         #expect(label.contains("Sep"))
     }
 
-    @Test("a plan first leads with screenshots and its tokens; Gemini first keeps the dollars (C2)")
-    func hero() {
-        let usage = [
-            "claude": ProviderUsage(calls: 71, screenshots: 150, promptTokens: 391_983, outputTokens: 31_390),
-            "gemini": ProviderUsage(calls: 1, screenshots: 1, costUSD: 0.0008),
-        ]
-        let plan = UsageSummary.hero(order: [.claude, .gemini], usage: usage, spent: 0.0008, budget: 2, locale: Format.fixed)
-        #expect(plan == .screenshots(
-            count: 151, line: "screenshots summarized today",
-            tokens: "392k tokens sent and 31k returned, on your Claude plan"))
-        #expect(plan.isScreenshots)
-
-        let quiet = UsageSummary.hero(order: [.codex], usage: [:], spent: 0, budget: 2, locale: Format.fixed)
-        #expect(quiet == .screenshots(count: 0, line: "screenshots summarized today", tokens: nil))
-
-        let mixed = UsageSummary.hero(order: [.gemini, .claude], usage: usage, spent: 0.09, budget: 2, locale: Format.fixed)
-        #expect(mixed == .dollars(
-            spent: 0.09, line: "spent today of a $2.00 daily budget · $1.91 left",
-            plans: "and 150 screenshots on your Claude plan", fraction: 0.045))
-
-        let alone = UsageSummary.hero(order: [.gemini], usage: usage, spent: 0.12, budget: 2, locale: Format.fixed)
-        guard case let .dollars(_, _, plans, _) = alone else { Issue.record("expected dollars"); return }
-        #expect(plans == nil)
+    @Test("Gemini's card says what of the budget is spent, or that there is none (UX 39)")
+    func spentLine() {
+        #expect(UsageSummary.spentLine(spent: 0.42, budget: 2, locale: Format.fixed) == "$0.42 of $2.00 today")
+        #expect(UsageSummary.spentLine(spent: 0.42, budget: 0, locale: Format.fixed) == "$0.42 today, with no daily budget")
     }
 
     @Test("the budget detail says what happens once it is spent, given the order (C2)")
