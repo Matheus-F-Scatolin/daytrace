@@ -29,7 +29,8 @@ struct ReaderEscape: NSViewRepresentable {
             if action != nil, monitor == nil {
                 monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                     guard let self, let window = self.window, event.window === window,
-                          event.keyCode == 53,
+                          // One press, one layer: a held key does not go on to the next.
+                          event.keyCode == 53, !event.isARepeat,
                           event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
                           !(window.firstResponder is NSText), window.attachedSheet == nil
                     else { return event }

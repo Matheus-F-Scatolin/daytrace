@@ -114,10 +114,8 @@ struct TodayPage: View {
         .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: offersBackToWeek)
         // Esc closes an open card first, then goes back to the week. Not over Settings, nor while
         // the tour is walking you through the pages.
-        .background(ReaderEscape(
-            isActive: offersBackToWeek && model.settingsSection == nil && model.tour.state == nil
-        ) {
-            guard !chartHasEscape else { return false }
+        .background(ReaderEscape(isActive: offersBackToWeek && model.settingsSection == nil) {
+            guard !chartHasEscape, model.tour.state == nil else { return false }
             model.backToWeek()
             return true
         })
@@ -499,12 +497,13 @@ struct WaterfallChart: View {
         .onKeyPress(.rightArrow) { move(by: 1) }
         .onKeyPress(.return) { openFromKeyboard() }
         .onKeyPress(.space) { openFromKeyboard() }
-        // Esc, and a click outside the chart, close a pinned tooltip; the click also hands the
-        // arrows back to the window, so ← → step days again.
+        // The same test as the Esc below, so the page knows when the key is spoken for.
         .onChange(of: pinned != nil || (focused && hot != nil), initial: true) { _, takes in
             escapeTaken.wrappedValue = takes
         }
         .onDisappear { escapeTaken.wrappedValue = false }
+        // Esc, and a click outside the chart, close a pinned tooltip; the click also hands the
+        // arrows back to the window, so ← → step days again.
         .background(PinnedTooltipDismissal(isActive: pinned != nil || focused) { escape in
             if escape {
                 guard pinned != nil || hot != nil else { return false }

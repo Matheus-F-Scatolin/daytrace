@@ -268,6 +268,8 @@ extension AppModel {
         guard let back = readerBackToWeek else { return }
         if case let .day(day)? = readerSelection { readerWeekReturnDay = day }
         readerBackToWeek = nil
+        // Gone back before the bar was pinned: it must not open on a later visit to that day.
+        readerOpenBar = nil
         readerWeekScrollRestore = readerWeekScroll?.monday == back.monday ? readerWeekScroll?.anchor : nil
         readerPlace = .weeks
         tourSawPlace(.weeks)

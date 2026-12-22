@@ -3527,6 +3527,8 @@ final class AppModel: ObservableObject {
     /// Esc on the Settings page, or a click on any rail place: back to the reading place you were
     /// on, which `readerPlace` never stopped holding.
     func closeSettings() {
+        // Weeks is drawn again when Settings goes: where you left it, not where it first opened.
+        if settingsSection != nil, readerPlace == .weeks { readerWeekScrollRestore = readerWeekScroll?.anchor }
         settingsSection = nil
         settingsHighlight = nil
     }

@@ -52,7 +52,10 @@ struct WeekPage: View {
                     }
                     .defaultScrollAnchor(scrollRestore)
                     // Remembered for Back to week, which returns to this week scrolled as it was.
+                    // Only a scroll reports itself, so where it opens and a week turned under the
+                    // same scroll (below) are written down too.
                     .modifier(WeekScrollMemory { model.readerWeekScroll = (weekKey, $0) })
+                    .onAppear { model.readerWeekScroll = (weekKey, scrollRestore ?? .topLeading) }
                     .readerTurningDim(model.readerIsTurning)
                 }
             } else {
@@ -68,11 +71,15 @@ struct WeekPage: View {
         // to week.
         .onChange(of: weekKey) { _, _ in
             legendKept = document.calendar?.keeping(legendKept)
-            legendFocused = document.calendar?.keeping(legendFocused)
+            // One only pointed at ends with its week: its entry may have moved from under the
+            // pointer, and would never hear it leave.
+            legendFocused = nil
+            model.readerWeekScroll?.monday = weekKey
         }
         // Esc lets go of the kept entry, as a second click does.
         .background(ReaderEscape(isActive: legendKept != nil && model.settingsSection == nil) {
-            guard legendKept != nil else { return false }
+            // During the tour Esc is the tour's.
+            guard legendKept != nil, model.tour.state == nil else { return false }
             legendKept = nil
             return true
         })
@@ -175,9 +182,9 @@ struct WeekLegend: View {
         .padding(.leading, -6)
         .padding(.bottom, 18)
         .onChange(of: week.monday) { _, _ in
-            // An entry that went with its week never hears the pointer leave it.
-            hovered = week.keeping(hovered)
-            if hovered == nil { rest?.cancel() }
+            // Nothing waiting may light the grid for an entry of the week before.
+            rest?.cancel()
+            hovered = nil
         }
         .onDisappear { rest?.cancel() }
     }
