@@ -141,7 +141,8 @@ struct MCPCatalogEditToolsTests {
         let moved = try #require(after.projectList.first { $0.key == "daytrace" })
         #expect(moved.name == "Daytrace")
         #expect(moved.group == ProjectGroup.sideKey)
-        #expect(moved.aliases == ["worklens", "Worklens"])
+        // One spelling, stored twice in two cases, is written once.
+        #expect(moved.aliases == ["worklens"])
         #expect(moved.rules?.repos == ["me/worklens"])
         // The old key still finds it, which is how every stored describer answer, shipped output
         // and also-about ref that says worklens keeps counting under it.
