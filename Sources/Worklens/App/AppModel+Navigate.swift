@@ -29,13 +29,19 @@ extension AppModel {
     /// The page `selection` names, loading the history between when it is further back than the
     /// reader has read. Out of Settings the page is built first, so the one it was left on is not
     /// drawn on the way.
+    ///
+    /// Another jump, or a page you turned to yourself while the history was being read, wins.
     func go(to selection: ReaderSelection) async {
+        readerJump += 1
+        let jump = readerJump
+        let left = readerSelection
         if readerPaging.loadedFrom == nil { await refreshReaderIndex() }
         let far = readerPaging.reaching(selection.firstDay)
         if far != readerPaging {
             readerPaging = far
             await refreshReaderIndex()
         }
+        guard jump == readerJump, readerSelection == left else { return }
         readerOverlay = nil
         readerWeekReturnDay = nil
         readerWeekScrollRestore = nil
@@ -46,6 +52,7 @@ extension AppModel {
         readerBackToWeek = nil
         guard settingsSection != nil else { return }
         await readerLoad?.value
+        guard jump == readerJump, readerSelection == selection else { return }
         closeSettings()
     }
 

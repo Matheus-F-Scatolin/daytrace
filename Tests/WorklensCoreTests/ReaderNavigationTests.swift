@@ -96,15 +96,24 @@ struct ReaderMonthTests {
         var month = month()
         #expect(press(.right, &month) == nil)
         #expect(press(.left, &month) == "2026-10-08")
-        // Sixty days looked past at most, and October's first is 65 after August's last.
-        #expect(press(.left, &month) == nil)
-        month = self.month(.day, "2026-08-04")
+        // However long the gap: two months with nothing in them here.
+        #expect(press(.left, &month) == "2026-08-04")
         #expect(press(.left, &month) == "2026-08-03")
         #expect(press(.left, &month) == "2026-07-31")
         #expect(month.month == "2026-07")
         #expect(press(.left, &month) == nil)
         #expect(press(.right, &month) == "2026-08-03")
         #expect(press(.down, &month) == nil)
+    }
+
+    @Test("from a today with nothing in it yet, the arrows still go back")
+    func emptyToday() {
+        var month = month(.day, "2026-10-12")
+        #expect(press(.right, &month) == nil)
+        #expect(press(.left, &month) == "2026-10-09")
+        month = self.month(.week, "2026-10-19")
+        #expect(press(.down, &month) == nil)
+        #expect(press(.up, &month) == "2026-10-05")
     }
 
     @Test("on Weeks a whole week opens, by its Monday")

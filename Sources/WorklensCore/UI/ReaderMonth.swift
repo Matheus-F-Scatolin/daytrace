@@ -41,8 +41,6 @@ public struct ReaderMonth: Sendable, Equatable {
     public static let columns = 7
     /// The most rows a month can take; the card keeps room for them all, so it never changes size.
     public static let rows = 6
-    /// How many days (or weeks) with nothing an arrow key looks past before it gives up.
-    static let reach = 60
 
     public let mode: Mode
     public let today: String
@@ -131,15 +129,18 @@ public struct ReaderMonth: Sendable, Equatable {
     public mutating func move(_ arrow: Arrow) -> Bool {
         let jump = mode == .week ? (arrow.days < 0 ? -7 : 7) : arrow.days
         var next = cursor
-        for _ in 0..<Self.reach {
-            next = Self.shift(next, by: jump)
-            guard next >= Self.monday(of: oldest), next <= newest else { return false }
+        while true {
+            let from = next
+            next = Self.shift(from, by: jump)
+            // Only the end it is heading for stops it: today, with nothing in it yet, can stand
+            // past the newest day and still has every day behind it.
+            guard jump < 0 ? next < from && next >= Self.monday(of: oldest) : next > from && next <= newest
+            else { return false }
             guard mode == .week ? mondays.contains(next) : days.contains(next) else { continue }
             cursor = next
             month = Self.month(of: mode == .week ? Self.shift(next, by: 3) : next)
             return true
         }
-        return false
     }
 
     // MARK: Words

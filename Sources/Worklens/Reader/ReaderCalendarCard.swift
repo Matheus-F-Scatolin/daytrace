@@ -75,6 +75,8 @@ struct ReaderCalendarCard: View {
         .task {
             if let days = await model.allRecordedDays(), !days.isEmpty { month.setRecorded(days) }
         }
+        // The day under the pointer went with its month.
+        .onChange(of: month.month) { _, _ in hovered = nil }
     }
 
     private var header: some View {
@@ -179,14 +181,20 @@ struct ReaderCalendarCard: View {
 
     private func press(_ key: OverlayKeys.Key) -> Bool {
         switch key {
-        case .left: month.move(.left)
-        case .right: month.move(.right)
-        case .up: month.move(.up)
-        case .down: month.move(.down)
+        case .left: move(.left)
+        case .right: move(.right)
+        case .up: move(.up)
+        case .down: move(.down)
         case .open: pick(month.cursor)
         case .close: model.readerOverlay = nil
         }
         return true
+    }
+
+    private func move(_ arrow: ReaderMonth.Arrow) {
+        guard month.move(arrow) else { return }
+        // The square is not a focus VoiceOver follows, so the day it lands on is read out.
+        AccessibilityNotification.Announcement(month.spoken(month.cursor)).post()
     }
 }
 

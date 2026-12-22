@@ -92,9 +92,7 @@ struct ReaderPageOverlays: ViewModifier {
             ))
             .overlayPreferenceValue(ReaderTitleAnchor.self) { anchor in
                 GeometryReader { page in
-                    if model.readerOverlay == .calendar, let anchor {
-                        calendar(under: page[anchor], page: page.size.width)
-                    }
+                    if let anchor { calendar(under: page[anchor], page: page.size.width) }
                 }
             }
             .overlay(alignment: .top) {
@@ -113,12 +111,18 @@ struct ReaderPageOverlays: ViewModifier {
         let wanted = weeks ? title.minX - 6 : title.midX - Self.calendarWidth / 2
         let x = max(8, min(wanted, page - Self.calendarWidth - 8))
         let y = title.maxY + 8
-        return ReaderCalendarCard(
-            model: model, mode: weeks ? .week : .day,
-            title: title.insetBy(dx: -1, dy: -1).offsetBy(dx: -x, dy: -y)
-        )
+        // Placed outside the card's transition, so it unfolds from its own top edge instead of
+        // sliding in from the page's corner.
+        return ZStack {
+            if model.readerOverlay == .calendar {
+                ReaderCalendarCard(
+                    model: model, mode: weeks ? .week : .day,
+                    title: title.insetBy(dx: -1, dy: -1).offsetBy(dx: -x, dy: -y)
+                )
+                .transition(appearing(.opacity.combined(with: .scale(scale: 0.96, anchor: .top))))
+            }
+        }
         .frame(width: Self.calendarWidth)
-        .transition(appearing(.opacity.combined(with: .scale(scale: 0.96, anchor: .top))))
         .offset(x: x, y: y)
     }
 
