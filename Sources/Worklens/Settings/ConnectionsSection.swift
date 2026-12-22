@@ -247,6 +247,7 @@ private struct AssistantRow: View {
             let client = client
             model.settingsToast(L10n.format("%@ disconnected", client.client.title)) {
                 Task { await client.install() }
+                return true
             }
         }
     }

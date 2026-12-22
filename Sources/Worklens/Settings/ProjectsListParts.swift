@@ -123,13 +123,14 @@ struct ProjectRow<Name: View, Actions: View>: View {
             Menu { actions } label: {
                 Image(systemName: "ellipsis")
                     .foregroundStyle(ReaderTheme.muted)
+                    // On the image: the menu's button takes its name from its label, not from the menu.
+                    .accessibilityLabel(L10n.format("More for %@", project.name))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
             .focused($focus, equals: Self.menuFocus)
             .opacity(shows ? 1 : 0.001)
-            .accessibilityLabel(L10n.format("More for %@", project.name))
         }
         .animation(Theme.Motion.wash(entering: shows, reduceMotion: reduceMotion), value: shows)
         .padding(.leading, 18)

@@ -42,7 +42,7 @@ extension AppModel {
             detailToast(MomentProjectCopy.moved(
                 from: moment.start, to: moment.end, into: choice, outOf: previous,
                 timeZone: .current, locale: .autoupdatingCurrent
-            )) { [weak self] in self?.undoMove(change.id) }
+            )) { [weak self] in self?.undoMove(change.id) ?? false }
             return true
         } catch {
             detailToast(sentence(for: error))
@@ -50,17 +50,19 @@ extension AppModel {
         }
     }
 
-    private func undoMove(_ id: Int64) {
-        guard let editor = catalogEditor else { return }
+    private func undoMove(_ id: Int64) -> Bool {
+        guard let editor = catalogEditor else { return false }
+        defer { todayDetailFiling += 1 }
         do {
             try editor.undo(id, actor: .user)
+            return true
         } catch {
             detailToast(sentence(for: error))
+            return false
         }
-        todayDetailFiling += 1
     }
 
-    private func detailToast(_ text: String, undo: (@MainActor () -> Void)? = nil) {
+    private func detailToast(_ text: String, undo: (@MainActor () -> Bool)? = nil) {
         todayDetailToast = SettingsToast(id: (todayDetailToast?.id ?? 0) + 1, text: text, undo: undo)
     }
 

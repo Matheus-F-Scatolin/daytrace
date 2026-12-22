@@ -241,6 +241,22 @@ struct TaxonomyReloadTests {
         #expect(store.isKnownTask(appKey: "custom", taskKey: "doing_things"))
     }
 
+    @Test("refresh reads a changed file inside the 30 s window")
+    func refreshReadsNow() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let clock = Clock()
+        let store = try TaxonomyStore(dataDir: dir, now: { clock.value })
+        let other = try TaxonomyStore(dataDir: dir, now: { clock.value })
+        var edited = other.current
+        edited.projects = [ProjectEntry(key: "atlas", name: "Atlas")]
+        try other.save(edited)
+
+        #expect(!store.projects.contains { $0.key == "atlas" })
+        store.refresh()
+        #expect(store.projects.map(\.key) == ["atlas"])
+    }
+
     @Test("a malformed edit keeps the last good taxonomy")
     func malformedEditIsIgnored() throws {
         let dir = tempDir()

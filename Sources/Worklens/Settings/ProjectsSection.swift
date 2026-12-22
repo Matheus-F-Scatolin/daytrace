@@ -131,9 +131,9 @@ struct ProjectsList: View {
     /// The scroll id of a project's row, distinct from every section anchor.
     private static func rowID(_ key: String) -> String { "project-row:\(key)" }
 
-    /// The scroll id of a whole group, and of its last line.
+    /// The scroll id of a group's top, and of all of it with some room around.
     private static func sectionID(_ id: String) -> String { "project-group:\(id)" }
-    private static func footID(_ id: String) -> String { "project-group-foot:\(id)" }
+    private static func wholeID(_ id: String) -> String { "project-group-whole:\(id)" }
 
     private var isFinding: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -199,10 +199,13 @@ struct ProjectsList: View {
         .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: openGroup)
         .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: unfolded)
         // UX 6: with the caret elsewhere, Esc closes what is being typed before it leaves the page.
-        .settingsEscapeLayer(isOpen: editing != nil) { editing = nil }
+        .settingsEscapeLayer(isOpen: editing != nil) { cancelEditing() }
         .settingsEscapeLayer(isOpen: adding != nil) { cancelNew() }
+        .settingsEscapeLayer(isOpen: refusal != nil) { refusal = nil }
         .onGeometryChange(for: CGFloat.self) { $0.bounds(of: .scrollView(axis: .vertical))?.height ?? 0 } action: { pageHeight = $0 }
         .onAppear(perform: reload)
+        // Another process, the MCP server say, may have changed the list while you were away.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in changed() }
         .onChange(of: openGroup) { _, _ in dropHidden() }
         .onChange(of: unfolded) { _, _ in dropHidden() }
         .onChange(of: revision) { _, _ in reload() }
@@ -293,9 +296,7 @@ struct ProjectsList: View {
         .padding(.horizontal, -12)
         .overlay(alignment: .bottom) { SettingsHairline() }
         .scrollTarget(Self.sectionID(section.id), above: 60)
-        .background(alignment: .bottom) {
-            Color.clear.frame(height: 1).scrollTarget(Self.footID(section.id), below: 20)
-        }
+        .scrollTarget(Self.wholeID(section.id), above: 20, below: 20)
     }
 
     /// "Show 3 dormant" at an open group's foot, then "Hide dormant".
@@ -357,7 +358,8 @@ struct ProjectsList: View {
             .padding(.leading, 18)
         }
         .settingsFlash(flashes[project.key] ?? 0)
-        .scrollTarget(Self.rowID(project.key), above: 40, below: 40)
+        // Below, enough to clear the toast its own edit raises.
+        .scrollTarget(Self.rowID(project.key), above: 40, below: 80)
     }
 
     /// The field under a project's row: another name for it, or the new group it moves to.
@@ -370,7 +372,7 @@ struct ProjectsList: View {
                     : String(localized: "Name of the new group", comment: "Placeholder"),
                 commit: commit)
                 .id(editing)
-            Button(String(localized: "Cancel", comment: "Button")) { self.editing = nil }
+            Button(String(localized: "Cancel", comment: "Button")) { cancelEditing() }
                 .buttonStyle(.settings)
             Button(String(localized: "Save", comment: "Button"), action: commit)
                 .buttonStyle(.settingsPrimary)
@@ -428,12 +430,12 @@ struct ProjectsList: View {
     private var newProjectRow: some View {
         let groups = taxonomy?.groupList ?? []
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
+            NewProjectLine {
                 TextField(
                     String(localized: "Project name", comment: "Placeholder"),
                     text: Binding(get: { adding?.name ?? "" }, set: { adding?.name = $0 })
                 )
-                .textFieldStyle(SettingsFieldStyle(width: 220))
+                .textFieldStyle(SettingsFieldStyle())
                 .focused($fieldFocused)
                 .onSubmit(commitNew)
                 .onExitCommand { cancelNew() }
@@ -445,12 +447,13 @@ struct ProjectsList: View {
                     options: groups.map { ($0.key, $0.name) } + [(nil, String(localized: "No group", comment: "Menu"))],
                     selection: adding?.group
                 ) { adding?.group = $0 }
-                Button(String(localized: "Cancel", comment: "Button")) { cancelNew() }
-                .buttonStyle(.settings)
-                Button(String(localized: "Add", comment: "Button"), action: commitNew)
-                    .buttonStyle(.settingsPrimary)
-                    .disabled((adding?.name ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
-                Spacer(minLength: 0)
+                HStack(spacing: 10) {
+                    Button(String(localized: "Cancel", comment: "Button")) { cancelNew() }
+                        .buttonStyle(.settings)
+                    Button(String(localized: "Add", comment: "Button"), action: commitNew)
+                        .buttonStyle(.settingsPrimary)
+                        .disabled((adding?.name ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
+                }
             }
             .settingsShake(shakes[Self.newRowKey] ?? 0, reduceMotion: reduceMotion)
             .padding(.vertical, 10)
@@ -507,7 +510,7 @@ struct ProjectsList: View {
             .textFieldStyle(SettingsFieldStyle(width: 240))
             .focused($fieldFocused)
             .onSubmit(commit)
-            .onExitCommand { editing = nil }
+            .onExitCommand { cancelEditing() }
             // Next turn, once the field is in the window.
             .onAppear { DispatchQueue.main.async { fieldFocused = true } }
             .pointerBackAfterTyping()
@@ -525,15 +528,15 @@ struct ProjectsList: View {
     /// at its top.
     private func see(group section: ProjectsTree.Section) {
         let rows = section.rows.count + (unfolded.contains(section.id) ? section.quiet.count : 0)
-        // Its own row, its projects, the link at its foot and the room under it.
-        let height = 44 + CGFloat(rows) * 36 + (section.quiet.isEmpty ? 0 : 28) + 10 + 20
+        // Its own row, its projects, the link at its foot and the room around it.
+        let height = 44 + CGFloat(rows) * 36 + (section.quiet.isEmpty ? 0 : 28) + 10 + 40
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(240))
             guard openGroup == section.id else { return }
             if height > pageHeight {
                 scrollTo(Self.sectionID(section.id), anchor: .top)
             } else {
-                scrollTo(Self.footID(section.id), anchor: nil)
+                scrollTo(Self.wholeID(section.id), anchor: nil)
             }
         }
     }
@@ -590,6 +593,12 @@ struct ProjectsList: View {
         see(Self.rowID(project.key))
     }
 
+    /// Closes the field under a row, with the refusal it was given.
+    private func cancelEditing() {
+        if let editing, refusal?.key == editing.key { refusal = nil }
+        editing = nil
+    }
+
     private func rename(_ project: ProjectEntry, to name: String) {
         if edit(project.key, .rename(.project(project.key), to: name), toast: L10n.format("Renamed “%@” to %@", project.name, name)) != nil {
             settle(project.key)
@@ -601,12 +610,7 @@ struct ProjectsList: View {
             Self.groupKey(group.key), .rename(.group(group.key), to: name),
             toast: L10n.format("Renamed the group “%@” to %@", group.name, name))
         // Renamed out of what was typed in Find: show where it went.
-        guard change != nil, isFinding, !isShown(Self.groupKey(group.key)),
-            let section = tree.sections.first(where: { $0.id == group.key })
-        else { return }
-        query = ""
-        openGroup = section.id
-        see(group: section)
+        if change != nil, isFinding { reveal(group: group.key) }
     }
 
     /// A name that cannot be saved: the field shakes and stays, and one that something else has
@@ -632,7 +636,7 @@ struct ProjectsList: View {
             shakes[Self.fieldKey(project.key), default: 0] += 1
             return
         }
-        editing = nil
+        // Refused, the field stays with what was typed, as a refused name does.
         if project.matches(value) {
             // Its own name or an alias it has: the editor would change nothing, so say so here.
             refuse(project.key, ProjectsCopy.alreadyGoesBy(project: project.name, alias: value))
@@ -643,8 +647,14 @@ struct ProjectsList: View {
                 project.key, .updateProject(key: project.key, ProjectPatch(addAliases: [value])),
                 toast: String(localized: "Alias added", comment: "Toast")
             )
-            if change != nil { settle(project.key) }
+            if change != nil {
+                editing = nil
+                settle(project.key)
+                return
+            }
         }
+        // Return can take the caret away.
+        DispatchQueue.main.async { fieldFocused = editing != nil }
     }
 
     /// "New group…": the group and the move are one change, so one Undo takes both back.
@@ -730,9 +740,12 @@ struct ProjectsList: View {
     private func beginAdding() {
         refusal = nil
         let groups = taxonomy?.groupList ?? []
-        // It goes in the group you are looking at; with none open, in the first one in use.
-        adding = NewProject(group: openGroup == nil
-            ? (groups.first { $0.enabled } ?? groups.first)?.key : groups.first { $0.key == openGroup }?.key)
+        // It goes in the group you are looking at; with none, or several found, in the first one in use.
+        if let inView = tree.inView(open: openGroup, finding: query) {
+            adding = NewProject(group: inView.group?.key)
+        } else {
+            adding = NewProject(group: (groups.first { $0.enabled } ?? groups.first)?.key)
+        }
         see(Self.newRowKey)
     }
 
@@ -744,7 +757,10 @@ struct ProjectsList: View {
     private func commitNew() {
         guard let new = adding else { return }
         let name = new.name.trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty else { return }
+        guard !name.isEmpty else {
+            shakes[Self.newRowKey, default: 0] += 1
+            return
+        }
         let entry = ProjectEntry(key: "", name: name, group: new.group)
         guard edit(Self.newRowKey, .createProject(entry), toast: L10n.format("Added %@", name)) != nil else { return }
         adding = nil
@@ -790,22 +806,31 @@ struct ProjectsList: View {
     }
 
     /// The toast's Undo: the same `CatalogEditor.undo` What changed runs. A refusal brings the
-    /// project's row on screen and lands on it, or under the list when the project is gone.
-    private func undo(_ id: Int64, key: String) {
-        guard let editor = model.catalogEditor else { return }
+    /// project's row on screen and lands on it, or under the list when the project is gone. False
+    /// when it was refused, which VoiceOver hears here.
+    private func undo(_ id: Int64, key: String) -> Bool {
+        guard let editor = model.catalogEditor else { return false }
+        let names = names
         do {
             try editor.undo(id, actor: .user)
             changed()
-            reveal(key)
+            if let group = tree.sections.first(where: { Self.groupKey($0.id) == key }) {
+                reveal(group: group.id)
+            } else {
+                reveal(key)
+            }
+            return true
         } catch {
             changed()
             let sentence = ProjectsCopy.sentence(for: error, names: names)
+            model.settingsAnnounce(sentence)
             if tree.section(holding: key) != nil {
                 reveal(key, refused: true)
                 refusal = Refusal(key: key, sentence: sentence, fix: ProjectsCopy.fix(for: error))
             } else {
                 problem = sentence
             }
+            return false
         }
     }
 
@@ -827,6 +852,7 @@ struct ProjectsList: View {
     private func show(_ key: String) {
         refusal = nil
         renaming = nil
+        editing = nil
         reveal(key)
     }
 
@@ -854,6 +880,15 @@ struct ProjectsList: View {
         }
     }
 
+    /// Opens a group and brings it into view, unless Find already shows it.
+    private func reveal(group id: String) {
+        if isFinding, isShown(Self.groupKey(id)) { return }
+        guard let section = tree.sections.first(where: { $0.id == id }) else { return }
+        query = ""
+        openGroup = section.id
+        see(group: section)
+    }
+
     private var names: [String: String] {
         taxonomy.map { CatalogChangeLines.Names($0).all } ?? [:]
     }
@@ -864,6 +899,8 @@ struct ProjectsList: View {
     }
 
     private func reload() {
+        // The file as it is now: an edit it just refused was judged by the file, not by the store's copy.
+        model.taxonomy?.refresh()
         taxonomy = model.taxonomy?.current
         let today = DayBoundaries.dayString(Date())
         let settings = LifecycleSettings(config: model.config)
@@ -1048,6 +1085,50 @@ private struct InlineName: View {
         settled = true
         isEditing = false
         if case let .save(value) = verdict(draft) { save(value) }
+    }
+}
+
+/// The new project's name, its group and its two buttons on one line. The name, first of them, gives
+/// up width before anything else; when that is not enough, what does not fit goes on the next line.
+private struct NewProjectLine: Layout {
+    private static let gap: CGFloat = 10
+    private static let name: ClosedRange<CGFloat> = 110...220
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(in: proposal.width ?? .infinity, subviews)
+        return CGSize(width: proposal.width ?? frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, frames(in: bounds.width, subviews)) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(in width: CGFloat, _ subviews: Subviews) -> [CGRect] {
+        guard let first = subviews.first else { return [] }
+        let others = subviews.dropFirst().map { $0.sizeThatFits(.unspecified) }
+        // The name shares its line with as many of the others as leave it its least width.
+        var beside: CGFloat = 0
+        for size in others {
+            guard beside + Self.gap + size.width + Self.name.lowerBound <= width else { break }
+            beside += Self.gap + size.width
+        }
+        let name = min(max(width - beside, Self.name.lowerBound), Self.name.upperBound)
+        let field = first.sizeThatFits(ProposedViewSize(width: name, height: nil))
+        var frames: [CGRect] = []
+        var (x, y, line): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+        for size in [CGSize(width: name, height: field.height)] + others {
+            if x > 0, x + size.width > width + 0.5 { (x, y, line) = (0, y + line + Self.gap, 0) }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            x += size.width + Self.gap
+            line = max(line, size.height)
+        }
+        // Centred on their own line.
+        return frames.map { frame in
+            let tallest = frames.filter { $0.minY == frame.minY }.map(\.height).max() ?? frame.height
+            return frame.offsetBy(dx: 0, dy: (tallest - frame.height) / 2)
+        }
     }
 }
 

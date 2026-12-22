@@ -74,10 +74,21 @@ public final class TaxonomyStore: @unchecked Sendable {
         return cached
     }
 
+    /// Checks the file now rather than on the 30 s window: Settings draws the catalog as it is,
+    /// another process's changes included.
+    public func refresh() {
+        lock.lock()
+        defer { lock.unlock() }
+        reloadLocked()
+    }
+
     private func reloadIfStaleLocked() {
-        let moment = now()
-        guard moment.timeIntervalSince(lastCheckedAt) >= TaxonomyStore.reloadCheckInterval else { return }
-        lastCheckedAt = moment
+        guard now().timeIntervalSince(lastCheckedAt) >= TaxonomyStore.reloadCheckInterval else { return }
+        reloadLocked()
+    }
+
+    private func reloadLocked() {
+        lastCheckedAt = now()
 
         let modified = TaxonomyStore.modificationDate(of: fileURL)
         guard modified != cachedModified else { return }

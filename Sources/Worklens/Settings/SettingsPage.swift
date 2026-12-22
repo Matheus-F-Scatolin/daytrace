@@ -62,7 +62,8 @@ extension SettingsPage {
 struct SettingsToast: Equatable {
     let id: Int
     let text: String
-    var undo: (@MainActor () -> Void)?
+    /// Whether it was undone: a refusal is told by whoever refused, so VoiceOver never hears "Undone".
+    var undo: (@MainActor () -> Bool)?
 
     static func == (lhs: SettingsToast, rhs: SettingsToast) -> Bool {
         lhs.id == rhs.id && lhs.text == rhs.text
@@ -427,8 +428,7 @@ struct SettingsToastView: View {
         generation += 1
         shown = nil
         runningSince = nil
-        toast.undo?()
-        announce(String(localized: "Undone", comment: "VoiceOver"))
+        if toast.undo?() == true { announce(String(localized: "Undone", comment: "VoiceOver")) }
     }
 }
 

@@ -95,6 +95,16 @@ public struct ProjectsTree: Equatable, Sendable {
         return unfolded.contains(section.id) || section.rows.contains { $0.id == key }
     }
 
+    /// The one section you are looking at, which a new project goes in: the only one found while
+    /// something is being found, else the open one. Nil when there is none, or several.
+    public func inView(open: String?, finding query: String = "") -> Section? {
+        guard query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            let found = finding(query)
+            return found.count == 1 ? found[0].section : nil
+        }
+        return sections.first { $0.id == open }
+    }
+
     /// The tree for `taxonomy` on `today` (`YYYY-MM-DD`, local). Groups come in the catalog's order
     /// and are left out when they hold no project; the projects in no group come last. Within a
     /// group: the workplace, then active and cooling, then the quiet ones, dormant before archived,
@@ -141,8 +151,10 @@ public struct ProjectsTree: Equatable, Sendable {
         }
     }
 
-    /// `text` in runs around the first place `query` stands in it; one unmarked run when it does not.
+    /// `text` in runs around the first place `query` stands in it, the spaces around the query
+    /// aside; one unmarked run when it does not.
     public static func pieces(_ text: String, finding query: String) -> [MomentHit.Piece] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let range = range(of: query, in: text) else { return [MomentHit.Piece(text)] }
         return [
             MomentHit.Piece(String(text[..<range.lowerBound])),

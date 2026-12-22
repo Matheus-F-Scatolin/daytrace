@@ -648,8 +648,10 @@ struct NeverLookAtList: View {
                     } else {
                         try model.block(value, in: list, at: position)
                     }
+                    return true
                 } catch {
                     model.settingsToast(String(localized: "Daytrace could not put it back. Add it again below.", comment: "Toast"))
+                    return false
                 }
             }
         }

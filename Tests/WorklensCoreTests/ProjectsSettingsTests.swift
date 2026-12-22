@@ -142,6 +142,24 @@ struct ProjectsSettingsTests {
         #expect(ProjectsTree.pieces("Atlas", finding: "") == [MomentHit.Piece("Atlas")])
     }
 
+    @Test("the letters are marked whatever spaces surround what is typed")
+    func piecesTrim() {
+        let marked = [MomentHit.Piece("Acme", matches: true), MomentHit.Piece(" Corp")]
+        #expect(ProjectsTree.pieces("Acme Corp", finding: "acme") == marked)
+        #expect(ProjectsTree.pieces("Acme Corp", finding: " acme ") == marked)
+        #expect(ProjectsTree.pieces("Acme Corp", finding: "  ") == [MomentHit.Piece("Acme Corp")])
+    }
+
+    @Test("a new project goes in the open group, or in the only one found")
+    func inView() {
+        let tree = findable()
+        #expect(tree.inView(open: "home")?.id == "home")
+        #expect(tree.inView(open: nil) == nil)
+        #expect(tree.inView(open: "home", finding: "billing")?.id == "work")
+        #expect(tree.inView(open: "home", finding: "bill") == nil)
+        #expect(tree.inView(open: "home", finding: "zzz") == nil)
+    }
+
     @Test("a row is drawn in the open group, when unfolded if it is quiet, or when it is found")
     func shows() throws {
         let tree = ProjectsTree.build(catalog(), today: Self.today)

@@ -148,6 +148,7 @@ extension AppModel {
         }
         settingsToast(L10n.format("%@ disconnected", SummaryConnection.name(provider))) { [weak self] in
             self?.restoreSummaryProvider(provider, at: index)
+            return true
         }
     }
 
