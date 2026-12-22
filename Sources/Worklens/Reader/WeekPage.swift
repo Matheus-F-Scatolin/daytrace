@@ -11,8 +11,8 @@ struct WeekPage: View {
     /// D2: ‹ › or ← → pressed on the newest or oldest week nudges the title. The reader window
     /// owns it, because its keyboard shortcuts bump it too.
     var nudge: Binding<ReaderNudge> = .constant(ReaderNudge())
-    /// E6: the legend entry under the pointer, and the one a click keeps lit.
-    @State private var legendHovered: WeekCalendar.LegendKey?
+    /// E6: the legend entry the pointer rests on, and the one a click keeps lit.
+    @State private var legendFocused: WeekCalendar.LegendKey?
     @State private var legendKept: WeekCalendar.LegendKey?
     /// Where the grid opens scrolled to: where it was, after Back to week; else the top. Read once,
     /// when the page arrives.
@@ -35,8 +35,8 @@ struct WeekPage: View {
             if let calendar = document.calendar, !calendar.isEmpty {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        WeekLegend(week: calendar, hovered: $legendHovered, kept: $legendKept)
-                        WeekGrid(model: model, week: calendar, legendFocus: legendHovered ?? legendKept)
+                        WeekLegend(week: calendar, focused: $legendFocused, kept: $legendKept)
+                        WeekGrid(model: model, week: calendar, legendFocus: legendFocused ?? legendKept)
                             .tourAnchor(.week)
                     }
                     .padding(.horizontal, 28)
@@ -55,8 +55,18 @@ struct WeekPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        // A kept entry belongs to the week it was picked on: the next week has its own apps.
-        .onChange(of: weekKey) { _, _ in legendKept = nil }
+        // A kept entry stays while the next week has it too, so one app can be followed from week
+        // to week.
+        .onChange(of: weekKey) { _, _ in
+            legendKept = document.calendar?.keeping(legendKept)
+            legendFocused = document.calendar?.keeping(legendFocused)
+        }
+        // Esc lets go of the kept entry, as a second click does.
+        .background(ReaderEscape(isActive: legendKept != nil && model.settingsSection == nil) {
+            guard legendKept != nil else { return false }
+            legendKept = nil
+            return true
+        })
     }
 
     private var weekKey: String {
@@ -105,46 +115,90 @@ struct WeekPage: View {
 /// The week's named apps, Others when a block is drawn as Others, and the meeting swatch, above
 /// the grid.
 ///
-/// E6: each entry is a control. Hovering one dims every block and chip that is not it, so one
-/// app's week stands out; a click keeps it lit until a second click, or another week.
+/// E6: each entry is a control. Resting on one dims every block and chip that is not it, so one
+/// app's week stands out; a click keeps it lit until a second click, Esc, or a week without it.
+/// The entry itself lights at once; only the grid waits, so a pointer on its way past does not
+/// flash it.
 struct WeekLegend: View {
     let week: WeekCalendar.Week
-    @Binding var hovered: WeekCalendar.LegendKey?
+    /// The entry the grid dims for.
+    @Binding var focused: WeekCalendar.LegendKey?
     @Binding var kept: WeekCalendar.LegendKey?
+    /// The entry under the pointer.
+    @State private var hovered: WeekCalendar.LegendKey?
+    @State private var rest: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(week.top, id: \.self) { app in
-                item(
-                    .category(.app(app.name)), app.name,
-                    swatch: RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch).fill(Color(hex: app.colorHex))
-                )
+        // Entries both weeks share glide to their new places and the others fade. Under Reduce
+        // Motion nothing travels: the whole row crossfades to the next week's.
+        ZStack(alignment: .topLeading) {
+            HStack(spacing: 6) {
+                ForEach(week.legend, id: \.self) { key in
+                    item(key)
+                        .transition(.opacity.animation(.easeOut(duration: MotionToken.reducedDuration)))
+                }
             }
-            if week.days.contains(where: { $0.blocks.contains { $0.category == .others } }) {
-                item(
-                    .category(.others), ReaderShellCopy.others,
-                    swatch: RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch).fill(ReaderTheme.others)
-                )
-            }
-            item(
-                .meeting, ReaderShellCopy.meeting,
-                swatch: RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch).fill(ReaderTheme.surface)
-                    .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch).strokeBorder(ReaderTheme.faint))
-            )
+            .id(reduceMotion ? week.monday : "")
+            .transition(.opacity)
         }
+        .animation(Theme.Motion.animation(.select, reduceMotion: reduceMotion), value: week.monday)
         .font(ReaderTheme.Size.rowDetail)
         .padding(.leading, -6)
         .padding(.bottom, 18)
+        .onChange(of: week.monday) { _, _ in
+            // An entry that went with its week never hears the pointer leave it.
+            hovered = week.keeping(hovered)
+            if hovered == nil { rest?.cancel() }
+        }
+        .onDisappear { rest?.cancel() }
     }
 
-    private func item(_ key: WeekCalendar.LegendKey, _ name: String, swatch: some View) -> some View {
+    private func item(_ key: WeekCalendar.LegendKey) -> some View {
         WeekLegendEntry(
-            name: name, swatch: swatch, isLit: (hovered ?? kept) == key, isKept: kept == key
+            name: name(key), swatch: swatch(key), isLit: (hovered ?? kept) == key, isKept: kept == key
         ) {
             kept = kept == key ? nil : key
         }
         .onHover { inside in
-            if inside { hovered = key } else if hovered == key { hovered = nil }
+            if inside {
+                hovered = key
+                focus(key)
+            } else if hovered == key {
+                hovered = nil
+                focus(nil)
+            }
+        }
+    }
+
+    private func focus(_ key: WeekCalendar.LegendKey?) {
+        rest?.cancel()
+        let wait = WeekHover.legendWait(arriving: key != nil, isFocused: focused != nil)
+        guard wait > 0 else {
+            focused = key
+            return
+        }
+        rest = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled else { return }
+            focused = key
+        }
+    }
+
+    private func name(_ key: WeekCalendar.LegendKey) -> String {
+        switch key {
+        case let .category(category): return category.name
+        case .meeting: return ReaderShellCopy.meeting
+        }
+    }
+
+    @ViewBuilder
+    private func swatch(_ key: WeekCalendar.LegendKey) -> some View {
+        let shape = RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch)
+        switch key {
+        case .category(.others): shape.fill(ReaderTheme.others)
+        case let .category(category): shape.fill(Color(hex: week.colorHex(category)))
+        case .meeting: shape.fill(ReaderTheme.surface).overlay(shape.strokeBorder(ReaderTheme.faint))
         }
     }
 }
@@ -318,6 +372,13 @@ struct WeekGrid: View {
         }
     }
 
+    /// The grid stepping back for a legend entry, and a little slower coming back.
+    private var dimming: Animation {
+        reduceMotion
+            ? Theme.Motion.crossfade
+            : .easeOut(duration: legendFocus == nil ? WeekHover.dimOut : WeekHover.dimIn)
+    }
+
     private func y(_ minute: Double) -> CGFloat { CGFloat(minute - week.windowStart) * perMinute }
 
     /// The block or chip that is lifted: the hovered one, or the hero frame's pinned block while
@@ -462,6 +523,11 @@ struct WeekGrid: View {
                     Circle().fill(ReaderTheme.accent).frame(width: 10, height: 10).offset(x: -5)
                 }
                 .offset(y: y(now) - 1)
+                // Each minute it slides on rather than stepping; under Reduce Motion it steps.
+                .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.number), value: now)
+                // Over the blocks and chips, a lifted one too, and never in the pointer's way.
+                .zIndex(4)
+                .allowsHitTesting(false)
                 .accessibilityLabel(String(localized: "Now", comment: "VoiceOver"))
             }
         }
@@ -500,7 +566,7 @@ struct WeekGrid: View {
         // would cut it off.
         .lifted(shown == id, by: 1.5, shadow: 0.2, radius: 6, y: 5, reduceMotion: reduceMotion)
         .opacity(legendFocus?.dims(block) == true ? 0.16 : 1)
-        .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: legendFocus)
+        .animation(dimming, value: legendFocus)
         .contentShape(Rectangle())
         .onHover { inside in
             if inside { hot = id } else if hot == id { hot = nil }
@@ -553,7 +619,7 @@ struct WeekGrid: View {
         .clipped()
         .lifted(shown == id, by: 1, shadow: 0.14, radius: 4, y: 3, reduceMotion: reduceMotion)
         .opacity(legendFocus?.dimsMeetings == true ? 0.16 : 1)
-        .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: legendFocus)
+        .animation(dimming, value: legendFocus)
         .contentShape(Rectangle())
         .onHover { inside in
             if inside { hot = id } else if hot == id { hot = nil }
