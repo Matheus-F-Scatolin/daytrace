@@ -306,9 +306,10 @@ struct ReaderMorphingTooltip<Content: View>: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel)
-        SizedToCurrentLayout(current: id) {
+        let key = "\(id)"
+        SizedToCurrentLayout(current: key) {
             content
-                .layoutValue(key: MorphingContentID.self, value: id)
+                .layoutValue(key: MorphingContentID.self, value: key)
                 .id(id)
                 .transition(transition)
         }
@@ -334,13 +335,13 @@ struct ReaderMorphingTooltip<Content: View>: View {
 }
 
 private struct MorphingContentID: LayoutValueKey {
-    static let defaultValue = AnyHashable(Int.min)
+    static let defaultValue = ""
 }
 
 /// Sizes itself to the current content only, so content on its way out never holds the card
 /// open; everything sits at the top leading corner.
 private struct SizedToCurrentLayout: Layout {
-    let current: AnyHashable
+    let current: String
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let shown = subviews.first { $0[MorphingContentID.self] == current } ?? subviews.last

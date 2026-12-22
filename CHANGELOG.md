@@ -50,6 +50,14 @@ and opening a fresh empty one above it.
   last two are refused while time is filed under the project.
 
 ### Changed
+- **Weeks is steadier under the pointer, and easier to find your way back on.** The card beside a
+  block stays whole on screen, glides from block to block, waits a moment before it first shows,
+  and names four apps and "6 more" when a block holds many. A block's times match the hours beside
+  it, and the now line shows over a meeting. An app you keep lit in the legend stays lit from week
+  to week until Esc, and crossing the legend no longer dims the grid. **Back to this week** appears
+  on any other week, Weeks after Settings is the week you were reading, and a day opened from
+  Weeks keeps **Back to week**, or Esc, while you step through that week. On Today, a bar shows the
+  pointing hand and dips while you hold it. In dark mode the cards have a thin edge.
 - **The Usage chart keeps up with the pointer.** Its thirty days are worked out when Daytrace
   reads the ledger, at launch and when Settings opens, so the page opens on a finished chart
   and moving across it redraws only the two bars whose shading changed.
