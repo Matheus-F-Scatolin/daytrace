@@ -14,6 +14,10 @@ struct FindField: View {
     @State private var answered = ""
     @State private var hits: [MomentHit] = []
     @State private var lit = 0
+    /// Return came before the answer to what was typed: its first moment opens when it arrives.
+    @State private var opensFirst = false
+    /// Where the pointer was when the list was last drawn or pointed at.
+    @State private var pointer = NSEvent.mouseLocation
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -75,9 +79,14 @@ struct FindField: View {
                 ForEach(Array(hits.enumerated()), id: \.element.id) { index, hit in
                     Button { model.openMoment(hit) } label: { FindRow(hit: hit).frame(height: Self.rowHeight) }
                         .buttonStyle(StillButtonStyle())
+                        .modifier(PointingHandCursor())
                         // The pointer moves the light only when it moves itself, never because the
-                        // list was redrawn under it.
-                        .onContinuousHover { if case .active = $0, lit != index { lit = index } }
+                        // list was drawn under it.
+                        .onContinuousHover { phase in
+                            guard case .active = phase, pointer != NSEvent.mouseLocation else { return }
+                            pointer = NSEvent.mouseLocation
+                            if lit != index { lit = index }
+                        }
                         .accessibilityAddTraits(index == lit ? .isSelected : [])
                 }
             }
@@ -85,8 +94,11 @@ struct FindField: View {
         .padding(6)
     }
 
+    private var typed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private func search() async {
-        let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let typed = typed
+        opensFirst = false
         guard !typed.isEmpty else {
             (hits, answered, lit) = ([], "", 0)
             return
@@ -96,7 +108,10 @@ struct FindField: View {
         guard !Task.isCancelled else { return }
         let found = await model.findMoments(typed)
         guard !Task.isCancelled else { return }
+        pointer = NSEvent.mouseLocation
         (hits, answered, lit) = (found, typed, 0)
+        if opensFirst, let first = found.first { return model.openMoment(first) }
+        if found.isEmpty { AccessibilityNotification.Announcement(MomentSearch.nothing(typed)).post() } else { readOut() }
     }
 
     private func press(_ key: OverlayKeys.Key) -> Bool {
@@ -104,7 +119,8 @@ struct FindField: View {
         case .left, .right: return false
         case .up: move(by: -1)
         case .down: move(by: 1)
-        case .open: if hits.indices.contains(lit) { model.openMoment(hits[lit]) }
+        case .open:
+            if answered != typed { opensFirst = true } else if hits.indices.contains(lit) { model.openMoment(hits[lit]) }
         case .close: model.readerOverlay = nil
         }
         return true
@@ -113,7 +129,11 @@ struct FindField: View {
     private func move(by offset: Int) {
         guard hits.indices.contains(lit + offset) else { return }
         lit += offset
-        // The keyboard stays in the field, so the row it lands on is read out.
+        readOut()
+    }
+
+    /// The keyboard stays in the field, so the row Return would open is read out.
+    private func readOut() {
         AccessibilityNotification.Announcement("\(hits[lit].when()), \(hits[lit].appName). \(hits[lit].text)").post()
     }
 }
@@ -182,6 +202,7 @@ struct FoundMomentScroll<Content: View>: View {
                     guard let row = request.found?.row(in: detail) else { return }
                     // Once the list is laid out, and once the window is up to be looked at.
                     try? await Task.sleep(for: .milliseconds(50))
+                    guard !Task.isCancelled else { return }
                     list.scrollTo(row, anchor: .center)
                     try? await Task.sleep(for: .milliseconds(150))
                     guard !Task.isCancelled else { return }
