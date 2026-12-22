@@ -65,7 +65,8 @@ struct WaterfallTests {
         let others = chart.steps.first { $0.kind == .others }!
         #expect(chart.rows(for: others).map(\.label) == ["Google Meet", "Terminal", "GitHub", "Google Slides", "Granola"])
         let total = chart.steps.last!
-        #expect(chart.rows(for: total).map(\.value) == ["6h 12m", "1h 48m", "38"])
+        // The three facts are printed above the chart; the card says the day's start and end.
+        #expect(chart.rows(for: total).isEmpty)
     }
 
     @Test func statsNameAppsThroughLabelsAndTheTailRow() {

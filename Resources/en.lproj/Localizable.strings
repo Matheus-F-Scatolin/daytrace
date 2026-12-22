@@ -1247,3 +1247,9 @@
 "“%@”, its key and its trust setting" = "“%@”, its key and its trust setting";
 "← → to change day" = "← → to change day";
 "⌥⇧P pauses everything instantly" = "⌥⇧P pauses everything instantly";
+
+/* UX today */
+"%1$@ in %2$@" = "%1$@ in %2$@";
+"Time you were at your Mac or in a meeting." = "Time you were at your Mac or in a meeting.";
+"Times you moved from one app to another." = "Times you moved from one app to another.";
+"Your longest focus block, %@." = "Your longest focus block, %@.";

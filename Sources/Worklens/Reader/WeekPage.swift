@@ -33,18 +33,22 @@ struct WeekPage: View {
                 .padding(.top, 14)
                 .padding(.bottom, 18)
             if let calendar = document.calendar, !calendar.isEmpty {
-                ScrollView {
+                // The hours take the room the window has; the legend and the day headers stay up
+                // while they scroll.
+                GeometryReader { page in
                     VStack(alignment: .leading, spacing: 0) {
                         WeekLegend(week: calendar, hovered: $legendHovered, kept: $legendKept)
-                        WeekGrid(model: model, week: calendar, legendFocus: legendHovered ?? legendKept)
-                            .tourAnchor(.week)
+                            .padding(.horizontal, WeekGrid.inset)
+                        WeekGrid(
+                            model: model, week: calendar, legendFocus: legendHovered ?? legendKept,
+                            gridHeight: CGFloat(ReaderLayout.gridHeight(page: Double(page.size.height))),
+                            scrollRestore: scrollRestore,
+                            // Remembered for Back to week, which returns to this week scrolled as it was.
+                            scrolled: { model.readerWeekScroll = (weekKey, $0) }
+                        )
+                        .background { Color.clear.padding(.horizontal, WeekGrid.inset).tourAnchor(.week) }
                     }
-                    .padding(.horizontal, 28)
-                    .padding(.bottom, 36)
                 }
-                .defaultScrollAnchor(scrollRestore)
-                // Remembered for Back to week, which returns to this week scrolled as it was.
-                .modifier(WeekScrollMemory { model.readerWeekScroll = (weekKey, $0) })
                 .readerTurningDim(model.readerIsTurning)
             } else {
                 EmptyPageLines(
@@ -68,10 +72,17 @@ struct WeekPage: View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    ReaderChevron(
-                        systemName: "chevron.left", label: ReaderShellCopy.previousWeek, key: "\u{2190}",
-                        enabled: model.canStepReader(by: 1), atEnd: { nudge.wrappedValue.bump(step: 1) }
-                    ) { model.stepWeek(by: 1) }
+                    // Side by side before the title, so neither moves as its length changes.
+                    HStack(spacing: 2) {
+                        ReaderChevron(
+                            systemName: "chevron.left", label: ReaderShellCopy.previousWeek, key: "\u{2190}",
+                            enabled: model.canStepReader(by: 1), atEnd: { nudge.wrappedValue.bump(step: 1) }
+                        ) { model.stepWeek(by: 1) }
+                        ReaderChevron(
+                            systemName: "chevron.right", label: ReaderShellCopy.nextWeek, key: "\u{2192}",
+                            enabled: model.canStepReader(by: -1), atEnd: { nudge.wrappedValue.bump(step: -1) }
+                        ) { model.stepWeek(by: -1) }
+                    }
                     // E1: pushes the way you travelled, with the grid under it.
                     ReaderTurningTitle(
                         key: weekKey,
@@ -83,10 +94,6 @@ struct WeekPage: View {
                         .accessibilityAddTraits(.isHeader)
                     // I7: the sample says so beside its title too.
                     if model.isShowingSampleWeek { SamplePill() }
-                    ReaderChevron(
-                        systemName: "chevron.right", label: ReaderShellCopy.nextWeek, key: "\u{2192}",
-                        enabled: model.canStepReader(by: -1), atEnd: { nudge.wrappedValue.bump(step: -1) }
-                    ) { model.stepWeek(by: -1) }
                 }
                 if let line = document.calendar?.line {
                     Text(line)
@@ -180,14 +187,24 @@ private struct WeekLegendEntry<Swatch: View>: View {
     }
 }
 
-/// Seven columns, 08:00 to 20:00 at forty points an hour. A week that runs earlier or later
-/// squeezes its wider window into the same height, so the whole week still fits without scrolling.
+/// Seven columns, 08:00 to 20:00 at forty points an hour or as tall as the window allows. A week
+/// that runs earlier or later squeezes its wider window into the same height. The day headers stay
+/// up while the hours scroll, with a hairline under them once they have.
 struct WeekGrid: View {
     @ObservedObject var model: AppModel
     let week: WeekCalendar.Week
     /// E6: the legend entry being looked at; everything else steps back.
     var legendFocus: WeekCalendar.LegendKey? = nil
+    /// The hours' height, from `ReaderLayout.gridHeight`.
+    let gridHeight: CGFloat
+    /// Where the hours open scrolled to, and where they are scrolled to from then on.
+    let scrollRestore: UnitPoint?
+    let scrolled: (UnitPoint) -> Void
+    /// The page's margin, kept inside so the scroller runs at the window's edge.
+    static let inset: CGFloat = 28
 
+    /// The hours have moved under the day headers.
+    @State private var isScrolled = false
     /// The block or chip under the pointer, as `day|b|id` or `day|m|id`.
     @State private var hot: String?
     /// I3: a frame of the README's hero loop, set only by `render-demo`.
@@ -205,8 +222,6 @@ struct WeekGrid: View {
 
     private let hoursWidth: CGFloat = 50
     private let headerHeight: CGFloat = 44
-    /// Twelve hours at forty points, whatever the week's window.
-    private let gridHeight: CGFloat = 12 * 40
     private var perMinute: CGFloat { gridHeight / CGFloat(week.windowEnd - week.windowStart) }
     /// The even hours inside the window, where the labels and the faint lines sit.
     private var evenHours: [Int] {
@@ -216,40 +231,42 @@ struct WeekGrid: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            let column = (geometry.size.width - hoursWidth) / CGFloat(max(1, week.days.count))
-            ZStack(alignment: .topLeading) {
-                hours
-                // E1: the week's days are one piece that turns with the week. It comes in 8 pt
-                // from the side you travelled from while the last week fades; the hour axis
-                // beside it stays put.
-                ZStack(alignment: .topLeading) {
+        VStack(spacing: 0) {
+            GeometryReader { geometry in
+                let column = self.column(in: geometry.size.width)
+                turning {
                     ForEach(Array(week.days.enumerated()), id: \.element.id) { index, day in
                         dayHeader(day, width: column)
                             .frame(width: column, height: headerHeight, alignment: .topLeading)
                             .offset(x: hoursWidth + CGFloat(index) * column)
-                        dayColumn(day, width: column)
-                            .frame(width: column, height: gridHeight, alignment: .topLeading)
-                            .offset(x: hoursWidth + CGFloat(index) * column, y: headerHeight)
                     }
                 }
-                .id(week.monday)
-                .transition(.asymmetric(
-                    insertion: Theme.Motion.transition(
-                        .opacity.combined(with: .offset(x: -model.readerTurn.sign * ReaderMotion.weekSlide)),
-                        reduceMotion: reduceMotion
-                    ),
-                    removal: .opacity
-                ))
             }
-            .animation(
-                reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: ReaderMotion.weekDuration),
-                value: week.monday
-            )
-            .overlay(alignment: .topLeading) { tooltip(column: column) }
+            .frame(height: headerHeight)
+            .padding(.horizontal, Self.inset)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(ReaderTheme.line).frame(height: 1)
+                    .opacity(isScrolled ? 1 : 0)
+                    .animation(.easeOut(duration: 0.12), value: isScrolled)
+                    .accessibilityHidden(true)
+            }
+            ScrollView {
+                grid
+                    .padding(.horizontal, Self.inset)
+                    .padding(.bottom, 36)
+                    .background {
+                        GeometryReader { content in
+                            Color.clear.onChange(
+                                of: content.frame(in: .named(Self.scrollSpace)).minY < -0.5, initial: true
+                            ) { _, moved in isScrolled = moved }
+                        }
+                    }
+            }
+            .coordinateSpace(name: Self.scrollSpace)
+            .defaultScrollAnchor(scrollRestore)
+            .modifier(WeekScrollMemory(record: scrolled))
         }
         .frame(minWidth: hoursWidth + 7 * 84)
-        .frame(height: headerHeight + gridHeight + 8)
         // `initial`: a grid that arrives with a block already open (the tour's "Your week" stop)
         // shows its card too; only a change used to.
         .onChange(of: opened, initial: true) { old, new in present(new, from: old) }
@@ -259,6 +276,51 @@ struct WeekGrid: View {
             tipVisible = false
             hoveredDay = nil
         }
+    }
+
+    private static let scrollSpace = "week-hours"
+
+    private func column(in width: CGFloat) -> CGFloat {
+        (width - hoursWidth) / CGFloat(max(1, week.days.count))
+    }
+
+    /// E1: the week's days are one piece that turns with the week, headers and columns together.
+    /// It comes in 8 pt from the side you travelled from while the last week fades; the hour axis
+    /// beside it stays put.
+    private func turning(@ViewBuilder _ days: () -> some View) -> some View {
+        ZStack(alignment: .topLeading) {
+            ZStack(alignment: .topLeading, content: days)
+                .id(week.monday)
+                .transition(.asymmetric(
+                    insertion: Theme.Motion.transition(
+                        .opacity.combined(with: .offset(x: -model.readerTurn.sign * ReaderMotion.weekSlide)),
+                        reduceMotion: reduceMotion
+                    ),
+                    removal: .opacity
+                ))
+        }
+        .animation(
+            reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: ReaderMotion.weekDuration),
+            value: week.monday
+        )
+    }
+
+    private var grid: some View {
+        GeometryReader { geometry in
+            let column = self.column(in: geometry.size.width)
+            ZStack(alignment: .topLeading) {
+                hours
+                turning {
+                    ForEach(Array(week.days.enumerated()), id: \.element.id) { index, day in
+                        dayColumn(day, width: column)
+                            .frame(width: column, height: gridHeight, alignment: .topLeading)
+                            .offset(x: hoursWidth + CGFloat(index) * column)
+                    }
+                }
+            }
+            .overlay(alignment: .topLeading) { tooltip(column: column) }
+        }
+        .frame(height: gridHeight + 8)
     }
 
     private var tourOpens: Bool { tour.state?.stop == .week }
@@ -332,7 +394,7 @@ struct WeekGrid: View {
                     .monospacedDigit()
                     .foregroundStyle(ReaderTheme.faint)
                     .frame(width: hoursWidth - 10, alignment: .trailing)
-                    .offset(y: headerHeight + y(Double(hour) * 60) - 7)
+                    .offset(y: y(Double(hour) * 60) - 7)
             }
         }
         .accessibilityHidden(true)
@@ -563,7 +625,7 @@ struct WeekGrid: View {
                 }
             }
             .alignmentGuide(.leading) { flip ? $0.width : 0 }
-            .offset(x: x, y: headerHeight + max(0, min(found.top, gridHeight - 140)))
+            .offset(x: x, y: max(0, min(found.top, gridHeight - 140)))
             .opacity(tipVisible || demo != nil ? 1 : 0)
         }
     }

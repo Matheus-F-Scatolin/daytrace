@@ -128,6 +128,13 @@ public struct ReaderWaiting: Equatable, Sendable {
         return nil
     }
 
+    /// A backlog this size or smaller clears within minutes, by itself.
+    public static let backlogFloor = 20
+
+    /// Whether the line is worth a place under the chart: something is in the way, the budget is
+    /// holding screenshots, or the backlog is long. A few waiting is every ordinary minute.
+    public var showsUnderChart: Bool { cause != nil || onHold > 0 || pending > Self.backlogFloor }
+
     // MARK: Words
 
     /// `38 screenshots waiting for a summary`.

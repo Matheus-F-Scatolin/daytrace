@@ -15,6 +15,13 @@ and opening a fresh empty one above it.
 ## [Unreleased]
 
 ### Added
+- **Today says when, and keeps up with the day.** Pointing at a fact above the chart says what it
+  counts; the longest focus block says when it was and in which app, lights its bar, and opens it
+  with the block marked. The Total card says when the day started and ended. A window left on
+  today moves on to the new day by itself, and Open today never shows the old page first.
+- **The charts fill the window.** Today's bars and the Weeks hours grow with it, short days get
+  gridlines every 15 minutes, half hour or hour, and the legend and day headers stay up while
+  Weeks scrolls.
 - **The Claude plan card stays current while Daytrace leaves the plan alone.** Once a window
   passes the threshold, or while you are away, no summary brings a reading in, so the card froze
   at its last number or said "No reading". Daytrace now asks `claude -p /usage`, which Claude Code
@@ -50,6 +57,11 @@ and opening a fresh empty one above it.
   last two are refused while time is filed under the project.
 
 ### Changed
+- **Today moves less.** The arrows beside the date stay put from day to day, the bars rise once
+  per opening, a refresh settles bars in place with the open card, and holding an arrow turns
+  the dates without restarting the slide. The waiting line sits under the chart, and only when
+  something is in the way or more than 20 screenshots wait. A click on a bar no longer takes the
+  arrow keys from the days.
 - **The Usage chart keeps up with the pointer.** Its thirty days are worked out when Daytrace
   reads the ledger, at launch and when Settings opens, so the page opens on a finished chart
   and moving across it redraws only the two bars whose shading changed.

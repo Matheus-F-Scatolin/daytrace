@@ -23,7 +23,7 @@ extension AppModel {
         )
     }
 
-    /// E4: the line under Today's title that counts the screenshots still waiting for a summary,
+    /// E4: the line under Today's chart that counts the screenshots still waiting for a summary,
     /// and names what is in the way. Nil on the sample week, whose summaries never wait, and on
     /// a day with nothing waiting.
     func readerWaiting(for day: String?) -> ReaderWaiting? {
@@ -66,7 +66,7 @@ extension AppModel {
             if let selection {
                 self.select(selection)
             } else if self.readerSelection == nil {
-                self.selectNewest()
+                self.landReader()
             }
         }
     }
@@ -74,9 +74,12 @@ extension AppModel {
     /// Today detail A: a click on a Today bar opens its own window, with every moment of that
     /// app in full. The window is one instance: a second click turns it to the new bar and
     /// fronts it.
-    func openTodayDetail(day: String, chart: Waterfall, index: Int) {
+    ///
+    /// `marksFocus`: opened from the longest focus block, which is marked on the strip.
+    func openTodayDetail(day: String, chart: Waterfall, index: Int, marksFocus: Bool = false) {
         guard chart.steps.indices.contains(index) else { return }
-        todayDetail = WaterfallDetailRequest(day: day, chart: chart, index: index)
+        todayDetail = WaterfallDetailRequest(
+            day: day, chart: chart, index: index, focusIndex: marksFocus ? index : nil)
         openWindow(id: AppModel.todayDetailWindowID)
     }
 
@@ -90,15 +93,39 @@ extension AppModel {
     /// Settings, so it leaves the sample (leaving lands on Today by itself). The debounced
     /// timeline rebuild is run first, so a click inside its five seconds does not open on an
     /// empty day.
+    ///
+    /// The window comes up already turned to today: the page it was left on is not drawn first,
+    /// and today's bars settle once the fresh numbers are in.
     func openToday() {
         closeSettings()
+        let sample = isShowingSampleWeek
+        let page = ReaderSelection.day(DayBoundaries.dayString(Date()))
+        if !sample { turnToToday(page) }
         openWindow(id: AppModel.readerWindowID)
         Task { [weak self] in
             await self?.timeline?.flush()
             guard let self else { return }
-            if self.isShowingSampleWeek { return self.exitSampleWeek() }
+            if sample { return self.exitSampleWeek() }
             await self.refreshReaderIndex()
+            // Somebody who has already gone to another page is left there.
+            guard self.readerPlace == .today, self.readerSelection == page else { return }
+            // A build begun before the flush read the day as it was.
+            self.readerBuilds[page] = nil
             self.showToday()
+        }
+    }
+
+    private func turnToToday(_ page: ReaderSelection) {
+        readerPlace = .today
+        // Out of sight, the old page goes; on screen, it stays up and turns into today.
+        if !readerIsVisible, readerDocument?.selection != page { readerDocument = nil }
+        guard readerSelection != page else { return }
+        readerSelection = page
+        // Today is not in the index as last read: its page waits for the read `openToday` is
+        // about to do, rather than saying nothing was recorded.
+        if case let .day(day) = page, readerEntries[day]?.hasTimeline != true {
+            readerLoad?.cancel()
+            readerLoading = true
         }
     }
 
@@ -113,28 +140,64 @@ extension AppModel {
         }
     }
 
-    func selectNewest() {
-        if let day = readerWeeks.first?.days.first {
-            select(.day(day.day))
-        } else {
-            readerSelection = nil
-            readerDocument = nil
-        }
+    /// No page is picked yet: the newest one of whichever rail item the window is on.
+    private func landReader() {
+        if readerPlace == .weeks { show(.weeks) } else { showToday() }
     }
 
     /// `ReaderView` appeared. The window opens by more ways than `openReader` (at launch, from
     /// the Dock tile, from the open shortcut), and those pick no page, so Today drew its empty
     /// line until a trip to Weeks and back picked a day. Whatever opened it, a first open lands
     /// on a page.
+    ///
+    /// A window left on today and opened on a later day opens on the new one, with no look at the
+    /// old one first; left on today and opened the same day, it reads today again at once rather
+    /// than at the next minute.
     func readerAppeared() async {
+        let today = DayBoundaries.dayString(Date())
+        if readerFollowsToday, readerFollow.next(from: readerSelection, today: today) != nil {
+            readerSelection = nil
+            readerFocusDay = today
+            readerLoading = true
+        }
+        let left = readerSelection
         await refreshReaderIndex()
-        guard readerSelection == nil else { return }
-        if readerPlace == .weeks { show(.weeks) } else { showToday() }
+        guard let open = readerSelection else {
+            landReader()
+            return
+        }
+        // `openToday` is reading today in: the page waits for that, and never says nothing was
+        // recorded in between.
+        if readerLoading, open == .day(today), readerEntries[today]?.hasTimeline != true { return }
+        guard open == left, ReaderTick.decide(open: open, today: today).rebuildDocument else { return }
+        readerCache.dropHoldingToday(today)
+        loadReaderDocument()
+    }
+
+    /// The sample week and the tour choose their own pages.
+    private var readerFollowsToday: Bool { !isShowingSampleWeek && tour.state == nil }
+
+    /// The open page moves on with the calendar: one that held today turns to the new day (or the
+    /// new week) once that has something in it, sliding as any turn does. True when it turned.
+    func rollReaderToToday() -> Bool {
+        let today = DayBoundaries.dayString(Date())
+        readerFollow.look(at: readerSelection, today: today)
+        guard readerFollowsToday,
+              let next = readerFollow.next(from: readerSelection, today: today) else { return false }
+        switch next {
+        case let .day(day):
+            guard readerWeeks.contains(where: { $0.days.contains { $0.day == day } }) else { return false }
+        case let .week(monday):
+            guard readerWeeks.contains(where: { $0.monday == monday }) else { return false }
+        }
+        readerSelection = next
+        return true
     }
 
     /// `ReaderView` appeared or went away. The window is the only thing that knows.
     func readerWindow(isVisible: Bool) {
         readerIsVisible = isVisible
+        if !isVisible { readerBarsStand = false }
         // G4: "Your day has started." is said on the first Today you see after it, then not again.
         if !isVisible, !isShowingSampleWeek { firstSummaryJustArrived = false }
     }
@@ -197,7 +260,10 @@ extension AppModel {
         readerPlace = .today
         let today = DayBoundaries.dayString(Date())
         let days = readerWeeks.flatMap(\.days).map(\.day)
-        select(.day(days.contains(today) || days.isEmpty ? today : days[0]))
+        let day = days.contains(today) || days.isEmpty ? today : days[0]
+        select(.day(day))
+        // An older day here only stands in for today, so the page still moves on to it.
+        readerFollow.stand(in: day)
     }
 
     /// E3: T on the keyboard. On Today, the rail's Today; on Weeks, back to this week.
@@ -232,6 +298,8 @@ extension AppModel {
     func openDayFromWeek(_ day: String, opening target: WaterfallFocus.Target? = nil) {
         let back = ReaderTodayLink.weekReturn(from: readerSelection, opening: day)
         readerOpenBar = target.map { WaterfallFocus(day: day, target: $0) }
+        // The card opens beside a bar already standing, even on the first Today of this opening.
+        if target != nil { readerBarsStand = true }
         readerPlace = .today
         select(.day(day))
         readerBackToWeek = back

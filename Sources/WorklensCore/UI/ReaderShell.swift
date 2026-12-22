@@ -127,6 +127,27 @@ public enum ReaderShellCopy {
         return formatter.string(from: start)
     }
 
+    /// The titles the widest day can have, for the slot the date stands in: every weekday in
+    /// every month, on two-digit days.
+    public static func dayTitleSamples(locale: Locale = .current) -> [String] {
+        (1...12).flatMap { month in
+            (22...28).map { dayTitle(String(format: "2026-%02d-%02d", month, $0), locale: locale) }
+        }
+    }
+
+    /// What `Active time` and `Context switches` count. A switch is a change of app: moving
+    /// between two tasks in one app is not one (`StatsAggregator.switchPairs`).
+    public static let activeTimeMeaning = L10n.string("Time you were at your Mac or in a meeting.")
+    public static let contextSwitchesMeaning = L10n.string("Times you moved from one app to another.")
+    /// `09:30-10:45 in Claude Desktop`.
+    public static func focusWhen(_ range: String, app: String) -> String {
+        L10n.format("%1$@ in %2$@", range, app)
+    }
+    /// The detail window's line under the strip, opened from the fact.
+    public static func focusMarked(_ range: String) -> String {
+        L10n.format("Your longest focus block, %@.", range)
+    }
+
     /// `42% of your active time`.
     public static func share(_ percent: Int) -> String {
         L10n.format("%lld%% of your active time", percent)

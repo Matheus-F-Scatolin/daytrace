@@ -1287,7 +1287,11 @@ final class AppModel: ObservableObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.recheckPermissions()
-                Task { await self?.refreshCounters() }
+                Task {
+                    await self?.refreshCounters()
+                    // Slept past midnight: an open Today is on the new day at once, not at the next tick.
+                    await self?.runReaderTick()
+                }
             }
         }
     }
@@ -1307,6 +1311,7 @@ final class AppModel: ObservableObject {
         )
         if decision.refreshIndex { await refreshReaderIndex() }
         readerCache.dropHoldingToday(DayBoundaries.dayString(Date()))
+        if rollReaderToToday() { return }
         if decision.rebuildDocument { loadReaderDocument() }
     }
 
@@ -3374,6 +3379,7 @@ final class AppModel: ObservableObject {
         didSet {
             guard oldValue != readerSelection else { return }
             if case let .day(day)? = readerSelection { readerFocusDay = day }
+            readerFollow.look(at: readerSelection, today: DayBoundaries.dayString(Date()))
             readerBackToWeek = ReaderTodayLink.keeping(readerBackToWeek, after: readerSelection)
             loadReaderDocument()
         }
@@ -3383,6 +3389,10 @@ final class AppModel: ObservableObject {
     @Published var readerPlace: ReaderPlace = .today
     /// The last day the reader was on, so Weeks → Today lands back on it.
     var readerFocusDay: String?
+    /// Whether the page on screen held today, so it moves on with the calendar.
+    var readerFollow = ReaderFollow()
+    /// Today's bars have stood up since the window opened: they rise once per opening.
+    var readerBarsStand = false
     /// E6: the bar Today pins open once its day is drawn, after a click on Weeks. The chart
     /// takes it (and clears it) when it draws that day.
     @Published var readerOpenBar: WaterfallFocus?

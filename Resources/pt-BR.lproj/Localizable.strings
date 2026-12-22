@@ -987,3 +987,9 @@
 "Only %@ summarizes your screenshots. If it can't answer, they wait until it can." = "Só o %@ resume suas capturas. Se ele não puder responder, elas esperam até ele poder.";
 "Through Claude Code on this Mac. No extra cost." = "Pelo Claude Code neste Mac. Sem custo extra.";
 "Through Codex on this Mac. No extra cost." = "Pelo Codex neste Mac. Sem custo extra.";
+
+/* UX today */
+"%1$@ in %2$@" = "%1$@ no %2$@";
+"Time you were at your Mac or in a meeting." = "Tempo em que você estava no Mac ou em reunião.";
+"Times you moved from one app to another." = "Vezes em que você passou de um app para outro.";
+"Your longest focus block, %@." = "Seu maior bloco de foco, %@.";

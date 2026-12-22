@@ -174,9 +174,9 @@ struct ReaderView: View {
     /// hand reaches for first. Settings, which has text fields, turns all four off.
     ///
     /// E2 changed one thing here, on purpose: while the waterfall has the keyboard (Tab reached
-    /// it, or a click pinned a bar), bare ← → move between its bars instead of stepping days, as
-    /// in any chart you can focus. ⌘← ⌘→ still step days, and a click outside the chart gives
-    /// the bare arrows back.
+    /// it; a click never does), bare ← → move between its bars instead of stepping days, as in
+    /// any chart you can focus. ⌘← ⌘→ still step days, and Esc or a click gives the bare arrows
+    /// back.
     private var windowShortcuts: some View {
         Group {
             // #286: ⌘, from inside the window too, for when `DockPresence` has not put a menu
