@@ -562,9 +562,12 @@ private struct SpendChart: View {
                             hover(nil)
                         }
                     }
-                    .gesture(press(bars) { x in
-                        UsageSummary.barIndex(
-                            atX: Double(x), leading: Double(axis), step: Double(step), count: bars.count)
+                    .gesture(press(bars) { at in
+                        // `barIndex` takes a point past either end as the end day; off the plot is
+                        // off every day.
+                        guard CGRect(x: axis, y: 0, width: plotWidth, height: plotHeight).contains(at) else { return nil }
+                        return UsageSummary.barIndex(
+                            atX: Double(at.x), leading: Double(axis), step: Double(step), count: bars.count)
                     })
                     .pointingHand(hovered.map { bars.indices.contains($0) && opens(bars[$0]) } ?? false)
                     .accessibilityHidden(true)
@@ -593,17 +596,20 @@ private struct SpendChart: View {
         .accessibilityLabel(String(localized: "Summaries for the last 30 days", comment: "VoiceOver"))
     }
 
-    /// The sample week's days are not the ledger's, so nothing opens from here while it is up.
-    private func opens(_ bar: UsageChart.Bar) -> Bool { bar.opensDay && !model.isShowingSampleWeek }
+    /// The sample week's days are not the ledger's, so nothing opens from here while it is up. A
+    /// day whose screenshots were deleted keeps its usage, but has no page left to open.
+    private func opens(_ bar: UsageChart.Bar) -> Bool {
+        bar.opensDay && !model.isShowingSampleWeek && model.readerEntries[bar.day] != nil
+    }
 
     /// UX 42: a click on a day with data opens it on Today. The band darkens while the day is
     /// held, and moving off it before letting go opens nothing.
-    private func press(_ bars: [UsageChart.Bar], day: @escaping (CGFloat) -> Int?) -> some Gesture {
+    private func press(_ bars: [UsageChart.Bar], day: @escaping (CGPoint) -> Int?) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.plotSpace))
             .onChanged { drag in
-                guard !pressLeft, let start = day(drag.startLocation.x), bars.indices.contains(start),
+                guard !pressLeft, let start = day(drag.startLocation), bars.indices.contains(start),
                       opens(bars[start]) else { return }
-                if day(drag.location.x) == start {
+                if day(drag.location) == start {
                     pressed = start
                 } else {
                     pressed = nil
