@@ -347,6 +347,7 @@ public enum ProjectSpans {
     public struct Assignment: Sendable, Equatable {
         public var start: Date
         public var end: Date
+        /// `ProjectAssignment.noProject` for a stretch you took out of every project.
         public var project: String
         public var name: String?
         /// Higher wins an overlap between two of the same hand: the newest assignment.
@@ -595,12 +596,20 @@ public enum ProjectSpans {
                     if let project = piece.decision.project, project != winner.project {
                         piece.decision.overridden.insert(project)
                     }
-                    let rule: ProjectSpan.Rule = winner.byUser ? .assignment : .curatorAssignment
-                    piece.decision.project = winner.project
-                    piece.decision.name = winner.name ?? winner.project
-                    piece.decision.rule = rule
-                    piece.decision.reason = nil
-                    piece.secondsByRule = [rule.rawValue: piece.seconds]
+                    if winner.project == ProjectAssignment.noProject {
+                        piece.decision.project = nil
+                        piece.decision.name = nil
+                        piece.decision.rule = nil
+                        piece.decision.reason = .noEvidence
+                        piece.secondsByRule = [:]
+                    } else {
+                        let rule: ProjectSpan.Rule = winner.byUser ? .assignment : .curatorAssignment
+                        piece.decision.project = winner.project
+                        piece.decision.name = winner.name ?? winner.project
+                        piece.decision.rule = rule
+                        piece.decision.reason = nil
+                        piece.secondsByRule = [rule.rawValue: piece.seconds]
+                    }
                     piece.isDetour = false
                 } else {
                     piece.secondsByRule = segment.secondsByRule.mapValues { $0 * share }

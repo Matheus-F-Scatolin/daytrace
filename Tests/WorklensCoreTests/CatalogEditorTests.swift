@@ -249,6 +249,22 @@ struct CatalogEditorTests {
         }
     }
 
+    @Test("you can take a stretch out of every project; undo puts it back and teaches nothing")
+    func assignToNone() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        let none = CatalogOperation.assign(from: at(200), to: at(260), project: ProjectAssignment.noProject)
+        let rules = f.taxonomy.catalogRuleList.count
+        let rows = try f.assignments.all().count
+        let change = try f.editor.apply(none, actor: .user)
+        #expect(change.summary == "Took a stretch out of its project")
+        #expect(try f.assignments.all().last?.projectKey == ProjectAssignment.noProject)
+        try f.editor.undo(change.id, actor: .user)
+        #expect(try f.assignments.all().count == rows)
+        #expect(f.taxonomy.catalogRuleList.count == rules)
+        #expect(throws: CatalogEditorError.unknownProject("")) { try f.editor.apply(none, actor: .curator) }
+    }
+
     @Test("a line is not undone when something it touched has changed since")
     func changedSinceRefuses() throws {
         let f = try fixture()

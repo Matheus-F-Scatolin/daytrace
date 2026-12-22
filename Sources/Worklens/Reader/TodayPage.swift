@@ -84,7 +84,11 @@ struct TodayPage: View {
                             litBar: litFocus ? chart.focusBar : nil, keysTaken: chartHasKeys,
                             escapeTaken: $chartHasEscape,
                             openBar: $model.readerOpenBar,
-                            openDetail: { model.openTodayDetail(day: dayKey, chart: chart, index: $0) }
+                            readBar: model.todayDetail?.day == dayKey ? model.todayDetail?.index : nil,
+                            openDetail: { index, landing, app in
+                                model.openTodayDetail(
+                                    day: dayKey, chart: chart, index: index, landing: landing, keptApp: app)
+                            }
                         )
                             // E1: the bars morph from one day to the next; under Reduce Motion
                             // the chart is a new one each day, crossfading in place.
@@ -304,8 +308,11 @@ struct WaterfallChart: View {
     let escapeTaken: Binding<Bool>
     /// E6: a bar to pin open once this day is drawn, from a click on Weeks.
     let openBar: Binding<WaterfallFocus?>
-    /// Today detail A: a click on a bar, or Return on one, opens it in the detail window.
-    let openDetail: (Int) -> Void
+    /// UX 20: the bar the detail window is on, softly marked while that window is open.
+    let readBar: Int?
+    /// Today detail A: a click on a bar, or Return on one, opens it in the detail window. From a
+    /// bar Weeks pinned it also hands over the stretch clicked there and the app inside Others.
+    let openDetail: (Int, WaterfallFocus.Stretch?, String?) -> Void
 
     /// The column under the pointer, or the keyboard's.
     @State private var hot: Int?
@@ -325,6 +332,8 @@ struct WaterfallChart: View {
     /// E6: the app picked out in the pinned Others bar's list, when Weeks opened it for an app
     /// that is inside Others on this day.
     @State private var highlight: String?
+    /// UX 26: the block or meeting clicked on Weeks, which the pinned card leads with.
+    @State private var landing: WaterfallFocus.Stretch?
     /// The keyboard reached the chart (Tab), rather than a click: only then the focus ring.
     @State private var keyboardFocus = false
     @State private var risen: Bool
@@ -352,7 +361,7 @@ struct WaterfallChart: View {
     init(
         chart: Waterfall, dayKey: String, plotHeight: CGFloat, stands: @escaping () -> Bool, rose: @escaping () -> Void,
         litBar: Int?, keysTaken: Binding<Bool>, escapeTaken: Binding<Bool>, openBar: Binding<WaterfallFocus?>,
-        openDetail: @escaping (Int) -> Void
+        readBar: Int?, openDetail: @escaping (Int, WaterfallFocus.Stretch?, String?) -> Void
     ) {
         self.chart = chart
         self.dayKey = dayKey
@@ -362,6 +371,7 @@ struct WaterfallChart: View {
         self.keysTaken = keysTaken
         self.escapeTaken = escapeTaken
         self.openBar = openBar
+        self.readBar = readBar
         self.openDetail = openDetail
         self.stands = stands
         _risen = State(initialValue: stands())
@@ -399,7 +409,7 @@ struct WaterfallChart: View {
         .onChange(of: opened, initial: true) { old, new in present(new, from: old) }
         // The picked-out row belongs to the bar Weeks opened, and goes when that bar does.
         .onChange(of: pinned) { old, new in
-            if old != nil, new == nil { highlight = nil }
+            if old != nil, new == nil { dropFocus() }
         }
         .onChange(of: focused) { _, isFocused in
             if isFocused {
@@ -495,6 +505,21 @@ struct WaterfallChart: View {
                 .opacity(litBar == nil ? 0 : 0.55)
                 .animation(Theme.Motion.crossfade, value: litBar)
                 .accessibilityHidden(true)
+            // UX 20: the bar the detail window is on, fainter, and not under the tooltip's own band.
+            ZStack(alignment: .topLeading) {
+                if let readBar {
+                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
+                        .fill(ReaderTheme.active)
+                        .frame(width: gap, height: plotHeight + 10)
+                        .offset(x: CGFloat(readBar) * gap, y: -6)
+                        .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.select), value: readBar)
+                        .opacity(tipShows && tipBar == readBar ? 0 : 0.3)
+                        .animation(Theme.Motion.crossfade, value: tipShows && tipBar == readBar)
+                        .transition(.opacity)
+                }
+            }
+            .animation(Theme.Motion.crossfade, value: readBar == nil)
+            .accessibilityHidden(true)
             // E2: a soft band behind the column being read, sliding with the tooltip.
             RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
                 .fill(ReaderTheme.active)
@@ -559,8 +584,7 @@ struct WaterfallChart: View {
                     guard let index = pressedColumn(drag, width: width, gap: gap) else { return }
                     keyboardFocus = false
                     focused = false
-                    pinned = nil
-                    openDetail(index)
+                    open(index)
                 }
         )
         .modifier(PointingHandCursor())
@@ -668,7 +692,7 @@ struct WaterfallChart: View {
     /// first cancelled the task during its wait, and the day opened with nothing pinned.
     private func pinFromWeeks() async {
         guard let request = openBar.wrappedValue, request.day == dayKey else { return }
-        guard let found = chart.bar(for: request.target) else {
+        guard let found = chart.bar(for: request) else {
             openBar.wrappedValue = nil
             return
         }
@@ -676,6 +700,7 @@ struct WaterfallChart: View {
         guard !Task.isCancelled, openBar.wrappedValue == request else { return }
         pin(found.index)
         highlight = found.highlight
+        landing = request.stretch
         openBar.wrappedValue = nil
     }
 
@@ -683,6 +708,7 @@ struct WaterfallChart: View {
         guard let next = chart.bar(from: pinned ?? hot, by: offset) else { return .ignored }
         keyboardFocus = true
         if pinned != nil {
+            if pinned != next { dropFocus() }
             pinned = next
             pinnedAt = NSEvent.mouseLocation
         }
@@ -694,10 +720,21 @@ struct WaterfallChart: View {
     private func openFromKeyboard() -> KeyPress.Result {
         guard !steps.isEmpty else { return .ignored }
         keyboardFocus = true
-        let index = pinned ?? hot ?? 0
-        pinned = nil
-        openDetail(index)
+        open(pinned ?? hot ?? 0)
         return .handled
+    }
+
+    /// Opens a bar in the detail window. The one Weeks pinned lets go, and takes along what was
+    /// clicked there (UX 26).
+    private func open(_ index: Int) {
+        let focus = pinned == index ? (landing, highlight) : (nil, nil)
+        pinned = nil
+        openDetail(index, focus.0, focus.1)
+    }
+
+    private func dropFocus() {
+        highlight = nil
+        landing = nil
     }
 
     private func bar(_ step: Waterfall.Step, index: Int) -> some View {
@@ -728,7 +765,7 @@ struct WaterfallChart: View {
             .accessibilityLabel("\(step.name), \(Waterfall.duration(step.minutes))")
             .accessibilityValue(sentence(step) ?? "")
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { openDetail(index) }
+            .accessibilityAction { open(index) }
     }
 
     private func fill(_ step: Waterfall.Step) -> Color {
@@ -745,16 +782,32 @@ struct WaterfallChart: View {
             ? chart.dayRange(timeZone: .current, locale: .autoupdatingCurrent) : chart.sentence(for: step)
     }
 
+    /// UX 26: the block or meeting clicked on Weeks, and what you were doing in it, for the bar it
+    /// pinned.
+    private func lead(_ step: Waterfall.Step) -> (time: String, text: String?)? {
+        guard let landing, let pinned, steps.indices.contains(pinned), steps[pinned].id == step.id else { return nil }
+        let request = WaterfallDetailRequest(
+            day: dayKey, chart: chart, index: pinned, landing: landing, keptApp: highlight)
+        return (
+            landing.heading(timeZone: .current, locale: .autoupdatingCurrent),
+            landing.text ?? request.detail.flatMap(request.landed(in:))?.text
+        )
+    }
+
     private func tooltip(_ step: Waterfall.Step) -> some View {
-        ReaderTooltip(
+        let lead = lead(step)
+        // What the lead says is not said twice.
+        let summary = chart.summary(for: step).flatMap { $0 == lead?.text ? nil : $0 }
+        return ReaderTooltip(
             title: step.name,
             value: Waterfall.duration(step.minutes),
-            detail: chart.summary(for: step),
+            lead: lead,
+            detail: summary,
             rows: chart.rows(for: step),
             // Total: when the day started and ended. The three facts are above the chart already.
             sentences: sentence(step).map { [$0] } ?? [],
             // I2: two or three of the app's summaries, in the order you did them.
-            moments: chart.moments(for: step).map {
+            moments: chart.moments(for: step).filter { $0.text != lead?.text }.map {
                 (Format.clock($0.start, timeZone: .current, locale: .autoupdatingCurrent), $0.text)
             },
             highlightedRow: step.kind == .others ? highlight : nil,

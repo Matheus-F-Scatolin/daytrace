@@ -220,6 +220,18 @@ struct ProjectSpansTests {
         #expect(spans[3].rule == .projectHint)
     }
 
+    /// UX 25: `No project` in the detail window.
+    @Test func aStretchTakenOutOfEveryProjectReadsAsNone() {
+        var input = row(["a", "a", "a", "a"])
+        input.assignments = [
+            ProjectSpans.Assignment(start: at(1), end: at(3), project: ProjectAssignment.noProject, order: 1),
+        ]
+        let spans = ProjectSpans.build(input)
+        #expect(spans.map(\.project) == ["a", nil, "a"])
+        #expect(ProjectSpans.project(from: at(1), to: at(3), in: spans) == nil)
+        #expect(spans[1].rule == nil)
+    }
+
     @Test func anAssignmentNeverClaimsIdleOrRedactedFramesOrUncoveredTime() {
         var input = ProjectSpans.Input(
             accounting: [covered(0, 3), covered(3, 4, .idle), covered(4, 5, .locked), covered(5, 6)],

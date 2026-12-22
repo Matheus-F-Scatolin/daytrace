@@ -33,7 +33,7 @@ struct SettingsPage: View {
         }
         .environment(\.settingsSaved, model.settingsSaved)
         .overlay { SummaryConnectPanelLayer(model: model, shown: $connectPanel) }
-        .overlay(alignment: .bottom) { SettingsToastView(model: model) }
+        .overlay(alignment: .bottom) { SettingsToastView(toast: model.settingsToast, announce: model.settingsAnnounce) }
         .environment(\.summaryConnectPanel, $connectPanel)
         // Esc closes the panel first, then the newest thing open on the page, then leaves Settings.
         .background(SettingsEscape {
@@ -313,8 +313,11 @@ struct SettingsSectionView: View {
 /// "Claude connected". D7: after a removal it is the interactive one — "Took Slack off Never look
 /// at · Undo" — held five seconds, paused while the pointer is on it, with a thin line under it
 /// draining as the time runs out.
-private struct SettingsToastView: View {
-    @ObservedObject var model: AppModel
+///
+/// UX 25: the detail window shows its own at its foot, so the toast is handed in.
+struct SettingsToastView: View {
+    let toast: SettingsToast?
+    let announce: (String) -> Void
     @State private var shown: SettingsToast?
     /// Seconds left on the clock, counted from `runningSince`; nil while it is paused.
     @State private var remaining: Double = 0
@@ -338,7 +341,7 @@ private struct SettingsToastView: View {
         .padding(.horizontal, 16)
         .allowsHitTesting(shown?.undo != nil)
         .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: shown)
-        .onChange(of: model.settingsToast) { _, toast in
+        .onChange(of: toast) { _, toast in
             guard let toast else { return }
             show(toast)
         }
@@ -388,7 +391,7 @@ private struct SettingsToastView: View {
     private func show(_ toast: SettingsToast) {
         shown = toast
         remaining = toast.undo == nil ? Self.plainHold : Self.undoHold
-        model.settingsAnnounce(toast.text)
+        announce(toast.text)
         run()
     }
 
@@ -425,7 +428,7 @@ private struct SettingsToastView: View {
         shown = nil
         runningSince = nil
         toast.undo?()
-        model.settingsAnnounce(String(localized: "Undone", comment: "VoiceOver"))
+        announce(String(localized: "Undone", comment: "VoiceOver"))
     }
 }
 

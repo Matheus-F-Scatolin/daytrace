@@ -169,10 +169,6 @@ public enum ReaderCopy {
     public static func detailTitle(_ name: String, day: String) -> String {
         L10n.format("%1$@ · %2$@", name, ReaderShellCopy.dayTitle(day, locale: .autoupdatingCurrent))
     }
-    public static let detailStripHint = L10n.string("Point at a moment to find it on the strip.")
-    public static func detailStripAt(_ clock: String) -> String {
-        L10n.format("At %@ on the strip above.", clock)
-    }
     public static let detailNothingOpen = L10n.string("Click a bar on Today to read it here.")
     public static func detailPrevious(_ name: String) -> String { L10n.format("Previous: %@", name) }
     public static func detailNext(_ name: String) -> String { L10n.format("Next: %@", name) }
@@ -297,6 +293,14 @@ public enum ReaderTick {
             refreshIndex: indexCoversToday,
             rebuildDocument: open.map { holdsToday($0, today: today, timeZone: timeZone) } ?? false
         )
+    }
+
+    /// UX 20: whether a tick reads the detail window's day again by itself: it is on today, and no
+    /// Today page on screen is doing it (Weeks, an earlier day or a closed window does not).
+    public static func rebuildsDetail(
+        day: String?, page: ReaderSelection?, pageIsVisible: Bool, today: String
+    ) -> Bool {
+        day == today && !(pageIsVisible && page == .day(today))
     }
 
     /// Whether a page is one that changes: today, or the week holding it, whose chart and grid

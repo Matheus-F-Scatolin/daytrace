@@ -234,7 +234,8 @@ public struct CatalogEditor: Sendable {
                 to: &draft
             )
         case CatalogPayload.Op.assign:
-            guard let key = op.project, let from = op.from, let to = op.to else { return }
+            guard let key = op.project, key != ProjectAssignment.noProject, let from = op.from, let to = op.to
+            else { return }
             add(
                 CatalogRule(
                     kind: .stretch, match: Self.iso(from) + "/" + Self.iso(to), target: .project(key), negative: true,

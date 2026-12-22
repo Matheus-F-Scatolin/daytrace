@@ -60,7 +60,7 @@ struct WaterfallDetailTests {
         #expect(detail.tagsApps)
         let total = try #require(WaterfallDetail(chart: chart, index: chart.steps.count - 1))
         #expect(total.moments.map(\.app) == ["Claude", "Xcode", "Claude", "Notes", "Music"])
-        #expect(total.moments.map(\.id) == Array(0..<5))
+        #expect(Set(total.moments.map(\.id)).count == 5)
         #expect(total.segments.count == 6)
     }
 
@@ -127,6 +127,102 @@ struct WaterfallDetailTests {
         let strip = try #require(DayStrip(chart: chart, timeZone: utc))
         #expect(strip.start == at(60))
         #expect(strip.end >= at(165))
+    }
+
+    @Test("a row keeps its id when the day grows, and a touching stretch with the same sentence lengthens it")
+    func stableMoments() throws {
+        var chart = chart()
+        let before = try #require(WaterfallDetail(chart: chart, index: chart.steps.count - 1))
+        chart.stretches["safari"] = [.init(start: at(5), end: at(8), text: "Opens a page.")]
+        let after = try #require(WaterfallDetail(chart: chart, index: chart.steps.count - 1))
+        #expect(Set(before.moments.map(\.id)).isSubset(of: Set(after.moments.map(\.id))))
+        #expect(after.moments.first?.text == "Opens a page.")
+        #expect(before.moments.first?.start == at(10))
+        #expect(before.moments.first?.end == at(70))
+    }
+
+    @Test("the same sentence after a gap keeps its own time, outside the row's")
+    func laterStretches() throws {
+        var chart = chart()
+        chart.stretches["claude"] = [
+            .init(start: at(10), end: at(20), text: "Same."), .init(start: at(60), end: at(90), text: "Same."),
+        ]
+        let index = try #require(chart.steps.firstIndex { $0.key == "claude" })
+        let detail = try #require(WaterfallDetail(chart: chart, index: index))
+        #expect(detail.moments.map(\.end) == [at(20)])
+        #expect(detail.moment(covering: .init(start: at(60), end: at(90))) == detail.moments.first)
+    }
+
+    @Test("the legend lists the gathered apps, most time first, and shortens a site's name")
+    func legend() throws {
+        var chart = chart()
+        chart.names["notes"] = "Web browser / Notes"
+        let others = try #require(chart.steps.firstIndex { $0.kind == .others })
+        let detail = try #require(WaterfallDetail(chart: chart, index: others))
+        #expect(detail.legend.map(\.key) == ["notes", "music"])
+        #expect(detail.legend.map(\.minutes) == [10, 5])
+        #expect(detail.legend.first?.shortName == "Notes")
+        let total = try #require(WaterfallDetail(chart: chart, index: chart.steps.count - 1))
+        #expect(total.legend.map(\.key) == ["claude", "xcode", "safari", "notes", "music"])
+        let app = try #require(WaterfallDetail(chart: chart, index: 0))
+        #expect(app.legend.isEmpty)
+    }
+
+    @Test("the strip's marker snaps to the nearest start, inside one app when the legend keeps one")
+    func nearest() throws {
+        let chart = chart()
+        let total = try #require(WaterfallDetail(chart: chart, index: chart.steps.count - 1))
+        #expect(total.nearest(to: at(180))?.start == at(200))
+        #expect(total.nearest(to: at(180), key: "xcode")?.start == at(75))
+        #expect(total.nearest(to: at(180), key: "safari") == nil)
+    }
+
+    @Test("a time from Weeks finds the moment that fills most of it")
+    func covering() throws {
+        let chart = chart()
+        let total = try #require(WaterfallDetail(chart: chart, index: chart.steps.count - 1))
+        #expect(total.moment(covering: .init(start: at(60), end: at(120)))?.key == "xcode")
+        #expect(total.moment(covering: .init(start: at(320), end: at(330))) == nil)
+    }
+
+    @Test("a click on an app inside Others lands on that app's moment, never on its neighbour's")
+    func landsOnKeptApp() throws {
+        var chart = chart()
+        // Notes filled 22 minutes of the half hour, Music only 8, and Music was clicked.
+        chart.stretches["notes"] = [.init(start: at(300), end: at(322), text: "Adds three lines.")]
+        chart.stretches["music"] = [.init(start: at(322), end: at(330), text: "Starts an album.")]
+        let others = try #require(chart.steps.firstIndex { $0.kind == .others })
+        var request = WaterfallDetailRequest(
+            day: "2026-12-12", chart: chart, index: others,
+            landing: .init(start: at(300), end: at(330)), keptApp: "Music")
+        let detail = try #require(request.detail)
+        #expect(request.keptKey(in: detail) == "music")
+        #expect(request.landed(in: detail)?.text == "Starts an album.")
+        // Nothing of the kept app in that time: no row is lit, rather than a hidden one.
+        request.landing = .init(start: at(300), end: at(320))
+        #expect(request.landed(in: detail) == nil)
+        request.keptApp = nil
+        #expect(request.landed(in: detail)?.key == "notes")
+    }
+
+    @Test("a day read again keeps the window on its app, and closes it when the app is gone")
+    func refreshed() throws {
+        let chart = chart()
+        let xcode = try #require(chart.steps.firstIndex { $0.key == "xcode" })
+        let request = WaterfallDetailRequest(day: "2026-12-12", chart: chart, index: xcode, focusIndex: xcode)
+        var apps: [Waterfall.Item] = [
+            .init(name: "Xcode", minutes: 200, key: "xcode"), .init(name: "Claude", minutes: 120, key: "claude"),
+        ]
+        func day(_ apps: [Waterfall.Item]) -> Waterfall {
+            Waterfall(
+                apps: apps, activeMinutes: apps.map(\.minutes).reduce(0, +), longestFocusMinutes: 40, contextSwitches: 1
+            )
+        }
+        let next = try #require(request.refreshed(with: day(apps)))
+        #expect(next.index == 0)
+        #expect(next.focusIndex == 0)
+        apps.removeFirst()
+        #expect(request.refreshed(with: day(apps)) == nil)
     }
 
     @Test("previous and next go round the ends")

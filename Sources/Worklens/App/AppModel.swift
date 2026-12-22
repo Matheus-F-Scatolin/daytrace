@@ -1311,6 +1311,7 @@ final class AppModel: ObservableObject {
     /// frame counts and its timeline. `ReaderTick.decide` is the whole rule, asserted without a
     /// window.
     private func runReaderTick() async {
+        await refreshDetailOffPage()
         guard readerIsVisible else { return }
         let decision = ReaderTick.decide(
             open: readerSelection, today: DayBoundaries.dayString(Date())
@@ -2851,6 +2852,7 @@ final class AppModel: ObservableObject {
                 MenuBarIconMotion.shared.shutter()
                 if hud { HUD.shared.show(.line(symbol: "trash", text: done)) }
                 finished?(summary.frames)
+                await self.reloadReaderAfterErase()
                 await self.refreshCounters()
                 await self.refreshScreenshotBytes()
             } catch {
@@ -3451,7 +3453,15 @@ final class AppModel: ObservableObject {
     @Published var readerBackToWeek: ReaderTodayLink.WeekReturn?
     /// Today detail A: the bar the detail window reads, and the day's chart it was opened from.
     /// Set by a click on a Today bar (`openTodayDetail`); the window's ‹ › step it.
+    /// Nil closes the window.
     @Published var todayDetail: WaterfallDetailRequest?
+    /// UX 25: the detail window's own toast, so a move says itself there and not in Settings.
+    @Published var todayDetailToast: SettingsToast?
+    /// UX 25: bumped by a move or its Undo, so the window reads the day's projects again.
+    @Published var todayDetailFiling = 0
+    /// UX 2: bumped when the reader's kept pages are dropped, so a page being built from what was
+    /// there before is not kept after.
+    var readerCacheEpoch = 0
     /// The `Window(id:)` the detail window lives in.
     static let todayDetailWindowID = "today-detail"
     /// Where that week was scrolled to, as a unit point, while Weeks was on it; and the one the
@@ -3465,7 +3475,10 @@ final class AppModel: ObservableObject {
     @Published var readerDocument: ReaderDocument? {
         // E1: which way the page on screen just turned, read by the title and the week grid as
         // they draw the new page.
-        didSet { readerTurn = ReaderTurn.between(oldValue?.selection, readerDocument?.selection) }
+        didSet {
+            readerTurn = ReaderTurn.between(oldValue?.selection, readerDocument?.selection)
+            refreshTodayDetail(from: readerDocument)
+        }
     }
     /// E1: the turn the last `readerDocument` change made. Not published: it only ever changes
     /// with the document, which already redraws the page.
@@ -3494,7 +3507,12 @@ final class AppModel: ObservableObject {
     /// The reader is showing the invented sample week rather than your own days.
     @Published var isShowingSampleWeek = false {
         // A page read from one database is never drawn over the other's.
-        didSet { if oldValue != isShowingSampleWeek { resetReaderCache() } }
+        didSet {
+            guard oldValue != isShowingSampleWeek else { return }
+            resetReaderCache()
+            // UX 2: the detail window reads a day of the week that just left.
+            todayDetail = nil
+        }
     }
     /// The sample's own database, open while it is shown. Never the ledger, never handed to
     /// anything but the reader.

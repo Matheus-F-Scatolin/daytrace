@@ -17,6 +17,8 @@ struct ProjectsSection: View {
                 .settingsAnchor(.projects, model: model, cornerRadius: ReaderTheme.Radius.field)
             ProjectsChangesList(model: model, revision: $revision)
         }
+        // UX 25: a stretch moved in the detail window is a line here too.
+        .onChange(of: model.todayDetailFiling) { revision += 1 }
     }
 }
 
