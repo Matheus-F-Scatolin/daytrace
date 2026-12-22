@@ -320,6 +320,7 @@ private struct SourcesGroup: View {
         // A refused Test key stays under the row only until a sync answers for that key again.
         .onChange(of: integrations.justSynced) { _, synced in
             if let synced, keyCheck?.source == synced { clearKeyCheck() }
+            if let synced, disconnectFailed == synced { disconnectFailed = nil }
         }
         .sheet(item: $setupSource) { source in
             IntegrationSetupSheet(model: model, integrations: integrations, source: source)
@@ -351,7 +352,7 @@ private struct SourcesGroup: View {
                 // above "This Mac's calendars".
                 rowName(card),
                 detail: calendar?.detail ?? detail(card),
-                note: disconnectFailed == card.source
+                note: showsDisconnectFailed(card)
                     ? nil
                     : calendar.map { row in row.note.map { SettingsRowNote(text: $0, tone: .attention) } ?? note(card) } ?? note(card),
                 detailTone: justWorked(card) ? .ok : .muted,
@@ -374,7 +375,7 @@ private struct SourcesGroup: View {
             .animation(Theme.Motion.crossfade, value: disconnecting)
             .animation(Theme.Motion.crossfade, value: card.isConfigured)
         } tail: {
-            if disconnectFailed == card.source {
+            if showsDisconnectFailed(card) {
                 HStack(spacing: 10) {
                     Text(IntegrationRemoval.failedLine(card.source))
                         .font(ReaderTheme.Size.rowDetail)
@@ -414,6 +415,12 @@ private struct SourcesGroup: View {
         // The sign-in moving on (the strip opening, the pill and the address arriving) springs
         // into place, or only fades under Reduce Motion.
         .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: integrations.google)
+    }
+
+    /// The failure line stands only while the source is still connected: gone by another route, its
+    /// "still saved" would be wrong.
+    private func showsDisconnectFailed(_ card: IntegrationCard) -> Bool {
+        disconnectFailed == card.source && card.isConfigured
     }
 
     /// Disconnect answers like every other one (UX 43): a toast once it is out, a line and Try
