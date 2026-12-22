@@ -1835,12 +1835,12 @@ page behind every section's **Learn more…** (one button in `SettingsPage`, not
 `AppModel.readerPlace`, with the Settings gear at its foot) beside one page. **Today**
 (`TodayPage`) is the date, three facts and the waterfall, drawn from `ReaderDocument.waterfall` —
 `WorklensCore/UI/Waterfall.swift`, built from the day's `DailyStats`, with a Meetings bar for
-active time no app on screen accounts for. **Weeks** (`WeekPage`) is the 08:00–20:00 grid from
+meeting time with no app on screen; switches too short for a stretch are a row of Others. **Weeks** (`WeekPage`) is the 08:00–20:00 grid from
 `ReaderDocument.calendar` — `WorklensCore/UI/WeekCalendar.swift`, which owns the 30-minute slot
 grouping and is tested in `ReaderShellTests`. Since #298 it is the calendar and nothing else.
 The Days list, the Timeline, Stats and Search pages, the toolbar's recording control and
-the compiled-in example day went with the cut; pause and resume are the menu's. App colours are `AppPalette`, keyed by app key so
-a taxonomy rename cannot move them; the tokens are `Design/ReaderTheme.swift`. It is not the window #95 deleted: that was
+the compiled-in example day went with the cut; pause and resume are the menu's. App colours are `AppPalette`: each app's
+usual one, moved to the next free one when a bigger app of the same week has it (`AppColors`); the tokens are `Design/ReaderTheme.swift`. It is not the window #95 deleted: that was
 a chat client onto data the MCP server already exposes, and this makes no model call of its own —
 it is where the app's own output is read, and it replaces `NSWorkspace.open` on a `.md` file rather
 than Claude Desktop. The menu opens it with **Open Daytrace** (⌘O); the two folder items moved
