@@ -139,6 +139,20 @@ struct TodayPageRulesTests {
         #expect(follow.next(from: nil, today: "2026-12-19") == nil)
     }
 
+    @Test func aDayStandingInForTodayMovesOnToo() {
+        // Opened early on the 18th, before anything is recorded: the 17th is shown instead.
+        var follow = ReaderFollow()
+        follow.look(at: .day("2026-12-18"), today: "2026-12-18")
+        follow.look(at: .day("2026-12-17"), today: "2026-12-18")
+        follow.stand(in: "2026-12-17")
+        follow.look(at: .day("2026-12-17"), today: "2026-12-18")
+        #expect(follow.next(from: .day("2026-12-17"), today: "2026-12-18") == .day("2026-12-18"))
+        // Another day picked since is your own choice, and so is coming back to that one.
+        follow.look(at: .day("2026-12-16"), today: "2026-12-18")
+        follow.look(at: .day("2026-12-17"), today: "2026-12-18")
+        #expect(follow.next(from: .day("2026-12-17"), today: "2026-12-18") == nil)
+    }
+
     @Test func aWeekMovesOnMondayOnly() {
         var follow = ReaderFollow()
         follow.look(at: .week("2026-12-14"), today: "2026-12-18")

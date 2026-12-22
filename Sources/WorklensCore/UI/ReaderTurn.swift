@@ -125,6 +125,12 @@ public struct ReaderFollow: Equatable, Sendable {
         }
     }
 
+    /// Today was asked for with nothing recorded yet, and `day`, the newest there is, is shown in
+    /// its place: the page turns to today as soon as it can.
+    public mutating func stand(in day: String) {
+        heldOn = day
+    }
+
     /// The page to turn to, or nil to stay: today for a day, this week for a week.
     public func next(
         from open: ReaderSelection?, today: String, timeZone: TimeZone = .current

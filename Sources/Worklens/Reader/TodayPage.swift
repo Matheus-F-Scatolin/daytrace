@@ -71,7 +71,7 @@ struct TodayPage: View {
                         .zIndex(1)
                         WaterfallChart(
                             chart: chart, dayKey: dayKey, plotHeight: plotHeight,
-                            stands: model.readerBarsStand, rose: { model.readerBarsStand = true },
+                            stands: { model.readerBarsStand }, rose: { model.readerBarsStand = true },
                             litBar: litFocus ? chart.focusBar : nil, keysTaken: chartHasKeys,
                             openBar: $model.readerOpenBar,
                             openDetail: { model.openTodayDetail(day: dayKey, chart: chart, index: $0) }
@@ -119,7 +119,7 @@ struct TodayPage: View {
             .padding(.top, 26)
             .padding(.horizontal, 28)
             // Room to scroll to the waiting line in a short window; what is above stays put.
-            .padding(.bottom, underChart == nil ? 36 : 110)
+            .padding(.bottom, underChart == nil ? 36 : 84)
             .frame(maxWidth: .infinity)
         }
     }
@@ -282,6 +282,8 @@ struct WaterfallChart: View {
     let plotHeight: CGFloat
     /// Called as the bars rise, so they rise once per opening of the window.
     let rose: () -> Void
+    /// Read as the chart appears: the window can keep this view while it is closed.
+    let stands: () -> Bool
     /// The bar the longest focus block is in, while that fact is pointed at.
     let litBar: Int?
     /// E2: true while the chart has the keyboard, so the window leaves ← → to it rather than
@@ -333,7 +335,7 @@ struct WaterfallChart: View {
     }
 
     init(
-        chart: Waterfall, dayKey: String, plotHeight: CGFloat, stands: Bool, rose: @escaping () -> Void,
+        chart: Waterfall, dayKey: String, plotHeight: CGFloat, stands: @escaping () -> Bool, rose: @escaping () -> Void,
         litBar: Int?, keysTaken: Binding<Bool>, openBar: Binding<WaterfallFocus?>,
         openDetail: @escaping (Int) -> Void
     ) {
@@ -345,7 +347,8 @@ struct WaterfallChart: View {
         self.keysTaken = keysTaken
         self.openBar = openBar
         self.openDetail = openDetail
-        _risen = State(initialValue: stands)
+        self.stands = stands
+        _risen = State(initialValue: stands())
     }
 
     var body: some View {
@@ -747,8 +750,20 @@ struct WaterfallChart: View {
 
     /// Bars start flat and rise, one after another, the first time a chart is up in this window.
     private func rise() async {
-        guard !risen else { return }
+        guard !stands() else {
+            risen = true
+            return
+        }
         rose()
+        // Left standing by the window's last opening: flat again at once, not by falling, and with
+        // nothing open.
+        if risen {
+            hot = nil
+            pinned = nil
+            var flat = Transaction()
+            flat.disablesAnimations = true
+            withTransaction(flat) { risen = false }
+        }
         if !reduceMotion { try? await Task.sleep(for: .seconds(ReaderMotion.riseDelay)) }
         risen = true
     }
