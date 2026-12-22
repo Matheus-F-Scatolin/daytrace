@@ -266,6 +266,7 @@ struct PrivacySection: View {
             } else {
                 deleting = false
                 withAnimation(Theme.Motion.status(reduceMotion: reduceMotion)) { eraseFailed = true }
+                model.settingsAnnounce(String(localized: "Couldn't finish deleting", comment: "Inline confirm"))
             }
         }
         switch pending.kind {
@@ -291,6 +292,8 @@ struct PrivacySection: View {
             }
             shownCount = nil
             deleting = false
+            // The question that had VoiceOver's focus is gone, so the result is said.
+            if let eraseLine { model.settingsAnnounce(eraseLine) }
         }
     }
 
