@@ -56,10 +56,12 @@ struct SummaryOrderRowLayout<Trailing: View, Tail: View>: View {
                                 }
                             }
                             .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: inUse)
-                            let line = fallback ?? fact
+                            // "Verified just now" shows on any row; a quiet one goes back to its line.
+                            let showsFact = fallback == nil || factTone == .ok
+                            let line = showsFact ? fact : fallback ?? fact
                             Text(line)
                                 .font(ReaderTheme.Size.rowDetail)
-                                .foregroundStyle(SettingsRowNote(text: line, tone: fallback == nil ? factTone : .muted).color)
+                                .foregroundStyle(SettingsRowNote(text: line, tone: showsFact ? factTone : .muted).color)
                                 .fixedSize(horizontal: false, vertical: true)
                                 // The line follows the order while a row is dragged: it cross-fades.
                                 .contentTransition(.opacity)
@@ -340,8 +342,8 @@ struct PlanOrderRow: View {
 
 // MARK: - Gemini
 
-/// Gemini in the order. Change key opens a full-width field under the row (B8) that saves and
-/// verifies in its own button, then closes and says "Verified just now". The key itself is never
+/// Gemini in the order. Change key opens a full-width field under the row (B8) that asks Google
+/// about the key, saves it only when Google knows it, then closes and says "Verified just now". The key itself is never
 /// drawn, masked or not. Disconnect forgets the key, so it asks first, inline.
 struct GeminiOrderRow: View {
     @ObservedObject var model: AppModel
@@ -351,6 +353,7 @@ struct GeminiOrderRow: View {
     @State private var verified = false
     /// So a second key verified inside the flash keeps its own full moment of green.
     @State private var verifiedReset: Task<Void, Never>?
+    @State private var light = 0
     @Environment(\.summaryOrderPlace) private var place
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -402,6 +405,9 @@ struct GeminiOrderRow: View {
                 )
             }
         }
+        .settingsFlash(light)
+        .onAppear(perform: takeVerified)
+        .onChange(of: model.settingsVerifiedKey) { _, _ in takeVerified() }
         // A press in the key field or on the confirm is typing, not a drag (B1).
         .preference(key: SummaryRowHoldsInput.self, value: editing || confirming ? [.gemini] : [])
     }
@@ -431,9 +437,21 @@ struct GeminiOrderRow: View {
         }
     }
 
-    /// "Verified just now" in green for a moment, then the row's own line again.
+    /// The connect panel checked the key this row is now drawn for.
+    private func takeVerified() {
+        guard model.settingsVerifiedKey == row.provider else { return }
+        model.settingsVerifiedKey = nil
+        flashVerified()
+    }
+
+    /// The row lights up and says "Verified just now" in green for a moment, then its own line again.
     private func flashVerified() {
         verified = true
+        // After the row is drawn, or the light has nothing to change from.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(60))
+            light += 1
+        }
         NSAccessibility.post(
             element: NSApp as Any, notification: .announcementRequested,
             userInfo: [.announcement: String(localized: "Verified just now", comment: "Setting detail")]
@@ -459,11 +477,13 @@ struct GeminiOrderRow: View {
 }
 
 /// A Gemini key typed in (#246): the field, a line about what a key looks like, and Save, which
-/// writes it, asks Google whether it knows it and says so in place. On a row (Change key) it has
-/// a label and Cancel; in the connect panel Save sits beside the field. The typed value goes as
-/// soon as it is written, and is never drawn, logged or kept.
+/// asks Google whether it knows the key and writes it only then. Accepted, Save shows a check for
+/// a moment and the field closes. Refused, nothing is saved, the field shakes and the reason
+/// replaces the hint with the text selected, so the next paste is the next step. With no answer
+/// from Google, Save anyway writes it unchecked, so being offline never blocks setup.
 ///
-/// What Google says about a key it refused is kept under the Gemini row, so it outlives the field.
+/// On a row (Change key) it has a label and Cancel; in the connect panel Save sits beside the
+/// field. The typed value goes as soon as it is written, and is never drawn, logged or kept.
 struct GeminiKeyEntry: View {
     @ObservedObject var model: AppModel
     let row: AccountRow
@@ -476,10 +496,17 @@ struct GeminiKeyEntry: View {
     /// Saved; true when Google said it knows the key.
     let done: (_ accepted: Bool) -> Void
     @State private var typed = ""
+    /// Why the key was not saved, in place of the live hint until you type again.
     @State private var caption: AccountCaption?
-    @State private var verifying = false
+    /// Google did not answer: Save anyway is offered beside the reason.
+    @State private var unanswered = false
+    @State private var checking: Task<Void, Never>?
+    @State private var accepted = false
+    @State private var shakes: CGFloat = 0
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var busy: Bool { checking != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -496,14 +523,20 @@ struct GeminiKeyEntry: View {
                     .focused($focused)
                     .onSubmit(save)
                     .onExitCommand { (cancel ?? escape)?() }
-                    .disabled(verifying)
+                    .disabled(busy)
                     .accessibilityLabel(L10n.format("%@ key", "Gemini"))
+                    .modifier(ShakeEffect(travel: shakes))
                 if cancel == nil { saveButton }
             }
             let hint = caption ?? Accounts.liveHint(typed, for: row.provider)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Image(systemName: hint.level.hintSymbol).imageScale(.small)
                 Text(hint.text).fixedSize(horizontal: false, vertical: true)
+                if unanswered {
+                    Button(String(localized: "Save anyway", comment: "Button"), action: saveUnchecked)
+                        .buttonStyle(.settingsMutedLink)
+                        .transition(.opacity)
+                }
             }
             .font(ReaderTheme.Size.small)
             .foregroundStyle(hint.level.hintColor)
@@ -512,64 +545,117 @@ struct GeminiKeyEntry: View {
                 HStack(spacing: 10) {
                     Spacer(minLength: 0)
                     Button(String(localized: "Cancel", comment: "Button")) {
-                        guard !verifying else { return }
+                        guard !busy else { return }
                         cancel()
                     }
                     .buttonStyle(.settings)
-                    .disabled(verifying)
+                    .disabled(busy)
                     saveButton
                 }
             }
         }
-        .onAppear { if cancel != nil { focused = true } }
+        // The field gives up the caret while Google is asked, so Esc is answered here: not yet.
+        .settingsEscapeLayer(isOpen: cancel != nil) { if !busy { cancel?() } }
+        .task {
+            // The panel slides in first; a field focused mid-slide draws its ring in the wrong place.
+            if cancel == nil { try? await Task.sleep(for: .milliseconds(260)) }
+            focused = true
+        }
+        .onChange(of: typed) { _, _ in
+            guard !busy else { return }
+            caption = nil
+            unanswered = false
+        }
+        // Closed while Google was being asked: nothing is saved.
+        .onDisappear { checking?.cancel() }
     }
 
+    /// Save, a spinner while Google answers, then a check for a moment. The width never changes.
     private var saveButton: some View {
-        Button(action: save) {
-            BusyButtonLabel(title: String(localized: "Save", comment: "Button"), busy: verifying)
+        let title = String(localized: "Save", comment: "Button")
+        return Button(action: save) {
+            ZStack {
+                BusyButtonLabel(title: title, busy: busy && !accepted).opacity(accepted ? 0 : 1)
+                if accepted {
+                    Image(systemName: "checkmark")
+                        .fontWeight(.bold)
+                        .transition(Theme.Motion.transition(
+                            .scale(scale: MotionToken.statusGlyphFrom).combined(with: .opacity),
+                            reduceMotion: reduceMotion))
+                        .accessibilityLabel(String(localized: "Verified just now", comment: "Setting detail"))
+                }
+            }
+            .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: accepted)
         }
         .buttonStyle(.settingsPrimary)
-        .disabled(verifying || typed.trimmingCharacters(in: .whitespaces).isEmpty)
+        .disabled(busy || typed.trimmingCharacters(in: .whitespaces).isEmpty)
     }
 
-    /// One paste, one step (#246): save, say what the shape looks like, and ask Google, the
-    /// spinner in Save while it answers.
+    /// Ask Google first, write second (`KeyCheck`), so a mistyped key never replaces a working one.
     private func save() {
-        guard !verifying else { return }
+        guard !busy else { return }
         let entry = Accounts.entry(typed, for: row.provider)
         guard let value = entry.key else {
-            caption = entry.caption
+            if let caption = entry.caption { refuse(caption) }
             return
         }
-        let key = row.provider.envKey
-        model.settingsFailures[key] = nil
+        caption = nil
+        unanswered = false
+        checking = Task {
+            let answer = await model.verifyCredential(row.provider, typed: value)
+            guard !Task.isCancelled else { return }
+            switch answer.map(KeyCheck.init) {
+            case .accepted:
+                guard write(value) else { return }
+                accepted = true
+                // Long enough to see the check.
+                try? await Task.sleep(for: .milliseconds(reduceMotion ? 200 : 500))
+                done(true)
+            case let .refused(caption):
+                checking = nil
+                refuse(caption)
+            case let .unreachable(caption):
+                checking = nil
+                refuse(caption)
+                unanswered = true
+            case nil:
+                checking = nil
+            }
+        }
+    }
+
+    /// Nobody answered and you want the key anyway.
+    private func saveUnchecked() {
+        guard !busy, let value = Accounts.entry(typed, for: row.provider).key, write(value) else { return }
+        if cancel != nil { model.settingsToast(SettingsCopy.saved(L10n.format("%@ key", "Gemini"))) }
+        done(false)
+    }
+
+    /// Writes the key and drops the typed value. False when the settings file would not take it.
+    private func write(_ value: String) -> Bool {
         do {
             try model.setCredential(row.provider, value, joiningAtEnd: joiningAtEnd)
+            model.settingsFailures[row.provider.envKey] = nil
             typed = ""
-            caption = entry.caption
-            guard entry.verifies else {
-                model.settingsToast(SettingsCopy.saved(L10n.format("%@ key", "Gemini")))
-                done(false)
-                return
-            }
-            verifying = true
-            Task {
-                let answer = await model.verifyCredential(row.provider)
-                verifying = false
-                guard let answer else {
-                    done(false)
-                    return
-                }
-                if answer.verdict == .accepted {
-                    done(true)
-                } else {
-                    let said = Accounts.verdict(answer)
-                    if said.level == .attention || said.level == .problem { model.settingsFailures[key] = said.text }
-                    done(false)
-                }
-            }
+            return true
         } catch {
-            caption = AccountCaption("\(error)", .problem)
+            checking = nil
+            refuse(AccountCaption("\(error)", .problem))
+            return false
         }
+    }
+
+    /// Nothing was saved: the field shakes, says why, and holds the text selected.
+    private func refuse(_ reason: AccountCaption) {
+        caption = reason
+        model.settingsAnnounce(reason.text)
+        // The field was disabled while Google was asked, so it takes the caret a turn later.
+        Task { @MainActor in
+            focused = true
+            try? await Task.sleep(for: .milliseconds(30))
+            (NSApp.keyWindow?.firstResponder as? NSText)?.selectAll(nil)
+        }
+        guard !reduceMotion else { return }
+        withAnimation(.linear(duration: ShakeEffect.duration)) { shakes += 1 }
     }
 }

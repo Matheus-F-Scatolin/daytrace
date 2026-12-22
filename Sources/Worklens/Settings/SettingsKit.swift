@@ -675,14 +675,17 @@ extension ButtonStyle where Self == SettingsButtonStyle {
 /// nothing scales.
 struct SettingsLinkStyle: ButtonStyle {
     var muted = false
+    /// A muted link already in full text colour: its row is under the pointer.
+    var lifted = false
 
     func makeBody(configuration: Configuration) -> some View {
-        SettingsLinkBody(muted: muted, label: configuration.label, isPressed: configuration.isPressed)
+        SettingsLinkBody(muted: muted, lifted: lifted, label: configuration.label, isPressed: configuration.isPressed)
     }
 }
 
 private struct SettingsLinkBody<Label: View>: View {
     let muted: Bool
+    let lifted: Bool
     let label: Label
     let isPressed: Bool
     @Environment(\.isEnabled) private var isEnabled
@@ -695,7 +698,7 @@ private struct SettingsLinkBody<Label: View>: View {
         label
             .font(ReaderTheme.Size.control)
             .lineLimit(1)
-            .foregroundStyle(muted ? (lit ? ReaderTheme.text : ReaderTheme.muted) : ReaderTheme.accentInk)
+            .foregroundStyle(muted ? (lit || lifted ? ReaderTheme.text : ReaderTheme.muted) : ReaderTheme.accentInk)
             .overlay(alignment: .bottomLeading) {
                 Rectangle()
                     .fill(muted ? ReaderTheme.text : ReaderTheme.accentInk)
@@ -709,6 +712,7 @@ private struct SettingsLinkBody<Label: View>: View {
             .scaleEffect(Theme.Motion.pressScale(isPressed && isEnabled, reduceMotion: reduceMotion))
             .contentShape(Rectangle())
             .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: lit)
+            .animation(Theme.Motion.wash(entering: lifted, reduceMotion: reduceMotion), value: lifted)
             .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: isPressed)
             .onHover { hovered = $0 }
     }
@@ -929,7 +933,7 @@ struct SettingsPanel<Content: View>: View {
     }
 }
 
-/// An inline confirm on the accent wash: the question, Cancel, and the verb.
+/// An inline confirm on the accent wash: the question, Cancel, and the verb. Esc is Cancel.
 struct SettingsConfirm: View {
     let question: String
     let verb: String
@@ -952,6 +956,7 @@ struct SettingsConfirm: View {
         .padding(.vertical, 12)
         .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel).fill(ReaderTheme.accentSoft))
         .padding(.top, 10)
+        .settingsEscapeLayer(close: cancel)
         // D6: slides down from under its row, 8 pt, on the accent wash.
         .settingsReveal(from: 8)
     }
@@ -983,10 +988,23 @@ struct SettingsMeter: View {
     let fraction: Double
     /// Above this share the fill turns warn: the disk past 90 % of its limit. Nil never warns.
     var warnAbove: Double?
-
+    var tint: Color
+    var height: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// False for the first frame, so there is an empty track to fill from.
-    @State private var shown = false
+    /// False for the first frame when it fills in, so there is an empty track to fill from.
+    @State private var shown: Bool
+
+    /// `fills` false draws it at its value from the start (UX 59: a page seen before).
+    init(
+        fraction: Double, warnAbove: Double? = nil, tint: Color = ReaderTheme.accent,
+        height: CGFloat = 5, fills: Bool = true
+    ) {
+        self.fraction = fraction
+        self.warnAbove = warnAbove
+        self.tint = tint
+        self.height = height
+        _shown = State(initialValue: !fills)
+    }
 
     private var clamped: Double { min(1, max(0, fraction)) }
     private var warns: Bool { warnAbove.map { fraction > $0 } ?? false }
@@ -995,15 +1013,16 @@ struct SettingsMeter: View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(ReaderTheme.line)
-                Capsule().fill(warns ? ReaderTheme.warn : ReaderTheme.accent)
+                Capsule().fill(warns ? ReaderTheme.warn : tint)
                     .frame(width: proxy.size.width * (shown ? clamped : 0))
                     .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: warns)
             }
         }
-        .frame(height: 5)
-        .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.entrance), value: shown)
+        .frame(height: height)
+        .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.number), value: shown)
         .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout), value: clamped)
         .onAppear {
+            guard !shown else { return }
             if reduceMotion { shown = true } else { DispatchQueue.main.async { shown = true } }
         }
         .accessibilityHidden(true)
@@ -1012,47 +1031,21 @@ struct SettingsMeter: View {
 
 // MARK: - Lighting up a row a route named
 
-/// Breathes a soft wash on the row a route asked for (`AppModel.settingsHighlight`), once, after
-/// `SettingsContent` has scrolled it into view (D6): the accent wash and a thin accent line fade
-/// in, the line pulses twice in the accent colour (A9: a click on a banner or a menu row lands on
-/// the row that fixes it, and you can see which one), and the wash fades out. Under Reduce Motion
-/// the scroll jumps and the wash shows and hides with no fade and no pulse.
+/// Lights the row a route asked for (`AppModel.settingsHighlight`) once, after `SettingsContent`
+/// has scrolled it into view (D6): the same light a project row gets (`settingsFlash`), so you can
+/// see which row a banner or a menu item sent you to.
 struct SettingsAnchorModifier: ViewModifier {
     @ObservedObject var model: AppModel
     let anchor: SettingsAnchor
     var cornerRadius: CGFloat = ReaderTheme.Radius.card
-    /// The wash and its line.
-    @State private var lit = false
-    /// The line at the height of a pulse.
-    @State private var ring = false
+    @State private var light = 0
     @State private var generation = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// A named exception to the tokens: slow enough to be seen landing, soft enough not to read
-    /// as an error. The wash starts once the scroll (`Theme.Motion.layout`) has about settled.
-    private static let settle: Duration = .milliseconds(360)
-    private static let washIn: Animation = .easeOut(duration: 0.18)
-    /// One half of one pulse of the line: up, or down. Four of them make the 900 ms hold.
-    private static let half: Double = 0.225
-    /// How long the wash holds under Reduce Motion, where the line does not pulse.
-    private static let hold: Duration = .milliseconds(900)
-    private static let washOut: Animation = .easeInOut(duration: 0.6)
 
     func body(content: Content) -> some View {
         content
             .id(anchor)
-            .background(
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .fill(ReaderTheme.accentSoft)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: cornerRadius)
-                            .strokeBorder(ReaderTheme.accent.opacity(ring ? 0.9 : 0.35), lineWidth: 1.5))
-                    .padding(.horizontal, -8)
-                    .padding(.vertical, -2)
-                    .opacity(lit ? 1 : 0)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            )
+            .settingsFlash(light, cornerRadius: cornerRadius, bleed: 2)
             .onAppear { flashIfAsked() }
             .onChange(of: model.settingsHighlight) { _, _ in flashIfAsked() }
     }
@@ -1061,28 +1054,10 @@ struct SettingsAnchorModifier: ViewModifier {
         guard model.settingsHighlight == anchor else { return }
         generation += 1
         let mine = generation
-        let reduce = reduceMotion
         Task { @MainActor in
-            try? await Task.sleep(for: reduce ? .milliseconds(80) : Self.settle)
+            try? await Task.sleep(for: reduceMotion ? SettingsLight.afterJump : SettingsLight.afterScroll)
             guard mine == generation else { return }
-            withAnimation(Theme.Motion.animation(reduceMotion: reduce, Self.washIn)) {
-                lit = true
-                ring = true
-            }
-            if reduce {
-                try? await Task.sleep(for: Self.hold)
-            } else {
-                for _ in 0..<2 {
-                    try? await Task.sleep(for: .seconds(Self.half))
-                    guard mine == generation else { return }
-                    withAnimation(.easeInOut(duration: Self.half)) { ring = false }
-                    try? await Task.sleep(for: .seconds(Self.half))
-                    guard mine == generation else { return }
-                    withAnimation(.easeInOut(duration: Self.half)) { ring = true }
-                }
-            }
-            guard mine == generation else { return }
-            withAnimation(Theme.Motion.animation(reduceMotion: reduce, Self.washOut)) { lit = false }
+            light += 1
             if model.settingsHighlight == anchor { model.settingsHighlight = nil }
         }
     }

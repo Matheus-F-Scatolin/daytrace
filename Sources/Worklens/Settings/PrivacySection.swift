@@ -133,6 +133,7 @@ struct PrivacySection: View {
                             .disabled(deleting)
                     }
                     .padding(.top, 10)
+                    .settingsEscapeLayer { withAnimation(layout) { choice = nil } }
                     .settingsReveal(from: 8)
                 }
                 if let confirming {
