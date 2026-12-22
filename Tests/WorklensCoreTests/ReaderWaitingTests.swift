@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import WorklensCore
 
-/// E4: the waiting line under Today's title, and the per-day counts it is built from.
+/// E4: the waiting line under Today's chart, and the per-day counts it is built from.
 @Suite("Reader waiting line")
 struct ReaderWaitingTests {
     private let nine = DayBoundaries.range(day: "2026-09-09", timeZone: .current)!

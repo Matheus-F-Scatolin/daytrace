@@ -171,12 +171,19 @@ public struct WaterfallDetailRequest: Sendable, Equatable {
     public var day: String
     public var chart: Waterfall
     public var index: Int
+    /// The bar a click on `Longest focus block` opened, whose stretch is marked on the strip.
+    /// Kept while the window steps to other bars, so coming back to it marks the block again.
+    public var focusIndex: Int?
 
-    public init(day: String, chart: Waterfall, index: Int) {
+    public init(day: String, chart: Waterfall, index: Int, focusIndex: Int? = nil) {
         self.day = day
         self.chart = chart
         self.index = index
+        self.focusIndex = focusIndex
     }
+
+    /// The focus block to mark on the strip, on the bar it was opened from.
+    public var markedFocus: FocusBlock? { focusIndex == index ? chart.focus : nil }
 
     public var detail: WaterfallDetail? { WaterfallDetail(chart: chart, index: index) }
 
