@@ -141,11 +141,17 @@ if commit=$(git rev-parse HEAD 2>/dev/null); then
   pr=""
   title="$subject"
   # On main every commit is a merge of one pull request, and the sentence a person recognises is
-  # the merged branch's subject (the second parent), not "Merge pull request #105 from …".
+  # the pull request's own title, which GitHub writes as the merge commit's body. Without one, the
+  # merged branch's last subject (the second parent) will do, unless that is itself a merge
+  # ("Merge remote-tracking branch 'origin/main' into …"): no title is better than that one.
   # A commit that landed directly still names its issue in a `(#95)` trailer.
   if [[ "$subject" =~ $merge_re ]]; then
     pr="${BASH_REMATCH[1]}"
-    title=$(git log -1 --pretty=%s 'HEAD^2' 2>/dev/null || echo "$subject")
+    title=$(git log -1 --pretty=%b | sed -n '/[^[:space:]]/{p;q;}')
+    [[ -n "$title" ]] || title=$(git log -1 --pretty=%s 'HEAD^2' 2>/dev/null || true)
+    if [[ "$title" == Merge\ * ]]; then title=""; fi
+  elif [[ "$subject" == Merge\ * ]]; then
+    title=""
   elif [[ "$subject" =~ $trailer_re ]]; then
     pr="${BASH_REMATCH[1]}"
   fi

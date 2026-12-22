@@ -172,8 +172,8 @@ final class UpdateFlow: ObservableObject {
     }
 
     /// `update.sh` is running. `userAsked` is a run somebody started (the pill, the menu,
-    /// Settings, Try again) rather than the poller or Tonight: only then does a failure put a
-    /// sheet in front of them.
+    /// Settings, Try again) rather than the poller or Tonight: only then does a failure answer on
+    /// screen with no window open.
     func started(repo: URL, userAsked: Bool) {
         phase = .running(UpdateProgress(stage: .pulling))
         model?.beginActivity(Activity(id: UpdateFlow.activityID, kind: .update, label: "Updating Daytrace"))
@@ -196,8 +196,18 @@ final class UpdateFlow: ObservableObject {
             if progress.stage == .failed {
                 finish()
                 phase = .failed(tail: UpdateFlow.logTail(repo: repo))
-                if userAsked || model?.readerIsVisible == true {
+                if model?.readerIsVisible == true {
                     failureShown = true
+                } else if userAsked {
+                    // Started from the menu with no window open: the pill says how it ended, and
+                    // the menu's row opens the window with the sheet on it (`showFailure`).
+                    HUD.shared.show(
+                        .line(
+                            symbol: StatusGlyph.warning.symbol,
+                            text: String(localized: "The update didn't build. Try again from the menu.", comment: "HUD")
+                        ),
+                        hold: MenuBarMotion.hudReadHold
+                    )
                 } else {
                     model?.note(error: String(localized: "The update didn't build. Daytrace is still running the version you had.", comment: "Notice"))
                 }
@@ -267,15 +277,12 @@ final class UpdateFlow: ObservableObject {
 
         if UpdatePending.landed(pending: pending, running: running) {
             if resume != nil {
-                let title = BuildStamp.current.subject?.trimmingCharacters(in: .whitespaces)
-                show(
-                    String(localized: "Updated just now", comment: "Toast"),
-                    detail: (title?.isEmpty == false) ? title : nil
-                )
+                show(String(localized: "Updated just now", comment: "Toast"), detail: BuildStamp.current.title)
             } else if let line = UpdatePending.notice(
-                pending: pending, running: running, title: BuildStamp.current.subject
+                pending: pending, running: running, title: BuildStamp.current.title
             ) {
-                model.note(done: line)
+                // No window to put the toast on: the menu's row says it for its minute.
+                model.note(done: line, menu: MenuLine(title: String(localized: "Updated", comment: "Menu")))
             }
         } else if failed, let repo {
             phase = .failed(tail: UpdateFlow.logTail(repo: repo))

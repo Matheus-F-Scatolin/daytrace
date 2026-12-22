@@ -57,6 +57,14 @@ public struct Activity: Equatable, Sendable, Identifiable {
 /// *running* goes into `app_state` before the quit; the next launch compares it with the commit
 /// stamped into `Info.plist` and says so when the two differ.
 public enum UpdatePending {
+    /// How long the "Updated just now" toast stays, in seconds, or nil for as long as the pointer
+    /// is on it: 3.4, or 6 once you asked what changed, and 2 after the pointer leaves it.
+    public static func toastHold(hovered: Bool, expanded: Bool, pointerLeft: Bool) -> Double? {
+        if hovered { return nil }
+        if pointerLeft { return 2 }
+        return expanded ? 6 : 3.4
+    }
+
     public static let key = "update_pending"
 
     /// `Daytrace updated: Weekly view shows meetings in white` — the title `scripts/bundle.sh`
