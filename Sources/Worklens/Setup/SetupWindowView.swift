@@ -224,8 +224,8 @@ struct SetupWindowView: View {
     }
 
     /// G3: **Use my Claude plan** connects the open tile and moves on, in one press; the label
-    /// follows the open tile. Connecting stays this explicit press because it starts sending
-    /// screenshots to that company. A refusal stays on the page, where the tile now says why.
+    /// follows the open tile. Connecting starts sending screenshots to that company, so it
+    /// takes this press, or a sign-in whose command you copied from the tile (UX 40). A refusal stays on the page, where the tile now says why.
     private func keysPrimary(then next: SetupPage) -> some View {
         let selected = model.summaryConnections.first { $0.provider == keysChoice.selected }
         let primary = SetupSummaryChoice.primary(

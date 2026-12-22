@@ -38,8 +38,9 @@ The third page, **How Daytrace summarizes**, has three tiles: **Claude** (your C
 through Claude Code), **ChatGPT** (your ChatGPT plan through Codex) and **Gemini** (Google bills
 you per screenshot, about $3 a month). A plan already signed in on this Mac is ringed, and the
 footer's **Use my Claude plan** connects it and moves on in one press. A plan not signed in shows
-its sign-in command with **Copy** and **Open Terminal**: you sign in there yourself, and the tile
-checks again when you come back to the window. Gemini opens straight to its key field. Any one
+its sign-in command and **Copy and open Terminal**: you sign in there yourself, and when you come
+back to the window, the plan whose command you copied connects by itself and starts getting your
+screenshots. Gemini opens straight to its key field. Any one
 connected is enough; [setup.md](setup.md#summaries) compares them. If you skip the page, the menu
 says **Pick how Daytrace summarizes to get started** once setup is finished, and
 Settings → Connections → **Summaries** has the same three.

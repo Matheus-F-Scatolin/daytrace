@@ -545,8 +545,13 @@ final class IntegrationsModel: ObservableObject {
     ///
     /// Google reuses `disconnectGoogle()` unchanged: its connection is an OAuth grant, and
     /// `GoogleAuth.disconnect()` already revokes it and removes the stored token.
-    func disconnect(_ source: ContextSource) async {
-        guard let app, let db = app.db else { return }
+    ///
+    /// The answer is for the row (UX 43): out, still there because something failed, or not
+    /// Daytrace's alone to end (this Mac's calendars, a key set outside the app), which a notice
+    /// has already said.
+    @discardableResult
+    func disconnect(_ source: ContextSource) async -> IntegrationRemoval.Outcome {
+        guard let app, let db = app.db else { return .failed }
         if source == .calendar && MacCalendarAccess.isGranted {
             // No app can take back its own Calendar grant: only System Settings can. Say so, and
             // open the page, rather than a Disconnect that leaves Calendar connected.
@@ -554,22 +559,42 @@ final class IntegrationsModel: ObservableObject {
             app.note(notice: String(localized: "Turn off Daytrace under Calendars in System Settings to stop reading this Mac's calendars.", comment: "Notice"))
             if GoogleAuth(config: config(storing: tokenStore)).hasStoredGrant { await disconnectGoogle() }
             await refresh()
-            return
+            return .elsewhere
         }
         if source == .calendar {
-            await disconnectGoogle()
+            let auth = GoogleAuth(config: config(storing: tokenStore))
+            do {
+                try await auth.disconnect()
+            } catch {
+                Log.net.warn("Google disconnect failed")
+                return .failed
+            }
+            // Clearing the store swallows its own error, so the store is asked.
+            guard !auth.hasStoredGrant else { return .failed }
+            google = .disconnected
             try? IntegrationRemoval.clearState(source: source, db: db)
             await app.contextSync?.forget(source)
             await refresh()
-            return
+            return .disconnected
         }
 
-        try? IntegrationRemoval.clearState(source: source, db: db)
+        do {
+            try IntegrationRemoval.clearState(source: source, db: db)
+        } catch {
+            Log.ui.warn("disconnect: could not clear \(source.rawValue)'s state")
+            return .failed
+        }
         await app.contextSync?.forget(source)
         // `clearSetting` reloads the configuration, which rebuilds the scheduler — so the
         // credentials go last, after everything that needed the old one.
         let keys = IntegrationRemoval.credentialKeys(for: source)
-        for key in keys { try? app.clearSetting(key) }
+        do {
+            for key in keys { try app.clearSetting(key) }
+        } catch {
+            Log.ui.warn("disconnect: could not clear \(source.rawValue)'s key")
+            await refresh()
+            return .failed
+        }
 
         await refresh()
         // A key can also live in a `.env` or in the environment, and neither is Daytrace's to
@@ -584,7 +609,9 @@ final class IntegrationsModel: ObservableObject {
                 ),
                 action: .openEnvFile
             )
+            return .elsewhere
         }
+        return .disconnected
     }
 
     /// Whether `source`'s row is the one syncing: its own sync, or one for every source.
@@ -650,7 +677,13 @@ final class MCPClientModel: ObservableObject {
     /// B6: true from a Connect that worked until Claude Desktop opens, for the row's "Open Claude
     /// Desktop". Daytrace opens it only when you press that; it never quits it.
     @Published private(set) var offersOpen = false
-    /// Watches the client app open and quit, so the row's Connect follows without a click.
+    /// Connect or Disconnect pressed while Claude Desktop was open, waiting for it to quit (UX 41).
+    @Published private(set) var wish: QuitWish?
+    /// For a moment after a Connect that worked, the row's green "Connected just now".
+    @Published private(set) var justConnected = false
+    private var justConnectedReset: Task<Void, Never>?
+    private var settling: Task<Void, Never>?
+    /// Watches the client app open and quit, which is what carries out a waiting `wish`.
     private var launchWatch: LaunchWatch?
 
     init(app: AppModel, client: MCPClientConfig.Client = .claudeDesktop) {
@@ -668,9 +701,10 @@ final class MCPClientModel: ObservableObject {
                 guard let self else { return }
                 if launched { self.offersOpen = false }
                 self.refresh()
-                // The notification is the fact; the running-apps list can lag it by a beat, and
-                // a Connect left greyed after the quit is the very thing B6 removes.
+                // The notification is the fact; the running-apps list can lag it by a beat.
                 self.claudeRunning = launched
+                self.settling?.cancel()
+                if !launched, self.wish != nil { self.settle() }
             }
         }
     }
@@ -684,11 +718,7 @@ final class MCPClientModel: ObservableObject {
             claudeInstalled = NSWorkspace.shared.urlForApplication(
                 withBundleIdentifier: bundleID
             ) != nil
-            // A quit is announced before the list forgets the app, so a terminated one is not
-            // counted as open.
-            claudeRunning = NSRunningApplication.runningApplications(
-                withBundleIdentifier: bundleID
-            ).contains { !$0.isTerminated }
+            claudeRunning = Self.isRunning(bundleID)
         } else {
             // A command, not an application: its own files are what say it is here, and there is
             // no "it is open" to warn about.
@@ -698,6 +728,18 @@ final class MCPClientModel: ObservableObject {
             claudeRunning = false
         }
         if case .pointsHere = health { app.noteMCPConnected(client) }
+    }
+
+    /// A quit is announced before the list forgets the app, so a terminated one is not counted
+    /// as open.
+    private static func isRunning(_ bundleID: String) -> Bool {
+        NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).contains { !$0.isTerminated }
+    }
+
+    /// The row came on screen: what the file says now, without the last visit's "Working."
+    func arrive() {
+        if !busy { note = nil }
+        refresh()
     }
 
     /// One clause, about forty characters: what the file says, without the path in it.
@@ -799,14 +841,8 @@ final class MCPClientModel: ObservableObject {
         // Claude Desktop keeps its settings in memory and writes the file back out while it is
         // open, so an entry written now is undone within minutes and the link "breaks" again
         // (2026-10-09: three Reconnects in a row, each reverted). Written while it is closed, the
-        // entry is what it reads at its next launch.
-        if client == .claudeDesktop, claudeRunning {
-            note = nil
-            problem = String(
-                localized: "Nothing was written. Quit Claude Desktop first: while it is open, it puts its old settings back.",
-                comment: "Setting note")
-            return
-        }
+        // entry is what it reads at its next launch, so the press waits for the quit (UX 41).
+        if keepForQuit(.connect) { return }
         busy = true
         problem = nil
         note = nil
@@ -825,28 +861,84 @@ final class MCPClientModel: ObservableObject {
         await runSmokeTest()
         busy = false
         refresh()
+        if problem == nil, case .pointsHere = health { flashConnected() }
+    }
+
+    /// Keeps a press for when Claude Desktop has quit; false when there is nothing to wait for.
+    private func keepForQuit(_ wanted: QuitWish) -> Bool {
+        guard client == .claudeDesktop, !QuitWish.mayWrite(clientRunning: claudeRunning) else { return false }
+        note = nil
+        problem = nil
+        wish = wanted
+        app.settingsAnnounce(wanted.line(client.title))
+        return true
+    }
+
+    /// Cancel on a waiting press: nothing was written, so there is nothing to undo.
+    func cancelWish() {
+        settling?.cancel()
+        wish = nil
+    }
+
+    /// Claude Desktop said it quit: once its process is really gone, do what was waiting. Opened
+    /// again meanwhile, the wish goes on waiting for the next quit.
+    private func settle() {
+        guard let bundleID = client.bundleID else { return }
+        settling = Task { [weak self] in
+            repeat {
+                try? await Task.sleep(for: .seconds(QuitWish.settle))
+                guard !Task.isCancelled else { return }
+            } while !QuitWish.mayWrite(clientRunning: Self.isRunning(bundleID))
+            guard let self, let wish = self.wish else { return }
+            self.wish = nil
+            // On a task of its own: a relaunch cancels the waiting, never a write under way.
+            Task {
+                switch wish {
+                case .connect: await self.install()
+                case .disconnect:
+                    if await self.disconnect() {
+                        self.app.settingsToast(L10n.format("%@ disconnected", self.client.title))
+                    }
+                }
+            }
+        }
+    }
+
+    private func flashConnected() {
+        justConnected = true
+        app.settingsAnnounce(L10n.format("%@ connected", client.title))
+        justConnectedReset?.cancel()
+        justConnectedReset = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.7))
+            guard !Task.isCancelled else { return }
+            self?.justConnected = false
+        }
     }
 
     /// Takes our own entry back out, under whatever name it is in there — the mirror of
     /// `install`, with the same backup and the same promise about everything else in the file.
-    func disconnect() async {
+    /// True once the entry is out; false when it failed, or waits for Claude Desktop to quit.
+    @discardableResult
+    func disconnect() async -> Bool {
+        refresh()
+        if keepForQuit(.disconnect) { return false }
         busy = true
         problem = nil
         note = nil
-        guard let key = MCPClientConfig.installedKey(at: configURL) else {
+        defer {
             busy = false
             refresh()
-            return
         }
+        guard let key = MCPClientConfig.installedKey(at: configURL) else { return true }
         do {
             try MCPClientConfig.remove(key: key, at: configURL)
-            note = nil
-            offersOpen = false
         } catch {
             problem = "Nothing was written. \(error)"
+            return false
         }
-        busy = false
-        refresh()
+        justConnected = false
+        offersOpen = false
+        return true
     }
 
     /// "Open Claude Desktop" after a Connect (B6): the app, by its bundle id, as Finder would.

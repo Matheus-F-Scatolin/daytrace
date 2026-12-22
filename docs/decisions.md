@@ -914,8 +914,9 @@ became **Summaries**, with the same three as rows. Both are built from one list
 
 - **The card asks; the person signs in.** A subscription card shows what `claude auth status` or
   `codex login status` said (not installed, installed but signed out, signed in with which plan,
-  connected) and the exact sign-in command with **Copy** and **Open Terminal**. It asks again
-  whenever the window comes back to the front. Daytrace never runs the sign-in, never reads a
+  connected) and the exact sign-in command with **Copy and open Terminal**. It asks again
+  whenever the window comes back to the front, and coming back signed in after copying the command
+  there connects that plan without a further press. Daytrace never runs the sign-in, never reads a
   credential, and **Disconnect** only takes the name out of `SUMMARY_PROVIDERS`.
 - **Connect checks first.** It runs the status command again and writes the name only when the
   command is signed in with a plan. A list still in the default order keeps it (Claude, ChatGPT,
@@ -1060,13 +1061,15 @@ below is the owner's own to-do list and the reasons behind it.
   `/Applications` and relaunch once — the first grant of either only takes effect on the next
   launch. A grant made to a bundle at `<repo>/build/Daytrace.app` does carry over, because both
   copies share one signature, but only while the certificate does; an ad-hoc build does not.
-- **Confirm the write to `claude_desktop_config.json`, then quit and reopen Claude Desktop**
+- **Connect Claude Desktop (`claude_desktop_config.json`), then quit and reopen Claude Desktop**
   (#140). The app no longer asks anyone to hand-edit that file: Settings → Integrations →
   Claude Desktop → **Install into Claude Desktop**, or `worklens mcp install`, copies the file
   aside with a timestamp, merges only `mcpServers.worklens` and writes it back atomically — with
   the path it resolved for itself, so there is no path to get wrong. What is still the user's:
-  saying yes to that dialog, and quitting and reopening Claude Desktop, which reads the file only
-  at launch. Daytrace never quits it for them. Afterwards the card runs `initialize` +
+  pressing **Connect**, and quitting and reopening Claude Desktop, which reads the file only at
+  launch and puts its old settings back while it runs. Daytrace never quits it for them: pressed
+  while it is open, Connect and Disconnect wait and happen as soon as it quits, for as long as
+  Daytrace itself stays open. Afterwards the card runs `initialize` +
   `tools/list` in process and reports "N tools ready, reading `DATA_DIR`", resolved the way
   the client will resolve it — no inherited environment, working directory `/` — so a server
   wired up against an empty database says so instead of answering cheerfully. When the app itself

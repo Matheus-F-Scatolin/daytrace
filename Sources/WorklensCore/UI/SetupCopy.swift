@@ -186,8 +186,6 @@ public enum SetupCopy {
         "No bill from Daytrace: summaries count against your plan's usage limits, like your own use does.")
     public static let installClaudeLabel = L10n.string("Install Claude Code")
     public static let installCodexLabel = L10n.string("Install Codex")
-    public static let copyLabel = L10n.string("Copy")
-    public static let openTerminalLabel = L10n.string("Open Terminal")
     public static let checkAgainLabel = L10n.string("Check again")
     public static let connectLabel = L10n.string("Connect")
     public static let disconnectLabel = L10n.string("Disconnect")
