@@ -147,17 +147,17 @@ extension AppModel {
             return
         }
         settingsToast(L10n.format("%@ disconnected", SummaryConnection.name(provider))) { [weak self] in
-            self?.restoreSummaryProvider(provider, at: index)
-            return true
+            self?.restoreSummaryProvider(provider, at: index) ?? false
         }
     }
 
     /// Undo on a Disconnect: the provider back at `index`, not appended as Connect would.
-    func restoreSummaryProvider(_ provider: SummaryProvider, at index: Int) {
+    /// False when the settings file refused it.
+    func restoreSummaryProvider(_ provider: SummaryProvider, at index: Int) -> Bool {
         let list = SummaryProviders.reinserting(provider, at: index, config: config)
-        guard list != SummaryProviders.listed(config) else { return }
+        guard list != SummaryProviders.listed(config) else { return true }
         summaryChain?.forgetSkip(provider)
-        saveSetting(
+        return saveSetting(
             summaryProvidersKey, SummaryProviders.value(list),
             as: L10n.format("%@ connected", SummaryConnection.name(provider))
         )

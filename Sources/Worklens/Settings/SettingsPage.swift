@@ -326,6 +326,9 @@ struct SettingsToastView: View {
     @State private var generation = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// The pointer is on Undo, so a press there is for the change the toast names.
+    static var isOnUndo = false
+
     private static let plainHold = 1.8
     private static let undoHold = 5.0
 
@@ -358,6 +361,8 @@ struct SettingsToastView: View {
             if toast.undo != nil {
                 Button(String(localized: "Undo", comment: "Button")) { undo(toast) }
                     .buttonStyle(UndoButtonStyle())
+                    .onHover { Self.isOnUndo = $0 }
+                    .onDisappear { Self.isOnUndo = false }
                     .accessibilityLabel(L10n.format("Undo: %@", toast.text))
             }
         }

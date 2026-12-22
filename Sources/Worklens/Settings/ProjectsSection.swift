@@ -88,7 +88,8 @@ struct ProjectsList: View {
     @State private var adding: NewProject?
     /// How much of the page shows at once.
     @State private var pageHeight: CGFloat = 0
-    @FocusState private var fieldFocused: Bool
+    /// The row whose field has the caret: one value each, so it moves from one open field to another.
+    @FocusState private var fieldFocused: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.settingsScrollTo) private var scrollTo
 
@@ -156,9 +157,9 @@ struct ProjectsList: View {
         .settingsEscapeLayer(isOpen: adding != nil) { cancelNew() }
         .settingsEscapeLayer(isOpen: refusal != nil) { refusal = nil }
         .onGeometryChange(for: CGFloat.self) { $0.bounds(of: .scrollView(axis: .vertical))?.height ?? 0 } action: { pageHeight = $0 }
-        .onAppear(perform: reload)
+        .onAppear { reload() }
         // Another process, the MCP server say, may have changed the list while you were away.
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in changed() }
+        .onReceive(Self.cameBack, perform: refreshed)
         .onChange(of: openGroup) { _, _ in dropHidden() }
         .onChange(of: unfolded) { _, _ in dropHidden() }
         .onChange(of: revision) { _, _ in reload() }
@@ -453,11 +454,11 @@ struct ProjectsList: View {
                     text: Binding(get: { adding?.name ?? "" }, set: { adding?.name = $0 })
                 )
                 .textFieldStyle(SettingsFieldStyle())
-                .focused($fieldFocused)
+                .focused($fieldFocused, equals: Self.newRowKey)
                 .onSubmit(commitNew)
                 .onExitCommand { cancelNew() }
                 // Next turn, once the field is in the window.
-                .onAppear { DispatchQueue.main.async { fieldFocused = true } }
+                .onAppear { DispatchQueue.main.async { fieldFocused = Self.newRowKey } }
                 .pointerBackAfterTyping()
                 SettingsMenu(
                     label: String(localized: "Group", comment: "VoiceOver label"),
@@ -525,11 +526,11 @@ struct ProjectsList: View {
     private func field(_ prompt: String, commit: @escaping () -> Void) -> some View {
         TextField(prompt, text: $draft)
             .textFieldStyle(SettingsFieldStyle(width: 240))
-            .focused($fieldFocused)
+            .focused($fieldFocused, equals: editing?.key)
             .onSubmit(commit)
             .onExitCommand { cancelEditing() }
             // Next turn, once the field is in the window.
-            .onAppear { DispatchQueue.main.async { fieldFocused = true } }
+            .onAppear { DispatchQueue.main.async { fieldFocused = editing?.key } }
             .pointerBackAfterTyping()
     }
 
@@ -605,6 +606,7 @@ struct ProjectsList: View {
     }
 
     private func begin(_ project: ProjectEntry, _ field: Editing.Field) {
+        cancelNew()
         draft = ""
         editing = Editing(key: project.key, field: field)
         see(Self.rowID(project.key))
@@ -671,7 +673,7 @@ struct ProjectsList: View {
             }
         }
         // Return can take the caret away.
-        DispatchQueue.main.async { fieldFocused = editing != nil }
+        DispatchQueue.main.async { fieldFocused = editing?.key }
     }
 
     /// "New group…": the group and the move are one change, so one Undo takes both back.
@@ -755,6 +757,7 @@ struct ProjectsList: View {
     }
 
     private func beginAdding() {
+        cancelEditing()
         refusal = nil
         let groups = taxonomy?.groupList ?? []
         // It goes in the group you are looking at; with none, or several found, in the first one in use.
@@ -910,12 +913,18 @@ struct ProjectsList: View {
         taxonomy.map { CatalogChangeLines.Names($0).all } ?? [:]
     }
 
-    private func changed() {
-        reload()
+    private func changed(keepingField: Bool = false) {
+        reload(keepingField: keepingField)
         revision += 1
     }
 
-    private func reload() {
+    private static let cameBack = NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+
+    private func refreshed(_: Notification) { changed(keepingField: true) }
+
+    /// `keepingField` follows a project that was moved elsewhere while a field was open under it,
+    /// so what was typed is not lost.
+    private func reload(keepingField: Bool = false) {
         // The file as it is now: an edit it just refused was judged by the file, not by the store's copy.
         model.taxonomy?.refresh()
         taxonomy = model.taxonomy?.current
@@ -923,6 +932,10 @@ struct ProjectsList: View {
         let settings = LifecycleSettings(config: model.config)
         tree = taxonomy.map { ProjectsTree.build($0, today: today, settings: settings) }
             ?? ProjectsTree(sections: [])
+        if keepingField, !isFinding, let key = editing?.key, !isShown(key), let section = tree.section(holding: key) {
+            openGroup = section.id
+            if section.quiet.contains(where: { $0.id == key }) { unfolded.insert(section.id) }
+        }
         dropHidden()
     }
 
@@ -1018,6 +1031,9 @@ private struct InlineName: View {
                     .onDisappear(perform: stopWatching)
                     .pointerBackAfterTyping()
                     .onChange(of: draft) { _, _ in wasRefused = false }
+                    // Renamed elsewhere before anything was typed: the field follows, so leaving it
+                    // does not put the old name back.
+                    .onChange(of: name) { was, now in if draft == was { draft = now } }
                     .onChange(of: focused) { was, now in if was, !now { left() } }
             } else {
                 (label ?? Text(name))
@@ -1056,7 +1072,8 @@ private struct InlineName: View {
     private func watchClicks() {
         stopWatching()
         clicks = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
-            guard !wasRefused, let editor = event.window?.firstResponder as? NSTextView else { return event }
+            // An Undo on show takes back what it says, not the name this would save first.
+            guard !wasRefused, !SettingsToastView.isOnUndo, let editor = event.window?.firstResponder as? NSTextView else { return event }
             let box: NSView = editor.superview ?? editor
             let point = box.convert(event.locationInWindow, from: nil)
             if !box.bounds.insetBy(dx: -8, dy: -4).contains(point) {
