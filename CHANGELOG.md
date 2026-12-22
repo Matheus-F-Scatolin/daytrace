@@ -267,7 +267,8 @@ and opening a fresh empty one above it.
   picked, and a moment you found is marked on the strip. The ring shows on Today's bars only after
   you press Tab, and is gone when you open the window again, so ← changes the day. Esc while
   renaming a project drops the rename and leaves Settings open. Pointing at a bar works right after
-  you type in Find or rename a project, and **Add a project** opens with the caret in its field.
+  you type in Find or rename a project, and **Add a project** and a key's field open with the caret in them. Esc in a source's key field
+  closes that field and leaves Settings open.
 - **The charts and their cards agree.** Two apps in one chart no longer share a colour while one is
   free, and Today, the window behind a bar and Weeks use the same ones. The leftover rows come
   last, an app Daytrace cannot name is Unrecognised, and the Meetings bar is easier to see, counts

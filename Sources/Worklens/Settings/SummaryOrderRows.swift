@@ -568,6 +568,7 @@ struct GeminiKeyEntry: View {
         }
         // Closed while Google was being asked: nothing is saved.
         .onDisappear { checking?.cancel() }
+        .pointerBackAfterTyping()
     }
 
     /// Save, a spinner while Google answers, then a check for a moment. The width never changes.

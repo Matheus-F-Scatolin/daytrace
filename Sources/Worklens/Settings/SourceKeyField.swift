@@ -70,7 +70,10 @@ struct SourceKeyField: View {
         }
         .padding(.leading, 42)
         .padding(.bottom, 14)
-        .onAppear { focused = true }
+        // The field gives up the caret while the source is asked, so Esc is answered here: not yet.
+        .settingsEscapeLayer(close: cancel)
+        .onAppear { takeCaret() }
+        .pointerBackAfterTyping()
         .onChange(of: typed) { _, _ in caption = nil }
     }
 
@@ -94,6 +97,12 @@ struct SourceKeyField: View {
         .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: done)
     }
 
+    /// On the next turn: the field is not there yet when the row opens, and still disabled when an
+    /// answer lands, and a caret set then is lost.
+    private func takeCaret() {
+        DispatchQueue.main.async { focused = true }
+    }
+
     private func cancel() {
         guard !busy, !done else { return }
         typed = ""
@@ -103,7 +112,7 @@ struct SourceKeyField: View {
 
     private func refuse(_ sentence: String, level: StatusLevel = .attention) {
         caption = AccountCaption(sentence, level)
-        focused = true
+        takeCaret()
         NSAccessibility.post(
             element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: sentence]
         )

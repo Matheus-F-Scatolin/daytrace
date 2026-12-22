@@ -129,6 +129,7 @@ struct AccountRowView: View {
                         }
                         .focused($focused)
                         .onSubmit(submit)
+                        .pointerBackAfterTyping()
                         // #246: one field, one step. A whole key arriving in one change is a
                         // paste or a ⌘V, and it saves and asks the provider without a second
                         // button — the two-step that left a saved, unverified, wrong key.
@@ -217,7 +218,12 @@ struct AccountRowView: View {
         typed = ""
         caption = nil
         editing = true
-        focused = true
+        takeCaret()
+    }
+
+    /// On the next turn, once the field is there: a caret set while it is being put in is lost.
+    private func takeCaret() {
+        DispatchQueue.main.async { focused = true }
     }
 
     private func cancel() {
@@ -291,7 +297,7 @@ struct AccountRowView: View {
                 typed = ""
                 editing = true
                 refusals += 1
-                focused = true
+                takeCaret()
             }
         }
     }

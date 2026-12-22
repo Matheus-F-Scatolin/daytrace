@@ -121,6 +121,11 @@ struct ChartWordsTests {
         #expect(!alone.steps.contains { $0.kind == .meetings })
         #expect(alone.others.map(\.name) == ["Short switches"])
         #expect(alone.others.map(\.minutes) == [20])
+        // Its window has no strip and no list, and says why.
+        let others = try #require(alone.steps.firstIndex { $0.kind == .others })
+        let empty = try #require(WaterfallDetail(chart: alone, index: others))
+        #expect(empty.segments.isEmpty && empty.legend.isEmpty)
+        #expect(empty.emptyLine == "Switches to other apps too short to list.")
 
         let longer = DailyStats(day: day, activeMinutes: 150, byApp: [slice("claude", 100)])
         let met = try #require(Waterfall.of(longer, labels: labels, blocks: [

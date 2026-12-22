@@ -85,6 +85,8 @@ public struct WaterfallDetail: Sendable, Equatable {
     public let moments: [Moment]
     /// The apps gathered here, most time first. Empty for a bar that is one app, or Meetings.
     public let legend: [LegendEntry]
+    /// Others with nothing in it but switches too short for a stretch: no strip, no list.
+    private let onlyShortSwitches: Bool
 
     /// Two stretches of one app this close are one on the strip and in the count.
     public static let joinGap: TimeInterval = 60
@@ -157,6 +159,8 @@ public struct WaterfallDetail: Sendable, Equatable {
                 return named
             }
         legend = Self.legend(of: step, keys: keys, in: chart)
+        onlyShortSwitches = step.kind == .others && segments.isEmpty
+            && chart.others.allSatisfy { $0.key == nil && $0.name == ReaderShellCopy.shortSwitches }
     }
 
     private static func id(_ key: String, _ start: Date) -> String {
@@ -256,7 +260,10 @@ public struct WaterfallDetail: Sendable, Equatable {
 
     /// What the list says when it has nothing in it.
     public var emptyLine: String {
-        step.kind == .meetings
+        if onlyShortSwitches {
+            return L10n.string("Switches to other apps too short to list.")
+        }
+        return step.kind == .meetings
             ? L10n.string("Time in meetings with no app on screen, so there is nothing to list.")
             : L10n.string("Nothing here was summarized on this day.")
     }
