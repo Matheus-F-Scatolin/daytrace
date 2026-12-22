@@ -17,6 +17,8 @@ struct TodayPage: View {
     var chartHasKeys: Binding<Bool> = .constant(false)
     /// The longest focus block is being pointed at above the chart, which lights its bar.
     @State private var litFocus = false
+    /// The chart has a card that Esc closes, so Back to week's Esc waits its turn.
+    @State private var chartHasEscape = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -37,7 +39,7 @@ struct TodayPage: View {
         // rather than in it, so the date never moves as it comes and goes.
         .overlay(alignment: .topLeading) {
             if offersBackToWeek {
-                ReturnCapsule(title: ReaderShellCopy.backToWeek, pointsBack: true) { model.backToWeek() }
+                ReturnCapsule(title: ReaderShellCopy.backToWeek, pointsBack: true, key: "Esc") { model.backToWeek() }
                     .padding(.top, 14)
                     .padding(.leading, 20)
                     .transition(Theme.Motion.transition(
@@ -50,6 +52,13 @@ struct TodayPage: View {
             }
         }
         .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: offersBackToWeek)
+        // Esc closes an open card first, then goes back to the week. Not over Settings, nor while
+        // the tour is walking you through the pages.
+        .background(ReaderEscape(isActive: offersBackToWeek && model.settingsSection == nil) {
+            guard !chartHasEscape, model.tour.state == nil else { return false }
+            model.backToWeek()
+            return true
+        })
         .task(id: hasChart) { await offerArrowHint() }
     }
 
@@ -73,6 +82,7 @@ struct TodayPage: View {
                             chart: chart, dayKey: dayKey, plotHeight: plotHeight,
                             stands: { model.readerBarsStand }, rose: { model.readerBarsStand = true },
                             litBar: litFocus ? chart.focusBar : nil, keysTaken: chartHasKeys,
+                            escapeTaken: $chartHasEscape,
                             openBar: $model.readerOpenBar,
                             openDetail: { model.openTodayDetail(day: dayKey, chart: chart, index: $0) }
                         )
@@ -204,7 +214,8 @@ struct TodayPage: View {
     /// E3: `Today` or `Yesterday` above the date, and Back to today on any other day. Always
     /// its own height, so the capsule popping in never moves the date under it.
     private var todayLine: some View {
-        let offersBack = model.readerOffersBackToToday(from: day)
+        // One way back at a time: on a day Weeks opened, that is Back to week.
+        let offersBack = !offersBackToWeek && model.readerOffersBackToToday(from: day)
         let eyebrow = day.flatMap {
             ReaderTodayLink.eyebrow(day: $0, today: DayBoundaries.dayString(Date()))
         }
@@ -289,6 +300,8 @@ struct WaterfallChart: View {
     /// E2: true while the chart has the keyboard, so the window leaves ← → to it rather than
     /// stepping days.
     let keysTaken: Binding<Bool>
+    /// True while Esc closes a card here or gives the arrows back, so the page leaves the key to it.
+    let escapeTaken: Binding<Bool>
     /// E6: a bar to pin open once this day is drawn, from a click on Weeks.
     let openBar: Binding<WaterfallFocus?>
     /// Today detail A: a click on a bar, or Return on one, opens it in the detail window.
@@ -307,6 +320,8 @@ struct WaterfallChart: View {
     @State private var shown: Shown?
     @State private var tipVisible = false
     @State private var pointerInPlot = false
+    /// The bar the mouse is held on. It dips, and opens when the mouse is let go on it.
+    @GestureState private var pressed: Int?
     /// E6: the app picked out in the pinned Others bar's list, when Weeks opened it for an app
     /// that is inside Others on this day.
     @State private var highlight: String?
@@ -336,7 +351,7 @@ struct WaterfallChart: View {
 
     init(
         chart: Waterfall, dayKey: String, plotHeight: CGFloat, stands: @escaping () -> Bool, rose: @escaping () -> Void,
-        litBar: Int?, keysTaken: Binding<Bool>, openBar: Binding<WaterfallFocus?>,
+        litBar: Int?, keysTaken: Binding<Bool>, escapeTaken: Binding<Bool>, openBar: Binding<WaterfallFocus?>,
         openDetail: @escaping (Int) -> Void
     ) {
         self.chart = chart
@@ -345,6 +360,7 @@ struct WaterfallChart: View {
         self.rose = rose
         self.litBar = litBar
         self.keysTaken = keysTaken
+        self.escapeTaken = escapeTaken
         self.openBar = openBar
         self.openDetail = openDetail
         self.stands = stands
@@ -409,7 +425,7 @@ struct WaterfallChart: View {
 
     private static func isClick(_ event: NSEvent?) -> Bool {
         guard let type = event?.type else { return false }
-        return type == .leftMouseDown || type == .leftMouseUp
+        return type == .leftMouseDown || type == .leftMouseDragged || type == .leftMouseUp
     }
 
     /// The bar that was at `index` before the day was read again.
@@ -532,13 +548,22 @@ struct WaterfallChart: View {
         }
         // Today detail A: a click reads the bar in its own window rather than unfolding every
         // summary inside the card. A card Weeks pinned lets go, since the window says more.
-        .onTapGesture(coordinateSpace: .local) { point in
-            let index = column(at: point.x, gap: gap)
-            keyboardFocus = false
-            focused = false
-            pinned = nil
-            openDetail(index)
-        }
+        // Held, the bar dips, as a button does; let go anywhere but on it and nothing opens. The
+        // click takes no keyboard focus, so ← → go on stepping days.
+        .gesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                .updating($pressed) { drag, held, _ in
+                    held = pressedColumn(drag, width: width, gap: gap)
+                }
+                .onEnded { drag in
+                    guard let index = pressedColumn(drag, width: width, gap: gap) else { return }
+                    keyboardFocus = false
+                    focused = false
+                    pinned = nil
+                    openDetail(index)
+                }
+        )
+        .modifier(PointingHandCursor())
         .overlay(alignment: .topLeading) {
             if let index = tipBar, steps.indices.contains(index) {
                 let step = steps[index]
@@ -571,6 +596,11 @@ struct WaterfallChart: View {
         .onKeyPress(.rightArrow) { move(by: 1) }
         .onKeyPress(.return) { openFromKeyboard() }
         .onKeyPress(.space) { openFromKeyboard() }
+        // The same test as the Esc below, so the page knows when the key is spoken for.
+        .onChange(of: pinned != nil || focused, initial: true) { _, takes in
+            escapeTaken.wrappedValue = takes
+        }
+        .onDisappear { escapeTaken.wrappedValue = false }
         // Esc, and a click outside the chart, close a pinned tooltip and hand the arrows back to
         // the window, so ← → step days again.
         .background(PinnedTooltipDismissal(isActive: pinned != nil || focused) { escape in
@@ -593,6 +623,14 @@ struct WaterfallChart: View {
             localized: "Left and right arrows move between bars; Return opens one in its own window.",
             comment: "VoiceOver hint on the Today chart"
         ))
+    }
+
+    /// The column a press began on, while the pointer is still over it.
+    private func pressedColumn(_ drag: DragGesture.Value, width: CGFloat, gap: CGFloat) -> Int? {
+        let plot = CGRect(x: 0, y: 0, width: width, height: plotHeight)
+        guard !steps.isEmpty, plot.contains(drag.location) else { return nil }
+        let index = column(at: drag.startLocation.x, gap: gap)
+        return column(at: drag.location.x, gap: gap) == index ? index : nil
     }
 
     private func column(at x: CGFloat, gap: CGFloat) -> Int {
@@ -678,6 +716,8 @@ struct WaterfallChart: View {
                     .delay(Double(index) * ReaderMotion.riseStagger),
                 value: risen
             )
+            .scaleEffect(Theme.Motion.pressScale(pressed == index, reduceMotion: reduceMotion), anchor: .bottom)
+            .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: pressed)
             .opacity(dims(index) ? 0.42 : 1)
             .overlay {
                 if focused, keyboardFocus, opened == index {
@@ -687,6 +727,8 @@ struct WaterfallChart: View {
             .accessibilityElement()
             .accessibilityLabel("\(step.name), \(Waterfall.duration(step.minutes))")
             .accessibilityValue(sentence(step) ?? "")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { openDetail(index) }
     }
 
     private func fill(_ step: Waterfall.Step) -> Color {
@@ -862,8 +904,9 @@ private struct PinnedTooltipDismissal: NSViewRepresentable {
 }
 
 /// E3: the capsule that takes you back to today from any other day; and the one that takes you
-/// back to the week a click on Weeks opened this day from, its chevron pointing back.
-private struct ReturnCapsule: View {
+/// back to the week a click on Weeks opened this day from, its chevron pointing back. Weeks has it
+/// too, for this week.
+struct ReturnCapsule: View {
     let title: String
     var pointsBack = false
     /// The key that does the same, beside the words in the hover help.

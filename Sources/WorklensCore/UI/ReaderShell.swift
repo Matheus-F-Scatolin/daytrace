@@ -82,6 +82,8 @@ public enum ReaderShellCopy {
     public static let backToToday = L10n.string("Back to today")
     /// The capsule on a day a click on Weeks opened: back to that week.
     public static let backToWeek = L10n.string("Back to week")
+    /// The capsule on Weeks when another week is on screen.
+    public static let backToThisWeek = L10n.string("Back to this week")
     public static let todayNothing = L10n.string("Nothing recorded on this day yet.")
     public static let weekNothing = L10n.string("Nothing recorded in this week yet.")
     /// Under an empty Today or this week's empty Weeks while capture is running: nothing is
@@ -161,5 +163,10 @@ public enum ReaderShellCopy {
     /// `3 more apps`, for the row that stands for the apps the stats did not name one by one.
     public static func moreApps(_ count: Int) -> String {
         L10n.plural(count: count, one: "%lld more app", other: "%lld more apps")
+    }
+
+    /// `6 more`, for the row under the apps a card on Weeks names, beside their minutes.
+    public static func more(_ count: Int) -> String {
+        L10n.format("%lld more", count)
     }
 }

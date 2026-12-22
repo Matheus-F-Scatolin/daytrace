@@ -3396,8 +3396,8 @@ final class AppModel: ObservableObject {
     /// E6: the bar Today pins open once its day is drawn, after a click on Weeks. The chart
     /// takes it (and clears it) when it draws that day.
     @Published var readerOpenBar: WaterfallFocus?
-    /// The week a click on Weeks opened the day on screen from, for Back to week. Gone once the
-    /// reader goes anywhere else.
+    /// The week a click on Weeks opened the day on screen from, for Back to week. Kept while you
+    /// step through that week's days, gone once the reader goes anywhere else.
     @Published var readerBackToWeek: ReaderTodayLink.WeekReturn?
     /// Today detail A: the bar the detail window reads, and the day's chart it was opened from.
     /// Set by a click on a Today bar (`openTodayDetail`); the window's ‹ › step it.
@@ -3408,6 +3408,10 @@ final class AppModel: ObservableObject {
     /// next Weeks page opens at, set by Back to week only. Not published: nothing redraws for it.
     var readerWeekScroll: (monday: String, anchor: UnitPoint)?
     var readerWeekScrollRestore: UnitPoint?
+    /// The day Back to week came from: Weeks washes its column once, and clears this.
+    var readerWeekReturnDay: String?
+    /// Bumped when the rail's Weeks is pressed on Weeks itself, which scrolls the grid to its top.
+    @Published var readerWeekToTop = 0
     @Published var readerDocument: ReaderDocument? {
         // E1: which way the page on screen just turned, read by the title and the week grid as
         // they draw the new page.
@@ -3533,6 +3537,8 @@ final class AppModel: ObservableObject {
     /// Esc on the Settings page, or a click on any rail place: back to the reading place you were
     /// on, which `readerPlace` never stopped holding.
     func closeSettings() {
+        // Weeks is drawn again when Settings goes: where you left it, not where it first opened.
+        if settingsSection != nil, readerPlace == .weeks { readerWeekScrollRestore = readerWeekScroll?.anchor }
         settingsSection = nil
         settingsHighlight = nil
     }

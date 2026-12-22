@@ -29,36 +29,64 @@ public enum ReaderTodayLink {
         if let current, mondays.contains(current) { return current }
         return mondays.first ?? current
     }
+
+    /// Whether Weeks on `monday` offers Back to this week: another week is on screen, and this
+    /// one has days to go back to.
+    public static func offersBackToThisWeek(
+        monday: String?, today: String, mondays: [String], timeZone: TimeZone = .current
+    ) -> Bool {
+        guard let monday, let current = ISOWeek.containing(dayString: today, timeZone: timeZone)?.start
+        else { return false }
+        return monday != current && mondays.contains(current)
+    }
+
+    /// The week the rail's Weeks lands on. Coming out of Settings it is the week you were
+    /// reading; pressed while Weeks is already up it is this week; from Today it is the week
+    /// `around` the day.
+    public static func weeksLanding(
+        from selection: ReaderSelection?, onWeeks: Bool, leavingSettings: Bool,
+        thisWeek: String?, around: String?
+    ) -> String? {
+        guard onWeeks, case let .week(monday)? = selection else { return around }
+        return leavingSettings ? monday : thisWeek ?? monday
+    }
+
     // MARK: Back to week
 
-    /// Where Back to week returns to: the week on Weeks that a click opened `day` from.
+    /// Where Back to week returns to: the week on Weeks that a click opened a day from.
     public struct WeekReturn: Equatable, Sendable {
         public let monday: String
-        public let day: String
 
-        public init(monday: String, day: String) {
-            self.monday = monday
-            self.day = day
+        public init(monday: String) { self.monday = monday }
+
+        /// Whether `day` is one of that week's days.
+        func holds(_ day: String, timeZone: TimeZone) -> Bool {
+            ISOWeek.containing(dayString: day, timeZone: timeZone)?.start == monday
         }
     }
 
-    /// The way back for a click on Weeks that opened `day`: the week that was on screen, or nil
-    /// when Weeks was not showing a week.
-    public static func weekReturn(from selection: ReaderSelection?, opening day: String) -> WeekReturn? {
+    /// The way back for a click on Weeks: the week that was on screen, or nil when Weeks was not
+    /// showing a week.
+    public static func weekReturn(from selection: ReaderSelection?) -> WeekReturn? {
         guard case let .week(monday)? = selection else { return nil }
-        return WeekReturn(monday: monday, day: day)
+        return WeekReturn(monday: monday)
     }
 
-    /// The way back once the reader's selection has changed: kept while the selection is still
-    /// the day Weeks opened, dropped as soon as you go anywhere else yourself.
-    public static func keeping(_ back: WeekReturn?, after selection: ReaderSelection?) -> WeekReturn? {
-        guard let back, case let .day(day)? = selection, day == back.day else { return nil }
+    /// The way back once the reader's selection has changed: kept while you step through days of
+    /// that same week, dropped as soon as you leave it.
+    public static func keeping(
+        _ back: WeekReturn?, after selection: ReaderSelection?, timeZone: TimeZone = .current
+    ) -> WeekReturn? {
+        guard let back, case let .day(day)? = selection, back.holds(day, timeZone: timeZone) else { return nil }
         return back
     }
 
-    /// Whether the day page on `day` offers Back to week.
-    public static func offersBackToWeek(_ back: WeekReturn?, day: String?) -> Bool {
+    /// Whether the day page on `day` offers Back to week. While it does, it is the page's one way
+    /// back, so Back to today waits.
+    public static func offersBackToWeek(
+        _ back: WeekReturn?, day: String?, timeZone: TimeZone = .current
+    ) -> Bool {
         guard let back, let day else { return false }
-        return back.day == day
+        return back.holds(day, timeZone: timeZone)
     }
 }

@@ -236,9 +236,14 @@ extension AppModel {
     // MARK: The rail (reader redesign)
 
     /// A rail item was clicked. Today lands back on the day the reader was on; Weeks shows the
-    /// week around it.
-    func show(_ place: ReaderPlace) {
+    /// week around it, or this week when Weeks was already up. Coming out of Settings, Weeks is
+    /// the week you were reading, where you left it.
+    func show(_ place: ReaderPlace, leavingSettings: Bool = false) {
+        let wasOnWeeks = readerPlace == .weeks
         readerPlace = place
+        // Going somewhere yourself ends the way back to the week.
+        readerBackToWeek = nil
+        readerWeekReturnDay = nil
         // The rail's Weeks opens at the top; only Back to week returns to where you were.
         readerWeekScrollRestore = nil
         // #357: a step of the tour may be waiting for this page, whichever way it arrived.
@@ -247,8 +252,19 @@ extension AppModel {
         switch place {
         case .weeks:
             if let monday = tourWeekMonday { return select(.week(monday)) }
-            let day = fallback ?? DayBoundaries.dayString(Date())
-            if let week = ISOWeek.containing(dayString: day) { select(.week(week.start)) }
+            let today = DayBoundaries.dayString(Date())
+            let landing = ReaderTodayLink.weeksLanding(
+                from: readerSelection, onWeeks: wasOnWeeks, leavingSettings: leavingSettings,
+                thisWeek: ReaderTodayLink.thisWeek(today: today, mondays: readerWeeks.map(\.monday)),
+                around: ISOWeek.containing(dayString: fallback ?? today)?.start
+            )
+            guard let landing else { return }
+            if wasOnWeeks, leavingSettings {
+                if readerWeekScroll?.monday == landing { readerWeekScrollRestore = readerWeekScroll?.anchor }
+            } else if wasOnWeeks {
+                readerWeekToTop += 1
+            }
+            select(.week(landing))
         case .today:
             if case .day? = readerSelection { return }
             if let fallback { select(.day(fallback)) }
@@ -264,6 +280,8 @@ extension AppModel {
         select(.day(day))
         // An older day here only stands in for today, so the page still moves on to it.
         readerFollow.stand(in: day)
+        // Today asked for by name is not a step inside the week, even when it is in it.
+        readerBackToWeek = nil
     }
 
     /// E3: T on the keyboard. On Today, the rail's Today; on Weeks, back to this week.
@@ -273,6 +291,13 @@ extension AppModel {
         guard let monday = ReaderTodayLink.thisWeek(today: today, mondays: readerWeeks.map(\.monday))
         else { return }
         select(.week(monday))
+    }
+
+    /// Whether Weeks on `monday` offers Back to this week.
+    func readerOffersBackToThisWeek(from monday: String) -> Bool {
+        ReaderTodayLink.offersBackToThisWeek(
+            monday: monday, today: DayBoundaries.dayString(Date()), mondays: readerWeeks.map(\.monday)
+        )
     }
 
     /// E7: true once, the first time a day's chart is up outside the tour: the arrow hint may
@@ -296,7 +321,7 @@ extension AppModel {
     /// A day header on the Weeks grid: that day's Today page.
     /// E6: from a block or a meeting chip, the day opens with that block's bar pinned.
     func openDayFromWeek(_ day: String, opening target: WaterfallFocus.Target? = nil) {
-        let back = ReaderTodayLink.weekReturn(from: readerSelection, opening: day)
+        let back = ReaderTodayLink.weekReturn(from: readerSelection)
         readerOpenBar = target.map { WaterfallFocus(day: day, target: $0) }
         // The card opens beside a bar already standing, even on the first Today of this opening.
         if target != nil { readerBarsStand = true }
@@ -305,10 +330,14 @@ extension AppModel {
         readerBackToWeek = back
     }
 
-    /// Back to week, on a day a click on Weeks opened: that week again, scrolled where it was.
+    /// Back to week, on a day a click on Weeks opened: that week again, scrolled where it was,
+    /// with the day you were on washed for a moment.
     func backToWeek() {
         guard let back = readerBackToWeek else { return }
+        if case let .day(day)? = readerSelection { readerWeekReturnDay = day }
         readerBackToWeek = nil
+        // Gone back before the bar was pinned: it must not open on a later visit to that day.
+        readerOpenBar = nil
         readerWeekScrollRestore = readerWeekScroll?.monday == back.monday ? readerWeekScroll?.anchor : nil
         readerPlace = .weeks
         tourSawPlace(.weeks)

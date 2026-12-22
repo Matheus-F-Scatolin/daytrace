@@ -1253,3 +1253,7 @@
 "Time you were at your Mac or in a meeting." = "Time you were at your Mac or in a meeting.";
 "Times you moved from one app to another." = "Times you moved from one app to another.";
 "Your longest focus block, %@." = "Your longest focus block, %@.";
+
+/* UX weeks */
+"%lld more" = "%lld more";
+"Back to this week" = "Back to this week";
