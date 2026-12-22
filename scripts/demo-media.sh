@@ -48,8 +48,10 @@ echo "    under a throwaway home and data folder"
 )
 
 echo "==> Encoding the hero loop"
-# 25 frames a second (HeroLoop.framesPerSecond), looping forever.
-if ! encoded=$(img2webp -loop 0 -lossy -q 82 -m 6 -d 40 "$WORK"/frames/frame-*.png \
+# 25 frames a second (HeroLoop.framesPerSecond), looping forever. Every frame is a keyframe
+# (-kmax 1): a lossy difference frame skips pixels that changed only a little, so the end of a
+# crossfade would leave a faint ghost of the page before it.
+if ! encoded=$(img2webp -loop 0 -lossy -q 82 -m 4 -kmin 0 -kmax 1 -d 40 "$WORK"/frames/frame-*.png \
     -o "$WORK/media/hero.webp" 2>&1); then
   printf '%s\n' "$encoded" >&2
   exit 1
