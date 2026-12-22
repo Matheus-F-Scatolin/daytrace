@@ -12,9 +12,9 @@ struct HotkeyAnswerTests {
 
     @Test("the HUD never says Capturing when Screen Recording is missing")
     func hudIsTrue() {
-        #expect(NotificationCopy.hotkeyHUD(paused: true, screenRecording: .denied) == (.paused, "Paused"))
+        #expect(NotificationCopy.hotkeyHUD(paused: true, screenRecording: .denied) == (.paused, "Paused until you resume"))
         #expect(NotificationCopy.hotkeyHUD(paused: false, screenRecording: .granted) == (.capturing, "Capturing"))
-        #expect(NotificationCopy.hotkeyHUD(paused: false, screenRecording: .denied) == (.attention, "Not capturing"))
+        #expect(NotificationCopy.hotkeyHUD(paused: false, screenRecording: .denied) == (.warning, "Not capturing"))
     }
 
     @Test("a banner only when the press resumed capture with Screen Recording missing")
@@ -40,6 +40,7 @@ struct HotkeyAnswerTests {
     func hudTiming() {
         #expect(MenuBarMotion.hudEnterScale == 0.92)
         #expect(MenuBarMotion.hudHold == 1.1)
+        #expect(MenuBarMotion.hudReadHold == 1.8)
         #expect(MenuBarMotion.hudFadeOut == 0.3)
     }
 }

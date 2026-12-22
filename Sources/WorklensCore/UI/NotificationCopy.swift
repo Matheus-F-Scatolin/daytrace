@@ -39,20 +39,20 @@ public enum NotificationCopy {
     public static var capturingTitle: String { L10n.string("Daytrace capturing") }
     public static var capturingBody: String { L10n.string("Daytrace is capturing again.") }
 
-    /// E9: the hotkey answers with a HUD — the lens and one word — instead of a banner.
+    /// E9: the word the hotkey's record in Settings' Activity list opens with.
     public static func hotkeyWord(paused: Bool) -> String {
         paused ? L10n.string("Paused") : L10n.string("Capturing")
     }
 
-    /// E9: what the hotkey's HUD shows — the lens with its badge, and one word. A press that
-    /// turned capture on while Screen Recording is not allowed does not say "Capturing": nothing
-    /// will be recorded, so it shows the attention lens and says so, and the banner explains.
+    /// E9: what the hotkey's HUD pill shows: the status glyph and the status row's own words. A
+    /// press that turned capture on while Screen Recording is not allowed does not say
+    /// "Capturing": nothing will be recorded, so it warns and says so, and the banner explains.
     public static func hotkeyHUD(
         paused: Bool, screenRecording: PermissionState
-    ) -> (icon: MenuIcon, word: String) {
-        if paused { return (.paused, hotkeyWord(paused: true)) }
+    ) -> (glyph: StatusGlyph, text: String) {
+        if paused { return (.paused, L10n.string("Paused until you resume")) }
         if hotkeyPostsBanner(resumed: true, screenRecording: screenRecording) {
-            return (.attention, L10n.string("Not capturing"))
+            return (.warning, L10n.string("Not capturing"))
         }
         return (.capturing, hotkeyWord(paused: false))
     }

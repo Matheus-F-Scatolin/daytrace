@@ -1247,3 +1247,17 @@
 "“%@”, its key and its trust setting" = "“%@”, its key and its trust setting";
 "← → to change day" = "← → to change day";
 "⌥⇧P pauses everything instantly" = "⌥⇧P pauses everything instantly";
+
+/* UX capture */
+"Couldn't capture" = "Couldn't capture";
+"Nothing new on this screen" = "Nothing new on this screen";
+"Not captured: on your never-capture list" = "Not captured: on your never-capture list";
+"Not captured: the screen is locked" = "Not captured: the screen is locked";
+"Not captured: no text in this window" = "Not captured: no text in this window";
+"Not captured: couldn't check this page" = "Not captured: couldn't check this page";
+"Not captured: no window in front" = "Not captured: no window in front";
+"Not captured: the window changed" = "Not captured: the window changed";
+"Not captured this time" = "Not captured this time";
+"Pause for longer" = "Pause for longer";
+"Start" = "Start";
+"I haven't turned it on yet" = "I haven't turned it on yet";

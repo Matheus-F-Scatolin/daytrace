@@ -44,6 +44,24 @@ public struct ReaderLens: Equatable, Sendable {
         }
     }
 
+    /// What a click on the lens does, for its hover label: `Pause`, `Resume`, `Start`, and on a
+    /// pause that ends by itself, when: `Resume  until 15:00`.
+    public static func click(
+        _ row: MenuModel.CaptureRow, _ scheduler: SchedulerState, timeZone: TimeZone = .current,
+        locale: Locale = .autoupdatingCurrent
+    ) -> (title: String, until: String?) {
+        switch row {
+        case .pause: return (L10n.string("Pause"), nil)
+        case .start: return (L10n.string("Start"), nil)
+        case .resume:
+            guard case let .paused(until?) = scheduler else { return (L10n.string("Resume"), nil) }
+            let end = MenuModel.isMidnight(until, timeZone: timeZone)
+                ? L10n.string("until tomorrow")
+                : L10n.format("until %@", MenuModel.clock(until, timeZone: timeZone, locale: locale))
+            return (L10n.string("Resume"), end)
+        }
+    }
+
     /// The second caption line: the same four answers the menu's status row gives, cut to fit
     /// under a 15 pt ring (docs/copy.md: a pause says what it is waiting for).
     static func pausedUntil(_ until: Date?, now: Date, timeZone: TimeZone, locale: Locale) -> String {

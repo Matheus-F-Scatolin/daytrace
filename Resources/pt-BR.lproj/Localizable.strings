@@ -987,3 +987,17 @@
 "Only %@ summarizes your screenshots. If it can't answer, they wait until it can." = "Só o %@ resume suas capturas. Se ele não puder responder, elas esperam até ele poder.";
 "Through Claude Code on this Mac. No extra cost." = "Pelo Claude Code neste Mac. Sem custo extra.";
 "Through Codex on this Mac. No extra cost." = "Pelo Codex neste Mac. Sem custo extra.";
+
+/* UX capture */
+"Couldn't capture" = "Não foi possível capturar";
+"Nothing new on this screen" = "Nada de novo nesta tela";
+"Not captured: on your never-capture list" = "Não capturado: está na sua lista de nunca capturar";
+"Not captured: the screen is locked" = "Não capturado: a tela está bloqueada";
+"Not captured: no text in this window" = "Não capturado: janela sem texto";
+"Not captured: couldn't check this page" = "Não capturado: página não verificada";
+"Not captured: no window in front" = "Não capturado: nenhuma janela na frente";
+"Not captured: the window changed" = "Não capturado: a janela mudou";
+"Not captured this time" = "Não capturado desta vez";
+"Pause for longer" = "Pausar por mais tempo";
+"Start" = "Começar";
+"I haven't turned it on yet" = "Ainda não ativei";

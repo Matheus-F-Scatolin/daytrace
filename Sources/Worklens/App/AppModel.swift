@@ -1728,7 +1728,8 @@ final class AppModel: ObservableObject {
     }
 
     /// The menu's "Pause" submenu (#136). Picking another duration while paused replaces the
-    /// deadline rather than resuming first, which is how a pause is extended.
+    /// deadline rather than resuming first, which is how a pause is extended; the menu offers
+    /// only the choices that end later (`PauseChoice.offered`).
     func pause(_ choice: PauseChoice) {
         switch choice {
         case .fifteenMinutes, .oneHour:
@@ -1797,6 +1798,7 @@ final class AppModel: ObservableObject {
                     error: "Capture failed: check Screen Recording permission.",
                     action: .grantScreenRecording, origin: .captureNow
                 )
+                self.answerCaptureNow(result.decision)
             } else if let skipped = MenuModel.captureNowSkippedLine(result.decision) {
                 self.resolve(.captureNow)
                 // A forced tick still collects nothing for its own reasons — a blocklisted app
@@ -1805,6 +1807,7 @@ final class AppModel: ObservableObject {
                 // must never claim falsely. A1: and it is not a check either — the menu draws it
                 // with the info glyph, as something that did not happen.
                 self.note(notice: skipped, menu: MenuLine.splitting(skipped))
+                self.answerCaptureNow(result.decision)
             } else {
                 // #136: it said nothing when it worked, so "Capture now" was a button with no
                 // answer. One passing line, the same one the menu uses for everything else that
@@ -1818,6 +1821,14 @@ final class AppModel: ObservableObject {
             }
             await self.refreshCounters()
         }
+    }
+
+    /// Why Capture now collected nothing, on the HUD: the menu has closed by then, and without
+    /// this the reason waited in a row nobody had a cause to open. A capture that worked stays
+    /// with the icon's blink alone.
+    private func answerCaptureNow(_ decision: TickDecision) {
+        guard let hud = MenuModel.captureNowHUD(decision) else { return }
+        HUD.shared.show(.line(symbol: hud.glyph.symbol, text: hud.text), hold: MenuBarMotion.hudReadHold)
     }
 
     /// "Sync integrations now" (#19): one round over every configured source, ignoring backoff.
@@ -2667,8 +2678,8 @@ final class AppModel: ObservableObject {
     /// notifications off — an ordinary setting for an app like this — nothing happened on
     /// screen, and with them on the banners piled up in Notification Center.
     ///
-    /// Now a HUD like the volume overlay answers: the lens and one word, "Paused" or
-    /// "Capturing", which VoiceOver hears too. The notice keeps the record for Settings' Activity
+    /// Now the HUD's small pill answers, "Paused until you resume" or "Capturing", which
+    /// VoiceOver hears too. The notice keeps the record for Settings' Activity
     /// list. A banner is posted only when the press resumed capture with Screen Recording
     /// missing: the HUD then says "Not capturing", the reason needs explaining, and the banner's
     /// click opens the pane.
@@ -2677,7 +2688,7 @@ final class AppModel: ObservableObject {
         let body = paused ? NotificationCopy.pausedBody : NotificationCopy.capturingBody
         note(notice: "\(word): \(body)")
         let hud = NotificationCopy.hotkeyHUD(paused: paused, screenRecording: screenRecording)
-        HUD.shared.show(.state(hud.icon, hud.word))
+        HUD.shared.show(.line(symbol: hud.glyph.symbol, text: hud.text))
         if NotificationCopy.hotkeyPostsBanner(resumed: !paused, screenRecording: screenRecording) {
             Notifier.post(
                 title: ScreenRecordingCopy.notificationTitle(everGranted: screenRecordingEverGranted),
@@ -3513,6 +3524,12 @@ final class AppModel: ObservableObject {
         settingsShowsAllNeeds = target?.showsAllNeeds ?? false
         frontHomeWindow()
         Task { await refreshSpendHistory() }
+    }
+
+    /// ⌘, from the keyboard. With Settings already open it brings the window forward and leaves
+    /// you on the section you were reading, instead of jumping back to General.
+    func openSettingsFromKeyboard() {
+        if settingsSection == nil { openSettings() } else { frontHomeWindow() }
     }
 
     /// The same, for a whole section.

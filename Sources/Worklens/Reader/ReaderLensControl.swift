@@ -22,6 +22,7 @@ struct ReaderLensControl: View {
         // Read again every half minute, so a timed pause ends here on its own.
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let lens = ReaderLens.of(model.state.scheduler, now: context.date)
+            let click = ReaderLens.click(model.menu.captureRow, model.state.scheduler)
             VStack(spacing: 2) {
                 Button(action: toggle) {
                     ReaderLensMark(lens: lens)
@@ -35,10 +36,11 @@ struct ReaderLensControl: View {
                 }
                 .buttonStyle(ReaderPressStyle(scale: MotionToken.railPressScale))
                 .onHover { hovered = $0 }
-                // The whole state, until when included, is the hover help and what VoiceOver
-                // reads; the caption under the ring is one word of it.
-                .help(model.menu.iconLabel)
+                // The rail's own label, saying what a click does. VoiceOver reads the whole state,
+                // until when included, with the click as its hint; the caption is one word of it.
+                .readerRailLabel(click.title, hint: click.until, shown: hovered, inset: 2)
                 .accessibilityLabel(model.menu.iconLabel)
+                .accessibilityHint(click.title)
                 .accessibilityAddTraits(.isButton)
                 // One short line ("Paused", "Stopped") in a slot that is there in every state, so
                 // the rail's icons never move. "Paused / until you resume" wrapped to three lines
