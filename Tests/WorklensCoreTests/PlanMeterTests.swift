@@ -216,6 +216,20 @@ struct PlanThresholdTests {
         #expect(PlanThreshold.press(x: 0, y: 32, width: 0, value: 80, knobY: 32, stopsY: 24) == .nothing)
     }
 
+    @Test("the knob, its words and the 100 stay on the track, over one another (C12)")
+    func insideTheTrack() {
+        #expect(PlanThreshold.position(80, width: 600) == 480)
+        #expect(PlanThreshold.position(100, width: 600) == 592)
+        // Centred where there is room, against the end where there is not.
+        #expect(PlanThreshold.labelStart(center: 480, labelWidth: 80, width: 600) == 440)
+        #expect(PlanThreshold.labelStart(center: 592, labelWidth: 80, width: 600) == 520)
+        #expect(PlanThreshold.labelStart(center: 10, labelWidth: 80, width: 600) == 0)
+        // Taken hold of where it is drawn, and it stays under the pointer from there.
+        let press = PlanThreshold.press(x: 580, y: 32, width: 600, value: 100, knobY: 32, stopsY: 24)
+        #expect(press == .grab(offset: -12))
+        #expect(PlanThreshold.held(x: 568, offset: -12, width: 600, moved: true).map { PlanThreshold.position($0, width: 600) } == 580)
+    }
+
     @Test("a position along the meter snaps to the nearest stop, never below 50 or above 100")
     func snaps() {
         #expect(PlanThreshold.snap(0) == 50)
@@ -244,8 +258,8 @@ struct PlanThresholdTests {
     @Test("the handle and the sentence under the windows")
     func words() {
         #expect(PlanThreshold.handleLabel(80) == "Up to 80%")
-        #expect(PlanThreshold.caption(80) == "Daytrace uses either window up to 80%; the other 20% of each is left for your own work.")
-        #expect(PlanThreshold.caption(100) == "Daytrace uses either window until your plan says it is at its limit.")
+        #expect(PlanThreshold.caption(80) == "Daytrace uses the 5-hour window and this week's up to 80%; the other 20% of each is left for your own work.")
+        #expect(PlanThreshold.caption(100) == "Daytrace uses the 5-hour window and this week's until your plan says one is at its limit.")
     }
 
     @Test("a kept reading turns back into the windows the describer holds")

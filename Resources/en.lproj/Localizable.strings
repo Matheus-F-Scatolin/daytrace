@@ -393,8 +393,8 @@
 "Daytrace tries %@ first, then %@. Settings → Connections changes the order." = "Daytrace tries %@ first, then %@. Settings → Connections changes the order.";
 "Daytrace updated." = "Daytrace updated.";
 "Daytrace updated: %@" = "Daytrace updated: %@";
-"Daytrace uses either window until your plan says it is at its limit." = "Daytrace uses either window until your plan says it is at its limit.";
-"Daytrace uses either window up to %@; the other %@ of each is left for your own work." = "Daytrace uses either window up to %@; the other %@ of each is left for your own work.";
+"Daytrace uses the 5-hour window and this week's until your plan says one is at its limit." = "Daytrace uses the 5-hour window and this week's until your plan says one is at its limit.";
+"Daytrace uses the 5-hour window and this week's up to %@; the other %@ of each is left for your own work." = "Daytrace uses the 5-hour window and this week's up to %@; the other %@ of each is left for your own work.";
 "Daytrace uses the top one. Drag a row to change the order." = "Daytrace uses the top one. Drag a row to change the order.";
 "Daytrace wasn't removed. What happened is in %@." = "Daytrace wasn't removed. What happened is in %@.";
 "Daytrace will offer notifications the first time it has something to tell you, such as a permission that has gone." = "Daytrace will offer notifications the first time it has something to tell you, such as a permission that has gone.";

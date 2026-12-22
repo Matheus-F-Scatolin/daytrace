@@ -192,10 +192,24 @@ public enum PlanThreshold {
     /// it counts as one on that stop.
     public static let reach = 14.0
 
+    /// How far the knob reaches from its centre.
+    public static let knobRadius = 8.0
+
+    /// Where the knob, and a stop's tick, stands for a percentage: along the meter, except that at
+    /// its end the whole knob stays on the track.
+    public static func position(_ percent: Double, width: Double) -> Double {
+        min(width * percent / 100, max(0, width - knobRadius))
+    }
+
+    /// The left edge of words centred on `center`, kept inside a track `width` wide.
+    public static func labelStart(center: Double, labelWidth: Double, width: Double) -> Double {
+        max(0, min(center - labelWidth / 2, width - labelWidth))
+    }
+
     /// Whether a press here takes hold of the knob. `x` and `y` are in the strip; `knobY` is the
     /// knob's centre.
     public static func holdsKnob(x: Double, y: Double, width: Double, value: Int, knobY: Double) -> Bool {
-        hypot(x - width * Double(value) / 100, y - knobY) <= reach
+        hypot(x - position(Double(value), width: width), y - knobY) <= reach
     }
 
     /// The knob first; then a stop, from `stopsY` (the top of the ticks) down; then nothing.
@@ -204,11 +218,13 @@ public enum PlanThreshold {
     ) -> Press {
         guard width > 0 else { return .nothing }
         if holdsKnob(x: x, y: y, width: width, value: value, knobY: knobY) {
-            return .grab(offset: x - width * Double(value) / 100)
+            return .grab(offset: x - position(Double(value), width: width))
         }
         guard y >= stopsY,
-              let stop = stops.min(by: { abs(width * Double($0) / 100 - x) < abs(width * Double($1) / 100 - x) }),
-              stop != value, abs(width * Double(stop) / 100 - x) <= reach else { return .nothing }
+              let stop = stops.min(by: {
+                  abs(position(Double($0), width: width) - x) < abs(position(Double($1), width: width) - x)
+              }),
+              stop != value, abs(position(Double(stop), width: width) - x) <= reach else { return .nothing }
         return .go(stop)
     }
 
@@ -236,13 +252,14 @@ public enum PlanThreshold {
         L10n.format("Up to %@", Format.percent(percent, locale: locale))
     }
 
-    /// The sentence under the windows: how much of each window Daytrace uses, and what is left.
+    /// The sentence under the windows: how much of each window Daytrace uses, and what is left. It
+    /// names the two that count, since the card may also show a cap on one model, which never does.
     public static func caption(_ percent: Int, locale: Locale = Format.fixed) -> String {
         guard percent < 100 else {
-            return L10n.string("Daytrace uses either window until your plan says it is at its limit.")
+            return L10n.string("Daytrace uses the 5-hour window and this week's until your plan says one is at its limit.")
         }
         return L10n.format(
-            "Daytrace uses either window up to %@; the other %@ of each is left for your own work.",
+            "Daytrace uses the 5-hour window and this week's up to %@; the other %@ of each is left for your own work.",
             Format.percent(percent, locale: locale), Format.percent(100 - percent, locale: locale))
     }
 }
