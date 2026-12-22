@@ -140,12 +140,11 @@ public enum UsageSummary {
     }
 
     /// The bar under the pointer. `x` is in the chart's own space, where bar `i` fills
-    /// `leading + i * step ..< leading + (i + 1) * step`; a pointer over the axis or past the
-    /// last bar settles on the nearest one. Nil with no bars or no width.
+    /// `leading + i * step ..< leading + (i + 1) * step`. Nil for a pointer over the axis or
+    /// past the last bar, and with no bars or no width.
     public static func barIndex(atX x: Double, leading: Double, step: Double, count: Int) -> Int? {
-        guard count > 0, step > 0, x.isFinite else { return nil }
-        let raw = ((x - leading) / step).rounded(.down)
-        return Int(min(Double(count - 1), max(0, raw)))
+        guard count > 0, step > 0, x >= leading, x < leading + Double(count) * step else { return nil }
+        return min(count - 1, Int((x - leading) / step))
     }
 
     /// The dollar axis for a set of days.

@@ -480,7 +480,8 @@ extension CatalogDraft {
             }
             projects[index].aliases = aliases.isEmpty ? nil : aliases
             let added = aliases.filter { new in !old.contains { ProjectEntry.fold($0) == ProjectEntry.fold(new) } }
-            let removed = old.filter { was in !aliases.contains { ProjectEntry.fold($0) == ProjectEntry.fold(was) } }
+            // An alias stored twice is one alias, and taking it off reads so.
+            let removed = ProjectEntry.distinct(old.filter { was in !aliases.contains { ProjectEntry.fold($0) == ProjectEntry.fold(was) } })
             if patch.about == nil, patch.recurring == nil, patch.endsOn == nil, !Self.touchesKindOrRules(patch) {
                 if added.count == 1, removed.isEmpty {
                     return PlannedChange(action: .update, summary: "Added the alias \u{201C}\(added[0])\u{201D} to \(name)")

@@ -48,6 +48,10 @@ final class AppModel: ObservableObject {
     /// What `DATA_DIR/screenshots` weighs right now, for Settings → Models & cost. Measured at
     /// launch and after every sweep, not on every render: it is a directory walk.
     @Published private(set) var screenshotBytes: Int64 = 0
+    /// Which read of the calls, and of the screenshots' size, is the latest: both run off the main
+    /// thread, so an older one can finish last.
+    private var spendRead = 0
+    private var screenshotRead = 0
     /// #137: today's one-day budget raise, or nil. Settings shows it; nothing else needs it,
     /// because every budget decision is made against `CostTracker.budgetUSD`.
     @Published private(set) var budgetOverrideUSD: Double?
@@ -931,30 +935,49 @@ final class AppModel: ObservableObject {
         )
     }
 
+    /// Read off the main thread: a month of calls is grouped row by row, which can take longer than
+    /// Settings takes to open and would hold the page blank meanwhile.
     func refreshSpendHistory() async {
         guard let db else { return }
-        spendHistory = (try? await cost?.summary(days: 30))
-            ?? (try? LLMCallStore(db).summary(days: 30))
-            ?? []
-        if let today = DayBoundaries.range(day: DayBoundaries.dayString(Date())) {
-            summaryUsageToday = (try? LLMCallStore(db).summaryUsage(from: today.start, to: today.end)) ?? [:]
-        }
-        summaryUsageWeek = (try? LLMCallStore(db).summaryUsage(days: 7)) ?? [:]
-        providerDays = (try? LLMCallStore(db).providerDays(days: 30)) ?? [:]
-        // The Usage chart is worked out here, not when the page draws or the pointer moves.
-        let chart = UsageChart(
-            history: spendHistory, providers: providerDays, today: DayBoundaries.dayString(Date()),
-            order: SummaryProviders.effective(config)
-        )
-        if chart != usageChart { usageChart = chart }
+        let cost = self.cost
+        let order = SummaryProviders.effective(config)
+        spendRead += 1
+        let turn = spendRead
+        let read = await Task.detached(priority: .userInitiated) {
+            let store = LLMCallStore(db)
+            var history = try? await cost?.summary(days: 30)
+            if history == nil { history = try? store.summary(days: 30) }
+            let day = DayBoundaries.dayString(Date())
+            let usageToday = DayBoundaries.range(day: day).map {
+                (try? store.summaryUsage(from: $0.start, to: $0.end)) ?? [:]
+            }
+            let providers = (try? store.providerDays(days: 30)) ?? [:]
+            // The Usage chart is worked out here, not when the page draws or the pointer moves.
+            let chart = UsageChart(history: history ?? [], providers: providers, today: day, order: order)
+            return (
+                history: history ?? [], today: usageToday, week: (try? store.summaryUsage(days: 7)) ?? [:],
+                providers: providers, chart: chart
+            )
+        }.value
+        // A read that started later has newer numbers, whichever finishes first.
+        guard turn == spendRead else { return }
+        spendHistory = read.history
+        if let today = read.today { summaryUsageToday = today }
+        summaryUsageWeek = read.week
+        providerDays = read.providers
+        if read.chart != usageChart { usageChart = read.chart }
     }
 
     /// What `DATA_DIR/screenshots` weighs. A directory walk, so it is called at launch, after a
     /// sweep, and when Settings opens — never on a render.
     func refreshScreenshotBytes() async {
         guard let disk else { return }
-        let bytes = disk.totalBytes()
-        screenshotBytes = bytes
+        // One look at every screenshot's file, so not on the main thread.
+        screenshotRead += 1
+        let turn = screenshotRead
+        let bytes = await Task.detached(priority: .userInitiated) { disk.totalBytes() }.value
+        // Not over a newer look, or over what a sweep left meanwhile.
+        if turn == screenshotRead { screenshotBytes = bytes }
     }
 
     /// #125: what Settings → Models & cost says about the describe queue — the menu's sentence
@@ -2594,6 +2617,7 @@ final class AppModel: ObservableObject {
         guard let disk else { return }
         do {
             let sweep = try disk.sweep()
+            screenshotRead += 1
             screenshotBytes = sweep.bytesAfter
             resolve(.sweep)
             guard sweep.didAnything else { return }

@@ -524,14 +524,14 @@ private struct PlanThresholdScale: View {
 
     /// Room for the label above the knob, the knob on the rail, and the stop numbers under it.
     private static let labelHeight: CGFloat = 24
-    private static let knob: CGFloat = 16
+    private static let knob = CGFloat(PlanThreshold.knobRadius * 2)
     private static let height: CGFloat = labelHeight + knob + 16
 
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let at = held ?? Double(value)
-            let knobX = width * CGFloat(at / 100)
+            let knobX = PlanThreshold.position(at, width: width)
             let railY = Self.labelHeight + Self.knob / 2 - 1
             ZStack(alignment: .topLeading) {
                 // The rail: faint where the handle cannot go, darker across its stops.
@@ -542,7 +542,7 @@ private struct PlanThresholdScale: View {
                     .frame(width: width * 0.5, height: 2)
                     .offset(x: width * 0.5, y: railY)
                 ForEach(PlanThreshold.stops, id: \.self) { stop in
-                    let x = width * CGFloat(stop) / 100
+                    let x = PlanThreshold.position(Double(stop), width: width)
                     Capsule().fill(ReaderTheme.bar)
                         .frame(width: 2, height: 10)
                         .offset(x: x - 1, y: Self.labelHeight + 3)
@@ -551,7 +551,7 @@ private struct PlanThresholdScale: View {
                         .foregroundStyle(stop == value ? ReaderTheme.text : ReaderTheme.faint)
                         .monospacedDigit()
                         .fixedSize()
-                        .alignmentGuide(.leading) { d in d.width * (stop == 100 ? 0.85 : 0.5) - x }
+                        .alignmentGuide(.leading) { d in -PlanThreshold.labelStart(center: x, labelWidth: d.width, width: width) }
                         .offset(y: Self.labelHeight + Self.knob)
                 }
                 Text(PlanThreshold.handleLabel(value, locale: .autoupdatingCurrent))
@@ -564,8 +564,8 @@ private struct PlanThresholdScale: View {
                     .padding(.vertical, 1)
                     .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.tooltip).fill(enabled ? ReaderTheme.text : ReaderTheme.faint))
                     .fixedSize()
-                    // Centred over the knob, and kept inside the card at either end.
-                    .alignmentGuide(.leading) { d in d.width * (at >= 95 ? 0.88 : at <= 55 ? 0.2 : 0.5) - knobX }
+                    // Centred over the knob, and kept inside the track at its end.
+                    .alignmentGuide(.leading) { d in -PlanThreshold.labelStart(center: knobX, labelWidth: d.width, width: width) }
                 Circle()
                     .fill(ReaderTheme.surface)
                     .overlay(Circle().strokeBorder(enabled ? ReaderTheme.accent : ReaderTheme.faint, lineWidth: 2))

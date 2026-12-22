@@ -255,7 +255,7 @@ struct ProjectsList: View {
 
     private func rowView(_ row: ProjectsTree.Row) -> some View {
         let project = row.project
-        let aliases = project.aliases ?? []
+        let aliases = project.distinctAliases
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -587,7 +587,7 @@ struct ProjectsList: View {
         merging = PendingMerge(
             source: project, target: other,
             question: ProjectsCopy.mergeQuestion(
-                source: project.name, target: other.name, stretches: stretches, aliases: project.aliases?.count ?? 0)
+                source: project.name, target: other.name, stretches: stretches, aliases: project.distinctAliases.count)
         )
     }
 
