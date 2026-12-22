@@ -40,8 +40,13 @@ struct ReaderRail: View {
                     highlight: highlight
                 ) {
                     // #286: a rail place always leaves Settings, whichever page it lands on.
+                    let leavingSettings = model.settingsSection != nil
                     model.closeSettings()
-                    if place == .today { model.showToday() } else { model.show(place) }
+                    if place == .today {
+                        model.showToday()
+                    } else {
+                        model.show(place, leavingSettings: leavingSettings)
+                    }
                 }
                 // #357: the tour cuts this out and waits for you to click it.
                 .tourAnchor(place == .weeks ? .openWeeks : nil)

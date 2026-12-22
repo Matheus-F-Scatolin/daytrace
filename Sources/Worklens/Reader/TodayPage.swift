@@ -15,6 +15,8 @@ struct TodayPage: View {
     /// E2: the chart has the keyboard, and ← → are moving between its bars. The window owns it,
     /// because its own ← → step days and must stand aside meanwhile.
     var chartHasKeys: Binding<Bool> = .constant(false)
+    /// The chart has a card that Esc closes, so Back to week's Esc waits its turn.
+    @State private var chartHasEscape = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -36,6 +38,7 @@ struct TodayPage: View {
                         facts(chart)
                         WaterfallChart(
                             chart: chart, dayKey: dayKey, keysTaken: chartHasKeys,
+                            escapeTaken: $chartHasEscape,
                             openBar: $model.readerOpenBar,
                             openDetail: { model.openTodayDetail(day: dayKey, chart: chart, index: $0) }
                         )
@@ -96,7 +99,7 @@ struct TodayPage: View {
         // rather than in it, so the date never moves as it comes and goes.
         .overlay(alignment: .topLeading) {
             if offersBackToWeek {
-                ReturnCapsule(title: ReaderShellCopy.backToWeek, pointsBack: true) { model.backToWeek() }
+                ReturnCapsule(title: ReaderShellCopy.backToWeek, pointsBack: true, key: "Esc") { model.backToWeek() }
                     .padding(.top, 14)
                     .padding(.leading, 20)
                     .transition(Theme.Motion.transition(
@@ -109,6 +112,15 @@ struct TodayPage: View {
             }
         }
         .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: offersBackToWeek)
+        // Esc closes an open card first, then goes back to the week. Not over Settings, nor while
+        // the tour is walking you through the pages.
+        .background(ReaderEscape(
+            isActive: offersBackToWeek && model.settingsSection == nil && model.tour.state == nil
+        ) {
+            guard !chartHasEscape else { return false }
+            model.backToWeek()
+            return true
+        })
         .task(id: hasChart) { await offerArrowHint() }
     }
 
@@ -174,7 +186,8 @@ struct TodayPage: View {
     /// E3: `Today` or `Yesterday` above the date, and Back to today on any other day. Always
     /// its own height, so the capsule popping in never moves the date under it.
     private var todayLine: some View {
-        let offersBack = model.readerOffersBackToToday(from: day)
+        // One way back at a time: on a day Weeks opened, that is Back to week.
+        let offersBack = !offersBackToWeek && model.readerOffersBackToToday(from: day)
         let eyebrow = day.flatMap {
             ReaderTodayLink.eyebrow(day: $0, today: DayBoundaries.dayString(Date()))
         }
@@ -261,6 +274,8 @@ struct WaterfallChart: View {
     /// E2: true while the chart has the keyboard, so the window leaves ← → to it rather than
     /// stepping days.
     var keysTaken: Binding<Bool> = .constant(false)
+    /// True while Esc closes a card here, so the page leaves the key to it.
+    var escapeTaken: Binding<Bool> = .constant(false)
     /// E6: a bar to pin open once this day is drawn, from a click on Weeks.
     var openBar: Binding<WaterfallFocus?> = .constant(nil)
     /// Today detail A: a click on a bar, or Return on one, opens it in the detail window.
@@ -476,6 +491,10 @@ struct WaterfallChart: View {
         .onKeyPress(.space) { openFromKeyboard() }
         // Esc, and a click outside the chart, close a pinned tooltip; the click also hands the
         // arrows back to the window, so ← → step days again.
+        .onChange(of: pinned != nil || (focused && hot != nil), initial: true) { _, takes in
+            escapeTaken.wrappedValue = takes
+        }
+        .onDisappear { escapeTaken.wrappedValue = false }
         .background(PinnedTooltipDismissal(isActive: pinned != nil || focused) { escape in
             if escape {
                 guard pinned != nil || hot != nil else { return false }
@@ -705,8 +724,9 @@ private struct PinnedTooltipDismissal: NSViewRepresentable {
 }
 
 /// E3: the capsule that takes you back to today from any other day; and the one that takes you
-/// back to the week a click on Weeks opened this day from, its chevron pointing back.
-private struct ReturnCapsule: View {
+/// back to the week a click on Weeks opened this day from, its chevron pointing back. Weeks has it
+/// too, for this week.
+struct ReturnCapsule: View {
     let title: String
     var pointsBack = false
     /// The key that does the same, beside the words in the hover help.

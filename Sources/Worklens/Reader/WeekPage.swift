@@ -33,19 +33,28 @@ struct WeekPage: View {
                 .padding(.top, 14)
                 .padding(.bottom, 18)
             if let calendar = document.calendar, !calendar.isEmpty {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        WeekLegend(week: calendar, focused: $legendFocused, kept: $legendKept)
-                        WeekGrid(model: model, week: calendar, legendFocus: legendFocused ?? legendKept)
-                            .tourAnchor(.week)
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            WeekLegend(week: calendar, focused: $legendFocused, kept: $legendKept)
+                            WeekGrid(model: model, week: calendar, legendFocus: legendFocused ?? legendKept)
+                                .tourAnchor(.week)
+                        }
+                        .padding(.horizontal, 28)
+                        .padding(.bottom, 36)
+                        .id(Self.top)
                     }
-                    .padding(.horizontal, 28)
-                    .padding(.bottom, 36)
+                    // Weeks pressed while it is already up: this week, from the top.
+                    .onChange(of: model.readerWeekToTop) { _, _ in
+                        withAnimation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout)) {
+                            scroll.scrollTo(Self.top, anchor: .top)
+                        }
+                    }
+                    .defaultScrollAnchor(scrollRestore)
+                    // Remembered for Back to week, which returns to this week scrolled as it was.
+                    .modifier(WeekScrollMemory { model.readerWeekScroll = (weekKey, $0) })
+                    .readerTurningDim(model.readerIsTurning)
                 }
-                .defaultScrollAnchor(scrollRestore)
-                // Remembered for Back to week, which returns to this week scrolled as it was.
-                .modifier(WeekScrollMemory { model.readerWeekScroll = (weekKey, $0) })
-                .readerTurningDim(model.readerIsTurning)
             } else {
                 EmptyPageLines(
                     title: ReaderShellCopy.weekNothing,
@@ -68,6 +77,8 @@ struct WeekPage: View {
             return true
         })
     }
+
+    private static let top = "week-top"
 
     private var weekKey: String {
         if case let .week(monday) = document.selection { return monday }
@@ -109,7 +120,24 @@ struct WeekPage: View {
             }
             Spacer(minLength: 12)
         }
+        // Over the header's far end rather than in it, so the title never moves as it comes and
+        // goes.
+        .overlay(alignment: .bottomTrailing) {
+            if offersBackToThisWeek {
+                ReturnCapsule(title: ReaderShellCopy.backToThisWeek, key: "T") { model.showTodayFromKeyboard() }
+                    .transition(Theme.Motion.transition(
+                        .asymmetric(
+                            insertion: .scale(scale: 0.6).combined(with: .opacity),
+                            removal: .scale(scale: 0.8).combined(with: .opacity)
+                        ),
+                        reduceMotion: reduceMotion
+                    ))
+            }
+        }
+        .animation(Theme.Motion.animation(.lift, reduceMotion: reduceMotion), value: offersBackToThisWeek)
     }
+
+    private var offersBackToThisWeek: Bool { model.readerOffersBackToThisWeek(from: weekKey) }
 }
 
 /// The week's named apps, Others when a block is drawn as Others, and the meeting swatch, above
@@ -254,6 +282,9 @@ struct WeekGrid: View {
     @State private var tipTask: Task<Void, Never>?
     /// E6: the day whose header is under the pointer; its column takes a faint wash.
     @State private var hoveredDay: String?
+    /// The day Back to week came from, its column washed for a moment.
+    @State private var returnedDay: String?
+    @State private var returnWash = false
     /// I2: on the tour's "Your week" stop a block's tooltip is held open, so the stop shows a
     /// sentence without anybody having to find a block.
     @ObservedObject private var tour = AppModel.shared.tour
@@ -321,6 +352,7 @@ struct WeekGrid: View {
         // shows its card too; only a change used to.
         .onChange(of: opened, initial: true) { _, new in aim(at: new) }
         .onDisappear { tipTask?.cancel() }
+        .task(id: week.monday) { await washReturnedDay() }
         .onChange(of: week.monday) { _, _ in
             tipTask?.cancel()
             hot = nil
@@ -328,6 +360,19 @@ struct WeekGrid: View {
             tipVisible = false
             hoveredDay = nil
         }
+    }
+
+    /// Back to week says where you were: that day's column washes in, holds, and fades. A fade
+    /// only, so it is the same under Reduce Motion.
+    private func washReturnedDay() async {
+        returnWash = false
+        guard let day = model.readerWeekReturnDay, week.days.contains(where: { $0.day == day }) else { return }
+        model.readerWeekReturnDay = nil
+        returnedDay = day
+        withAnimation(.easeOut(duration: WeekHover.returnWashIn)) { returnWash = true }
+        try? await Task.sleep(for: .seconds(WeekHover.returnWashIn + WeekHover.returnWashHold))
+        guard !Task.isCancelled else { return }
+        withAnimation(.easeOut(duration: WeekHover.returnWashOut)) { returnWash = false }
     }
 
     private var tourOpens: Bool { tour.state?.stop == .week }
@@ -490,6 +535,12 @@ struct WeekGrid: View {
                 .opacity(hoveredDay == day.day ? 1 : 0)
                 .animation(Theme.Motion.wash(entering: hoveredDay == day.day, reduceMotion: reduceMotion), value: hoveredDay)
                 .accessibilityHidden(true)
+            if returnedDay == day.day {
+                Rectangle().fill(ReaderTheme.text.opacity(0.04))
+                    .frame(width: width, height: gridHeight)
+                    .opacity(returnWash ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
             // Faint lines every two hours, and the column's left edge.
             Rectangle().fill(ReaderTheme.line.opacity(0.7)).frame(width: width, height: 1)
             ForEach(evenHours, id: \.self) { hour in
