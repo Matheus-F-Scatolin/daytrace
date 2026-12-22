@@ -987,3 +987,7 @@
 "Only %@ summarizes your screenshots. If it can't answer, they wait until it can." = "Só o %@ resume suas capturas. Se ele não puder responder, elas esperam até ele poder.";
 "Through Claude Code on this Mac. No extra cost." = "Pelo Claude Code neste Mac. Sem custo extra.";
 "Through Codex on this Mac. No extra cost." = "Pelo Codex neste Mac. Sem custo extra.";
+
+/* UX weeks */
+"%lld more" = "mais %lld";
+"Back to this week" = "Voltar para esta semana";

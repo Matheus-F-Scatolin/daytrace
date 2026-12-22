@@ -140,6 +140,8 @@ struct ReaderTooltip: View {
     /// width, so a long summary grows the tooltip downwards rather than across the page.
     var detail: String? = nil
     var rows: [(label: String, value: String)] = []
+    /// One muted row under `rows` for the ones they leave out: `6 more`, `25m`.
+    var rest: (label: String, value: String)? = nil
     var sentences: [String] = []
     /// I2: what you were doing, several times over, each with the time it started. Said in
     /// place of `detail` when there are two or more.
@@ -216,6 +218,14 @@ struct ReaderTooltip: View {
                         }
                         .fontWeight(picked ? .semibold : .regular)
                     }
+                    if let rest {
+                        HStack(spacing: 18) {
+                            Text(rest.label)
+                            Spacer(minLength: 0)
+                            Text(rest.value).monospacedDigit()
+                        }
+                        .foregroundStyle(ReaderTheme.muted)
+                    }
                 }
             }
             ForEach(sentences, id: \.self) { Text($0).foregroundStyle(ReaderTheme.muted) }
@@ -249,6 +259,7 @@ extension View {
             RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel).fill(ReaderTheme.surface)
                 .shadow(color: ReaderTheme.tooltipShadow, radius: pinned ? 16 : 12, y: pinned ? 8 : 6)
         )
+        .darkEdge(cornerRadius: ReaderTheme.Radius.panel, isShown: !pinned)
         .overlay(
             RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel)
                 .strokeBorder(ReaderTheme.accent.opacity(0.55), lineWidth: 1.5)
@@ -257,14 +268,38 @@ extension View {
     }
 }
 
+extension View {
+    /// A hairline just inside something that floats, in dark mode only: a black shadow barely
+    /// lifts a dark card off a dark page. Light mode draws nothing.
+    func darkEdge(cornerRadius: CGFloat, isShown: Bool) -> some View {
+        modifier(DarkEdge(cornerRadius: cornerRadius, isShown: isShown))
+    }
+}
+
+private struct DarkEdge: ViewModifier {
+    let cornerRadius: CGFloat
+    let isShown: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content.overlay(
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(ReaderTheme.line, lineWidth: 1)
+                .opacity(isShown && colorScheme == .dark ? 1 : 0)
+                .allowsHitTesting(false)
+        )
+    }
+}
+
 /// One tooltip card that glides from bar to bar and morphs into each bar's tooltip (the Today
-/// chart). The card takes the new content's size in the same transaction that moves it, so the
+/// chart), or from block to block on Weeks. The card takes the new content's size in the same transaction that moves it, so the
 /// two travel together; inside, the old content fades out fast as the card sets off and the new
 /// fades in as it settles, and both are clipped to the card, so no text is ever drawn outside
 /// it or ahead of it. Under Reduce Motion the card jumps and the new content crossfades in.
 struct ReaderMorphingTooltip<Content: View>: View {
-    /// What the content is of (the bar): a new value swaps the content, the same one updates it.
-    let id: Int
+    /// What the content is of (the bar, the block): a new value swaps the content, the same one
+    /// updates it.
+    let id: AnyHashable
     let pinned: Bool
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -299,13 +334,13 @@ struct ReaderMorphingTooltip<Content: View>: View {
 }
 
 private struct MorphingContentID: LayoutValueKey {
-    static let defaultValue = Int.min
+    static let defaultValue = AnyHashable(Int.min)
 }
 
 /// Sizes itself to the current content only, so content on its way out never holds the card
 /// open; everything sits at the top leading corner.
 private struct SizedToCurrentLayout: Layout {
-    let current: Int
+    let current: AnyHashable
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let shown = subviews.first { $0[MorphingContentID.self] == current } ?? subviews.last

@@ -196,6 +196,8 @@ struct WeekGrid: View {
     /// it is one view throughout, so it glides from block to block rather than popping.
     @State private var shownTip: String?
     @State private var tipVisible = false
+    /// The card's wait before it follows the pointer.
+    @State private var tipTask: Task<Void, Never>?
     /// E6: the day whose header is under the pointer; its column takes a faint wash.
     @State private var hoveredDay: String?
     /// I2: on the tour's "Your week" stop a block's tooltip is held open, so the stop shows a
@@ -246,14 +248,27 @@ struct WeekGrid: View {
                 reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: ReaderMotion.weekDuration),
                 value: week.monday
             )
-            .overlay(alignment: .topLeading) { tooltip(column: column) }
+            // The card keeps itself inside what the scroll view shows. It reads that through a
+            // reader of its own, so scrolling places the card again and not the whole grid.
+            .overlay {
+                GeometryReader { proxy in
+                    tooltip(
+                        column: column,
+                        visible: proxy.bounds(of: .scrollView)
+                            ?? CGRect(x: 0, y: 0, width: geometry.size.width, height: geometry.size.height)
+                    )
+                }
+                .allowsHitTesting(false)
+            }
         }
         .frame(minWidth: hoursWidth + 7 * 84)
         .frame(height: headerHeight + gridHeight + 8)
         // `initial`: a grid that arrives with a block already open (the tour's "Your week" stop)
         // shows its card too; only a change used to.
-        .onChange(of: opened, initial: true) { old, new in present(new, from: old) }
+        .onChange(of: opened, initial: true) { _, new in aim(at: new) }
+        .onDisappear { tipTask?.cancel() }
         .onChange(of: week.monday) { _, _ in
+            tipTask?.cancel()
             hot = nil
             shownTip = nil
             tipVisible = false
@@ -270,13 +285,30 @@ struct WeekGrid: View {
         return hot
     }
 
+    /// Sends the card after the pointer. The block under it lifts at once; the first card waits a
+    /// moment, so crossing the grid does not flash one, and an open card outlives the gap between
+    /// two blocks. A card the tour or a demo frame holds open does not wait.
+    private func aim(at new: String?) {
+        tipTask?.cancel()
+        let held = demo != nil || (new != nil && tourOpens)
+        let wait = held ? 0 : WeekHover.cardWait(arriving: new != nil, isUp: tipVisible)
+        guard wait > 0 else { return present(new) }
+        tipTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled else { return }
+            present(new)
+        }
+    }
+
     /// Like Today's: the card fades in where it lands, glides between blocks, fades out in place.
-    private func present(_ new: String?, from old: String?) {
+    private func present(_ new: String?) {
         guard let new else {
-            withAnimation(Theme.Motion.crossfade) { tipVisible = false }
+            withAnimation(reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: WeekHover.cardFadeOut)) {
+                tipVisible = false
+            }
             return
         }
-        if old == nil || !tipVisible {
+        if !tipVisible {
             var still = Transaction()
             still.disablesAnimations = true
             withTransaction(still) { shownTip = new }
@@ -449,7 +481,9 @@ struct WeekGrid: View {
                 Text(block.category.name).fontWeight(.semibold).lineLimit(1)
             }
             if room >= 44 {
-                Text(WeekCalendar.range(block.start, block.end)).opacity(0.7).lineLimit(1)
+                // The times of the piece that is drawn, so the label agrees with the hours beside
+                // it when a meeting's chip covers part of the block. The card has the whole block.
+                Text(WeekCalendar.range(drawn.start, drawn.end)).opacity(0.7).lineLimit(1)
             }
         }
         .font(ReaderTheme.Size.chip)
@@ -461,6 +495,7 @@ struct WeekGrid: View {
         .frame(width: width - 8, height: height, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.block).fill(Color(hex: week.colorHex(block.category))))
         .clipped()
+        .darkEdge(cornerRadius: ReaderTheme.Radius.block, isShown: shown == id)
         // E6: the block lifts under the pointer. The shadow goes on after the clip, or the clip
         // would cut it off.
         .lifted(shown == id, by: 1.5, shadow: 0.2, radius: 6, y: 5, reduceMotion: reduceMotion)
@@ -535,53 +570,92 @@ struct WeekGrid: View {
         .accessibilityAction { openDay(day, .meetings) }
     }
 
-    /// The hovered block's apps, or the hovered meeting's time, beside it.
+    /// The hovered block's apps, or the hovered meeting's time, beside it: one card that glides
+    /// from block to block and morphs into each one's content, as Today's does.
     @ViewBuilder
-    private func tooltip(column: CGFloat) -> some View {
+    private func tooltip(column: CGFloat, visible: CGRect) -> some View {
         if let tip = demo == nil ? shownTip : shown, let found = lookup(tip) {
-            let flip = found.index >= week.days.count - 2
-            let x = hoursWidth + CGFloat(found.index) * column + (flip ? -8 : column + 8)
-            Group {
-                // I2: the sentence that says what the stretch was, above its apps.
-                if let block = found.block {
-                    ReaderTooltip(
-                        title: block.category.name,
-                        value: WeekCalendar.range(block.start, block.end),
-                        detail: block.summary,
-                        rows: block.apps.map { ($0.name, Waterfall.duration($0.minutes)) },
-                        showsWholeDetail: tourOpens
-                    )
-                } else if let meeting = found.meeting {
-                    ReaderTooltip(
-                        title: meeting.title,
-                        value: Waterfall.duration(meeting.minutes),
-                        detail: meeting.summary,
-                        sentences: [
-                            "\(ReaderShellCopy.meeting) · \(WeekCalendar.range(meeting.start, meeting.end))",
-                        ]
-                    )
-                }
+            let start = hoursWidth + CGFloat(found.index) * column
+            WeekCardPlacement(
+                blockTop: headerHeight + found.top, columnStart: start, columnEnd: start + column, visible: visible
+            ) {
+                ReaderMorphingTooltip(id: tip, pinned: false) { card(found) }
+                    .opacity(tipVisible || demo != nil ? 1 : 0)
             }
-            .alignmentGuide(.leading) { flip ? $0.width : 0 }
-            .offset(x: x, y: headerHeight + max(0, min(found.top, gridHeight - 140)))
-            .opacity(tipVisible || demo != nil ? 1 : 0)
         }
     }
 
-    private func lookup(
-        _ id: String
-    ) -> (index: Int, top: CGFloat, block: WeekCalendar.Block?, meeting: WeekCalendar.Meeting?)? {
+    @ViewBuilder
+    private func card(_ found: Found) -> some View {
+        // I2: the sentence that says what the stretch was, above its apps.
+        if let block = found.block {
+            let apps = WeekCalendar.cardApps(block.apps)
+            ReaderTooltip(
+                title: block.category.name,
+                value: WeekCalendar.range(block.start, block.end),
+                detail: block.summary,
+                rows: apps.named.map { ($0.name, Waterfall.duration($0.minutes)) },
+                rest: apps.rest.map { (ReaderShellCopy.more($0.count), Waterfall.duration($0.minutes)) },
+                showsWholeDetail: tourOpens,
+                chrome: false
+            )
+        } else if let meeting = found.meeting {
+            ReaderTooltip(
+                title: meeting.title,
+                value: Waterfall.duration(meeting.minutes),
+                detail: meeting.summary,
+                sentences: [
+                    "\(ReaderShellCopy.meeting) · \(WeekCalendar.range(meeting.start, meeting.end))",
+                ],
+                chrome: false
+            )
+        }
+    }
+
+    private typealias Found = (
+        index: Int, top: CGFloat, block: WeekCalendar.Block?, meeting: WeekCalendar.Meeting?
+    )
+
+    /// The block or chip `id` names, and where it is drawn from: the card lines up with that.
+    private func lookup(_ id: String) -> Found? {
         let parts = id.split(separator: "|", maxSplits: 2).map(String.init)
         guard parts.count == 3, let index = week.days.firstIndex(where: { $0.day == parts[0] })
         else { return nil }
         let day = week.days[index]
+        let placed = placement(day)
         if parts[1] == "b", let block = day.blocks.first(where: { $0.id == parts[2] }) {
-            return (index, y(block.start), block, nil)
+            return (index, y(placed.blocks[block.id]?.start ?? block.start), block, nil)
         }
         if let meeting = day.meetings.first(where: { $0.id == parts[2] }) {
-            return (index, y(max(week.windowStart, meeting.start)), nil, meeting)
+            let top = placed.meetings[meeting.id]?.start ?? max(week.windowStart, meeting.start)
+            return (index, y(top), nil, meeting)
         }
         return nil
+    }
+}
+
+/// Puts the card beside its block, measured, so it is whole inside what is on screen.
+private struct WeekCardPlacement: Layout {
+    let blockTop: CGFloat
+    let columnStart: CGFloat
+    let columnEnd: CGFloat
+    let visible: CGRect
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions(by: .zero)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for card in subviews {
+            let origin = WeekHover.cardOrigin(
+                size: card.sizeThatFits(.unspecified), blockTop: blockTop,
+                columnStart: columnStart, columnEnd: columnEnd, visible: visible
+            )
+            card.place(
+                at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
+                anchor: .topLeading, proposal: .unspecified
+            )
+        }
     }
 }
 

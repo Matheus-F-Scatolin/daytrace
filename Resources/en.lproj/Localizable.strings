@@ -1247,3 +1247,7 @@
 "“%@”, its key and its trust setting" = "“%@”, its key and its trust setting";
 "← → to change day" = "← → to change day";
 "⌥⇧P pauses everything instantly" = "⌥⇧P pauses everything instantly";
+
+/* UX weeks */
+"%lld more" = "%lld more";
+"Back to this week" = "Back to this week";
