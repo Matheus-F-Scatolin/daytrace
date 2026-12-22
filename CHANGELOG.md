@@ -21,6 +21,7 @@ and opening a fresh empty one above it.
   Return opens the day with the detail window at that moment.
 - **Two fingers turn the page.** A sideways swipe goes one day or one week back or on, once per
   swipe.
+- **A day on the usage chart opens that day.** Click a bar in Settings to see it on Today.
 - **Today says when, and keeps up with the day.** Pointing at a fact above the chart says what it
   counts; the longest focus block says when it was and in which app, lights its bar, and opens it
   with the block marked. The Total card says when the day started and ended. A window left on

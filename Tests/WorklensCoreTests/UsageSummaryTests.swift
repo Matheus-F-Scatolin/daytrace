@@ -50,6 +50,12 @@ struct UsageSummaryTests {
         let order = UsageSummary.stackOrder(days)
         #expect(chart.bars.count == 30)
         #expect(chart.bars.map(\.day) == days.map(\.day))
+        // UX 42: only a day with something on it opens.
+        for (bar, day) in zip(chart.bars, days) {
+            #expect(bar.opensDay == UsageSummary.Metric.allCases.contains { UsageSummary.total(day, metric: $0) > 0 })
+        }
+        #expect(chart.bars.contains { $0.opensDay } && chart.bars.contains { !$0.opensDay })
+        #expect(chart.bars.last?.openLabel(timeZone: utc, locale: Locale(identifier: "en_US")) == "Open Wednesday, September 23")
         let today = try #require(chart.bars.last)
         #expect(today.isToday)
         #expect(today.axisLabel == "Today")
