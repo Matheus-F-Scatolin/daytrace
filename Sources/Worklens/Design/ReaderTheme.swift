@@ -136,6 +136,9 @@ extension NSColor {
 struct ReaderTooltip: View {
     let title: String
     let value: String
+    /// UX 26: the block or meeting clicked on Weeks, before anything else: its time in the accent,
+    /// and what you were doing in it.
+    var lead: (time: String, text: String?)? = nil
     /// What you were doing, in a line or two under the heading (#357). Wrapped at a fixed
     /// width, so a long summary grows the tooltip downwards rather than across the page.
     var detail: String? = nil
@@ -184,6 +187,25 @@ struct ReaderTooltip: View {
                     .contentTransition(rollsValue && !reduceMotion ? .numericText() : .opacity)
             }
             .font(ReaderTheme.Size.control)
+            if let lead {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(lead.time)
+                        .fontWeight(.semibold)
+                        .monospacedDigit()
+                        .foregroundStyle(ReaderTheme.accentInk)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let text = lead.text {
+                        Text(text)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !moments.isEmpty || detail != nil || !rows.isEmpty || !sentences.isEmpty {
+                        Rectangle().fill(ReaderTheme.line).frame(height: 1).padding(.top, 6)
+                    }
+                }
+                .frame(width: 230, alignment: .leading)
+            }
             if !moments.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(Array(moments.enumerated()), id: \.offset) { _, moment in

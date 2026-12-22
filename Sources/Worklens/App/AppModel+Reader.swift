@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import WorklensCore
 
 /// How the reader *works*: every method behind the window that shows your days (#134, #138,
@@ -76,11 +77,48 @@ extension AppModel {
     /// fronts it.
     ///
     /// `marksFocus`: opened from the longest focus block, which is marked on the strip.
-    func openTodayDetail(day: String, chart: Waterfall, index: Int, marksFocus: Bool = false) {
+    /// `landing` and `keptApp`: opened from the bar a click on Weeks pinned, so the window opens
+    /// on that moment (UX 26) and, inside Others, on that app (UX 23).
+    func openTodayDetail(
+        day: String, chart: Waterfall, index: Int, marksFocus: Bool = false,
+        landing: WaterfallFocus.Stretch? = nil, keptApp: String? = nil
+    ) {
         guard chart.steps.indices.contains(index) else { return }
+        todayDetailToast = nil
         todayDetail = WaterfallDetailRequest(
-            day: day, chart: chart, index: index, focusIndex: marksFocus ? index : nil)
+            day: day, chart: chart, index: index, focusIndex: marksFocus ? index : nil,
+            landing: landing, keptApp: keptApp)
         openWindow(id: AppModel.todayDetailWindowID)
+    }
+
+    /// UX 20: the day the detail window is on was read again, so the window reads the new chart,
+    /// on the same app. It closes when that app has nothing left on the day.
+    func refreshTodayDetail(from document: ReaderDocument?) {
+        guard let open = todayDetail, let document, document.selection == .day(open.day) else { return }
+        guard let chart = document.waterfall else {
+            todayDetail = nil
+            return
+        }
+        if chart != open.chart { todayDetail = open.refreshed(with: chart) }
+    }
+
+    /// UX 2: what you deleted leaves the page you are on at once, whichever day it is, and the
+    /// detail window with it. The sample week is another database, which no delete touches.
+    func reloadReaderAfterErase() async {
+        guard !isShowingSampleWeek else { return }
+        readerLoad?.cancel()
+        resetReaderCache()
+        await refreshReaderIndex()
+        if let selection = readerSelection {
+            let document = await readerBuild(selection).value
+            if readerSelection == selection, !isShowingSampleWeek {
+                // Today's bars settle on their own spring inside this; the rest crossfades.
+                withAnimation(Theme.Motion.crossfade) { readerDocument = document }
+                readerLoading = false
+            }
+        }
+        guard let open = todayDetail, readerDocument?.selection != .day(open.day) else { return }
+        refreshTodayDetail(from: await readerBuild(.day(open.day)).value)
     }
 
     /// The window's ‹ ›: the bar before or after, round the ends.
@@ -331,12 +369,13 @@ extension AppModel {
     }
 
     /// A day header on the Weeks grid: that day's Today page.
-    /// E6: from a block or a meeting chip, the day opens with that block's bar pinned.
-    func openDayFromWeek(_ day: String, opening target: WaterfallFocus.Target? = nil) {
+    /// E6: from a block or a meeting chip, the day opens with that block's bar pinned, on the
+    /// time that was clicked (UX 26).
+    func openDayFromWeek(_ day: String, opening focus: WaterfallFocus? = nil) {
         let back = ReaderTodayLink.weekReturn(from: readerSelection)
-        readerOpenBar = target.map { WaterfallFocus(day: day, target: $0) }
+        readerOpenBar = focus
         // The card opens beside a bar already standing, even on the first Today of this opening.
-        if target != nil { readerBarsStand = true }
+        if focus != nil { readerBarsStand = true }
         readerPlace = .today
         select(.day(day))
         readerBackToWeek = back
@@ -522,6 +561,7 @@ extension AppModel {
         if let running = readerBuilds[selection] { return running }
         let entries = readerEntries
         let sample = isShowingSampleWeek
+        let epoch = readerCacheEpoch
         let db = readerDB
         let build = Task { [weak self] () -> ReaderDocument? in
             guard let self else { return nil }
@@ -533,6 +573,8 @@ extension AppModel {
             // A swap to or from the sample week while this ran: neither database keeps it, and
             // the swap already emptied `readerBuilds`.
             guard self.isShowingSampleWeek == sample else { return nil }
+            // A delete while this ran: it read what is gone, and `readerBuilds` is another's.
+            guard self.readerCacheEpoch == epoch else { return document }
             self.readerBuilds[selection] = nil
             if let document { self.readerCache.store(document, builtFrom: entries) }
             return document
@@ -558,6 +600,7 @@ extension AppModel {
     func resetReaderCache() {
         readerCache.removeAll()
         readerBuilds = [:]
+        readerCacheEpoch += 1
     }
 
     /// A document read from `db` with `entries` as its index, whatever the reader is showing.

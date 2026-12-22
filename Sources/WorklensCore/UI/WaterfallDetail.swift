@@ -8,19 +8,49 @@ import Foundation
 /// meeting time with no app on screen: its stretches are those, and its moments the day's meetings.
 public struct WaterfallDetail: Sendable, Equatable {
     /// A stretch drawn on the strip. `key` is the app's, so Total can colour each one as its app.
-    public struct Segment: Sendable, Equatable {
+    public struct Segment: Sendable, Equatable, Identifiable {
         public var start: Date
         public var end: Date
         public var key: String
+        public var id: String { WaterfallDetail.id(key, start) }
     }
 
     /// One summary in the list, with when its stretch started and which app it was in.
     public struct Moment: Sendable, Equatable, Identifiable {
-        public var id: Int
+        /// The app and the start, so a row keeps its identity when the day is read again and
+        /// moments arrive, leave or change places around it (UX 2, UX 20).
+        public var id: String
         public var start: Date
+        /// When the stretch that starts here ended: touching stretches with this same sentence
+        /// count as one. What a move to another project covers (UX 25).
+        public var end: Date
         public var text: String
         public var key: String
         public var app: String
+        /// Later stretches that say the same sentence and so have no row of their own.
+        public var later: [Waterfall.Stretch] = []
+
+        /// Seconds of this moment inside a time, its later stretches included.
+        func overlap(_ from: Date, _ to: Date) -> TimeInterval {
+            ([Waterfall.Stretch(start: start, end: end)] + later).reduce(0) { total, stretch in
+                total + max(0, min(stretch.end, to).timeIntervalSince(max(stretch.start, from)))
+            }
+        }
+    }
+
+    /// An app of Others or Total in the legend above the strip, with its time that day (UX 23).
+    public struct LegendEntry: Sendable, Equatable, Identifiable {
+        public var key: String
+        public var name: String
+        public var minutes: Int
+        public var id: String { key }
+
+        /// The name where room is short: `Web browser / GitHub` is `GitHub`.
+        public var shortName: String {
+            guard let slash = name.range(of: " / ") else { return name }
+            let rest = name[slash.upperBound...].trimmingCharacters(in: .whitespaces)
+            return rest.isEmpty ? name : rest
+        }
     }
 
     public let step: Waterfall.Step
@@ -28,6 +58,8 @@ public struct WaterfallDetail: Sendable, Equatable {
     public let segments: [Segment]
     /// Every summary, oldest first. The same sentence twice in a row for one app is said once.
     public let moments: [Moment]
+    /// The apps gathered here, most time first. Empty for a bar that is one app, or Meetings.
+    public let legend: [LegendEntry]
 
     /// Two stretches of one app this close are one on the strip and in the count.
     public static let joinGap: TimeInterval = 60
@@ -55,7 +87,18 @@ public struct WaterfallDetail: Sendable, Equatable {
                 }
                 guard let text = stretch.text else { continue }
                 if text != lastText {
-                    moments.append(Moment(id: 0, start: stretch.start, text: text, key: key, app: app))
+                    moments.append(Moment(
+                        id: Self.id(key, stretch.start), start: stretch.start, end: stretch.end,
+                        text: text, key: key, app: app
+                    ))
+                } else {
+                    let last = moments.count - 1
+                    if moments[last].later.isEmpty,
+                       stretch.start.timeIntervalSince(moments[last].end) <= Self.joinGap {
+                        moments[last].end = max(moments[last].end, stretch.end)
+                    } else {
+                        moments[last].later.append(stretch)
+                    }
                 }
                 lastText = text
             }
@@ -70,18 +113,68 @@ public struct WaterfallDetail: Sendable, Equatable {
             }
             for meeting in chart.meetings {
                 guard let text = meeting.text else { continue }
-                moments.append(Moment(id: 0, start: meeting.start, text: text, key: Self.meetingsKey, app: step.name))
+                moments.append(Moment(
+                    id: Self.id(Self.meetingsKey, meeting.start), start: meeting.start, end: meeting.end,
+                    text: text, key: Self.meetingsKey, app: step.name
+                ))
             }
         }
         self.segments = segments.sorted { $0.start < $1.start }
+        var seen: [String: Int] = [:]
         self.moments = moments
             .sorted { $0.start == $1.start ? $0.key < $1.key : $0.start < $1.start }
-            .enumerated()
-            .map { index, moment in
-                var numbered = moment
-                numbered.id = index
-                return numbered
+            .map { moment in
+                // Two meetings can start together: the second one says so in its id.
+                var named = moment
+                let count = seen[moment.id, default: 0]
+                seen[moment.id] = count + 1
+                if count > 0 { named.id += "#\(count)" }
+                return named
             }
+        legend = Self.legend(of: step, keys: keys, in: chart)
+    }
+
+    private static func id(_ key: String, _ start: Date) -> String {
+        "\(key)@\(Int(start.timeIntervalSince1970))"
+    }
+
+    /// Each gathered app with the minutes the chart counted for it, or, for one the stats folded
+    /// into `N more apps`, the length of its own stretches.
+    private static func legend(of step: Waterfall.Step, keys: [String], in chart: Waterfall) -> [LegendEntry] {
+        guard step.kind == .others || step.kind == .total else { return [] }
+        var counted: [String: Int] = [:]
+        for item in chart.others { if let key = item.key { counted[key] = item.minutes } }
+        for bar in chart.steps where bar.kind == .app { if let key = bar.key { counted[key] = bar.minutes } }
+        return keys.compactMap { key in
+            let seconds = (chart.stretches[key] ?? []).reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }
+            let minutes = counted[key] ?? Int((seconds / 60).rounded())
+            guard minutes > 0 else { return nil }
+            return LegendEntry(key: key, name: chart.names[key] ?? TimelineLabels.humanize(key), minutes: minutes)
+        }
+        .sorted { $0.minutes == $1.minutes ? $0.name < $1.name : $0.minutes > $1.minutes }
+    }
+
+    /// The moment whose start is nearest a time, among one app's when `key` is given: what the
+    /// strip's marker snaps to (UX 22).
+    public func nearest(to date: Date, key: String? = nil) -> Moment? {
+        moments
+            .filter { key == nil || $0.key == key }
+            .min { abs($0.start.timeIntervalSince(date)) < abs($1.start.timeIntervalSince(date)) }
+    }
+
+    /// The moment that fills most of a time, or nil when none touches it (UX 26). A Weeks block
+    /// is drawn in 30-minute slots, so nothing has to start when it does.
+    public func moment(covering stretch: WaterfallFocus.Stretch) -> Moment? {
+        if let title = stretch.title,
+           let same = moments.first(where: { $0.text == title && $0.overlap(stretch.start, stretch.end) > 0 }) {
+            return same
+        }
+        var best: (moment: Moment, seconds: TimeInterval)?
+        for moment in moments {
+            let seconds = moment.overlap(stretch.start, stretch.end)
+            if seconds > (best?.seconds ?? 0) { best = (moment, seconds) }
+        }
+        return best?.moment
     }
 
     /// Others and Total gather several apps, so each moment names its own.
@@ -174,12 +267,38 @@ public struct WaterfallDetailRequest: Sendable, Equatable {
     /// The bar a click on `Longest focus block` opened, whose stretch is marked on the strip.
     /// Kept while the window steps to other bars, so coming back to it marks the block again.
     public var focusIndex: Int?
+    /// What a click on Weeks landed on, when the window was opened from the bar it pinned: the
+    /// window scrolls to it and lights its row (UX 26).
+    public var landing: WaterfallFocus.Stretch?
+    /// The app inside Others that click was about, which the legend opens on (UX 23).
+    public var keptApp: String?
 
-    public init(day: String, chart: Waterfall, index: Int, focusIndex: Int? = nil) {
+    public init(
+        day: String, chart: Waterfall, index: Int, focusIndex: Int? = nil,
+        landing: WaterfallFocus.Stretch? = nil, keptApp: String? = nil
+    ) {
         self.day = day
         self.chart = chart
         self.index = index
         self.focusIndex = focusIndex
+        self.landing = landing
+        self.keptApp = keptApp
+    }
+
+    /// The same bar on the same day, read again (UX 2, UX 20): the bar is found by its app, since
+    /// its place in the row can change. Nil when the day no longer has it.
+    public func refreshed(with chart: Waterfall) -> WaterfallDetailRequest? {
+        guard self.chart.steps.indices.contains(index),
+              let found = chart.index(following: self.chart.steps[index]),
+              WaterfallDetail(chart: chart, index: found)?.step.minutes ?? 0 > 0
+        else { return nil }
+        var next = self
+        next.chart = chart
+        next.index = found
+        next.focusIndex = focusIndex.flatMap {
+            self.chart.steps.indices.contains($0) ? chart.index(following: self.chart.steps[$0]) : nil
+        }
+        return next
     }
 
     /// The focus block to mark on the strip, on the bar it was opened from.
@@ -191,6 +310,8 @@ public struct WaterfallDetailRequest: Sendable, Equatable {
     public func stepped(by offset: Int) -> WaterfallDetailRequest {
         var next = self
         next.index = neighbour(offset) ?? index
+        next.landing = nil
+        next.keptApp = nil
         return next
     }
 

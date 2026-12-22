@@ -690,7 +690,7 @@ struct WeekGrid: View {
         .onHover { inside in
             if inside { hot = id } else if hot == id { hot = nil }
         }
-        .onTapGesture { openDay(day, block.focusTarget) }
+        .onTapGesture { openDay(day, WaterfallFocus(day: day.day, block: block, timeZone: .current)) }
         .modifier(PointingHandCursor())
         .modifier(DemoFill(progress: fill(day, block.id)))
         .offset(x: 4, y: y(drawn.start) + 1)
@@ -698,15 +698,15 @@ struct WeekGrid: View {
         .accessibilityElement()
         .accessibilityLabel("\(block.category.name), \(WeekCalendar.range(block.start, block.end))")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { openDay(day, block.focusTarget) }
+        .accessibilityAction { openDay(day, WaterfallFocus(day: day.day, block: block, timeZone: .current)) }
     }
 
     /// E6: a block or a chip opens its day with its bar pinned (the day page arrives with the
     /// reader's own page turn).
-    private func openDay(_ day: WeekCalendar.Day, _ target: WaterfallFocus.Target?) {
+    private func openDay(_ day: WeekCalendar.Day, _ focus: WaterfallFocus?) {
         guard day.hasData else { return }
         hot = nil
-        model.openDayFromWeek(day.day, opening: target)
+        model.openDayFromWeek(day.day, opening: focus)
     }
 
     private func meetingView(
@@ -743,7 +743,7 @@ struct WeekGrid: View {
         .onHover { inside in
             if inside { hot = id } else if hot == id { hot = nil }
         }
-        .onTapGesture { openDay(day, .meetings) }
+        .onTapGesture { openDay(day, WaterfallFocus(day: day.day, meeting: meeting, timeZone: .current)) }
         .modifier(PointingHandCursor())
         .modifier(DemoFill(progress: fill(day, meeting.id)))
         .offset(x: 4, y: y(top) + 1)
@@ -752,7 +752,7 @@ struct WeekGrid: View {
         .accessibilityElement()
         .accessibilityLabel("\(meeting.title), \(WeekCalendar.range(meeting.start, meeting.end))")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { openDay(day, .meetings) }
+        .accessibilityAction { openDay(day, WaterfallFocus(day: day.day, meeting: meeting, timeZone: .current)) }
     }
 
     /// The hovered block's apps, or the hovered meeting's time, beside it: one card that glides

@@ -17,10 +17,64 @@ public struct WaterfallFocus: Sendable, Equatable {
     /// The day to open, `yyyy-MM-dd`.
     public var day: String
     public var target: Target
+    /// The block or meeting that was clicked. Nil when a whole day was opened on a bar.
+    public var stretch: Stretch?
 
-    public init(day: String, target: Target) {
+    /// UX 26: the time the clicked block or meeting covers, and what it says, so the day opens
+    /// on that moment and not only on its app.
+    public struct Stretch: Sendable, Equatable {
+        public var start: Date
+        public var end: Date
+        /// A meeting's title; nil for a block.
+        public var title: String?
+        /// What you were doing in it, when Weeks had a sentence for it.
+        public var text: String?
+
+        public init(start: Date, end: Date, title: String? = nil, text: String? = nil) {
+            self.start = start
+            self.end = end
+            self.title = title
+            self.text = text
+        }
+
+        /// `14:30-15:30` for a block, `10:15 Weekly sync` for a meeting.
+        public func heading(timeZone: TimeZone, locale: Locale = Format.fixed) -> String {
+            let from = Format.clock(start, timeZone: timeZone, locale: locale)
+            if let title { return from + " " + title }
+            return from + "-" + Format.clock(end, timeZone: timeZone, locale: locale)
+        }
+    }
+
+    public init(day: String, target: Target, stretch: Stretch? = nil) {
         self.day = day
         self.target = target
+        self.stretch = stretch
+    }
+
+    /// A click on a block, whose times are minutes of its day.
+    public init?(day: String, block: WeekCalendar.Block, timeZone: TimeZone) {
+        guard let target = block.focusTarget else { return nil }
+        self.init(day: day, target: target, stretch: Self.stretch(
+            day: day, from: block.start, to: block.end, title: nil, text: block.summary, timeZone: timeZone
+        ))
+    }
+
+    /// A click on a meeting.
+    public init(day: String, meeting: WeekCalendar.Meeting, timeZone: TimeZone) {
+        self.init(day: day, target: .meetings, stretch: Self.stretch(
+            day: day, from: meeting.start, to: meeting.end, title: meeting.title, text: meeting.summary,
+            timeZone: timeZone
+        ))
+    }
+
+    private static func stretch(
+        day: String, from: Double, to: Double, title: String?, text: String?, timeZone: TimeZone
+    ) -> Stretch? {
+        guard let start = DayBoundaries.range(day: day, timeZone: timeZone)?.start else { return nil }
+        return Stretch(
+            start: start.addingTimeInterval(from * 60), end: start.addingTimeInterval(to * 60),
+            title: title, text: text
+        )
     }
 }
 
@@ -41,6 +95,25 @@ extension Waterfall {
             else { return nil }
             return (index, name)
         }
+    }
+}
+
+extension Waterfall {
+    /// The bar a click on Weeks lands on. A meeting on a day with no Meetings bar lands on the
+    /// app that filled most of its time, inside Others when that is where the app is.
+    public func bar(for focus: WaterfallFocus) -> (index: Int, highlight: String?)? {
+        if let found = bar(for: focus.target) { return found }
+        guard focus.target == .meetings, let clicked = focus.stretch else { return nil }
+        var best: (key: String, seconds: TimeInterval)?
+        for key in stretches.keys.sorted() {
+            let seconds = (stretches[key] ?? []).reduce(0) { total, stretch in
+                total + max(0, min(stretch.end, clicked.end).timeIntervalSince(max(stretch.start, clicked.start)))
+            }
+            if seconds > (best?.seconds ?? 0) { best = (key, seconds) }
+        }
+        guard let best else { return nil }
+        if let index = steps.firstIndex(where: { $0.kind == .app && $0.key == best.key }) { return (index, nil) }
+        return steps.firstIndex { $0.kind == .others }.map { ($0, names[best.key]) }
     }
 }
 

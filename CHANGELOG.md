@@ -15,6 +15,18 @@ and opening a fresh empty one above it.
 ## [Unreleased]
 
 ### Added
+- **The window behind a Today bar follows your day.** It fills in as you work, keeps your place,
+  and its bar stays softly marked on Today. What you delete leaves it, and the page you are on,
+  at once. ‹ › sit side by side and never move, so you can click through the day.
+- **Point at the strip to find a moment.** The marker snaps to the nearest one and lights its row;
+  a click scrolls to it. On Others and Total each app has its own colour and a legend: point at an
+  app to dim the rest, click to keep only its moments, Esc to bring the others back.
+- **Move one stretch to another project where you read it.** Each moment shows its project under
+  the pointer; a click opens your projects, or takes the stretch out of any. Undo is in the
+  toast and in What changed.
+- **A click on Weeks remembers what you clicked.** Today's card leads with that block or meeting,
+  and the bar opens on that moment. A meeting on a day with no Meetings bar opens the app you
+  were in for most of it.
 - **Today says when, and keeps up with the day.** Pointing at a fact above the chart says what it
   counts; the longest focus block says when it was and in which app, lights its bar, and opens it
   with the block marked. The Total card says when the day started and ended. A window left on

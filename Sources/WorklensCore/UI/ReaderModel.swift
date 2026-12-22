@@ -169,10 +169,6 @@ public enum ReaderCopy {
     public static func detailTitle(_ name: String, day: String) -> String {
         L10n.format("%1$@ · %2$@", name, ReaderShellCopy.dayTitle(day, locale: .autoupdatingCurrent))
     }
-    public static let detailStripHint = L10n.string("Point at a moment to find it on the strip.")
-    public static func detailStripAt(_ clock: String) -> String {
-        L10n.format("At %@ on the strip above.", clock)
-    }
     public static let detailNothingOpen = L10n.string("Click a bar on Today to read it here.")
     public static func detailPrevious(_ name: String) -> String { L10n.format("Previous: %@", name) }
     public static func detailNext(_ name: String) -> String { L10n.format("Next: %@", name) }
