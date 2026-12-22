@@ -3560,9 +3560,10 @@ final class AppModel: ObservableObject {
     }
 
     /// ⌘, from the keyboard. With Settings already open it brings the window forward and leaves
-    /// you on the section you were reading, instead of jumping back to General.
+    /// you on the section you were reading, instead of jumping back to General. A window closed on
+    /// Settings still holds its section, and opening that one starts on General like any door.
     func openSettingsFromKeyboard() {
-        if settingsSection == nil { openSettings() } else { frontHomeWindow() }
+        if settingsSection != nil, readerIsVisible { frontHomeWindow() } else { openSettings() }
     }
 
     /// The same, for a whole section.
