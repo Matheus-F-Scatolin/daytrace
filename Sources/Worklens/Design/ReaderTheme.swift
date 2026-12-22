@@ -292,10 +292,11 @@ private struct DarkEdge: ViewModifier {
 }
 
 /// One tooltip card that glides from bar to bar and morphs into each bar's tooltip (the Today
-/// chart), or from block to block on Weeks. The card takes the new content's size in the same transaction that moves it, so the
-/// two travel together; inside, the old content fades out fast as the card sets off and the new
-/// fades in as it settles, and both are clipped to the card, so no text is ever drawn outside
-/// it or ahead of it. Under Reduce Motion the card jumps and the new content crossfades in.
+/// chart), or from block to block on Weeks. The card takes the new content's size in the same
+/// transaction that moves it, so the two travel together; inside, the old content fades out fast
+/// as the card sets off and the new fades in as it settles, and both are clipped to the card, so
+/// no text is ever drawn outside it or ahead of it. Under Reduce Motion the card jumps and the
+/// new content crossfades in.
 struct ReaderMorphingTooltip<Content: View>: View {
     /// What the content is of (the bar, the block): a new value swaps the content, the same one
     /// updates it.
