@@ -423,11 +423,12 @@ public enum StatsAggregator {
             sessionsByBundle[bundle, default: []].append(asStretch(session))
         }
 
+        let frontByBundle = sessionsByBundle.mapValues(union)
         for (bundle, keySeconds) in keySecondsByBundle {
-            guard let stretches = sessionsByBundle[bundle] else { continue }
+            guard let front = frontByBundle[bundle] else { continue }
             let coveredTotal = keySeconds.values.reduce(0, +)
             guard coveredTotal > 0 else { continue }
-            let exact = totalSeconds(intersect(union(stretches), activeUnion))
+            let exact = totalSeconds(intersect(front, activeUnion))
             for (key, blockSeconds) in keySeconds {
                 perKey[key, default: 0] -= blockSeconds
                 perKey[key, default: 0] += exact * (blockSeconds / coveredTotal)
@@ -438,8 +439,8 @@ public enum StatsAggregator {
         var focusSeconds: [String: Double] = [:]
         for block in screenActive {
             var own = seconds(block)
-            if let bundle = bundleOfBlock[block.id], let stretches = sessionsByBundle[bundle] {
-                own += coveredSeconds(of: block, within: union(stretches)) - coveredSeconds(of: block, within: sessionUnion)
+            if let bundle = bundleOfBlock[block.id], let front = frontByBundle[bundle] {
+                own += coveredSeconds(of: block, within: front) - coveredSeconds(of: block, within: sessionUnion)
             }
             focusSeconds[block.id] = max(0, min(own, perKey[block.appKey] ?? 0))
         }

@@ -63,7 +63,9 @@ extension SampleWeek {
             }
         }
         let top = WeekCalendar.topApps(minutesByApp.filter { keyOf[$0.key] != StatsAggregator.otherKey })
-        let colours = WeekCalendar.colors(outside: minutesByApp, keyOf: keyOf).byKey
+        let colours = WeekCalendar.colors(
+            outside: minutesByApp, names: Dictionary(uniqueKeysWithValues: keyOf.map { ($1, $0) })
+        ).byKey
         let colourOf = Dictionary(uniqueKeysWithValues: top.compactMap { name in
             keyOf[name].flatMap { colours[$0] }.map { (name, $0) }
         })

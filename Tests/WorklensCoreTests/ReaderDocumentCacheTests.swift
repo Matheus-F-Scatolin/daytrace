@@ -110,6 +110,13 @@ struct ReaderDocumentCacheTests {
         failed.readFailed = true
         cache.store(failed, builtFrom: ["2026-10-08": row("2026-10-08")])
         #expect(cache.count == 0)
+        // It is read again at the next refresh, its week loaded in the index or not.
+        #expect(cache.shouldReadAgain(failed, index: [:], today: "2026-10-10"))
+        var week = page(.week("2026-09-28"))
+        week.readFailed = true
+        #expect(cache.shouldReadAgain(week, index: [:], today: "2026-10-10"))
+        // The page holding today is rebuilt every minute already.
+        #expect(!cache.shouldReadAgain(failed, index: [:], today: "2026-10-08"))
     }
 
     @Test func anEmptyPastDayIsReadAgainOnceItsRowSaysOtherwise() {

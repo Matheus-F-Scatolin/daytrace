@@ -697,8 +697,8 @@ private struct DetailStrip<Page: Hashable>: View {
                             .monospacedDigit()
                             .foregroundStyle(ReaderTheme.muted)
                             .fixedSize()
-                            // The first label starts at the strip's start, the last ends at its
-                            // end, and the ones between centre on their hour.
+                            // The first label starts at the strip's start, one at the strip's
+                            // end ends there, and the ones between centre on their hour.
                             .alignmentGuide(.leading) { -(CGFloat(fraction) * (width - $0.width)) }
                             .transition(.opacity)
                     }

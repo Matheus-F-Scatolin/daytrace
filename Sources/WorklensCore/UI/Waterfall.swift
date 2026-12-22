@@ -115,7 +115,8 @@ public struct Waterfall: Sendable, Equatable {
         longestFocusMinutes: Int?,
         contextSwitches: Int,
         topCount: Int = 3,
-        week: AppColors = AppColors()
+        week: AppColors = AppColors(),
+        offScreenMinutes: Int? = nil
     ) {
         let mostFirst: (Item, Item) -> Bool = { $0.minutes == $1.minutes ? $0.name < $1.name : $0.minutes > $1.minutes }
         let counted = apps.filter { $0.minutes > 0 }
@@ -126,11 +127,18 @@ public struct Waterfall: Sendable, Equatable {
         let sorted = counted.filter { !isOther($0) }.sorted(by: mostFirst)
         let top = Array(sorted.prefix(topCount))
         // The leftovers come last whatever their size: they are not an app beside the others.
-        let rest = Array(sorted.dropFirst(topCount)) + counted.filter(isOther)
+        var rest = Array(sorted.dropFirst(topCount)) + counted.filter(isOther)
+        // What the apps leave of the active time is meetings with nothing on screen, never more
+        // than there were (`offScreenMinutes`), and switches too short for a stretch of their own.
+        let gap = activeMinutes - (top + rest).reduce(0) { $0 + $1.minutes }
+        let meetingMinutes = offScreenMinutes.map { min(gap, $0) } ?? gap
+        if gap - meetingMinutes >= Waterfall.meetingsFloor {
+            rest.append(Item(name: ReaderShellCopy.shortSwitches, minutes: gap - meetingMinutes))
+        }
         // The week's top apps first, so the colours Weeks names never move, then biggest first.
         let id: (Item) -> String = { $0.key ?? $0.name }
         let weekTop = week.order.prefix(WeekCalendar.topAppCount)
-        let leaders = weekTop.compactMap { key in sorted.first { $0.key == key } }
+        let leaders = weekTop.flatMap { name in sorted.filter { $0.name == name } }
         let colors = AppPalette.assign((leaders + sorted).map { (id($0), $0.name) }, preferring: week.byKey)
         // Every bar but Total, biggest first, so a Meetings bar or Others can open the chart.
         var bars: [(kind: Kind, name: String, minutes: Int, colorHex: UInt32?, key: String?)] = top.map {
@@ -141,9 +149,8 @@ public struct Waterfall: Sendable, Equatable {
         if othersMinutes > 0 {
             bars.append((.others, ReaderShellCopy.others, othersMinutes, nil, nil))
         }
-        let gap = activeMinutes - (top.reduce(0) { $0 + $1.minutes } + othersMinutes)
-        if gap >= Waterfall.meetingsFloor {
-            bars.append((.meetings, ReaderShellCopy.meetings, gap, nil, nil))
+        if meetingMinutes >= Waterfall.meetingsFloor {
+            bars.append((.meetings, ReaderShellCopy.meetings, meetingMinutes, nil, nil))
         }
         let ordered = bars.enumerated()
             .sorted { a, b in
@@ -170,8 +177,7 @@ public struct Waterfall: Sendable, Equatable {
 
     /// An app's colour, on its bar and everywhere the detail window draws it.
     public func colorHex(forKey key: String) -> UInt32 {
-        if key == StatsAggregator.otherKey { return AppPalette.others }
-        return colors[key] ?? AppPalette.hex(forApp: names[key] ?? key, key: key)
+        colors[key] ?? AppPalette.hex(forApp: names[key] ?? key, key: key)
     }
 
     /// The day's chart from its stats, apps named the way the rest of the reader names them.
@@ -191,25 +197,30 @@ public struct Waterfall: Sendable, Equatable {
         let apps = stats.byApp.map { slice -> Item in
             Item(name: name(of: slice, labels: labels), minutes: slice.minutes, key: slice.key)
         }
+        let (meetings, offScreen) = meetingStretches(of: blocks)
+        let offScreenSeconds = offScreen.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }
         var chart = Waterfall(
             apps: apps,
             activeMinutes: stats.activeMinutes,
             longestFocusMinutes: stats.longestFocusBlock?.minutes,
             contextSwitches: stats.contextSwitches,
-            week: week
+            week: week,
+            offScreenMinutes: blocks.isEmpty ? nil : StatsAggregator.minutes(offScreenSeconds)
         )
         chart.day = stats.day
         chart.summaries = summaries(of: blocks)
         chart.moments = moments(of: blocks)
         chart.stretches = stretches(of: blocks)
         chart.names = Dictionary(uniqueKeysWithValues: chart.stretches.keys.map { ($0, ReaderShellCopy.appName($0, labels: labels)) })
-        (chart.meetings, chart.offScreen) = meetingStretches(of: blocks)
+        (chart.meetings, chart.offScreen) = (meetings, offScreen)
         chart.focus = stats.longestFocusBlock
         if let key = chart.focus?.appKey { chart.names[key] = ReaderShellCopy.appName(key, labels: labels) }
         // The apps the stats folded into one row have no item of their own, and still a stretch.
-        for key in chart.stretches.keys where chart.colors[key] == nil {
-            chart.colors[key] = week.byKey[key]
-        }
+        // They pick after the ones that have.
+        let folded = chart.stretches.keys.filter { chart.colors[$0] == nil && $0 != StatsAggregator.otherKey }
+        chart.colors = AppPalette.assign(
+            (chart.colors.keys.sorted() + folded.sorted()).map { ($0, chart.names[$0] ?? $0) },
+            preferring: week.byKey.merging(chart.colors) { $1 })
         return chart
     }
 
@@ -401,11 +412,11 @@ public struct Waterfall: Sendable, Equatable {
             ?? steps.firstIndex { $0.kind == .others }
     }
 
-    /// When the longest focus block ran: `09:30-10:45`.
+    /// When the longest focus block ran: `09:30-10:45`, or `Monday 23:30-01:00`.
     public func focusRange(timeZone: TimeZone, locale: Locale = Format.fixed) -> String? {
         guard let focus else { return nil }
-        return Format.clock(focus.start, timeZone: timeZone, locale: locale)
-            + "-" + Format.clock(focus.end, timeZone: timeZone, locale: locale)
+        return clock(focus.start, timeZone: timeZone, locale: locale)
+            + "-" + clock(focus.end, timeZone: timeZone, locale: locale)
     }
 
     /// Whether the focus block's clock times span more than the minutes it counts: short switches

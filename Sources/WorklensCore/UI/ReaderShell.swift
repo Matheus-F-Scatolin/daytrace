@@ -48,6 +48,7 @@ public enum AppPalette {
     public static let family: [UInt32] = [0xC9A45C, 0x6BA7A0, 0xC08497, 0x8FA86A, 0x7E9CC0, 0xB8876A]
 
     public static func hex(forApp name: String, key appKey: String? = nil) -> UInt32 {
+        if appKey == StatsAggregator.otherKey { return others }
         if let appKey, let fixed = fixed[appKey.lowercased()] { return fixed }
         let key = name.lowercased()
         if let fixed = fixed[key] { return fixed }
@@ -63,13 +64,19 @@ public enum AppPalette {
     /// The colours of apps drawn together, by app key. The first in the list keeps its usual
     /// colour (`preferring`, else `hex(forApp:key:)`); a later one whose colour is already used
     /// takes the next free one of the family, and shares its usual one only when none is left.
-    /// The five fixed colours stay their own apps'.
+    /// The five fixed colours stay their own apps'. Two apps you gave one name are one app on
+    /// Weeks, and one colour everywhere.
     public static func assign(
         _ apps: [(key: String, name: String)], preferring usual: [String: UInt32] = [:]
     ) -> [String: UInt32] {
         var colors: [String: UInt32] = [:]
+        var byName: [String: UInt32] = [:]
         var taken = Set<UInt32>()
         for app in apps where colors[app.key] == nil {
+            if let same = byName[app.name] {
+                colors[app.key] = same
+                continue
+            }
             var color = usual[app.key] ?? hex(forApp: app.name, key: app.key)
             if taken.contains(color) {
                 let start = family.firstIndex(of: color) ?? -1
@@ -78,6 +85,7 @@ public enum AppPalette {
             }
             taken.insert(color)
             colors[app.key] = color
+            byName[app.name] = color
         }
         return colors
     }
@@ -86,7 +94,7 @@ public enum AppPalette {
 /// The colours one week's apps are drawn in, on Weeks and on each of its days, so an app is the
 /// same colour on every page of that week.
 public struct AppColors: Sendable, Equatable {
-    /// App keys, most time first: who keeps its colour when two want the same one.
+    /// App names, most time first: who keeps its colour when two want the same one.
     public var order: [String]
     public var byKey: [String: UInt32]
 
@@ -108,6 +116,8 @@ public enum ReaderShellCopy {
     /// The describer's `other`: time in an app it could not name. Not `Other`, which read as the
     /// Others bar it sits inside.
     public static let unrecognised = L10n.string("Unrecognised")
+    /// Active time in apps you were in too briefly for a stretch of their own: a row of Others.
+    public static let shortSwitches = L10n.string("Short switches")
     public static let noActivity = L10n.string("No activity")
     public static let previousDay = L10n.string("Previous day")
     public static let nextDay = L10n.string("Next day")

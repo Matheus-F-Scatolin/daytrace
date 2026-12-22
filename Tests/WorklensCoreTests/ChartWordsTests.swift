@@ -65,6 +65,9 @@ struct ChartWordsTests {
         let chart = try #require(Waterfall.of(stats, labels: TimelineLabels(), blocks: blocks))
         // Midnight itself is the day's own end.
         #expect(chart.dayRange(timeZone: utc) == "Monday 23:30 to 00:00")
+        var early = chart
+        early.focus = FocusBlock(start: at(-0.5), end: at(1), minutes: 90, appKey: "claude", taskKey: "work", title: nil)
+        #expect(early.focusRange(timeZone: utc) == "Monday 23:30-01:00")
         let detail = try #require(WaterfallDetail(chart: chart, index: 0))
         #expect(detail.subtitle(in: chart, timeZone: utc) == "0 moments in 2 stretches, from Monday 23:30 to 00:00")
     }
@@ -109,6 +112,28 @@ struct ChartWordsTests {
         #expect(WaterfallDetail(chart: chart, index: 0)?.note == nil)
     }
 
+    /// The apps can add up to less than the time at the screen, because a switch to an app with no
+    /// stretch of its own is no app's. That is not a meeting.
+    @Test func shortSwitchesAreNotMeetings() throws {
+        let labels = TimelineLabels()
+        let stats = DailyStats(day: day, activeMinutes: 120, byApp: [slice("claude", 100)])
+        let alone = try #require(Waterfall.of(stats, labels: labels, blocks: [block("claude", 9, 11)]))
+        #expect(!alone.steps.contains { $0.kind == .meetings })
+        #expect(alone.others.map(\.name) == ["Short switches"])
+        #expect(alone.others.map(\.minutes) == [20])
+
+        let longer = DailyStats(day: day, activeMinutes: 150, byApp: [slice("claude", 100)])
+        let met = try #require(Waterfall.of(longer, labels: labels, blocks: [
+            block("claude", 9, 11), block("calendar", 10.5, 11.5, source: .calendar, title: "Review"),
+        ]))
+        let index = try #require(met.steps.firstIndex { $0.kind == .meetings })
+        // The bar is as long as its strip.
+        #expect(met.steps[index].minutes == 30)
+        let strip = try #require(WaterfallDetail(chart: met, index: index)).segments
+        #expect(strip.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) } == 1800)
+        #expect(met.steps.dropLast().reduce(0) { $0 + $1.minutes } == 150)
+    }
+
     // MARK: A11, C14
 
     @Test func leftoversComeLastAndAreNotCalledOther() throws {
@@ -141,6 +166,24 @@ struct ChartWordsTests {
         #expect(colors["Web browser"] == AppPalette.hex(forApp: "Web browser"))
         // Past the palette an app shares its usual colour.
         #expect(AppPalette.assign((names + ["Podcasts"]).map { ($0, $0) })["Podcasts"] == AppPalette.hex(forApp: "Podcasts"))
+    }
+
+    /// Two apps you gave one name are one app on Weeks and two bars on a day.
+    @Test func twoKeysWithOneNameShareOneColour() throws {
+        let week = try #require(ISOWeek.containing(dayString: day, timeZone: utc))
+        var taxonomy = Taxonomy.seed
+        let terminal = try #require(taxonomy.apps.firstIndex { $0.key == "terminal" })
+        taxonomy.apps[terminal].name = "Notion"
+        let labels = TimelineLabels.from(taxonomy)
+        let blocks = [block("notion", 9, 12), block("terminal", 12, 14), block("slack", 14, 15), block("browser", 15, 16)]
+        let colors = WeekCalendar.colors(week: week, blocksByDay: [day: blocks], labels: labels, now: at(20), timeZone: utc)
+        #expect(colors.byKey["notion"] != nil)
+        #expect(colors.byKey["notion"] == colors.byKey["terminal"])
+        let stats = DailyStats(day: day, activeMinutes: 120, byApp: [slice("terminal", 60), slice("slack", 40), slice("browser", 20)])
+        let chart = try #require(Waterfall.of(stats, labels: labels, blocks: blocks, week: colors))
+        #expect(chart.colorHex(forKey: "terminal") == colors.byKey["notion"])
+        #expect(Set(["notion", "slack", "browser"].map(chart.colorHex(forKey:))).count == 3)
+        #expect(chart.colorHex(forKey: "other") == AppPalette.others)
     }
 
     @Test func aDayDrawsItsAppsInItsWeeksColours() throws {

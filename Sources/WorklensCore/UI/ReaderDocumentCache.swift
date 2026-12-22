@@ -40,13 +40,16 @@ public struct ReaderDocumentCache: Sendable {
         return entry.document
     }
 
-    /// Whether an open past day that drew nothing is worth reading again: its row moved since, or
-    /// the read behind it failed. The minute's tick only rebuilds a page holding today, so a past
+    /// Whether an open past page that drew nothing is worth reading again: its day's row moved
+    /// since, or the read behind it failed. The minute's tick only rebuilds a page holding today, so a past
     /// day opened too early stayed empty until it was left.
     public func shouldReadAgain(
         _ document: ReaderDocument, index: [String: DayIndexEntry], today: String, now: Date = Date()
     ) -> Bool {
-        guard case let .day(day) = document.selection, day != today, document.waterfall == nil,
+        if ReaderTick.holdsToday(document.selection, today: today, timeZone: timeZone) { return false }
+        // Not in the index either way, when its week is not loaded.
+        if document.readFailed { return true }
+        guard case let .day(day) = document.selection, document.waterfall == nil,
               index[day]?.hasTimeline == true else { return false }
         return self.document(for: document.selection, index: index, now: now) == nil
     }

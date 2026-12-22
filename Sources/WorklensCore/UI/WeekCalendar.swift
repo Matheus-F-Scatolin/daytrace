@@ -304,10 +304,10 @@ public enum WeekCalendar {
     ) -> Week {
         let today = DayBoundaries.dayString(now, timeZone: timeZone)
         let perDay = stats?.perDayActiveMinutes ?? []
-        let (reads, outside, keyOf) = read(
+        let (reads, outside, keyOf, names) = read(
             week: week, blocksByDay: blocksByDay, labels: labels, now: now, timeZone: timeZone)
         let topNames = topApps(outside.filter { keyOf[$0.key] != StatsAggregator.otherKey })
-        let colors = colors(outside: outside, keyOf: keyOf).byKey
+        let colors = colors(outside: outside, names: names).byKey
         let top = topNames.map { name in
             TopApp(name: name, colorHex: keyOf[name].flatMap { colors[$0] } ?? AppPalette.hex(forApp: name))
         }
@@ -353,14 +353,16 @@ public enum WeekCalendar {
         var meetings: [Meeting]
     }
 
-    /// Each day's stretches and meetings, every app's minutes outside meetings, and its key.
+    /// Each day's stretches and meetings, every app's minutes outside meetings, its first key,
+    /// and the name of every key: two keys can share one.
     private static func read(
         week: ISOWeek, blocksByDay: [String: [ActivityBlock]], labels: TimelineLabels,
         now: Date, timeZone: TimeZone
-    ) -> (reads: [Read], outside: [String: Double], keyOf: [String: String]) {
+    ) -> (reads: [Read], outside: [String: Double], keyOf: [String: String], names: [String: String]) {
         let today = DayBoundaries.dayString(now, timeZone: timeZone)
         var reads: [Read] = []
         var keyOf: [String: String] = [:]
+        var names: [String: String] = [:]
         var outside: [String: Double] = [:]
         for day in week.days {
             guard let range = DayBoundaries.range(day: day, timeZone: timeZone) else { continue }
@@ -371,6 +373,7 @@ public enum WeekCalendar {
             let spans = screen.map { block -> Span in
                 let name = ReaderShellCopy.appName(block.appKey, labels: labels)
                 if keyOf[name] == nil { keyOf[name] = block.appKey }
+                names[block.appKey] = name
                 return Span(
                     app: name, start: minute(block.startAt), end: min(end, minute(block.endAt)),
                     summary: sentence(block.summaryMd)
@@ -391,7 +394,7 @@ public enum WeekCalendar {
             }
             reads.append(Read(day: day, range: (range.start, range.end), spans: spans, meetings: meetings))
         }
-        return (reads, outside, keyOf)
+        return (reads, outside, keyOf, names)
     }
 
     /// The colours of the week's apps, for Weeks and for each of its days (`Waterfall.of`).
@@ -400,16 +403,18 @@ public enum WeekCalendar {
         now: Date = Date(), timeZone: TimeZone = .current
     ) -> AppColors {
         let read = read(week: week, blocksByDay: blocksByDay, labels: labels, now: now, timeZone: timeZone)
-        return colors(outside: read.outside, keyOf: read.keyOf)
+        return colors(outside: read.outside, names: read.names)
     }
 
     /// Ranked as `topApps` ranks them, so the apps in the legend are the first to pick a colour.
-    static func colors(outside: [String: Double], keyOf: [String: String]) -> AppColors {
-        let apps = outside
-            .sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
-            .compactMap { app in keyOf[app.key].map { (key: $0, name: app.key) } }
-            .filter { $0.key != StatsAggregator.otherKey }
-        return AppColors(order: apps.map(\.key), byKey: AppPalette.assign(apps))
+    /// - Parameter names: every app key's name.
+    static func colors(outside: [String: Double], names: [String: String]) -> AppColors {
+        let order = outside.keys
+            .filter { $0 != names[StatsAggregator.otherKey] }
+            .sorted { outside[$0]! == outside[$1]! ? $0 < $1 : outside[$0]! > outside[$1]! }
+        let keys = Dictionary(grouping: names.keys.sorted()) { names[$0]! }
+        let apps = order.flatMap { name in (keys[name] ?? []).map { (key: $0, name: name) } }
+        return AppColors(order: order, byKey: AppPalette.assign(apps))
     }
 
     /// 08:00 to 20:00, widened to the whole hour around anything drawn outside it.

@@ -633,7 +633,7 @@ extension AppModel {
             let week = ISOWeek.parse(monday) ?? ISOWeek.containing(dayString: monday)
             var calendar: WeekCalendar.Week?
             if let week { calendar = await weekViews(week, db: db) }
-            return ReaderDocument(
+            var document = ReaderDocument(
                 selection: selection,
                 kind: .weekly,
                 title: DayTitle.of(
@@ -641,6 +641,8 @@ extension AppModel {
                 ),
                 calendar: calendar
             )
+            document.readFailed = week != nil && calendar == nil
+            return document
         case let .day(day):
             let read = await dayViews(day: day, db: db)
             var document = ReaderDocument(
@@ -692,14 +694,16 @@ extension AppModel {
 
     /// The Weeks grid: the week's stats for its numbers, and each day's blocks for its top apps,
     /// where the colours go and where the meeting chips go. No previous week: the grid compares nothing.
+    /// Nil when the store could not be read, never a week drawn empty because of it.
     private func weekViews(_ week: ISOWeek, db: Database) async -> WeekCalendar.Week? {
         let labels = readerLabels
         let service = statsService(db)
         return await Task.detached(priority: .userInitiated) {
-            let stats = try? service.weekly(week, includePreviousWeek: false)
+            guard let stats = try? service.weekly(week, includePreviousWeek: false) else { return nil }
             var blocks: [String: [ActivityBlock]] = [:]
             for day in week.days {
-                blocks[day] = (try? ActivityBlockStore(db).fetch(day: day)) ?? []
+                guard let read = try? ActivityBlockStore(db).fetch(day: day) else { return nil }
+                blocks[day] = read
             }
             return WeekCalendar.build(
                 week: week, stats: stats, blocksByDay: blocks, labels: labels
