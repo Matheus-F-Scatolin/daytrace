@@ -71,7 +71,7 @@ struct ProjectGroupRow<Name: View>: View {
             .foregroundStyle(ReaderTheme.faint)
         }
         .frame(height: 44)
-        .onHover { hovered = $0 }
+        .rowHover($hovered, isRenaming: isRenaming)
         .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout), value: isOpen)
     }
 
@@ -79,6 +79,17 @@ struct ProjectGroupRow<Name: View>: View {
         let state = isOpen
             ? String(localized: "Expanded", comment: "VoiceOver value") : String(localized: "Collapsed", comment: "VoiceOver value")
         return "\(state), \(L10n.plural(count: count, one: "%lld project", other: "%lld projects"))"
+    }
+}
+
+private extension View {
+    /// The pointer is on the row. A name's field opens under the pointer and the row never hears it
+    /// leave, so the end of a rename clears this and the next move over the row sets it again.
+    func rowHover(_ hovered: Binding<Bool>, isRenaming: Bool) -> some View {
+        onContinuousHover { phase in
+            if case .active = phase { hovered.wrappedValue = true } else { hovered.wrappedValue = false }
+        }
+        .onChange(of: isRenaming) { _, renaming in if !renaming { hovered.wrappedValue = false } }
     }
 }
 
@@ -92,6 +103,8 @@ struct ProjectRow<Name: View, Actions: View>: View {
     /// The typed letters are in these aliases, so the chips stay on show, these first.
     var found: [String] = []
     var query = ""
+    /// The name is being typed over.
+    var isRenaming = false
     let removeAlias: (String) -> Void
     @ViewBuilder var name: Name
     @ViewBuilder var actions: Actions
@@ -136,7 +149,7 @@ struct ProjectRow<Name: View, Actions: View>: View {
         .padding(.leading, 18)
         .frame(minHeight: 36)
         .contentShape(Rectangle())
-        .onHover { hovered = $0 }
+        .rowHover($hovered, isRenaming: isRenaming)
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in
             if hovered || focus == Self.menuFocus { menuOpen = true }
         }

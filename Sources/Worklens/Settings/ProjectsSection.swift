@@ -14,13 +14,9 @@ struct ProjectsSection: View {
     @State private var restored: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 30) {
-            ProjectsList(model: model, revision: $revision, restored: $restored)
-                .settingsAnchor(.projects, model: model, cornerRadius: ReaderTheme.Radius.field)
-            ProjectsChangesList(model: model, revision: $revision, restored: $restored)
-        }
-        // UX 25: a stretch moved in the detail window is a line here too.
-        .onChange(of: model.todayDetailFiling) { revision += 1 }
+        ProjectsList(model: model, revision: $revision, restored: $restored)
+            // UX 25: a stretch moved in the detail window is a line here too.
+            .onChange(of: model.todayDetailFiling) { revision += 1 }
     }
 }
 
@@ -142,54 +138,11 @@ struct ProjectsList: View {
     }
 
     var body: some View {
-        SettingsGroup(
-            String(localized: "Projects", comment: "Settings group"),
-            note: String(localized: "Your timeline groups your time under these. Time that fits no project shows as Group · general.", comment: "Settings note"),
-            trailing: { if !allProjects.isEmpty { ProjectFindField(query: $query) } }
-        ) {
-            let matches = tree.finding(query)
-            if taxonomy == nil {
-                emptyLine(String(localized: "Daytrace has not finished starting up.", comment: "Label"))
-            } else if allProjects.isEmpty {
-                emptyLine(String(localized: "No projects yet. A name seen on two separate days becomes one.", comment: "Label"))
-            } else if isFinding, matches.isEmpty {
-                emptyLine(nothingFound, font: ReaderTheme.Size.control, room: 16)
-            }
-            if isFinding {
-                ForEach(matches) { sectionView($0.section, match: $0) }
-            } else {
-                ForEach(tree.sections) { section in
-                    sectionView(section)
-                        // A new group unfolds with the project that made it.
-                        .transition(Theme.Motion.transition(.opacity.combined(with: .offset(y: -6)), reduceMotion: reduceMotion))
-                }
-            }
-            HStack(spacing: 10) {
-                Button(String(localized: "Add a project", comment: "Button")) { adding == nil ? beginAdding() : cancelNew() }
-                    .buttonStyle(.settings)
-                    .disabled(taxonomy == nil)
-                Button(learning
-                    ? L10n.format("Reading the last %@ days…", String(ProjectCatalog.learningWindow))
-                    : String(localized: "Learn from recent days", comment: "Button")
-                ) { learn() }
-                    .buttonStyle(.settings)
-                    .disabled(learning || model.projectCatalog == nil)
-                Spacer(minLength: 0)
-                if let learned { SettingsValueText(learned) }
-            }
-            .padding(.top, 12)
-            if adding != nil {
-                newProjectRow
-                    .scrollTarget(Self.newRowKey, above: 40, below: 40)
-                    .settingsReveal()
-            }
-            if let problem {
-                Text(problem)
-                    .font(ReaderTheme.Size.rowDetail)
-                    .foregroundStyle(ReaderTheme.warn)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 6)
-            }
+        // What changed is in here so that it glides with the rows folding above, not through them.
+        VStack(alignment: .leading, spacing: 30) {
+            catalog
+                .settingsAnchor(.projects, model: model, cornerRadius: ReaderTheme.Radius.field)
+            ProjectsChangesList(model: model, revision: $revision, restored: $restored)
         }
         .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: tree)
         .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: refusal)
@@ -222,6 +175,66 @@ struct ProjectsList: View {
             merging = nil
             dropHidden()
             if isFinding, tree.finding(query).isEmpty { model.settingsAnnounce(nothingFound) }
+        }
+    }
+
+    private var catalog: some View {
+        SettingsGroup(
+            String(localized: "Projects", comment: "Settings group"),
+            note: String(localized: "Your timeline groups your time under these. Time that fits no project shows as Group · general.", comment: "Settings note"),
+            trailing: { if !allProjects.isEmpty { ProjectFindField(query: $query) } }
+        ) {
+            let matches = tree.finding(query)
+            if taxonomy == nil {
+                emptyLine(String(localized: "Daytrace has not finished starting up.", comment: "Label"))
+            } else if allProjects.isEmpty {
+                emptyLine(String(localized: "No projects yet. A name seen on two separate days becomes one.", comment: "Label"))
+            } else if isFinding, matches.isEmpty {
+                emptyLine(nothingFound, font: ReaderTheme.Size.control, room: 16)
+            }
+            if isFinding {
+                ForEach(matches) { sectionView($0.section, match: $0) }
+            } else {
+                ForEach(tree.sections) { section in
+                    sectionView(section)
+                        // A new group unfolds with the project that made it.
+                        .transition(Theme.Motion.transition(.opacity.combined(with: .offset(y: -6)), reduceMotion: reduceMotion))
+                }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 10) {
+                    Button(String(localized: "Add a project", comment: "Button")) { adding == nil ? beginAdding() : cancelNew() }
+                        .buttonStyle(.settings)
+                        .disabled(taxonomy == nil)
+                    Button(learning
+                        ? L10n.format("Reading the last %@ days…", String(ProjectCatalog.learningWindow))
+                        : String(localized: "Learn from recent days", comment: "Button")
+                    ) { learn() }
+                        .buttonStyle(.settings)
+                        .disabled(learning || model.projectCatalog == nil)
+                    Spacer(minLength: 0)
+                    if let learned { SettingsValueText(learned) }
+                }
+                .padding(.top, 12)
+                if adding != nil {
+                    newProjectRow
+                        .scrollTarget(Self.newRowKey, above: 40, below: 40)
+                        .settingsReveal()
+                }
+            }
+            // The form leaves with its button, folding up under it, instead of fading over the rows that
+            // open above. The room around is for the focus rings.
+            .padding([.horizontal, .bottom], 12)
+            .clipped()
+            .padding([.horizontal, .bottom], -12)
+            .geometryGroup()
+            if let problem {
+                Text(problem)
+                    .font(ReaderTheme.Size.rowDetail)
+                    .foregroundStyle(ReaderTheme.warn)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 6)
+            }
         }
     }
 
@@ -296,6 +309,9 @@ struct ProjectsList: View {
         .clipped()
         .padding(.horizontal, -12)
         .overlay(alignment: .bottom) { SettingsHairline() }
+        // It moves as one piece. The row's own animations would otherwise carry its name, its count
+        // and its chevron to the new place each at its own pace.
+        .geometryGroup()
         .scrollTarget(Self.sectionID(section.id), above: 60)
         .scrollTarget(Self.wholeID(section.id), above: 20, below: 20)
     }
@@ -324,7 +340,7 @@ struct ProjectsList: View {
         let isMarked = label != nil || match?.aliases.isEmpty == false
         return VStack(alignment: .leading, spacing: 0) {
             ProjectRow(
-                row: row, found: match?.aliases ?? [], query: match == nil ? "" : query,
+                row: row, found: match?.aliases ?? [], query: match == nil ? "" : query, isRenaming: renaming == project.key,
                 removeAlias: { removeAlias($0, from: project) }
             ) {
                 InlineName(
