@@ -85,6 +85,16 @@ public struct ProjectsTree: Equatable, Sendable {
         sections.first { section in (section.rows + section.quiet).contains { $0.id == key } }
     }
 
+    /// Whether a project's row is drawn: found while something is being found, else in the open
+    /// group, and unfolded when it is a quiet one.
+    public func shows(_ key: String, open: String?, unfolded: Set<String>, finding query: String = "") -> Bool {
+        if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return finding(query).contains { $0.rows.contains { $0.id == key } }
+        }
+        guard let section = section(holding: key), section.id == open else { return false }
+        return unfolded.contains(section.id) || section.rows.contains { $0.id == key }
+    }
+
     /// The tree for `taxonomy` on `today` (`YYYY-MM-DD`, local). Groups come in the catalog's order
     /// and are left out when they hold no project; the projects in no group come last. Within a
     /// group: the workplace, then active and cooling, then the quiet ones, dormant before archived,

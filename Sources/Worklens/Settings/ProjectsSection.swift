@@ -90,6 +90,8 @@ struct ProjectsList: View {
     @State private var merging: PendingMerge?
     /// The new project being typed, with the group it goes in; nil when the row is closed.
     @State private var adding: NewProject?
+    /// How much of the page shows at once.
+    @State private var pageHeight: CGFloat = 0
     @FocusState private var fieldFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.settingsScrollTo) private var scrollTo
@@ -129,8 +131,9 @@ struct ProjectsList: View {
     /// The scroll id of a project's row, distinct from every section anchor.
     private static func rowID(_ key: String) -> String { "project-row:\(key)" }
 
-    /// The scroll id of a whole group.
+    /// The scroll id of a whole group, and of its last line.
     private static func sectionID(_ id: String) -> String { "project-group:\(id)" }
+    private static func footID(_ id: String) -> String { "project-group-foot:\(id)" }
 
     private var isFinding: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -150,7 +153,7 @@ struct ProjectsList: View {
             } else if allProjects.isEmpty {
                 emptyLine(String(localized: "No projects yet. A name seen on two separate days becomes one.", comment: "Label"))
             } else if isFinding, matches.isEmpty {
-                emptyLine(nothingFound)
+                emptyLine(nothingFound, font: ReaderTheme.Size.control, room: 16)
             }
             if isFinding {
                 ForEach(matches) { sectionView($0.section, match: $0) }
@@ -175,7 +178,11 @@ struct ProjectsList: View {
                 if let learned { SettingsValueText(learned) }
             }
             .padding(.top, 12)
-            if adding != nil { newProjectRow.settingsReveal() }
+            if adding != nil {
+                newProjectRow
+                    .scrollTarget(Self.newRowKey, above: 40, below: 40)
+                    .settingsReveal()
+            }
             if let problem {
                 Text(problem)
                     .font(ReaderTheme.Size.rowDetail)
@@ -194,7 +201,10 @@ struct ProjectsList: View {
         // UX 6: with the caret elsewhere, Esc closes what is being typed before it leaves the page.
         .settingsEscapeLayer(isOpen: editing != nil) { editing = nil }
         .settingsEscapeLayer(isOpen: adding != nil) { cancelNew() }
+        .onGeometryChange(for: CGFloat.self) { $0.bounds(of: .scrollView(axis: .vertical))?.height ?? 0 } action: { pageHeight = $0 }
         .onAppear(perform: reload)
+        .onChange(of: openGroup) { _, _ in dropHidden() }
+        .onChange(of: unfolded) { _, _ in dropHidden() }
         .onChange(of: revision) { _, _ in reload() }
         .onChange(of: restored) { _, key in
             guard let key else { return }
@@ -203,6 +213,11 @@ struct ProjectsList: View {
             reveal(key)
         }
         .onChange(of: query) { _, _ in
+            // The list is drawn anew as you type, and a field in it would take the caret back.
+            renaming = nil
+            editing = nil
+            merging = nil
+            dropHidden()
             if isFinding, tree.finding(query).isEmpty { model.settingsAnnounce(nothingFound) }
         }
     }
@@ -213,11 +228,11 @@ struct ProjectsList: View {
         L10n.format("Nothing is called “%@”.", query.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    private func emptyLine(_ text: String) -> some View {
+    private func emptyLine(_ text: String, font: Font = ReaderTheme.Size.rowDetail, room: CGFloat = 12) -> some View {
         Text(text)
-            .font(ReaderTheme.Size.rowDetail)
+            .font(font)
             .foregroundStyle(ReaderTheme.muted)
-            .padding(.vertical, 12)
+            .padding(.vertical, room)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .bottom) { SettingsHairline() }
     }
@@ -263,14 +278,13 @@ struct ProjectsList: View {
                         ForEach(match.rows) { rowView($0.row, match: $0) }
                     } else {
                         ForEach(section.rows + (unfolded.contains(section.id) ? section.quiet : [])) { row in
-                            rowView(row)
-                                .transition(Theme.Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
+                            rowView(row).settingsReveal()
                         }
                         quietLink(section)
                     }
                 }
                 .padding(.bottom, 10)
-                .transition(Theme.Motion.transition(.opacity, reduceMotion: reduceMotion))
+                .settingsReveal()
             }
         }
         // Folding rows never draw over the next group; the hover wash and the light still reach past the edge.
@@ -278,7 +292,10 @@ struct ProjectsList: View {
         .clipped()
         .padding(.horizontal, -12)
         .overlay(alignment: .bottom) { SettingsHairline() }
-        .id(Self.sectionID(section.id))
+        .scrollTarget(Self.sectionID(section.id), above: 60)
+        .background(alignment: .bottom) {
+            Color.clear.frame(height: 1).scrollTarget(Self.footID(section.id), below: 20)
+        }
     }
 
     /// "Show 3 dormant" at an open group's foot, then "Hide dormant".
@@ -286,8 +303,10 @@ struct ProjectsList: View {
     private func quietLink(_ section: ProjectsTree.Section) -> some View {
         let isUnfolded = unfolded.contains(section.id)
         if let title = section.quietTitle(unfolded: isUnfolded) {
-            Button(title) {
+            Button {
                 if isUnfolded { unfolded.remove(section.id) } else { unfolded.insert(section.id) }
+            } label: {
+                Text(title).contentTransition(.opacity)
             }
             .buttonStyle(.settingsMutedLink)
             .padding(.top, 8)
@@ -338,7 +357,7 @@ struct ProjectsList: View {
             .padding(.leading, 18)
         }
         .settingsFlash(flashes[project.key] ?? 0)
-        .id(Self.rowID(project.key))
+        .scrollTarget(Self.rowID(project.key), above: 40, below: 40)
     }
 
     /// The field under a project's row: another name for it, or the new group it moves to.
@@ -408,8 +427,6 @@ struct ProjectsList: View {
     /// The row a new project is typed into: its name, the group it goes in, Add and Cancel.
     private var newProjectRow: some View {
         let groups = taxonomy?.groupList ?? []
-        let groupName = adding?.group.flatMap { key in groups.first { $0.key == key }?.name }
-            ?? String(localized: "No group", comment: "Menu")
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 TextField(
@@ -423,22 +440,17 @@ struct ProjectsList: View {
                 // Next turn, once the field is in the window.
                 .onAppear { DispatchQueue.main.async { fieldFocused = true } }
                 .pointerBackAfterTyping()
-                Menu(groupName) {
-                    ForEach(groups, id: \.key) { group in
-                        Button(group.name) { adding?.group = group.key }
-                    }
-                    Divider()
-                    Button(String(localized: "No group", comment: "Menu")) { adding?.group = nil }
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .accessibilityLabel(L10n.format("Group: %@", groupName))
-                Spacer(minLength: 0)
+                SettingsMenu(
+                    label: String(localized: "Group", comment: "VoiceOver label"),
+                    options: groups.map { ($0.key, $0.name) } + [(nil, String(localized: "No group", comment: "Menu"))],
+                    selection: adding?.group
+                ) { adding?.group = $0 }
                 Button(String(localized: "Cancel", comment: "Button")) { cancelNew() }
                 .buttonStyle(.settings)
                 Button(String(localized: "Add", comment: "Button"), action: commitNew)
                     .buttonStyle(.settingsPrimary)
                     .disabled((adding?.name ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
+                Spacer(minLength: 0)
             }
             .settingsShake(shakes[Self.newRowKey] ?? 0, reduceMotion: reduceMotion)
             .padding(.vertical, 10)
@@ -503,22 +515,53 @@ struct ProjectsList: View {
 
     // MARK: Opening
 
-    /// One group is open at a time. What was half done inside the one that closes is dropped.
+    /// One group is open at a time.
     private func toggle(_ section: ProjectsTree.Section) {
-        renaming = nil
-        editing = nil
-        merging = nil
-        if refusal?.key != Self.newRowKey { refusal = nil }
         openGroup = openGroup == section.id ? nil : section.id
-        guard openGroup != nil else { return }
-        // The rest of a group opened near the bottom comes into view; one taller than the page
-        // starts at its top.
+        if openGroup != nil { see(group: section) }
+    }
+
+    /// The rest of a group opened near the bottom comes into view; one taller than the page starts
+    /// at its top.
+    private func see(group section: ProjectsTree.Section) {
         let rows = section.rows.count + (unfolded.contains(section.id) ? section.quiet.count : 0)
+        // Its own row, its projects, the link at its foot and the room under it.
+        let height = 44 + CGFloat(rows) * 36 + (section.quiet.isEmpty ? 0 : 28) + 10 + 20
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(240))
             guard openGroup == section.id else { return }
-            scrollTo(Self.sectionID(section.id), anchor: rows > 12 ? .top : nil)
+            if height > pageHeight {
+                scrollTo(Self.sectionID(section.id), anchor: .top)
+            } else {
+                scrollTo(Self.footID(section.id), anchor: nil)
+            }
         }
+    }
+
+    /// Brings a field or a question that just opened into view, once it has unfolded.
+    private func see(_ id: String) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(240))
+            scrollTo(id, anchor: nil)
+        }
+    }
+
+    /// Whether the row an edit was made on is drawn: a project's, a group's name or the new-project row.
+    private func isShown(_ key: String) -> Bool {
+        if key == Self.newRowKey { return adding != nil }
+        if let group = tree.sections.first(where: { Self.groupKey($0.id) == key }) {
+            return isFinding ? tree.finding(query).contains { $0.id == group.id } : openGroup == group.id
+        }
+        return tree.shows(key, open: openGroup, unfolded: unfolded, finding: query)
+    }
+
+    /// Drops what was half done on a row that is no longer drawn, so it neither comes back with
+    /// the row nor holds on to Esc.
+    private func dropHidden() {
+        if let renaming, !isShown(renaming) { self.renaming = nil }
+        if let editing, !isShown(editing.key) { self.editing = nil }
+        if let merging, !isShown(merging.source.key) { self.merging = nil }
+        if let refusal, !isShown(refusal.key) { self.refusal = nil }
     }
 
     /// VoiceOver's Rename on a group's row, which may still be closed.
@@ -544,18 +587,26 @@ struct ProjectsList: View {
     private func begin(_ project: ProjectEntry, _ field: Editing.Field) {
         draft = ""
         editing = Editing(key: project.key, field: field)
+        see(Self.rowID(project.key))
     }
 
     private func rename(_ project: ProjectEntry, to name: String) {
-        edit(project.key, .rename(.project(project.key), to: name), toast: L10n.format("Renamed “%@” to %@", project.name, name))
-        // Renamed out of what was typed in Find: show where it went.
-        if !isFound(project.key) { reveal(project.key) }
+        if edit(project.key, .rename(.project(project.key), to: name), toast: L10n.format("Renamed “%@” to %@", project.name, name)) != nil {
+            settle(project.key)
+        }
     }
 
     private func rename(_ group: ProjectGroup, to name: String) {
-        edit(
+        let change = edit(
             Self.groupKey(group.key), .rename(.group(group.key), to: name),
             toast: L10n.format("Renamed the group “%@” to %@", group.name, name))
+        // Renamed out of what was typed in Find: show where it went.
+        guard change != nil, isFinding, !isShown(Self.groupKey(group.key)),
+            let section = tree.sections.first(where: { $0.id == group.key })
+        else { return }
+        query = ""
+        openGroup = section.id
+        see(group: section)
     }
 
     /// A name that cannot be saved: the field shakes and stays, and one that something else has
@@ -588,10 +639,11 @@ struct ProjectsList: View {
         } else {
             // Only the change goes to the editor, so an alias another writer added since this list
             // was read is kept.
-            edit(
+            let change = edit(
                 project.key, .updateProject(key: project.key, ProjectPatch(addAliases: [value])),
                 toast: String(localized: "Alias added", comment: "Toast")
             )
+            if change != nil { settle(project.key) }
         }
     }
 
@@ -616,7 +668,9 @@ struct ProjectsList: View {
     }
 
     private func removeAlias(_ alias: String, from project: ProjectEntry) {
-        edit(project.key, .updateProject(key: project.key, ProjectPatch(removeAliases: [alias])), toast: L10n.format("Removed the alias “%@” from %@", alias, project.name))
+        if edit(project.key, .updateProject(key: project.key, ProjectPatch(removeAliases: [alias])), toast: L10n.format("Removed the alias “%@” from %@", alias, project.name)) != nil {
+            settle(project.key)
+        }
     }
 
     /// Takes the project out at once; its toast offers Undo. Refused, with Merge into offered, while
@@ -647,7 +701,9 @@ struct ProjectsList: View {
     }
 
     private func removeRule(_ rule: CatalogRule, from project: ProjectEntry) {
-        edit(project.key, .dropRule(id: rule.id), toast: String(localized: "Rule removed", comment: "Toast"))
+        if edit(project.key, .dropRule(id: rule.id), toast: String(localized: "Rule removed", comment: "Toast")) != nil {
+            settle(project.key)
+        }
     }
 
     /// D7: Merge into asks first, under the row, with what moves.
@@ -659,6 +715,7 @@ struct ProjectsList: View {
             question: ProjectsCopy.mergeQuestion(
                 source: project.name, target: other.name, stretches: stretches, aliases: project.distinctAliases.count)
         )
+        see(Self.rowID(project.key))
     }
 
     private func confirmMerge(_ pending: PendingMerge) {
@@ -676,6 +733,7 @@ struct ProjectsList: View {
         // It goes in the group you are looking at; with none open, in the first one in use.
         adding = NewProject(group: openGroup == nil
             ? (groups.first { $0.enabled } ?? groups.first)?.key : groups.first { $0.key == openGroup }?.key)
+        see(Self.newRowKey)
     }
 
     private func cancelNew() {
@@ -702,9 +760,10 @@ struct ProjectsList: View {
     private func edit(_ key: String, _ operation: CatalogOperation, toast: String) -> CatalogChange? {
         guard let editor = model.catalogEditor else { return nil }
         problem = nil
-        defer { changed() }
+        let names = names
         do {
             let change = try editor.apply(operation, actor: .user)
+            changed()
             // Id 0: the catalog was already that way, so no line was written. Say so on the row.
             guard change.id != 0 else {
                 refuse(key, ProjectsCopy.nothingChanged)
@@ -714,19 +773,24 @@ struct ProjectsList: View {
             model.settingsToast(toast) { undo(change.id, key: key) }
             return change
         } catch {
+            changed()
             refuse(key, ProjectsCopy.sentence(for: error, names: names), fix: ProjectsCopy.fix(for: error))
             return nil
         }
     }
 
-    /// A refusal on `key`'s row, which shakes.
+    /// A refusal on `key`'s row, which shakes, or under the list when that row is gone.
     private func refuse(_ key: String, _ sentence: String, fix: ProjectsCopy.Fix? = nil) {
+        guard isShown(key) else {
+            problem = sentence
+            return
+        }
         refusal = Refusal(key: key, sentence: sentence, fix: fix)
         shakes[key, default: 0] += 1
     }
 
-    /// The toast's Undo: the same `CatalogEditor.undo` What changed runs. A refusal lands on the
-    /// row when it is there to land on, or under the list.
+    /// The toast's Undo: the same `CatalogEditor.undo` What changed runs. A refusal brings the
+    /// project's row on screen and lands on it, or under the list when the project is gone.
     private func undo(_ id: Int64, key: String) {
         guard let editor = model.catalogEditor else { return }
         do {
@@ -737,8 +801,8 @@ struct ProjectsList: View {
             changed()
             let sentence = ProjectsCopy.sentence(for: error, names: names)
             if tree.section(holding: key) != nil {
+                reveal(key, refused: true)
                 refusal = Refusal(key: key, sentence: sentence, fix: ProjectsCopy.fix(for: error))
-                shakes[key, default: 0] += 1
             } else {
                 problem = sentence
             }
@@ -752,6 +816,11 @@ struct ProjectsList: View {
             try? await Task.sleep(for: .milliseconds(60))
             flashes[key, default: 0] += 1
         }
+    }
+
+    /// Lights the row an edit changed, or shows where it went when Find no longer matches it.
+    private func settle(_ key: String) {
+        if isFound(key) { lightUp(key) } else { reveal(key) }
     }
 
     /// "Show it": the row that already has the name, scrolled to and lit for a moment.
@@ -768,19 +837,20 @@ struct ProjectsList: View {
 
     /// Opens the group holding a project, and its quiet rows when it is one of them, then (UX 61)
     /// scrolls to the row once it is drawn and lights it when the page has landed, so the light is
-    /// never spent off screen. A row Find is already showing stays where it is found.
-    private func reveal(_ key: String) {
+    /// never spent off screen. A row already in view does not move the page, and one Find is
+    /// showing stays where it is found. A `refused` one shakes instead.
+    private func reveal(_ key: String, refused: Bool = false) {
         guard let section = tree.section(holding: key) else { return }
         if !isFound(key) { query = "" }
         openGroup = section.id
         if section.quiet.contains(where: { $0.id == key }) { unfolded.insert(section.id) }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(60))
-            scrollTo(Self.rowID(key))
+            scrollTo(Self.rowID(key), anchor: nil)
             try? await Task.sleep(for: reduceMotion ? SettingsLight.afterJump : SettingsLight.afterScroll)
             // The groups have finished folding by now, so this lands where the first was headed.
             scrollTo(Self.rowID(key), anchor: nil)
-            flashes[key, default: 0] += 1
+            if refused { shakes[key, default: 0] += 1 } else { flashes[key, default: 0] += 1 }
         }
     }
 
@@ -799,8 +869,7 @@ struct ProjectsList: View {
         let settings = LifecycleSettings(config: model.config)
         tree = taxonomy.map { ProjectsTree.build($0, today: today, settings: settings) }
             ?? ProjectsTree(sections: [])
-        // A merge waiting on a project that is gone has nothing left to ask about.
-        if let merging, tree.section(holding: merging.source.key) == nil { self.merging = nil }
+        dropHidden()
     }
 
     private func learn() {
@@ -900,7 +969,7 @@ private struct InlineName: View {
                 (label ?? Text(name))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(box.fill(ReaderTheme.rail).opacity(hovered ? 1 : 0))
+                    .background(box.fill(ReaderTheme.active).opacity(hovered ? 0.5 : 0))
                     .animation(Theme.Motion.wash(entering: hovered, reduceMotion: reduceMotion), value: hovered)
                     .contentShape(Rectangle())
                     .onHover {
@@ -983,6 +1052,12 @@ private struct InlineName: View {
 }
 
 extension View {
+    /// What `settingsScrollTo` brings into view under `id`: this view with some room around it, so
+    /// it never lands flush against the page's edge.
+    fileprivate func scrollTarget(_ id: String, above: CGFloat = 0, below: CGFloat = 0) -> some View {
+        background(Color.clear.id(id).padding(.top, -above).padding(.bottom, -below).accessibilityHidden(true))
+    }
+
     /// The text cursor over a name that can be typed over (macOS 15 and later).
     @ViewBuilder
     fileprivate func textCursor() -> some View {

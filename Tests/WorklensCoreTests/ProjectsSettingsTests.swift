@@ -142,6 +142,22 @@ struct ProjectsSettingsTests {
         #expect(ProjectsTree.pieces("Atlas", finding: "") == [MomentHit.Piece("Atlas")])
     }
 
+    @Test("a row is drawn in the open group, when unfolded if it is quiet, or when it is found")
+    func shows() throws {
+        let tree = ProjectsTree.build(catalog(), today: Self.today)
+        let section = try #require(tree.sections.first { !$0.rows.isEmpty && !$0.quiet.isEmpty })
+        let (row, quiet) = (section.rows[0], section.quiet[0])
+        #expect(tree.shows(row.id, open: section.id, unfolded: []))
+        #expect(!tree.shows(row.id, open: nil, unfolded: [section.id]))
+        #expect(!tree.shows(row.id, open: "elsewhere", unfolded: []))
+        #expect(!tree.shows(quiet.id, open: section.id, unfolded: []))
+        #expect(tree.shows(quiet.id, open: section.id, unfolded: [section.id]))
+        // Finding, only what matches counts, open or not.
+        #expect(tree.shows(quiet.id, open: nil, unfolded: [], finding: quiet.project.name))
+        #expect(!tree.shows(row.id, open: section.id, unfolded: [], finding: "nothing like it"))
+        #expect(!tree.shows("no-such-key", open: section.id, unfolded: [section.id]))
+    }
+
     @Test("an undo names the one project it brought back or changed")
     func touched() {
         let whole = catalog()

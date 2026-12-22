@@ -57,6 +57,8 @@ struct ProjectGroupRow<Name: View>: View {
                     .font(ReaderTheme.Size.control)
                     .monospacedDigit()
                     .opacity(isOpen ? 0 : 1)
+                    // Gone before the chevron has finished turning.
+                    .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: isOpen)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 Image(systemName: "chevron.right")
@@ -264,12 +266,22 @@ struct ProjectFindField: View {
             Image(systemName: "magnifyingglass")
                 .font(ReaderTheme.Size.small)
                 .accessibilityHidden(true)
-            TextField(title, text: $query, prompt: Text(title).foregroundColor(ReaderTheme.muted))
+            TextField(title, text: $query, prompt: Text(verbatim: ""))
                 .textFieldStyle(.plain)
                 .labelsHidden()
-                .font(ReaderTheme.Size.rowDetail)
+                .accessibilityLabel(title)
                 .foregroundStyle(ReaderTheme.text)
-                .frame(width: wide ? 150 : 88)
+                // AppKit dims a prompt whatever its colour, so the words are drawn here.
+                .overlay(alignment: .leading) {
+                    if query.isEmpty {
+                        Text(title)
+                            .fixedSize()
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .font(ReaderTheme.Size.rowDetail)
+                .frame(width: wide ? 150 : 83, alignment: .leading)
                 .focused($focused)
                 .onExitCommand(perform: clear)
                 .pointerBackAfterTyping()
