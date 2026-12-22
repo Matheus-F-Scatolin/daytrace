@@ -68,10 +68,11 @@ struct TodayDetailWindow: View {
                     DetailStrip(
                         strip: strip,
                         segments: detail.segments.map { ($0, color(forKey: $0.key, in: request, detail: detail)) },
-                        marked: marked?.start
+                        marked: marked?.start,
+                        focus: request.markedFocus
                     )
                     .padding(.top, 18)
-                    Text(marked.map { ReaderCopy.detailStripAt(clock($0.start)) } ?? ReaderCopy.detailStripHint)
+                    Text(marked.map { ReaderCopy.detailStripAt(clock($0.start)) } ?? restingHint(request))
                         .font(ReaderTheme.Size.small)
                         .foregroundStyle(ReaderTheme.muted)
                         .contentTransition(.opacity)
@@ -169,6 +170,14 @@ struct TodayDetailWindow: View {
         .overlay(alignment: .top) { SettingsHairline() }
     }
 
+    /// Under the strip while no moment is pointed at: which stretch is outlined, when one is.
+    private func restingHint(_ request: WaterfallDetailRequest) -> String {
+        guard request.markedFocus != nil,
+              let range = request.chart.focusRange(timeZone: .current, locale: .autoupdatingCurrent)
+        else { return ReaderCopy.detailStripHint }
+        return ReaderShellCopy.focusMarked(range)
+    }
+
     private func clock(_ date: Date) -> String {
         Format.clock(date, timeZone: .current, locale: .autoupdatingCurrent)
     }
@@ -197,6 +206,9 @@ private struct DetailStrip: View {
     let strip: DayStrip
     let segments: [(segment: WaterfallDetail.Segment, color: Color)]
     let marked: Date?
+    /// The longest focus block, when a click on that fact opened this bar: the stretch holding it
+    /// is outlined.
+    let focus: FocusBlock?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let height: CGFloat = 20
@@ -232,6 +244,13 @@ private struct DetailStrip: View {
                         let to = CGFloat(strip.fraction(item.segment.end))
                         RoundedRectangle(cornerRadius: ReaderTheme.Radius.stretch)
                             .fill(item.color)
+                            .overlay {
+                                if let focus, item.segment.start <= focus.start, item.segment.end >= focus.end {
+                                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.stretch + 2)
+                                        .stroke(ReaderTheme.accent, lineWidth: 2)
+                                        .padding(-3)
+                                }
+                            }
                             .frame(width: max(2, (to - from) * width), height: Self.height - 6)
                             .offset(x: from * width, y: 3)
                     }

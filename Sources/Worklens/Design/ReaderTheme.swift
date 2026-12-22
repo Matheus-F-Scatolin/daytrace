@@ -263,9 +263,13 @@ extension View {
 /// fades in as it settles, and both are clipped to the card, so no text is ever drawn outside
 /// it or ahead of it. Under Reduce Motion the card jumps and the new content crossfades in.
 struct ReaderMorphingTooltip<Content: View>: View {
-    /// What the content is of (the bar): a new value swaps the content, the same one updates it.
-    let id: Int
+    /// What the content is of (the bar's `Waterfall.Step.id`): a new value swaps the content, the
+    /// same one updates it, wherever its bar has moved to.
+    let id: String
     let pinned: Bool
+    /// How long the new content waits before it fades in: the glide's last stretch, unless the
+    /// card is one line that has nowhere to travel.
+    var settle = 0.12
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -286,26 +290,25 @@ struct ReaderMorphingTooltip<Content: View>: View {
             return .asymmetric(insertion: .opacity.animation(Theme.Motion.crossfade), removal: .identity)
         }
         return .asymmetric(
-            insertion: .opacity.animation(.easeOut(duration: Self.fadeIn).delay(Self.fadeInDelay)),
+            insertion: .opacity.animation(.easeOut(duration: Self.fadeIn).delay(settle)),
             removal: .opacity.animation(.easeOut(duration: Self.fadeOut))
         )
     }
 
     /// The old content is gone within the first moments of the glide…
     private static var fadeOut: Double { 0.07 }
-    /// …and the new one comes in over the glide's last stretch, as the card settles.
-    private static var fadeInDelay: Double { 0.12 }
+    /// …and the new one comes in after `settle`, over this long.
     private static var fadeIn: Double { 0.16 }
 }
 
 private struct MorphingContentID: LayoutValueKey {
-    static let defaultValue = Int.min
+    static let defaultValue = ""
 }
 
 /// Sizes itself to the current content only, so content on its way out never holds the card
 /// open; everything sits at the top leading corner.
 private struct SizedToCurrentLayout: Layout {
-    let current: Int
+    let current: String
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let shown = subviews.first { $0[MorphingContentID.self] == current } ?? subviews.last

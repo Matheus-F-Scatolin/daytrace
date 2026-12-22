@@ -1,11 +1,11 @@
 import SwiftUI
 import WorklensCore
 
-/// E4: under Today's title, how many screenshots are still waiting for a summary, with a slow
-/// pulse beside the count; when something is in the way, what it is and a link to the Settings
-/// section that fixes it. On today, the screenshots the budget put on hold have a line of their
-/// own. As summaries catch up the count rolls down, and the page folds the line away when it
-/// reaches nothing (`TodayPage` owns that transition).
+/// E4: under Today's chart, how many screenshots are still waiting for a summary; when something
+/// is in the way, what it is and a link to the Settings section that fixes it. On today, the
+/// screenshots the budget put on hold have a line of their own. Its dot stays still: the page is
+/// already whole above it. `ReaderWaiting.showsUnderChart` says when it is worth drawing, and
+/// `TodayPage` fades it in and out without moving anything.
 struct ReaderWaitingLine: View {
     let waiting: ReaderWaiting
     let open: (SettingsSection) -> Void
@@ -15,7 +15,10 @@ struct ReaderWaitingLine: View {
         VStack(spacing: 4) {
             if let line = waiting.waitingLine {
                 HStack(spacing: 7) {
-                    ReaderWaitingPulse(color: dotColor)
+                    Circle()
+                        .fill(dotColor)
+                        .frame(width: ReaderWaitingPulse.size, height: ReaderWaitingPulse.size)
+                        .accessibilityHidden(true)
                     ReaderWaitingCount(line: line, count: waiting.pending, emphasis: false)
                 }
                 .accessibilityElement(children: .combine)
