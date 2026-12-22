@@ -192,8 +192,11 @@ public enum WeekCalendar {
         }?.span.summary
     }
 
+    /// Most minutes first, and the unrecognised time last whatever its size.
     static func mostFirst(_ lhs: Waterfall.Item, _ rhs: Waterfall.Item) -> Bool {
-        lhs.minutes == rhs.minutes ? lhs.name < rhs.name : lhs.minutes > rhs.minutes
+        let (left, right) = (lhs.name == ReaderShellCopy.unrecognised, rhs.name == ReaderShellCopy.unrecognised)
+        if left != right { return right }
+        return lhs.minutes == rhs.minutes ? lhs.name < rhs.name : lhs.minutes > rhs.minutes
     }
 
     private static func rank(_ category: Category) -> String {
@@ -301,46 +304,13 @@ public enum WeekCalendar {
     ) -> Week {
         let today = DayBoundaries.dayString(now, timeZone: timeZone)
         let perDay = stats?.perDayActiveMinutes ?? []
-        struct Read {
-            var day: String
-            var range: (start: Date, end: Date)
-            var spans: [Span]
-            var meetings: [Meeting]
-        }
-        var reads: [Read] = []
-        var keyOf: [String: String] = [:]
-        var outside: [String: Double] = [:]
-        for day in week.days {
-            guard let range = DayBoundaries.range(day: day, timeZone: timeZone) else { continue }
-            let blocks = day > today ? [] : (blocksByDay[day] ?? [])
-            let minute: (Date) -> Double = { $0.timeIntervalSince(range.start) / 60 }
-            let end = day == today ? minute(now) : dayMinutes
-            let screen = blocks.filter { $0.source == .screen && !StatsAggregator.isInactive($0) }
-            let spans = screen.map { block -> Span in
-                let name = labels.app(block.appKey)
-                if keyOf[name] == nil { keyOf[name] = block.appKey }
-                return Span(
-                    app: name, start: minute(block.startAt), end: min(end, minute(block.endAt)),
-                    summary: sentence(block.summaryMd)
-                )
-            }
-            let meetingBlocks = blocks.filter { $0.source != .screen && StatsAggregator.isMeeting($0) }
-            let meetings = meetingChips(meetingBlocks.map { block -> Meeting in
-                let title = block.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                return Meeting(
-                    title: title.isEmpty ? ReaderShellCopy.meeting : title,
-                    start: minute(block.startAt), end: minute(block.endAt),
-                    summary: sentence(block.summaryMd)
-                )
-            })
-            for span in spans where span.end > span.start {
-                outside[span.app, default: 0] += (span.end - span.start)
-                    - meetingCover(span.start, span.end, meetings)
-            }
-            reads.append(Read(day: day, range: (range.start, range.end), spans: spans, meetings: meetings))
-        }
+        let (reads, outside, keyOf) = read(
+            week: week, blocksByDay: blocksByDay, labels: labels, now: now, timeZone: timeZone)
         let topNames = topApps(outside.filter { keyOf[$0.key] != StatsAggregator.otherKey })
-        let top = topNames.map { TopApp(name: $0, colorHex: AppPalette.hex(forApp: $0, key: keyOf[$0])) }
+        let colors = colors(outside: outside, keyOf: keyOf).byKey
+        let top = topNames.map { name in
+            TopApp(name: name, colorHex: keyOf[name].flatMap { colors[$0] } ?? AppPalette.hex(forApp: name))
+        }
         var days: [Day] = []
         for (index, read) in reads.enumerated() {
             let isToday = read.day == today
@@ -374,6 +344,72 @@ public enum WeekCalendar {
             windowStart: window.start,
             windowEnd: window.end
         )
+    }
+
+    private struct Read {
+        var day: String
+        var range: (start: Date, end: Date)
+        var spans: [Span]
+        var meetings: [Meeting]
+    }
+
+    /// Each day's stretches and meetings, every app's minutes outside meetings, and its key.
+    private static func read(
+        week: ISOWeek, blocksByDay: [String: [ActivityBlock]], labels: TimelineLabels,
+        now: Date, timeZone: TimeZone
+    ) -> (reads: [Read], outside: [String: Double], keyOf: [String: String]) {
+        let today = DayBoundaries.dayString(now, timeZone: timeZone)
+        var reads: [Read] = []
+        var keyOf: [String: String] = [:]
+        var outside: [String: Double] = [:]
+        for day in week.days {
+            guard let range = DayBoundaries.range(day: day, timeZone: timeZone) else { continue }
+            let blocks = day > today ? [] : (blocksByDay[day] ?? [])
+            let minute: (Date) -> Double = { $0.timeIntervalSince(range.start) / 60 }
+            let end = day == today ? minute(now) : dayMinutes
+            let screen = blocks.filter { $0.source == .screen && !StatsAggregator.isInactive($0) }
+            let spans = screen.map { block -> Span in
+                let name = ReaderShellCopy.appName(block.appKey, labels: labels)
+                if keyOf[name] == nil { keyOf[name] = block.appKey }
+                return Span(
+                    app: name, start: minute(block.startAt), end: min(end, minute(block.endAt)),
+                    summary: sentence(block.summaryMd)
+                )
+            }
+            let meetingBlocks = blocks.filter { $0.source != .screen && StatsAggregator.isMeeting($0) }
+            let meetings = meetingChips(meetingBlocks.map { block -> Meeting in
+                let title = block.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                return Meeting(
+                    title: title.isEmpty ? ReaderShellCopy.meeting : title,
+                    start: minute(block.startAt), end: minute(block.endAt),
+                    summary: sentence(block.summaryMd)
+                )
+            })
+            for span in spans where span.end > span.start {
+                outside[span.app, default: 0] += (span.end - span.start)
+                    - meetingCover(span.start, span.end, meetings)
+            }
+            reads.append(Read(day: day, range: (range.start, range.end), spans: spans, meetings: meetings))
+        }
+        return (reads, outside, keyOf)
+    }
+
+    /// The colours of the week's apps, for Weeks and for each of its days (`Waterfall.of`).
+    public static func colors(
+        week: ISOWeek, blocksByDay: [String: [ActivityBlock]], labels: TimelineLabels,
+        now: Date = Date(), timeZone: TimeZone = .current
+    ) -> AppColors {
+        let read = read(week: week, blocksByDay: blocksByDay, labels: labels, now: now, timeZone: timeZone)
+        return colors(outside: read.outside, keyOf: read.keyOf)
+    }
+
+    /// Ranked as `topApps` ranks them, so the apps in the legend are the first to pick a colour.
+    static func colors(outside: [String: Double], keyOf: [String: String]) -> AppColors {
+        let apps = outside
+            .sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
+            .compactMap { app in keyOf[app.key].map { (key: $0, name: app.key) } }
+            .filter { $0.key != StatsAggregator.otherKey }
+        return AppColors(order: apps.map(\.key), byKey: AppPalette.assign(apps))
     }
 
     /// 08:00 to 20:00, widened to the whole hour around anything drawn outside it.
@@ -410,6 +446,12 @@ public enum WeekCalendar {
     }
 
     // MARK: Labels (#357)
+
+    /// The least height, in points, a meeting chip shows its title at: one line of it whole. A
+    /// shorter chip is drawn blank, and its card and VoiceOver still name the meeting.
+    public static let chipTitleHeight = 16.0
+
+    public static func showsTitle(chipHeight: Double) -> Bool { chipHeight >= chipTitleHeight }
 
     /// Where a day's chips and labels are drawn so a meeting and an app block never hide each
     /// other's name.

@@ -101,4 +101,31 @@ struct ReaderDocumentCacheTests {
             }
         }
     }
+
+    // MARK: A past day that drew nothing (A4)
+
+    @Test func aPageWhoseReadFailedIsNotKept() {
+        var cache = ReaderDocumentCache(timeZone: utc)
+        var failed = page(.day("2026-10-08"))
+        failed.readFailed = true
+        cache.store(failed, builtFrom: ["2026-10-08": row("2026-10-08")])
+        #expect(cache.count == 0)
+    }
+
+    @Test func anEmptyPastDayIsReadAgainOnceItsRowSaysOtherwise() {
+        let day = "2026-10-08"
+        let today = "2026-10-10"
+        var cache = ReaderDocumentCache(timeZone: utc)
+        var timeline = row(day)
+        timeline.hasTimeline = true
+        // Built before the index held the day: the row is new, so the page is read again.
+        cache.store(page(.day(day)), builtFrom: [:])
+        #expect(cache.shouldReadAgain(page(.day(day)), index: [day: timeline], today: today))
+        // Built from that very row, it is an idle day and stays: no reading every minute.
+        cache.store(page(.day(day)), builtFrom: [day: timeline])
+        #expect(!cache.shouldReadAgain(page(.day(day)), index: [day: timeline], today: today))
+        // Today has its own tick, and a day with no timeline has nothing to read.
+        #expect(!cache.shouldReadAgain(page(.day(today)), index: [today: timeline], today: today))
+        #expect(!cache.shouldReadAgain(page(.day("2026-10-07")), index: ["2026-10-07": row("2026-10-07")], today: today))
+    }
 }

@@ -120,7 +120,7 @@ struct TodayPage: View {
                         .transition(.opacity)
                 } else {
                     EmptyPageLines(
-                        title: ReaderShellCopy.todayNothing,
+                        title: ReaderShellCopy.nothing(.day(dayKey)),
                         detail: model.readerEmptyDetail(for: model.readerDocument?.selection)
                     )
                     .padding(.top, 80)
@@ -749,7 +749,7 @@ struct WaterfallChart: View {
             .fill(fill(step))
             .overlay {
                 if step.kind == .meetings {
-                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip).strokeBorder(ReaderTheme.line)
+                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip).strokeBorder(ReaderTheme.faint, lineWidth: 1.5)
                 }
             }
             // A slot that holds another app now crossfades to its colour.
@@ -762,7 +762,7 @@ struct WaterfallChart: View {
             )
             .scaleEffect(Theme.Motion.pressScale(pressed == index, reduceMotion: reduceMotion), anchor: .bottom)
             .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: pressed)
-            .opacity(dims(index) ? 0.42 : 1)
+            .opacity(dims(index) ? (step.kind == .meetings ? 0.8 : 0.42) : 1)
             .overlay {
                 if focused, keyboardFocus, opened == index {
                     RoundedRectangle(cornerRadius: ReaderTheme.Radius.block).stroke(ReaderTheme.accent, lineWidth: 2).padding(-2)

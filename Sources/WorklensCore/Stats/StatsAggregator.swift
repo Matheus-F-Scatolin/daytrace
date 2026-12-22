@@ -176,7 +176,7 @@ public enum StatsAggregator {
             hourly: hourly(screenActive, timeZone: timeZone),
             contextSwitches: switchPairs(screenActive).reduce(0) { $0 + $1.count },
             switchesPerActiveHour: 0,
-            longestFocusBlock: longestFocus(screenActive),
+            longestFocusBlock: longestFocus(screenActive, measured: exact.focusSeconds),
             focusBlocksOver25Min: screenActive.filter { seconds($0) >= longFocusMinutes * 60 }.count,
             medianBlockMinutes: median(screenActive.map { seconds($0) / 60 }),
             topSwitchPairs: Array(switchPairs(screenActive).prefix(switchPairLimit)),
@@ -379,10 +379,10 @@ public enum StatsAggregator {
         weights: [CaptureWeight],
         sessions: [ForegroundSession],
         activeBlocks: [ActivityBlock]
-    ) -> (perKey: [String: Double], coveredSeconds: Double) {
+    ) -> (perKey: [String: Double], coveredSeconds: Double, focusSeconds: [String: Double]) {
         var perKey: [String: Double] = [:]
         for block in screenActive { perKey[block.appKey, default: 0] += seconds(block) }
-        guard !sessions.isEmpty else { return (perKey, 0) }
+        guard !sessions.isEmpty else { return (perKey, 0, [:]) }
 
         let activeUnion = union(activeBlocks.map { Stretch(start: $0.startAt, end: $0.endAt) })
         // An open interval has no end yet; the intersection with the day's blocks is what bounds
@@ -433,7 +433,17 @@ public enum StatsAggregator {
                 perKey[key, default: 0] += exact * (blockSeconds / coveredTotal)
             }
         }
-        return (perKey.filter { $0.value > 0 }, totalSeconds(covered))
+        // The same measure for each block on its own, for the longest focus block: where sessions
+        // cover it, the time its app was really in front; never more than its app has all day.
+        var focusSeconds: [String: Double] = [:]
+        for block in screenActive {
+            var own = seconds(block)
+            if let bundle = bundleOfBlock[block.id], let stretches = sessionsByBundle[bundle] {
+                own += coveredSeconds(of: block, within: union(stretches)) - coveredSeconds(of: block, within: sessionUnion)
+            }
+            focusSeconds[block.id] = max(0, min(own, perKey[block.appKey] ?? 0))
+        }
+        return (perKey.filter { $0.value > 0 }, totalSeconds(covered), focusSeconds)
     }
 
     /// How many of a block's seconds the session union covers.
@@ -1061,14 +1071,18 @@ public enum StatsAggregator {
             .sorted { $0.count == $1.count ? "\($0.from)\($0.to)" < "\($1.from)\($1.to)" : $0.count > $1.count }
     }
 
-    static func longestFocus(_ active: [ActivityBlock]) -> FocusBlock? {
-        guard let longest = active.max(by: { seconds($0) < seconds($1) }),
-              seconds(longest) >= focusMinimumMinutes * 60
+    /// - Parameter measured: seconds by block id, counted as the app bars count them
+    ///   (`exactAppSeconds`); a block without one counts its whole length. A block can hold short
+    ///   switches to other apps, and counting those made a focus block longer than its app's bar.
+    static func longestFocus(_ active: [ActivityBlock], measured: [String: Double] = [:]) -> FocusBlock? {
+        let length: (ActivityBlock) -> Double = { measured[$0.id] ?? seconds($0) }
+        guard let longest = active.max(by: { length($0) < length($1) }),
+              length(longest) >= focusMinimumMinutes * 60
         else { return nil }
         return FocusBlock(
             start: longest.startAt,
             end: longest.endAt,
-            minutes: minutes(seconds(longest)),
+            minutes: minutes(length(longest)),
             appKey: longest.appKey,
             taskKey: longest.taskKey,
             title: longest.title

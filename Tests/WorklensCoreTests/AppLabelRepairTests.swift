@@ -315,4 +315,31 @@ struct AppLabelRepairTests {
         #expect(after["codex1"] == "chatgpt_desktop/chatting_with_ai")
         #expect(!after.values.contains { $0.hasPrefix("codex_desktop/") })
     }
+
+    // MARK: Our own name
+
+    @Test("a list that still calls the app Worklens is renamed once, and a later choice stays")
+    func renamesTheOldDefaultOnce() throws {
+        let old = TaxonomySeed.json.replacingOccurrences(of: "\"name\": \"Daytrace\"", with: "\"name\": \"Worklens\"")
+        let taxonomy = try store(json: old)
+        #expect(taxonomy.current.app(key: "worklens")?.name == "Worklens")
+        let repair = AppLabelRepair(db: try Database.inMemory(), taxonomy: taxonomy)
+        #expect(try repair.renameOwnAppIfDue())
+        #expect(try byKey(onDisk(taxonomy).apps) == byKey(Taxonomy.seed.apps))
+
+        var chosen = taxonomy.current
+        let index = try #require(chosen.apps.firstIndex { $0.key == "worklens" })
+        chosen.apps[index].name = "Worklens"
+        try taxonomy.save(chosen)
+        #expect(try !repair.renameOwnAppIfDue())
+        #expect(taxonomy.current.app(key: "worklens")?.name == "Worklens")
+    }
+
+    @Test("a name you gave the app yourself is never replaced")
+    func keepsAChosenOwnName() throws {
+        let own = TaxonomySeed.json.replacingOccurrences(of: "\"name\": \"Daytrace\"", with: "\"name\": \"My timeline\"")
+        let taxonomy = try store(json: own)
+        #expect(try !AppLabelRepair(db: try Database.inMemory(), taxonomy: taxonomy).renameOwnAppIfDue())
+        #expect(taxonomy.current.app(key: "worklens")?.name == "My timeline")
+    }
 }

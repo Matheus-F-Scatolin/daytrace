@@ -154,13 +154,22 @@ struct TodayDetailWindow: View {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     header(detail, page: page)
-                    Text(detail.subtitle(timeZone: .current, locale: .autoupdatingCurrent) ?? " ")
+                    Text(detail.subtitle(in: request.chart, timeZone: .current, locale: .autoupdatingCurrent) ?? " ")
                         .font(ReaderTheme.Size.rowDetail)
                         .foregroundStyle(ReaderTheme.muted)
                         .id(page)
                         .transition(.opacity)
                         .padding(.top, 4)
                         .padding(.horizontal, Self.margin)
+                    if let note = detail.note {
+                        Text(note)
+                            .font(ReaderTheme.Size.rowDetail)
+                            .foregroundStyle(ReaderTheme.muted)
+                            .id(page)
+                            .transition(.opacity)
+                            .padding(.top, 2)
+                            .padding(.horizontal, Self.margin)
+                    }
                     if !detail.legend.isEmpty {
                         DetailLegend(
                             entries: detail.legend, colorOf: { color(forKey: $0, in: request) },
@@ -518,7 +527,7 @@ struct TodayDetailWindow: View {
 
     /// An app's own colour, on the bars that gather several (UX 23).
     private func color(forKey key: String, in request: WaterfallDetailRequest) -> Color {
-        Color(hex: AppPalette.hex(forApp: request.chart.names[key] ?? key, key: key))
+        Color(hex: request.chart.colorHex(forKey: key))
     }
 }
 

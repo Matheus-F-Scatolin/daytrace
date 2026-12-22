@@ -48,7 +48,7 @@ struct WaterfallDetailTests {
         #expect(detail.segments.first?.end == at(70))
         #expect(detail.moments.map(\.text) == ["Plans the Usage chart.", "Reads a crash log."])
         #expect(!detail.tagsApps)
-        #expect(detail.subtitle(timeZone: utc) == "2 moments in 2 stretches, from 09:10 to 13:20")
+        #expect(detail.subtitle(in: chart, timeZone: utc) == "2 moments in 2 stretches, from 09:10 to 13:20")
     }
 
     @Test("Others is every app no bar names; Total is every app, each moment tagged and in time order")
@@ -72,7 +72,7 @@ struct WaterfallDetailTests {
         #expect(detail.moments.isEmpty)
         #expect(detail.segments.count == 1)
         #expect(detail.emptyLine == "Nothing here was summarized on this day.")
-        #expect(detail.subtitle(timeZone: utc) == "0 moments in 1 stretch, from 11:50 to 12:15")
+        #expect(detail.subtitle(in: chart, timeZone: utc) == "0 moments in 1 stretch, from 11:50 to 12:15")
         #expect(WaterfallDetail(chart: chart, index: 99) == nil)
     }
 
@@ -80,16 +80,17 @@ struct WaterfallDetailTests {
     func strip() throws {
         let strip = try #require(DayStrip(chart: chart(), timeZone: utc))
         #expect(strip.start == nine)
-        // 09:10 to 17:05 is eight hours and some: labels every two, ending on one.
+        // 09:10 to 17:05 is eight hours and some: labels every two, and the strip ends at 18:00,
+        // not at the 19:00 the next label would need (A6).
         #expect(strip.every == 2)
-        #expect(strip.end == at(600))
-        #expect(strip.marks.count == 6)
-        #expect(strip.fraction(at(300)) == 0.5)
+        #expect(strip.end == at(540))
+        #expect(strip.marks.count == 5)
+        #expect(strip.fraction(at(270)) == 0.5)
         #expect(strip.fraction(at(-60)) == 0)
         #expect(strip.fraction(at(900)) == 1)
         let short = DayStrip(from: at(15), to: at(50), timeZone: utc)
         #expect(short.every == 1)
-        #expect(short.marks.count == 3)
+        #expect(short.marks.count == 2)
         #expect(DayStrip(from: at(0), to: at(14 * 60), timeZone: utc).every == 3)
     }
 
@@ -123,7 +124,7 @@ struct WaterfallDetailTests {
         #expect(detail.segments.map(\.start) == [at(60), at(88), at(120), at(161)])
         #expect(detail.moments.map(\.text) == ["Valor <> Adalink", "Matheus <> Aboda"])
         #expect(detail.moments.map(\.start) == [at(60), at(120)])
-        #expect(detail.subtitle(timeZone: utc) == "2 meetings in 4 stretches, from 10:00 to 11:45")
+        #expect(detail.subtitle(in: chart, timeZone: utc) == "2 meetings in 4 stretches, from 10:00 to 11:45")
         let strip = try #require(DayStrip(chart: chart, timeZone: utc))
         #expect(strip.start == at(60))
         #expect(strip.end >= at(165))

@@ -471,6 +471,10 @@ extension AppModel {
         let loaded = await readReaderIndex(db, paging: readerPaging)
         guard isShowingSampleWeek == sample else { return }
         applyReaderIndex(loaded)
+        if let open = readerDocument, open.selection == readerSelection, !readerLoading,
+           readerCache.shouldReadAgain(open, index: readerEntries, today: DayBoundaries.dayString(Date())) {
+            loadReaderDocument()
+        }
     }
 
     /// The read half of `refreshReaderIndex`, which changes nothing on screen: the sample week's
@@ -583,7 +587,7 @@ extension AppModel {
         let build = Task { [weak self] () -> ReaderDocument? in
             guard let self else { return nil }
             let document: ReaderDocument? = if let db {
-                await self.buildReaderDocument(selection, db: db, entries: entries)
+                await self.buildReaderDocument(selection, db: db)
             } else {
                 nil
             }
@@ -620,9 +624,9 @@ extension AppModel {
         readerCacheEpoch += 1
     }
 
-    /// A document read from `db` with `entries` as its index, whatever the reader is showing.
+    /// A document read from `db`, whatever the reader is showing.
     func buildReaderDocument(
-        _ selection: ReaderSelection, db: Database, entries: [String: DayIndexEntry]
+        _ selection: ReaderSelection, db: Database
     ) async -> ReaderDocument? {
         switch selection {
         case let .week(monday):
@@ -638,34 +642,46 @@ extension AppModel {
                 calendar: calendar
             )
         case let .day(day):
-            let waterfall = await dayViews(day: day, db: db, entries: entries)
-            return ReaderDocument(
+            let read = await dayViews(day: day, db: db)
+            var document = ReaderDocument(
                 selection: selection,
                 kind: .daily,
                 title: DayTitle.of(kind: .daily, periodStart: day, periodEnd: day),
-                waterfall: waterfall
+                waterfall: read.chart
             )
+            document.readFailed = read.failed
+            return document
         }
     }
 
     /// The Today page's waterfall, off the day's `DailyStats`.
     ///
     /// `StatsService.daily` is six store reads and the whole aggregation pass, so it runs off the
-    /// main actor: the reader must not stutter on a click. The two things it needs from this
-    /// actor — whether the day has blocks at all, and the taxonomy the labels come from — are
-    /// read before the hop.
-    private func dayViews(
-        day: String, db: Database, entries: [String: DayIndexEntry]
-    ) async -> Waterfall? {
-        guard entries[day]?.hasTimeline == true else { return nil }
+    /// main actor: the reader must not stutter on a click. The taxonomy the labels come from is
+    /// read before the hop. The store says whether the day has anything, never the index: that
+    /// holds only the loaded pages, and a day opened from outside them drew an empty page.
+    private func dayViews(day: String, db: Database) async -> (chart: Waterfall?, failed: Bool) {
         let labels = readerLabels
         let service = statsService(db)
-        // The day's blocks too: each bar's tooltip says what you were doing in that app (#357).
-        let read = await Task.detached(priority: .userInitiated) {
-            (try? service.daily(day: day), (try? ActivityBlockStore(db).fetch(day: day)) ?? [])
+        return await Task.detached(priority: .userInitiated) { () -> (chart: Waterfall?, failed: Bool) in
+            do {
+                let stats = try service.daily(day: day)
+                guard !stats.isEmpty else { return (nil, false) }
+                // The day's blocks too: each bar's tooltip says what you were doing in that app
+                // (#357). Its whole week's, for the colours Weeks draws the same apps in.
+                let store = ActivityBlockStore(db)
+                let blocks = try store.fetch(day: day)
+                var colors = AppColors()
+                if let week = ISOWeek.containing(dayString: day) {
+                    var byDay: [String: [ActivityBlock]] = [:]
+                    for other in week.days { byDay[other] = other == day ? blocks : try store.fetch(day: other) }
+                    colors = WeekCalendar.colors(week: week, blocksByDay: byDay, labels: labels)
+                }
+                return (Waterfall.of(stats, labels: labels, blocks: blocks, week: colors, now: Date()), false)
+            } catch {
+                return (nil, true)
+            }
         }.value
-        guard let stats = read.0, !stats.isEmpty else { return nil }
-        return Waterfall.of(stats, labels: labels, blocks: read.1)
     }
 
     /// The taxonomy's names, for your own days and the sample's alike: the sample's apps are

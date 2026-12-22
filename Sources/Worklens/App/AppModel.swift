@@ -519,7 +519,9 @@ final class AppModel: ObservableObject {
             let taxonomy = try TaxonomyStore(dataDir: config.dataDir)
             // #312: apps a later seed added, merged once, before anything resolves a frame.
             do {
-                try AppLabelRepair(db: db, taxonomy: taxonomy).mergeIfDue()
+                let repair = AppLabelRepair(db: db, taxonomy: taxonomy)
+                try repair.mergeIfDue()
+                try repair.renameOwnAppIfDue()
             } catch let TaxonomyError.invalidTaxonomy(problems) {
                 // The file already fails validation, so every save throws and the relabel waits
                 // until it is fixed. Counts at warn; the problems name bundle ids, so debug only.

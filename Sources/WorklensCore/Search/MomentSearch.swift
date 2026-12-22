@@ -188,7 +188,7 @@ public struct MomentSearch: Sendable {
         }
         return MomentHit(
             id: group.id, day: group.day, start: group.start, appKey: group.appKey,
-            appName: group.appKey.map(labels.app) ?? group.appName ?? "",
+            appName: group.appKey.map { ReaderShellCopy.appName($0, labels: labels) } ?? group.appName ?? "",
             line: Self.line(text, words: words)
         )
     }

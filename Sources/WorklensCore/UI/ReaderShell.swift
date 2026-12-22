@@ -59,6 +59,41 @@ public enum AppPalette {
         }
         return family[Int(hash % UInt32(family.count))]
     }
+
+    /// The colours of apps drawn together, by app key. The first in the list keeps its usual
+    /// colour (`preferring`, else `hex(forApp:key:)`); a later one whose colour is already used
+    /// takes the next free one of the family, and shares its usual one only when none is left.
+    /// The five fixed colours stay their own apps'.
+    public static func assign(
+        _ apps: [(key: String, name: String)], preferring usual: [String: UInt32] = [:]
+    ) -> [String: UInt32] {
+        var colors: [String: UInt32] = [:]
+        var taken = Set<UInt32>()
+        for app in apps where colors[app.key] == nil {
+            var color = usual[app.key] ?? hex(forApp: app.name, key: app.key)
+            if taken.contains(color) {
+                let start = family.firstIndex(of: color) ?? -1
+                color = (1...family.count).map { family[(start + $0) % family.count] }
+                    .first { !taken.contains($0) } ?? color
+            }
+            taken.insert(color)
+            colors[app.key] = color
+        }
+        return colors
+    }
+}
+
+/// The colours one week's apps are drawn in, on Weeks and on each of its days, so an app is the
+/// same colour on every page of that week.
+public struct AppColors: Sendable, Equatable {
+    /// App keys, most time first: who keeps its colour when two want the same one.
+    public var order: [String]
+    public var byKey: [String: UInt32]
+
+    public init(order: [String] = [], byKey: [String: UInt32] = [:]) {
+        self.order = order
+        self.byKey = byKey
+    }
 }
 
 /// The words the new shell adds.
@@ -70,6 +105,9 @@ public enum ReaderShellCopy {
     public static let meeting = L10n.string("Meeting")
     public static let others = L10n.string("Others")
     public static let total = L10n.string("Total")
+    /// The describer's `other`: time in an app it could not name. Not `Other`, which read as the
+    /// Others bar it sits inside.
+    public static let unrecognised = L10n.string("Unrecognised")
     public static let noActivity = L10n.string("No activity")
     public static let previousDay = L10n.string("Previous day")
     public static let nextDay = L10n.string("Next day")
@@ -86,10 +124,30 @@ public enum ReaderShellCopy {
     public static let backToThisWeek = L10n.string("Back to this week")
     public static let todayNothing = L10n.string("Nothing recorded on this day yet.")
     public static let weekNothing = L10n.string("Nothing recorded in this week yet.")
+    public static let pastDayNothing = L10n.string("Nothing recorded on this day.")
+    public static let pastWeekNothing = L10n.string("Nothing recorded in this week.")
     /// Under an empty Today or this week's empty Weeks while capture is running: nothing is
     /// asked of you, so the page says so rather than leaving you to look for a step.
     public static let fillsInByItself = L10n.string(
         "There is nothing else to do here. Daytrace records on its own from now on, and what you work on shows up in about a minute.")
+
+    /// An empty page's own sentence. Only a day or a week still running says `yet`: nothing more
+    /// is coming to one that is over.
+    public static func nothing(
+        _ selection: ReaderSelection, now: Date = Date(), timeZone: TimeZone = .current
+    ) -> String {
+        let running = ReaderTick.holdsToday(
+            selection, today: DayBoundaries.dayString(now, timeZone: timeZone), timeZone: timeZone)
+        switch selection {
+        case .day: return running ? todayNothing : pastDayNothing
+        case .week: return running ? weekNothing : pastWeekNothing
+        }
+    }
+
+    /// What the reader calls an app: its own name, or `Unrecognised` for the describer's `other`.
+    public static func appName(_ key: String, labels: TimelineLabels) -> String {
+        key == StatsAggregator.otherKey ? unrecognised : labels.app(key)
+    }
 
     /// The line under an empty page: that it fills in by itself, or the one thing in the way.
     /// Nil for a day or a week that is over, where nothing more is coming. A nil selection is
@@ -141,10 +199,18 @@ public enum ReaderShellCopy {
     /// between two tasks in one app is not one (`StatsAggregator.switchPairs`).
     public static let activeTimeMeaning = L10n.string("Time you were at your Mac or in a meeting.")
     public static let contextSwitchesMeaning = L10n.string("Times you moved from one app to another.")
-    /// `09:30-10:45 in Claude Desktop`.
-    public static func focusWhen(_ range: String, app: String) -> String {
-        L10n.format("%1$@ in %2$@", range, app)
+    /// `09:30-10:45 in Claude Desktop`. `skips` when the block is shorter than its clock times,
+    /// because short switches to other apps inside it are not counted.
+    public static func focusWhen(_ range: String, app: String, skips: Bool = false) -> String {
+        skips
+            ? L10n.format("%1$@ in %2$@, not counting short switches to other apps", range, app)
+            : L10n.format("%1$@ in %2$@", range, app)
     }
+    /// What the Meetings bar counts, on its card.
+    public static let meetingsMeaning = L10n.string("Meeting time with no app on screen.")
+    /// The same, in the detail window, whose list has the meetings whole.
+    public static let meetingsNote = L10n.string(
+        "This counts only meeting time with no app on screen. The list shows whole meetings.")
     /// The detail window's line under the strip, opened from the fact.
     public static func focusMarked(_ range: String) -> String {
         L10n.format("Your longest focus block, %@.", range)

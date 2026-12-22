@@ -55,7 +55,7 @@ struct WeekPage: View {
                 .readerTurningDim(model.readerIsTurning)
             } else {
                 EmptyPageLines(
-                    title: ReaderShellCopy.weekNothing,
+                    title: ReaderShellCopy.nothing(document.selection),
                     detail: model.readerEmptyDetail(for: document.selection)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -721,7 +721,10 @@ struct WeekGrid: View {
         let height = max(1, CGFloat(bottom - top) * perMinute - 3)
         let id = "\(day.day)|m|\(meeting.id)"
         return VStack(alignment: .leading, spacing: 0) {
-            Text(meeting.title).fontWeight(.semibold).lineLimit(1)
+            // Never half a line: a chip too short for its title is blank, and its card names it.
+            if WeekCalendar.showsTitle(chipHeight: height) {
+                Text(meeting.title).fontWeight(.semibold).lineLimit(1)
+            }
             if height >= 44 {
                 Text(WeekCalendar.range(meeting.start, meeting.end))
                     .foregroundStyle(ReaderTheme.muted).lineLimit(1)

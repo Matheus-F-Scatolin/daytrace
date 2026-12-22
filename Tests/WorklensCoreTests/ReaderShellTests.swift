@@ -550,8 +550,8 @@ struct WeekCalendarTests {
         )
         #expect(WeekCalendar.topAppCount == 3)
         #expect(calendar.top.map(\.name) == ["Claude Desktop", "Web browser", "Slack"])
-        // Slack and the browser share a hashed colour on main too: no per-week reassignment.
-        #expect(calendar.top.map(\.colorHex) == [0xD97757, 0x6BA7A0, 0x6BA7A0])
+        // Slack and the browser hash to one colour: the bigger keeps it, Slack takes the next.
+        #expect(calendar.top.map(\.colorHex) == [0xD97757, 0x6BA7A0, 0xC08497])
         #expect(calendar.days[1].blocks.last?.category == .others)
         #expect(calendar.colorHex(.others) == AppPalette.others)
     }

@@ -143,7 +143,11 @@ public struct WaterfallDetail: Sendable, Equatable {
     private static func legend(of step: Waterfall.Step, keys: [String], in chart: Waterfall) -> [LegendEntry] {
         guard step.kind == .others || step.kind == .total else { return [] }
         var counted: [String: Int] = [:]
-        for item in chart.others { if let key = item.key { counted[key] = item.minutes } }
+        for item in chart.others {
+            // `3 more apps` carries the unrecognised app's key, and its minutes are not that app's.
+            guard let key = item.key, item.name == chart.names[key] ?? item.name else { continue }
+            counted[key] = item.minutes
+        }
         for bar in chart.steps where bar.kind == .app { if let key = bar.key { counted[key] = bar.minutes } }
         return keys.compactMap { key in
             let seconds = (chart.stretches[key] ?? []).reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }
@@ -151,7 +155,12 @@ public struct WaterfallDetail: Sendable, Equatable {
             guard minutes > 0 else { return nil }
             return LegendEntry(key: key, name: chart.names[key] ?? TimelineLabels.humanize(key), minutes: minutes)
         }
-        .sorted { $0.minutes == $1.minutes ? $0.name < $1.name : $0.minutes > $1.minutes }
+        .sorted {
+            // The unrecognised time last, as in the Others list.
+            let (left, right) = ($0.key == StatsAggregator.otherKey, $1.key == StatsAggregator.otherKey)
+            if left != right { return right }
+            return $0.minutes == $1.minutes ? $0.name < $1.name : $0.minutes > $1.minutes
+        }
     }
 
     /// The moment whose start is nearest a time, among one app's when `key` is given: what the
@@ -195,8 +204,13 @@ public struct WaterfallDetail: Sendable, Equatable {
         }
     }
 
-    /// `7 moments in 6 stretches, from 09:10 to 17:16`; nil when it has no stretches.
-    public func subtitle(timeZone: TimeZone, locale: Locale = Format.fixed) -> String? {
+    /// What the Meetings bar counts, since its minutes, the strip and the list measure different
+    /// things. Nil for every other bar.
+    public var note: String? { step.kind == .meetings ? ReaderShellCopy.meetingsNote : nil }
+
+    /// `7 moments in 6 stretches, from 09:10 to 17:16`; nil when it has no stretches. A time on
+    /// the evening before names its day.
+    public func subtitle(in chart: Waterfall, timeZone: TimeZone, locale: Locale = Format.fixed) -> String? {
         guard let first = segments.first, let last = segments.map(\.end).max() else { return nil }
         return L10n.format(
             "%1$@ in %2$@, from %3$@ to %4$@",
@@ -204,8 +218,8 @@ public struct WaterfallDetail: Sendable, Equatable {
                 ? L10n.plural(count: moments.count, one: "%lld meeting", other: "%lld meetings")
                 : L10n.plural(count: moments.count, one: "%lld moment", other: "%lld moments"),
             L10n.plural(count: segments.count, one: "%lld stretch", other: "%lld stretches"),
-            Format.clock(first.start, timeZone: timeZone, locale: locale),
-            Format.clock(last, timeZone: timeZone, locale: locale)
+            chart.clock(first.start, timeZone: timeZone, locale: locale),
+            chart.clock(last, timeZone: timeZone, locale: locale)
         )
     }
 
@@ -218,7 +232,7 @@ public struct WaterfallDetail: Sendable, Equatable {
 }
 
 /// The day under the detail window's strip: from the hour before the day's first stretch to the
-/// hour after its last, with an hour label every one, two or three hours, ending on one.
+/// hour after its last, with an hour label every one, two or three hours from the start.
 public struct DayStrip: Sendable, Equatable {
     public let start: Date
     public let end: Date
@@ -237,10 +251,9 @@ public struct DayStrip: Sendable, Equatable {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let floor = calendar.dateInterval(of: .hour, for: first)?.start ?? first
-        var hours = max(1, Int((max(last, first).timeIntervalSince(floor) / 3600).rounded(.up)))
-        hours = max(hours, 2)
+        // Never rounded up to the next label: that drew today's strip hours past now.
+        let hours = max(1, Int((max(last, first).timeIntervalSince(floor) / 3600).rounded(.up)))
         let every = hours <= 6 ? 1 : hours <= 12 ? 2 : 3
-        hours = Int((Double(hours) / Double(every)).rounded(.up)) * every
         start = floor
         end = floor.addingTimeInterval(TimeInterval(hours) * 3600)
         self.every = every
@@ -253,7 +266,7 @@ public struct DayStrip: Sendable, Equatable {
         return min(1, max(0, date.timeIntervalSince(start) / length))
     }
 
-    /// The hours labelled above the strip, start and end included.
+    /// The hours labelled above the strip, from its start.
     public var marks: [Date] {
         let hours = Int((end.timeIntervalSince(start) / 3600).rounded())
         return stride(from: 0, through: hours, by: every).map { start.addingTimeInterval(TimeInterval($0) * 3600) }
