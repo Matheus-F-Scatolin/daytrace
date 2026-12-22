@@ -154,11 +154,17 @@ public enum ReaderLayout {
     public static let plotRange = 300.0...420.0
     /// Everything on Today that is not the plot, at rest: what is above it, the gap under it, the
     /// labels and the page's foot.
-    static let aroundPlot = 160.0 + 10 + 45 + 36
+    static let aroundPlot = abovePlot + 10 + 45 + 36
+    static let abovePlot = 160.0
 
     /// Today's plot in a page `page` points tall (the title bar left out).
     public static func plotHeight(page: Double) -> Double {
         min(plotRange.upperBound, max(plotRange.lowerBound, (page - aroundPlot).rounded(.down)))
+    }
+
+    /// How far under Today's plot the page shows at rest, for a card that hangs below its bar.
+    public static func roomUnderPlot(page: Double) -> Double {
+        max(0, page - abovePlot - plotHeight(page: page))
     }
 
     /// Weeks' title and its line, above everything that scrolls or pins.

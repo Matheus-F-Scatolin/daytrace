@@ -285,7 +285,7 @@ struct PlanCardFrame<Content: View, Accessory: View>: View {
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fit)
                         .frame(width: 16, height: 16)
-                        .foregroundStyle(ReaderTheme.ink)
+                        .foregroundStyle(ReaderTheme.text)
                         .accessibilityHidden(true)
                 }
                 Text(title)

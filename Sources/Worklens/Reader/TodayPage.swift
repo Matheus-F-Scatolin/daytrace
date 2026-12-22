@@ -23,7 +23,10 @@ struct TodayPage: View {
 
     var body: some View {
         GeometryReader { geometry in
-            page(plotHeight: CGFloat(ReaderLayout.plotHeight(page: Double(geometry.size.height))))
+            page(
+                plotHeight: CGFloat(ReaderLayout.plotHeight(page: Double(geometry.size.height))),
+                roomUnderPlot: CGFloat(ReaderLayout.roomUnderPlot(page: Double(geometry.size.height)))
+            )
         }
         // E7: floats over the page's foot and takes no room, so nothing moves as it fades.
         .overlay(alignment: .bottom) {
@@ -62,7 +65,7 @@ struct TodayPage: View {
         .task(id: hasChart) { await offerArrowHint() }
     }
 
-    private func page(plotHeight: CGFloat) -> some View {
+    private func page(plotHeight: CGFloat, roomUnderPlot: CGFloat) -> some View {
         ScrollView {
             VStack(spacing: 12) {
                 header
@@ -79,7 +82,7 @@ struct TodayPage: View {
                         // Its card hangs over the chart.
                         .zIndex(1)
                         WaterfallChart(
-                            chart: chart, dayKey: dayKey, plotHeight: plotHeight,
+                            chart: chart, dayKey: dayKey, plotHeight: plotHeight, roomUnderPlot: roomUnderPlot,
                             stands: { model.readerBarsStand }, rose: { model.readerBarsStand = true },
                             litBar: litFocus ? chart.focusBar : nil, keysTaken: chartHasKeys,
                             escapeTaken: $chartHasEscape,
@@ -296,6 +299,8 @@ struct WaterfallChart: View {
     let dayKey: String
     /// As tall as the window allows (`ReaderLayout.plotHeight`).
     let plotHeight: CGFloat
+    /// What the window shows under the plot, which the hover card stays inside.
+    let roomUnderPlot: CGFloat
     /// Called as the bars rise, so they rise once per opening of the window.
     let rose: () -> Void
     /// Read as the chart appears: the window can keep this view while it is closed.
@@ -360,13 +365,14 @@ struct WaterfallChart: View {
     }
 
     init(
-        chart: Waterfall, dayKey: String, plotHeight: CGFloat, stands: @escaping () -> Bool, rose: @escaping () -> Void,
+        chart: Waterfall, dayKey: String, plotHeight: CGFloat, roomUnderPlot: CGFloat, stands: @escaping () -> Bool, rose: @escaping () -> Void,
         litBar: Int?, keysTaken: Binding<Bool>, escapeTaken: Binding<Bool>, openBar: Binding<WaterfallFocus?>,
         readBar: Int?, openDetail: @escaping (Int, WaterfallFocus.Stretch?, String?) -> Void
     ) {
         self.chart = chart
         self.dayKey = dayKey
         self.plotHeight = plotHeight
+        self.roomUnderPlot = roomUnderPlot
         self.rose = rose
         self.litBar = litBar
         self.keysTaken = keysTaken
@@ -596,7 +602,7 @@ struct WaterfallChart: View {
                 // same way, with no ring or footer. The detail window is where the rest is read.
                 BesideBar(
                     leading: CGFloat(index) * gap + inset, width: barWidth,
-                    top: max(0, min(y(step.to), plotHeight - 120))
+                    top: min(y(step.to), plotHeight - 120), bottom: plotHeight + roomUnderPlot - 8
                 ) {
                     ReaderMorphingTooltip(id: step.id, pinned: false) { tooltip(step) }
                         // #351, G1: the opened bar's tooltip is part of the day's stop, so the cut-out
@@ -870,6 +876,8 @@ private struct BesideBar: Layout {
     let leading: CGFloat
     let width: CGFloat
     let top: CGFloat
+    /// The card ends above this, sliding up only as much as it needs.
+    let bottom: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
@@ -878,11 +886,15 @@ private struct BesideBar: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let room = ProposedViewSize(bounds.size)
         for card in subviews {
+            let size = card.sizeThatFits(room)
             let x = ChartTooltipPlacement.x(
                 barLeading: Double(leading), barWidth: Double(width),
-                cardWidth: Double(card.sizeThatFits(room).width), gap: 12, limit: Double(bounds.width)
+                cardWidth: Double(size.width), gap: 12, limit: Double(bounds.width)
             ).x
-            card.place(at: CGPoint(x: bounds.minX + CGFloat(x), y: bounds.minY + top), proposal: room)
+            let y = ChartTooltipPlacement.y(
+                barTop: Double(top), cardHeight: Double(size.height), minY: 0, maxY: Double(bottom)
+            )
+            card.place(at: CGPoint(x: bounds.minX + CGFloat(x), y: bounds.minY + CGFloat(y)), proposal: room)
         }
     }
 }

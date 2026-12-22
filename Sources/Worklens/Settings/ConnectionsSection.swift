@@ -99,7 +99,7 @@ struct ConnectionGlyph: View {
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 18, height: 18)
-                    .foregroundStyle(ReaderTheme.ink)
+                    .foregroundStyle(ReaderTheme.text)
             } else if let systemName {
                 Image(systemName: systemName)
                     .font(ReaderTheme.Size.control)

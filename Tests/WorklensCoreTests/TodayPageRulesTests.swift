@@ -42,6 +42,9 @@ struct TodayPageRulesTests {
         #expect(ReaderLayout.plotHeight(page: 601) == 350)
         #expect(ReaderLayout.plotHeight(page: 722) == 420)
         #expect(ReaderLayout.plotHeight(page: 1400) == 420)
+        #expect(ReaderLayout.roomUnderPlot(page: 532) == 72)
+        #expect(ReaderLayout.roomUnderPlot(page: 750) == 170)
+        #expect(ReaderLayout.roomUnderPlot(page: 400) == 0)
         #expect(ReaderLayout.gridHeight(page: 500) == 480)
         #expect(ReaderLayout.gridHeight(page: 928) == 800)
     }

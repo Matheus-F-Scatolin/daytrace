@@ -670,6 +670,8 @@ struct WeekGrid: View {
                 // The times of the piece that is drawn, so the label agrees with the hours beside
                 // it when a meeting's chip covers part of the block. The card has the whole block.
                 Text(WeekCalendar.range(drawn.start, drawn.end)).opacity(0.7).lineLimit(1)
+                    // The narrowest window is a point or two short of both times.
+                    .minimumScaleFactor(0.85)
             }
         }
         .font(ReaderTheme.Size.chip)
