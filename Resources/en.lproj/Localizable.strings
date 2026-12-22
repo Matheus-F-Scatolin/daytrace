@@ -183,6 +183,7 @@
 "Allowed" = "Allowed";
 "Allow…" = "Allow…";
 "Already set. Paste a new one to replace it." = "Already set. Paste a new one to replace it.";
+"Also %@" = "Also %@";
 "Also delete your data" = "Also delete your data";
 "An agent" = "An agent";
 "An assistant lost its link" = "An assistant lost its link";
