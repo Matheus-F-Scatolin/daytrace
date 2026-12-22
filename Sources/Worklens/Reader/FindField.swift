@@ -65,6 +65,7 @@ struct FindField: View {
         .accessibilityAction(.escape) { model.readerOverlay = nil }
         // Next turn: the page behind lets go of the keyboard first, and the field is in the window.
         .onAppear { DispatchQueue.main.async { focused = true } }
+        .pointerBackAfterTyping()
         .task(id: query) { await search() }
     }
 
@@ -232,5 +233,13 @@ private struct FoundMomentWash: ViewModifier {
                 .fill(ReaderTheme.active)
                 .opacity(washed == id ? 1 : 0)
         )
+    }
+}
+
+extension View {
+    /// Typing hides the pointer until the mouse moves. When the field goes while it is still
+    /// hidden, nothing under it answers to pointing, so the pointer comes back with the field's end.
+    func pointerBackAfterTyping() -> some View {
+        onDisappear { NSCursor.setHiddenUntilMouseMoves(false) }
     }
 }

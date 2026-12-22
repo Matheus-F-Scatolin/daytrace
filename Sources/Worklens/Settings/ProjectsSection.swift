@@ -385,7 +385,9 @@ struct ProjectsList: View {
                 .focused($fieldFocused)
                 .onSubmit(commitNew)
                 .onExitCommand { cancelNew() }
-                .onAppear { fieldFocused = true }
+                // Next turn, once the field is in the window.
+                .onAppear { DispatchQueue.main.async { fieldFocused = true } }
+                .pointerBackAfterTyping()
                 Menu(groupName) {
                     ForEach(groups, id: \.key) { group in
                         Button(group.name) { adding?.group = group.key }
@@ -461,7 +463,9 @@ struct ProjectsList: View {
             .focused($fieldFocused)
             .onSubmit(commit)
             .onExitCommand { editing = nil }
-            .onAppear { fieldFocused = true }
+            // Next turn, once the field is in the window.
+            .onAppear { DispatchQueue.main.async { fieldFocused = true } }
+            .pointerBackAfterTyping()
     }
 
     // MARK: Edits
@@ -805,6 +809,7 @@ private struct InlineName: View {
                         watchClicks()
                     }
                     .onDisappear(perform: stopWatching)
+                    .pointerBackAfterTyping()
                     .onChange(of: draft) { _, _ in wasRefused = false }
                     .onChange(of: focused) { was, now in if was, !now { left() } }
             } else {
