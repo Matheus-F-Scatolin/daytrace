@@ -530,7 +530,15 @@ struct ProjectsList: View {
             .onSubmit(commit)
             .onExitCommand { cancelEditing() }
             // Next turn, once the field is in the window.
-            .onAppear { DispatchQueue.main.async { fieldFocused = editing?.key } }
+            .onAppear {
+                DispatchQueue.main.async {
+                    fieldFocused = editing?.key
+                    // It followed its project to another group with text in it: go on after the text,
+                    // which taking the caret selects.
+                    guard !draft.isEmpty else { return }
+                    DispatchQueue.main.async { (NSApp.keyWindow?.firstResponder as? NSTextView)?.moveToEndOfDocument(nil) }
+                }
+            }
             .pointerBackAfterTyping()
     }
 
