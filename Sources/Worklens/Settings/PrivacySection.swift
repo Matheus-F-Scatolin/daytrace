@@ -17,9 +17,15 @@ struct PrivacySection: View {
     @State private var confirming: PendingDelete?
     /// Which chip is lit: a quick stretch, or Choose days… with its pickers open.
     @State private var choice: DeleteChoice?
-    /// The count the confirm shows while it ticks down after Delete.
+    /// The count the confirm shows while it rolls down once the erase is done.
     @State private var shownCount: Int?
     @State private var deleting = false
+    /// The erase has taken more than a moment, so its button spins.
+    @State private var spinning = false
+    /// The erase came back with an error: the confirm stays, says so and offers Try again.
+    @State private var eraseFailed = false
+    /// A shorter history picked but not saved: how many days, and what they would delete.
+    @State private var shorter: (days: Int, cut: HistoryCut)?
     @State private var eraseLine: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var lastErase: String?
@@ -34,6 +40,8 @@ struct PrivacySection: View {
             delete
         }
         .onAppear { lastErase = formattedLastErase() }
+        .onChange(of: deleting) { _, now in SettingsEscapeHold.isHeld = now }
+        .onDisappear { SettingsEscapeHold.isHeld = false }
         // An erase ends in a `.done` notice, and that is the moment the last-deleted line changes.
         .onChange(of: model.state.notices.first?.id) { _, _ in lastErase = formattedLastErase() }
     }
@@ -64,11 +72,41 @@ struct PrivacySection: View {
                     options: retentionChoices.map { ($0, Self.retentionName($0)) },
                     selection: model.config.retentionDays
                 ) {
-                    model.saveSetting("RETENTION_DAYS", String($0), as: String(localized: "Keep history for", comment: "Setting"))
+                    pickHistory($0)
                 }
                 .disabled(model.isSettingLocked("RETENTION_DAYS"))
             }
+            if let shorter {
+                SettingsConfirm(
+                    question: shorter.cut.question(keepsTimelines: model.config.retentionKeepReports),
+                    verb: L10n.format("Keep %@", Self.retentionName(shorter.days)),
+                    cancel: { withAnimation(layout) { self.shorter = nil } }
+                ) {
+                    withAnimation(layout) { self.shorter = nil }
+                    if saveHistory(shorter.days) { model.sweepNow(.history) }
+                }
+                .padding(.bottom, 12)
+                .overlay(alignment: .bottom) { SettingsHairline() }
+            }
         }
+    }
+
+    /// Keeping longer saves at once, and so does a shorter history nothing is older than. A
+    /// shorter one that would delete something asks first, and until you answer the box keeps
+    /// the old value: `false` tells the menu the pick was not saved.
+    private func pickHistory(_ days: Int) -> Bool {
+        withAnimation(layout) { shorter = nil }
+        switch model.historyCut(days: days) {
+        case .nothing: return saveHistory(days)
+        case .unknown: return false
+        case let .asks(cut):
+            withAnimation(layout) { shorter = (days, cut) }
+            return false
+        }
+    }
+
+    private func saveHistory(_ days: Int) -> Bool {
+        model.saveSetting("RETENTION_DAYS", String(days), as: String(localized: "Keep history for", comment: "Setting"))
     }
 
     private var retentionChoices: [Int] {
@@ -89,7 +127,8 @@ struct PrivacySection: View {
 
     /// One click to the count-first confirm for the stretches deleted most (`QuickDelete`), and
     /// Choose days… for the date pickers. The confirm slides down from the chips on the accent
-    /// wash; Delete ticks its count down to nothing, then the row's note becomes "Last deleted".
+    /// wash; once the erase is done its count rolls down to nothing and the row's note says how
+    /// much went. If it failed the question stays, says so, and offers Try again.
     private var delete: some View {
         SettingsGroup(String(localized: "Delete", comment: "Settings group")) {
             VStack(alignment: .leading, spacing: 0) {
@@ -104,7 +143,7 @@ struct PrivacySection: View {
                         .foregroundStyle(ReaderTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                         .contentTransition(.opacity)
-                        .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: lastErase)
+                        .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: eraseLine ?? lastErase)
                 }
                 .accessibilityElement(children: .combine)
                 HStack(spacing: 6) {
@@ -138,14 +177,19 @@ struct PrivacySection: View {
                 }
                 if let confirming {
                     SettingsConfirm(
-                        question: confirming.question(shownCount ?? confirming.count),
-                        verb: String(localized: "Delete", comment: "Alert button"),
+                        question: eraseFailed
+                            ? String(localized: "Couldn't finish deleting", comment: "Inline confirm")
+                            : confirming.question(shownCount ?? confirming.count),
+                        verb: eraseFailed
+                            ? String(localized: "Try again", comment: "Button")
+                            : String(localized: "Delete", comment: "Alert button"),
+                        busy: deleting,
+                        working: spinning,
                         cancel: { withAnimation(layout) { self.confirming = nil; choice = nil } }
                     ) {
                         confirm(confirming)
                     }
-                    .contentTransition(.numericText(countsDown: true))
-                    .disabled(deleting)
+                    .contentTransition(eraseFailed || reduceMotion ? .opacity : .numericText(countsDown: true))
                 }
             }
             .padding(.vertical, 12)
@@ -160,6 +204,7 @@ struct PrivacySection: View {
     private func chooseDays() {
         withAnimation(layout) {
             confirming = nil
+            eraseFailed = false
             eraseLine = nil
             choice = choice == .days ? nil : .days
         }
@@ -167,6 +212,7 @@ struct PrivacySection: View {
 
     /// The count the eraser will delete, over the same stretch, named before anything goes.
     private func ask(_ which: DeleteChoice) {
+        eraseFailed = false
         switch which {
         case let .quick(quick):
             let now = Date()
@@ -199,32 +245,56 @@ struct PrivacySection: View {
         }
     }
 
-    /// Starts the erase, then ticks the confirm's count down to nothing and folds it away. The
-    /// "Last deleted" line follows when the erase's notice lands.
+    /// Starts the erase and follows what really happens to it. A quick one just rolls the count
+    /// down; one that takes longer than a moment spins in its button first.
     private func confirm(_ pending: PendingDelete) {
-        switch pending.kind {
-        case let .quick(quick, now): model.eraseQuick(quick, now: now)
-        case let .days(_, _, fromDay, toDay): model.eraseDays(from: fromDay, to: toDay, confirmed: true)
-        }
         deleting = true
-        Task { @MainActor in
-            if !reduceMotion {
-                let steps = 8
-                for step in 1...steps {
-                    try? await Task.sleep(for: .milliseconds(420 / steps))
-                    withAnimation(.easeOut(duration: 0.05)) {
-                        shownCount = pending.count * (steps - step) / steps
-                    }
-                }
-                try? await Task.sleep(for: .milliseconds(140))
+        withAnimation(Theme.Motion.status(reduceMotion: reduceMotion)) { eraseFailed = false }
+        let spinner = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            spinning = true
+        }
+        let finished: (Int?) -> Void = { deleted in
+            spinner.cancel()
+            spinning = false
+            guard confirming?.id == pending.id else {
+                deleting = false
+                return
             }
+            if let deleted {
+                settle(pending, deleted: deleted)
+            } else {
+                deleting = false
+                withAnimation(Theme.Motion.status(reduceMotion: reduceMotion)) { eraseFailed = true }
+                model.settingsAnnounce(String(localized: "Couldn't finish deleting", comment: "Inline confirm"))
+            }
+        }
+        switch pending.kind {
+        case let .quick(quick, now): model.eraseQuick(quick, now: now, finished: finished)
+        case let .days(_, _, fromDay, toDay):
+            model.eraseDays(from: fromDay, to: toDay, confirmed: true, finished: finished)
+        }
+    }
+
+    /// The erase is done: the count rolls to nothing, the question folds, and the row says how
+    /// much went. A Try again that found no screenshots left says "Last deleted" instead.
+    private func settle(_ pending: PendingDelete, deleted: Int) {
+        Task { @MainActor in
+            withAnimation(Theme.Motion.animation(.number, reduceMotion: reduceMotion)) {
+                eraseFailed = false
+                shownCount = 0
+            }
+            try? await Task.sleep(for: .milliseconds(400))
             withAnimation(layout) {
-                if confirming?.id == pending.id { confirming = nil }
+                confirming = nil
                 choice = nil
-                eraseLine = nil
+                eraseLine = deleted > 0 ? pending.done(deleted) : nil
             }
             shownCount = nil
             deleting = false
+            // The question that had VoiceOver's focus is gone, so the result is said.
+            if let eraseLine { model.settingsAnnounce(eraseLine) }
         }
     }
 
@@ -344,6 +414,13 @@ private struct PendingDelete {
     let id = UUID()
     let count: Int
     let kind: Kind
+
+    func done(_ count: Int) -> String {
+        switch kind {
+        case let .quick(quick, _): return quick.done(count: count)
+        case .days: return QuickDelete.doneDays(count: count)
+        }
+    }
 
     func question(_ count: Int) -> String {
         switch kind {

@@ -235,6 +235,18 @@ extension AppModel {
 
     // MARK: The rail (reader redesign)
 
+    /// A rail item, or its ⌘1 and ⌘2. #286: a rail place always leaves Settings, whichever page it
+    /// lands on, and Weeks out of Settings is the week you were reading.
+    func openFromRail(_ place: ReaderPlace) {
+        let leavingSettings = settingsSection != nil
+        closeSettings()
+        if place == .today {
+            showToday()
+        } else {
+            show(place, leavingSettings: leavingSettings)
+        }
+    }
+
     /// A rail item was clicked. Today lands back on the day the reader was on; Weeks shows the
     /// week around it, or this week when Weeks was already up. Coming out of Settings, Weeks is
     /// the week you were reading, where you left it.

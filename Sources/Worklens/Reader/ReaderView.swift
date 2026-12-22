@@ -181,7 +181,7 @@ struct ReaderView: View {
         Group {
             // #286: ⌘, from inside the window too, for when `DockPresence` has not put a menu
             // bar up yet. The top menu's "Settings…" carries the same key.
-            Button(String(localized: "Settings…", comment: "Menu row")) { model.openSettings() }
+            Button(String(localized: "Settings…", comment: "Menu row")) { model.openSettingsFromKeyboard() }
                 .keyboardShortcut(",", modifiers: .command)
             Button(ReaderShellCopy.previousDay) { step(by: 1) }
                 .keyboardShortcut(.leftArrow, modifiers: .command)
@@ -195,15 +195,13 @@ struct ReaderView: View {
             Button(ReaderShellCopy.nextDay) { step(by: -1) }
                 .keyboardShortcut(.rightArrow, modifiers: [])
                 .disabled(model.settingsSection != nil || chartHasKeys)
+            // E7: ⌘1 and ⌘2, the rail's Today and Weeks. Like the rail, they leave Settings too.
+            Button(ReaderPlace.today.title) { model.openFromRail(.today) }
+                .keyboardShortcut("1", modifiers: .command)
+            Button(ReaderPlace.weeks.title) { model.openFromRail(.weeks) }
+                .keyboardShortcut("2", modifiers: .command)
             // E3: T, back to today (on Weeks, to this week). Off in Settings, which has text
             // fields, and while the tour is walking you through the pages.
-            // E7: ⌘1 and ⌘2, the rail's Today and Weeks. Off in Settings, like the arrows.
-            Button(ReaderPlace.today.title) { model.showToday() }
-                .keyboardShortcut("1", modifiers: .command)
-                .disabled(model.settingsSection != nil)
-            Button(ReaderPlace.weeks.title) { model.show(.weeks) }
-                .keyboardShortcut("2", modifiers: .command)
-                .disabled(model.settingsSection != nil)
             Button(ReaderShellCopy.backToToday) { model.showTodayFromKeyboard() }
                 .keyboardShortcut("t", modifiers: [])
                 .disabled(model.settingsSection != nil || model.tour.state != nil)

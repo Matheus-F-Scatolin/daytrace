@@ -1739,7 +1739,8 @@ final class AppModel: ObservableObject {
     }
 
     /// The menu's "Pause" submenu (#136). Picking another duration while paused replaces the
-    /// deadline rather than resuming first, which is how a pause is extended.
+    /// deadline rather than resuming first, which is how a pause is extended; the menu offers
+    /// only the choices that end later (`PauseChoice.offered`).
     func pause(_ choice: PauseChoice) {
         switch choice {
         case .fifteenMinutes, .oneHour:
@@ -1808,6 +1809,7 @@ final class AppModel: ObservableObject {
                     error: "Capture failed: check Screen Recording permission.",
                     action: .grantScreenRecording, origin: .captureNow
                 )
+                self.answerCaptureNow(result.decision)
             } else if let skipped = MenuModel.captureNowSkippedLine(result.decision) {
                 self.resolve(.captureNow)
                 // A forced tick still collects nothing for its own reasons — a blocklisted app
@@ -1816,6 +1818,7 @@ final class AppModel: ObservableObject {
                 // must never claim falsely. A1: and it is not a check either — the menu draws it
                 // with the info glyph, as something that did not happen.
                 self.note(notice: skipped, menu: MenuLine.splitting(skipped))
+                self.answerCaptureNow(result.decision)
             } else {
                 // #136: it said nothing when it worked, so "Capture now" was a button with no
                 // answer. One passing line, the same one the menu uses for everything else that
@@ -1829,6 +1832,14 @@ final class AppModel: ObservableObject {
             }
             await self.refreshCounters()
         }
+    }
+
+    /// Why Capture now collected nothing, on the HUD: the menu has closed by then, and without
+    /// this the reason waited in a row nobody had a cause to open. A capture that worked stays
+    /// with the icon's blink alone.
+    private func answerCaptureNow(_ decision: TickDecision) {
+        guard let hud = MenuModel.captureNowHUD(decision) else { return }
+        HUD.shared.show(.line(symbol: hud.glyph.symbol, text: hud.text), hold: MenuBarMotion.hudReadHold)
     }
 
     /// "Sync integrations now" (#19): one round over every configured source, ignoring backoff.
@@ -2559,6 +2570,22 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Settings asked before it kept less, and you said yes: once the reload that saved the new
+    /// value is done, the pass runs now rather than at the next quarter of an hour, so the size
+    /// on the page goes down while you look at it.
+    func sweepNow(_ limit: KeepLess) {
+        Task { [weak self] in
+            await self?.reloadTask?.value
+            switch limit {
+            case .history:
+                await self?.ageOutHistory()
+                await self?.refreshScreenshotBytes()
+            case .disk:
+                await self?.sweepScreenshots()
+            }
+        }
+    }
+
     /// Brings `DATA_DIR/screenshots` back under budget, oldest whole day first.
     private func sweepScreenshots() async {
         guard let disk else { return }
@@ -2678,8 +2705,8 @@ final class AppModel: ObservableObject {
     /// notifications off — an ordinary setting for an app like this — nothing happened on
     /// screen, and with them on the banners piled up in Notification Center.
     ///
-    /// Now a HUD like the volume overlay answers: the lens and one word, "Paused" or
-    /// "Capturing", which VoiceOver hears too. The notice keeps the record for Settings' Activity
+    /// Now the HUD's small pill answers, "Paused until you resume" or "Capturing", which
+    /// VoiceOver hears too. The notice keeps the record for Settings' Activity
     /// list. A banner is posted only when the press resumed capture with Screen Recording
     /// missing: the HUD then says "Not capturing", the reason needs explaining, and the banner's
     /// click opens the pane.
@@ -2688,7 +2715,7 @@ final class AppModel: ObservableObject {
         let body = paused ? NotificationCopy.pausedBody : NotificationCopy.capturingBody
         note(notice: "\(word): \(body)")
         let hud = NotificationCopy.hotkeyHUD(paused: paused, screenRecording: screenRecording)
-        HUD.shared.show(.state(hud.icon, hud.word))
+        HUD.shared.show(.line(symbol: hud.glyph.symbol, text: hud.text))
         if NotificationCopy.hotkeyPostsBanner(resumed: !paused, screenRecording: screenRecording) {
             Notifier.post(
                 title: ScreenRecordingCopy.notificationTitle(everGranted: screenRecordingEverGranted),
@@ -2734,15 +2761,22 @@ final class AppModel: ObservableObject {
     /// Settings → Privacy → "Delete data for a date range…", inclusive of both days.
     /// `confirmed`: #286's Privacy page asks inline, with the same count, before it calls this;
     /// every other caller gets the alert.
-    func eraseDays(from: String, to: String, confirmed: Bool = false) {
-        guard let eraser else { return note(error: "No data directory is open.") }
+    /// `finished`: how many screenshots went, or nil when it failed, for the page that asked.
+    func eraseDays(
+        from: String, to: String, confirmed: Bool = false, finished: ((Int?) -> Void)? = nil
+    ) {
+        guard let eraser else {
+            finished?(nil)
+            return note(error: "No data directory is open.")
+        }
         guard let range = eraser.dayRange(from: from, to: to) else {
+            finished?(nil)
             // docs/copy.md: Daytrace is never "I".
             return note(error: "Daytrace could not read \(from)-\(to) as a pair of dates.")
         }
         // M2: the days as you read them ("Dec 1–15"), in your language, not two ISO dates.
         let label = Format.dayRange(from: range.from, to: range.to, locale: .autoupdatingCurrent)
-        erase(range: range, label: label, eraser: eraser, confirmed: confirmed)
+        erase(range: range, label: label, eraser: eraser, confirmed: confirmed, finished: finished)
     }
 
     /// How many screenshots `eraseDays(from:to:)` would delete — the number the inline confirm
@@ -2762,17 +2796,24 @@ final class AppModel: ObservableObject {
 
     /// F4: deletes the chip's stretch once the inline confirm said yes. `now` is the instant the
     /// count was taken, so what goes is what was counted.
-    func eraseQuick(_ quick: QuickDelete, now: Date) {
-        guard let eraser else { return note(error: "No data directory is open.") }
-        erase(range: quick.range(now: now), label: quick.eraseLabel, eraser: eraser, confirmed: true)
+    func eraseQuick(_ quick: QuickDelete, now: Date, finished: ((Int?) -> Void)? = nil) {
+        guard let eraser else {
+            finished?(nil)
+            return note(error: "No data directory is open.")
+        }
+        erase(
+            range: quick.range(now: now), label: quick.eraseLabel, eraser: eraser, confirmed: true,
+            finished: finished)
     }
 
     private func erase(
         range: (from: Date, to: Date), label: String, failed: String? = nil, eraser: DataEraser,
-        confirmed: Bool = false
+        confirmed: Bool = false, finished: ((Int?) -> Void)? = nil
     ) {
         let frames = (try? eraser.count(from: range.from, to: range.to)) ?? 0
-        guard frames > 0 else {
+        // Already confirmed goes ahead whatever the count says now: a Try again after half an
+        // erase may have no screenshots left and still have the rest to take.
+        guard confirmed || frames > 0 else {
             return note(notice: "Nothing recorded in \(label): nothing to delete.")
         }
         let spent = (try? eraser.spent(from: range.from, to: range.to)) ?? 0
@@ -2780,7 +2821,7 @@ final class AppModel: ObservableObject {
 
         runErase(
             range: range, label: label, failed: failed ?? L10n.format("Couldn't delete %@", label),
-            eraser: eraser, spent: spent)
+            eraser: eraser, spent: spent, finished: finished)
     }
 
     /// The erase itself, after the count and the confirm. Its own method so "Try again" (A2)
@@ -2790,7 +2831,7 @@ final class AppModel: ObservableObject {
     /// is above zero. `hud`: the menu's delete answers with the HUD, since no window is open.
     private func runErase(
         range: (from: Date, to: Date), label: String, failed: String, eraser: DataEraser,
-        spent: Double = 0, hud: Bool = false
+        spent: Double = 0, hud: Bool = false, finished: ((Int?) -> Void)? = nil
     ) {
         // #150: an erase over a wide range walks every screenshot on disk. It already said what
         // it deleted; what it never said was that it was still going.
@@ -2809,6 +2850,7 @@ final class AppModel: ObservableObject {
                     menu: MenuLine(title: done))
                 MenuBarIconMotion.shared.shutter()
                 if hud { HUD.shared.show(.line(symbol: "trash", text: done)) }
+                finished?(summary.frames)
                 await self.refreshCounters()
                 await self.refreshScreenshotBytes()
             } catch {
@@ -2816,8 +2858,10 @@ final class AppModel: ObservableObject {
                     failed: failed, error: error, origin: .erase(label),
                     retry: { [weak self] in
                         self?.runErase(
-                            range: range, label: label, failed: failed, eraser: eraser, spent: spent, hud: hud)
+                            range: range, label: label, failed: failed, eraser: eraser, spent: spent, hud: hud,
+                            finished: finished)
                     })
+                finished?(nil)
                 // The menu's Delete answered its success with the HUD; a failure needs the same
                 // place, or a confirmed delete that did nothing ends with nothing on screen.
                 if hud { HUD.shared.show(.line(symbol: StatusGlyph.warning.symbol, text: failed)) }
@@ -3533,6 +3577,13 @@ final class AppModel: ObservableObject {
         settingsShowsAllNeeds = target?.showsAllNeeds ?? false
         frontHomeWindow()
         Task { await refreshSpendHistory() }
+    }
+
+    /// ⌘, from the keyboard. With Settings already open it brings the window forward and leaves
+    /// you on the section you were reading, instead of jumping back to General. A window closed on
+    /// Settings still holds its section, and opening that one starts on General like any door.
+    func openSettingsFromKeyboard() {
+        if settingsSection != nil, readerIsVisible { frontHomeWindow() } else { openSettings() }
     }
 
     /// The same, for a whole section.

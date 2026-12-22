@@ -143,4 +143,13 @@ struct QuickDeleteTests {
         #expect(QuickDelete.today.question(count: 4_312, locale: Locale(identifier: "de_DE")).contains("4.312"))
         #expect(QuickDelete.hour.nothingToDelete == "Nothing was captured in the last hour.")
     }
+
+    @Test("the row then says how many went, and from when")
+    func done() {
+        #expect(QuickDelete.hour.done(count: 23, locale: gb) == "Deleted 23 screenshots from the last hour.")
+        #expect(QuickDelete.today.done(count: 1_204, locale: gb) == "Deleted 1,204 screenshots from today.")
+        #expect(QuickDelete.tenMinutes.done(count: 1, locale: gb) == "Deleted 1 screenshot from the last 10 minutes.")
+        #expect(QuickDelete.doneDays(count: 412, locale: gb) == "Deleted 412 screenshots from the days you chose.")
+        #expect(QuickDelete.doneDays(count: 1, locale: gb) == "Deleted 1 screenshot from the days you chose.")
+    }
 }

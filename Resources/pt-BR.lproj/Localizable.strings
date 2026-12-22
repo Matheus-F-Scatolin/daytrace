@@ -532,8 +532,6 @@
 "Its macOS permissions" = "As permissões do macOS";
 "Its preferences and caches" = "As preferências e os caches";
 "Its signing certificate" = "O certificado de assinatura";
-"Keep my data" = "Manter meus dados";
-"Delete your data too?" = "Apagar seus dados também?";
 "Daytrace wasn't removed. What happened is in %@." = "O Daytrace não foi removido. O que aconteceu está em %@.";
 "Looking at what Daytrace put on this Mac…" = "Vendo o que o Daytrace colocou neste Mac…";
 "Nothing of Daytrace's setup is on this Mac apart from your data." = "Nada da instalação do Daytrace está neste Mac, além dos seus dados.";
@@ -542,7 +540,6 @@
 "Screen Recording, Accessibility and Automation" = "Gravação de Tela, Acessibilidade e Automação";
 "Shows what goes before anything is removed, and keeps your data unless you say so." = "Mostra o que sai antes de remover qualquer coisa, e mantém os seus dados a menos que você diga o contrário.";
 "The Google Calendar sign-in" = "O acesso ao Google Agenda";
-"The database, the screenshots and your settings go for good. This cannot be undone." = "O banco de dados, as capturas e os seus ajustes saem de vez. Isso não pode ser desfeito.";
 "The entries in %@" = "As entradas no %@";
 "The entry in %@" = "A entrada no %@";
 "The source it updates from" = "O código-fonte de onde ele se atualiza";
@@ -1006,3 +1003,38 @@
 "See all" = "Ver tudo";
 "Services" = "Serviços";
 "Your Gemini API key" = "A sua chave de API do Gemini";
+
+/* UX capture */
+"Couldn't capture" = "Não foi possível capturar";
+"Nothing new on this screen" = "Nada de novo nesta tela";
+"Not captured: on your never-capture list" = "Não capturado: está na sua lista de nunca capturar";
+"Not captured: the screen is locked" = "Não capturado: a tela está bloqueada";
+"Not captured: no text in this window" = "Não capturado: janela sem texto";
+"Not captured: couldn't check this page" = "Não capturado: página não verificada";
+"Not captured: no window in front" = "Não capturado: nenhuma janela na frente";
+"Not captured: the window changed" = "Não capturado: a janela mudou";
+"Not captured this time" = "Não capturado desta vez";
+"Pause for longer" = "Pausar por mais tempo";
+"Start" = "Começar";
+"I haven't turned it on yet" = "Ainda não ativei";
+"The update didn't build. Try again from the menu." = "A atualização não compilou. Tente de novo pelo menu.";
+"Updated" = "Atualizado";
+"Uninstall and delete data" = "Desinstalar e apagar dados";
+"Your screenshots, summaries and settings go too. This cannot be undone." = "Suas capturas, resumos e ajustes também vão. Isso não pode ser desfeito.";
+"Deleted 1 screenshot from the last 10 minutes." = "1 captura dos últimos 10 minutos apagada.";
+"Deleted %@ screenshots from the last 10 minutes." = "%@ capturas dos últimos 10 minutos apagadas.";
+"Deleted 1 screenshot from the last hour." = "1 captura da última hora apagada.";
+"Deleted %@ screenshots from the last hour." = "%@ capturas da última hora apagadas.";
+"Deleted 1 screenshot from today." = "1 captura de hoje apagada.";
+"Deleted %@ screenshots from today." = "%@ capturas de hoje apagadas.";
+"Deleted 1 screenshot from the days you chose." = "1 captura dos dias escolhidos apagada.";
+"Deleted %@ screenshots from the days you chose." = "%@ capturas dos dias escolhidos apagadas.";
+"Couldn't finish deleting" = "Não foi possível terminar de apagar";
+"Keep %@" = "Manter %@";
+"Delete and use %@" = "Apagar e usar %@";
+"Delete 1 screenshot from before %@? Timelines stay." = "Apagar 1 captura de antes de %@? As linhas do tempo ficam.";
+"Delete %@ screenshots from before %@? Timelines stay." = "Apagar %@ capturas de antes de %@? As linhas do tempo ficam.";
+"Delete 1 screenshot from before %@? Its timeline goes too." = "Apagar 1 captura de antes de %@? A linha do tempo dela também vai.";
+"Delete %@ screenshots from before %@? Their timelines go too." = "Apagar %@ capturas de antes de %@? As linhas do tempo delas também vão.";
+"This deletes about %@ of your oldest screenshots, up to %@. Your timeline stays." = "Isso apaga cerca de %@ das suas capturas mais antigas, até %@. Sua linha do tempo fica.";
+"Daytrace couldn't check what this would delete. Try again." = "O Daytrace não conseguiu verificar o que isso apagaria. Tente de novo.";

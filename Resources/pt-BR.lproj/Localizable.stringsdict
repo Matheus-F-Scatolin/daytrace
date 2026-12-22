@@ -167,22 +167,6 @@
 			<string>%lld dias de capturas e resumos</string>
 		</dict>
 	</dict>
-	<key>Delete %lld days of data too?</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Apagar %lld dia de dados também?</string>
-			<key>other</key>
-			<string>Apagar %lld dias de dados também?</string>
-		</dict>
-	</dict>
 	<key>Deleted %lld screenshots</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -437,6 +421,22 @@
 			<string>%lld trecho</string>
 			<key>other</key>
 			<string>%lld trechos</string>
+		</dict>
+	</dict>
+	<key>%lld days of screenshots, summaries and settings go too. This cannot be undone.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld dia de capturas, resumos e ajustes também vai. Isso não pode ser desfeito.</string>
+			<key>other</key>
+			<string>%lld dias de capturas, resumos e ajustes também vão. Isso não pode ser desfeito.</string>
 		</dict>
 	</dict>
 </dict>

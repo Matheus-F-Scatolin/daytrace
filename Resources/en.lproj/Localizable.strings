@@ -431,7 +431,6 @@
 "Delete sensitive screenshots at once" = "Delete sensitive screenshots at once";
 "Delete synced data…" = "Delete synced data…";
 "Delete the last hour?" = "Delete the last hour?";
-"Delete your data too?" = "Delete your data too?";
 "Deleted %@" = "Deleted %@";
 "Deleted synced data" = "Deleted synced data";
 "Delete…" = "Delete…";
@@ -545,7 +544,6 @@
 "Keep Daytrace in the Dock" = "Keep Daytrace in the Dock";
 "Keep going" = "Keep going";
 "Keep history for" = "Keep history for";
-"Keep my data" = "Keep my data";
 "Keep the Google sign-in in" = "Keep the Google sign-in in";
 "Keeps a long read or a video on the timeline." = "Keeps a long read or a video on the timeline.";
 "Key" = "Key";
@@ -973,7 +971,6 @@
 "The JSON to paste into any other app that speaks MCP." = "The JSON to paste into any other app that speaks MCP.";
 "The curator" = "The curator";
 "The database was busy" = "The database was busy";
-"The database, the screenshots and your settings go for good. This cannot be undone." = "The database, the screenshots and your settings go for good. This cannot be undone.";
 "The daytrace command" = "The daytrace command";
 "The disk is full" = "The disk is full";
 "The entries in %@" = "The entries in %@";
@@ -1267,3 +1264,38 @@
 "See all" = "See all";
 "Services" = "Services";
 "Your Gemini API key" = "Your Gemini API key";
+
+/* UX capture */
+"Couldn't capture" = "Couldn't capture";
+"Nothing new on this screen" = "Nothing new on this screen";
+"Not captured: on your never-capture list" = "Not captured: on your never-capture list";
+"Not captured: the screen is locked" = "Not captured: the screen is locked";
+"Not captured: no text in this window" = "Not captured: no text in this window";
+"Not captured: couldn't check this page" = "Not captured: couldn't check this page";
+"Not captured: no window in front" = "Not captured: no window in front";
+"Not captured: the window changed" = "Not captured: the window changed";
+"Not captured this time" = "Not captured this time";
+"Pause for longer" = "Pause for longer";
+"Start" = "Start";
+"I haven't turned it on yet" = "I haven't turned it on yet";
+"The update didn't build. Try again from the menu." = "The update didn't build. Try again from the menu.";
+"Updated" = "Updated";
+"Uninstall and delete data" = "Uninstall and delete data";
+"Your screenshots, summaries and settings go too. This cannot be undone." = "Your screenshots, summaries and settings go too. This cannot be undone.";
+"Deleted 1 screenshot from the last 10 minutes." = "Deleted 1 screenshot from the last 10 minutes.";
+"Deleted %@ screenshots from the last 10 minutes." = "Deleted %@ screenshots from the last 10 minutes.";
+"Deleted 1 screenshot from the last hour." = "Deleted 1 screenshot from the last hour.";
+"Deleted %@ screenshots from the last hour." = "Deleted %@ screenshots from the last hour.";
+"Deleted 1 screenshot from today." = "Deleted 1 screenshot from today.";
+"Deleted %@ screenshots from today." = "Deleted %@ screenshots from today.";
+"Deleted 1 screenshot from the days you chose." = "Deleted 1 screenshot from the days you chose.";
+"Deleted %@ screenshots from the days you chose." = "Deleted %@ screenshots from the days you chose.";
+"Couldn't finish deleting" = "Couldn't finish deleting";
+"Keep %@" = "Keep %@";
+"Delete and use %@" = "Delete and use %@";
+"Delete 1 screenshot from before %@? Timelines stay." = "Delete 1 screenshot from before %@? Timelines stay.";
+"Delete %@ screenshots from before %@? Timelines stay." = "Delete %@ screenshots from before %@? Timelines stay.";
+"Delete 1 screenshot from before %@? Its timeline goes too." = "Delete 1 screenshot from before %@? Its timeline goes too.";
+"Delete %@ screenshots from before %@? Their timelines go too." = "Delete %@ screenshots from before %@? Their timelines go too.";
+"This deletes about %@ of your oldest screenshots, up to %@. Your timeline stays." = "This deletes about %@ of your oldest screenshots, up to %@. Your timeline stays.";
+"Daytrace couldn't check what this would delete. Try again." = "Daytrace couldn't check what this would delete. Try again.";

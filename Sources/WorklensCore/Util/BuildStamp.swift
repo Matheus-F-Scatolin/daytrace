@@ -85,6 +85,16 @@ public struct BuildStamp: Equatable, Sendable {
 
     public var isStamped: Bool { commit != nil }
 
+    /// What changed, in words a person can read, or nil when the commit has none: a branch that
+    /// caught up with main just before it was merged is titled "Merge remote-tracking branch …",
+    /// which says nothing about the app.
+    public var title: String? {
+        guard let text = subject?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty,
+              !text.hasPrefix("Merge ")
+        else { return nil }
+        return text
+    }
+
     /// `#105` when a pull request merged it, the short SHA otherwise, `+` when the tree was dirty.
     public var label: String {
         let base = pullRequest.map { "#\($0)" } ?? shortCommit ?? WorklensVersion.short

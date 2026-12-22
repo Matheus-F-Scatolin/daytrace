@@ -282,8 +282,15 @@ struct DiskBudgetSweepTests {
         let budget = DiskBudget(config: config, db: db, timeZone: utc, now: { now })
         #expect(budget.measure().map(\.day) == ["2026-09-03", "2026-09-07"])
 
+        // The question Settings asks names what the sweep then takes, and takes nothing itself.
+        let cut = try #require(budget.preview())
+        #expect(cut.through == DayBoundaries.range(day: "2026-09-03", timeZone: utc)!.start)
+        #expect(budget.measure().count == 2)
+
         let sweep = try budget.sweep()
 
+        #expect(sweep.freedBytes == cut.bytes)
+        #expect(budget.preview() == nil)
         #expect(sweep.daysDeleted == ["2026-09-03"])
         #expect(sweep.filesDeleted == 4)
         #expect(sweep.rowsCleared == 4)

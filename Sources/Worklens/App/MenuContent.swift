@@ -262,11 +262,16 @@ struct MenuContent: View {
             case .resume:
                 Button(String(localized: "Resume", comment: "Menu row"), systemImage: "play") { model.startOrResume() }
                     .keyboardShortcut("p")
-                // Still offered while paused (#136): a new duration replaces the deadline. ⌘P
-                // belongs to Resume here, so no choice carries it.
-                if menu.canPause { pauseMenu(shortcut: false) }
+                // Still offered while paused (#136), with only the choices that end later than
+                // this pause, worked out as the menu opens. ⌘P belongs to Resume here, so no
+                // choice carries it.
+                let longer = PauseChoice.offered(while: model.state.scheduler, now: Date())
+                if menu.canPause, !longer.isEmpty {
+                    pauseMenu(
+                        String(localized: "Pause for longer", comment: "Menu"), longer, shortcut: false)
+                }
             case .pause:
-                pauseMenu(shortcut: true)
+                pauseMenu(String(localized: "Pause", comment: "Menu"), PauseChoice.allCases, shortcut: true)
             case .start:
                 Button(String(localized: "Start capturing", comment: "Menu row"), systemImage: "play") {
                     model.startOrResume()
@@ -279,9 +284,9 @@ struct MenuContent: View {
         }
     }
 
-    private func pauseMenu(shortcut: Bool) -> some View {
-        Menu(String(localized: "Pause", comment: "Menu"), systemImage: "pause") {
-            ForEach(PauseChoice.allCases, id: \.self) { choice in
+    private func pauseMenu(_ title: String, _ choices: [PauseChoice], shortcut: Bool) -> some View {
+        Menu(title, systemImage: "pause") {
+            ForEach(choices, id: \.self) { choice in
                 Button(choice.label) { model.pause(choice) }
                     // While capturing, ⌘P is "pause until I resume" — the mirror of the ⌘P that
                     // resumes, so neither state has to hunt for it.

@@ -5,10 +5,10 @@ import WorklensCore
 /// Settings → Advanced → **Remove Daytrace** (H9): leaving without going back to GitHub.
 ///
 /// The row opens a sheet that lists what goes, read from `uninstall.sh --list` before anything is
-/// touched, with "Also delete your data" unticked and behind a second confirmation. Then it hands
-/// off to the same script with `--yes` (and `--delete-data` only if ticked) and `--gui`: the
-/// script quits Daytrace, removes what the sheet listed and says how it went in a macOS dialog,
-/// since the app is gone by then. The script comes from the app's own Resources, so leaving does
+/// touched, with "Also delete your data" unticked; ticking it says what goes, and the button names
+/// it. Then it hands off to the same script with `--yes` (and `--delete-data` only if ticked) and
+/// `--gui`: the script quits Daytrace, removes what the sheet listed and says how it went in a
+/// macOS dialog, since the app is gone by then. The script comes from the app's own Resources, so leaving does
 /// not depend on the checkout it was built from.
 struct RemoveDaytraceGroup: View {
     @ObservedObject var model: AppModel
@@ -131,7 +131,6 @@ struct UninstallSheet: View {
     let close: () -> Void
     @StateObject private var flow = UninstallFlow()
     @State private var deleteData = false
-    @State private var confirmData = false
     @State private var days: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -153,22 +152,6 @@ struct UninstallSheet: View {
         .task {
             if let db = model.db { days = UninstallPlan.capturedDays(db) }
             await flow.look()
-        }
-        .alert(
-            UninstallPlan.deleteDataQuestion(days: days),
-            isPresented: $confirmData
-        ) {
-            // You pressed Uninstall: keeping the data still uninstalls, without it.
-            Button(String(localized: "Keep my data", comment: "Button"), role: .cancel) {
-                deleteData = false
-                flow.remove(deleteData: false)
-            }
-            Button(String(localized: "Delete", comment: "Button"), role: .destructive) { flow.remove(deleteData: true) }
-        } message: {
-            Text(String(
-                localized: "The database, the screenshots and your settings go for good. This cannot be undone.",
-                comment: "Alert detail"
-            ))
         }
     }
 
@@ -239,7 +222,7 @@ struct UninstallSheet: View {
                 .padding(.top, 6)
             }
             if let data = plan.data {
-                Toggle(isOn: $deleteData) {
+                Toggle(isOn: $deleteData.animation(layout)) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(String(localized: "Also delete your data", comment: "Checkbox"))
                         Text(UninstallPlan.dataLine(kilobytes: data.kilobytes, days: days))
@@ -250,6 +233,14 @@ struct UninstallSheet: View {
                 .toggleStyle(.checkbox)
                 .disabled(removing)
                 .padding(.top, 10)
+                if deleteData {
+                    Text(UninstallPlan.deleteDataWarning(days: days))
+                        .foregroundStyle(ReaderTheme.accentInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 6)
+                        .padding(.leading, 19)
+                        .settingsReveal()
+                }
             }
         }
     }
@@ -261,13 +252,27 @@ struct UninstallSheet: View {
                 .buttonStyle(.settings)
                 .keyboardShortcut(.cancelAction)
                 .disabled(flow.phase == .removing)
-            Button(String(localized: "Uninstall", comment: "Button")) {
-                if deleteData { confirmData = true } else { flow.remove(deleteData: false) }
+            Button {
+                flow.remove(deleteData: deleteData)
+            } label: {
+                // The button says what it will do: the words crossfade and its width follows.
+                ZStack {
+                    if deleteData {
+                        Text(String(localized: "Uninstall and delete data", comment: "Button"))
+                            .transition(.opacity.animation(Theme.Motion.status(reduceMotion: reduceMotion)))
+                    } else {
+                        Text(String(localized: "Uninstall", comment: "Button"))
+                            .transition(.opacity.animation(Theme.Motion.status(reduceMotion: reduceMotion)))
+                    }
+                }
+                .fixedSize()
             }
             .buttonStyle(.settingsDanger)
             .disabled(!canUninstall)
         }
     }
+
+    private var layout: Animation { Theme.Motion.animation(.layout, reduceMotion: reduceMotion) }
 
     private var canUninstall: Bool {
         guard flow.phase == .ready, let plan = flow.plan else { return false }

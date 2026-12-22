@@ -137,6 +137,22 @@ public struct Retention: Sendable {
         return (day, start.addingTimeInterval(-0.001))
     }
 
+    /// What a pass would delete right now, without deleting it, or nil when there is no
+    /// screenshot older than the cutoff: what Settings asks about before it saves a shorter
+    /// history.
+    public func preview() throws -> HistoryCut? {
+        guard let (day, last) = cutoff(),
+              let start = DayBoundaries.range(day: day, timeZone: timeZone)?.start
+        else { return nil }
+        let screenshots = try count(through: last)
+        return screenshots > 0 ? HistoryCut(screenshots: screenshots, before: start) : nil
+    }
+
+    /// Whether `days` keeps less than `current` does; 0 keeps everything.
+    public static func isShorter(_ days: Int, than current: Int) -> Bool {
+        days > 0 && (current <= 0 || days < current)
+    }
+
     // MARK: Sweeping
 
     /// Deletes everything older than the cutoff. Idempotent, and cheap when there is nothing to

@@ -28,6 +28,8 @@ struct ReaderRail: View {
             // Its caption has a slot of its own, so pausing never moves the items under it.
             ReaderLensControl(model: model)
                 .padding(.bottom, 4)
+                // Its hover label is drawn over the items below it.
+                .zIndex(1)
             ForEach(ReaderPlace.allCases) { place in
                 ReaderRailItem(
                     symbolName: place.symbolName,
@@ -39,14 +41,7 @@ struct ReaderRail: View {
                     accessibilityLabel: place.title,
                     highlight: highlight
                 ) {
-                    // #286: a rail place always leaves Settings, whichever page it lands on.
-                    let leavingSettings = model.settingsSection != nil
-                    model.closeSettings()
-                    if place == .today {
-                        model.showToday()
-                    } else {
-                        model.show(place, leavingSettings: leavingSettings)
-                    }
+                    model.openFromRail(place)
                 }
                 // #357: the tour cuts this out and waits for you to click it.
                 .tourAnchor(place == .weeks ? .openWeeks : nil)
@@ -131,11 +126,40 @@ private struct ReaderRailItem: View {
         .onHover { hovered = $0 }
         // The label beside the icon, the moment the pointer is on it: the rail carries no text of
         // its own, so waiting for the system tooltip's delay would leave every icon unnamed.
-        .overlay(alignment: .leading) {
-            if hovered {
-                Text(hint.map { "\(title)  \($0)" } ?? title)
-                    .font(ReaderTheme.Size.small)
-                    .foregroundStyle(ReaderTheme.text)
+        .readerRailLabel(title, hint: hint, shown: hovered)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+}
+
+extension View {
+    /// The rail's hover label, beside whatever it names: an item's name and shortcut, or what a
+    /// click on the lens does. `inset` is how far this view's leading edge is from an item's, so
+    /// every label starts on one line down the rail.
+    func readerRailLabel(_ title: String, hint: String?, shown: Bool, inset: CGFloat = 0) -> some View {
+        modifier(ReaderRailLabel(text: hint.map { "\(title)  \($0)" } ?? title, shown: shown, inset: inset))
+    }
+}
+
+private struct ReaderRailLabel: ViewModifier {
+    let text: String
+    let shown: Bool
+    let inset: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .leading) {
+                if shown {
+                    ZStack(alignment: .leading) {
+                        // The words cross-fade when a click changes what the next one does.
+                        Text(text)
+                            .font(ReaderTheme.Size.small)
+                            .foregroundStyle(ReaderTheme.text)
+                            .fixedSize()
+                            .id(text)
+                            .transition(.opacity)
+                    }
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
                     .background(
@@ -143,17 +167,17 @@ private struct ReaderRailItem: View {
                             .shadow(color: ReaderTheme.tooltipShadow, radius: 8, y: 3)
                     )
                     .fixedSize()
-                    .offset(x: 48)
+                    .animation(.easeOut(duration: MotionToken.reducedDuration), value: text)
+                    .offset(x: 48 - inset)
                     // D3: it slides out from beside the icon as it fades in.
                     .transition(Theme.Motion.transition(
                         .opacity.combined(with: .offset(x: -MotionToken.railLabelSlide)),
                         reduceMotion: reduceMotion
                     ))
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
             }
-        }
-        .animation(Theme.Motion.wash(entering: hovered, reduceMotion: reduceMotion), value: hovered)
-        .accessibilityLabel(accessibilityLabel)
-        .accessibilityAddTraits(isActive ? .isSelected : [])
+            .animation(Theme.Motion.wash(entering: shown, reduceMotion: reduceMotion), value: shown)
     }
 }

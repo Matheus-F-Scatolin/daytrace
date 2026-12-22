@@ -81,7 +81,7 @@ private struct WorklensCommands: Commands {
         // #286: with no `Settings` scene SwiftUI draws no "Settings…" of its own, so ⌘, is
         // this row — the page in the reader window, from whichever window is in front.
         CommandGroup(replacing: .appSettings) {
-            Button(String(localized: "Settings…", comment: "Menu row")) { model.openSettings() }
+            Button(String(localized: "Settings…", comment: "Menu row")) { model.openSettingsFromKeyboard() }
                 .keyboardShortcut(",")
         }
         CommandGroup(replacing: .help) {

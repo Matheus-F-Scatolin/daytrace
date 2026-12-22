@@ -196,7 +196,7 @@ it. Four pages:
 2. **Screen Recording**, which macOS only hands to a copy of Daytrace that starts *after* you
    allow it. One button walks you through: **Allow Screen Recording** asks macOS, waits while
    you are in System Settings, and when you come back counts three seconds down to a relaunch
-   that picks the grant up (**Not now** holds it). **Trouble?** has **Open System Settings** and
+   that picks the grant up (**I haven't turned it on yet** goes back to waiting). **Trouble?** has **Open System Settings** and
    **Check again**. **Skip for now** leaves it for later; the menu keeps offering the grant.
 3. **How Daytrace summarizes.** Three tiles: **Claude**, **ChatGPT** and **Gemini**, each with
    one line and a pill with the same words Settings → Connections uses (**Connected**, **Not
@@ -291,8 +291,9 @@ them, and why `DATA_DIR` is the one key Daytrace never writes for itself, are in
 ## Uninstall
 
 From the app: Settings → Advanced → **Uninstall Daytrace…**. The sheet lists what goes before
-anything is removed, with **Also delete your data** unticked; ticking it asks once more, since
-that cannot be undone (**Keep my data** there still uninstalls, without the data). **Uninstall** quits Daytrace, removes the list and ends with a window
+anything is removed, with **Also delete your data** unticked; ticking it says what goes for good,
+and the button then reads **Uninstall and delete data**. **Cancel** or Esc always just closes the
+sheet. **Uninstall** quits Daytrace, removes the list and ends with a window
 saying how it went and what, if anything, is left for you. It runs the copy of the script inside
 the app, so it does not need the source folder.
 
