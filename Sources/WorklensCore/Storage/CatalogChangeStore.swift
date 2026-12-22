@@ -30,6 +30,13 @@ public struct CatalogChangeStore: Sendable {
         }
     }
 
+    public func count() throws -> Int {
+        try db.writer.read { db in
+            guard try db.tableExists("catalog_changes") else { return 0 }
+            return try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM catalog_changes") ?? 0
+        }
+    }
+
     /// Returns whether a line was marked.
     @discardableResult
     public func markUndone(id: Int64, at: Date) throws -> Bool {

@@ -666,8 +666,8 @@ through `CatalogEditor` as `user`: rename, group, aliases (`ProjectPatch.addAlia
 stretches are filed by hand with `stretchesFiled`; a `company:<domain>` entry's domain joins
 `ignored_domains` in the same line). A `user` create lifts the never-again rule an earlier undo
 left. **What changed** lists `catalog_changes` newest first, one sentence each
-(`CatalogChangeLines`: who, what, when; the migration's own lines read as written), each with
-Undo; a refusal is a sentence (`ProjectsCopy`). The MCP server gains write tools (`create_project`,
+(`CatalogChangeLines`: who, what, when; the migration's own lines read as written), grouped by
+day behind **See all**, each with Undo; names are typed over in place (`ProjectNaming`); a refusal is a sentence (`ProjectsCopy`). The MCP server gains write tools (`create_project`,
 `revive`, `archive`, `merge`, `rename`, `set_group`, `create_group`, `make_organisation`,
 `not_a_project`, `add_rule`, and `assign` with `dry_run` on by default), plus `undo`, `changes`,
 `entities`, `projects` and `search_projects`, and `resources` (a brief per project): every write

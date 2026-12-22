@@ -70,6 +70,9 @@ public struct CatalogEditor: Sendable {
         try CatalogChangeStore(db).recent(limit: limit)
     }
 
+    /// How many changes the log holds.
+    public func changeCount() throws -> Int { try CatalogChangeStore(db).count() }
+
     // MARK: Apply
 
     private func perform(
