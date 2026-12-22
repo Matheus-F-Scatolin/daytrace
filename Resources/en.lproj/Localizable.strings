@@ -700,6 +700,7 @@
 "One thing is still off. Daytrace keeps offering it in the menu." = "One thing is still off. Daytrace keeps offering it in the menu.";
 "One thing needs you" = "One thing needs you";
 "Only %@ summarizes your screenshots. If it can't answer, they wait until it can." = "Only %@ summarizes your screenshots. If it can't answer, they wait until it can.";
+"Only meeting time with no app on screen. The list shows whole meetings." = "Only meeting time with no app on screen. The list shows whole meetings.";
 "Only the one-sentence summary stays on your Mac." = "Only the one-sentence summary stays on your Mac.";
 "Open" = "Open";
 "Open %@" = "Open %@";
@@ -1016,7 +1017,6 @@
 "This copy isn't on a branch, so it skips updates." = "This copy isn't on a branch, so it skips updates.";
 "This copy isn't signed with your certificate, so it skips updates." = "This copy isn't signed with your certificate, so it skips updates.";
 "This copy's branch isn't linked to GitHub, so it skips updates." = "This copy's branch isn't linked to GitHub, so it skips updates.";
-"This counts only meeting time with no app on screen. The list shows whole meetings." = "This counts only meeting time with no app on screen. The list shows whole meetings.";
 "This data directory was last written by a different Mac." = "This data directory was last written by a different Mac.";
 "This page updates while it is open." = "This page updates while it is open.";
 "This removes %@ from this Mac and redraws those days. It does not disconnect the source." = "This removes %@ from this Mac and redraws those days. It does not disconnect the source.";

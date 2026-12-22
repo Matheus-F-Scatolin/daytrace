@@ -220,7 +220,7 @@ public enum ReaderShellCopy {
     public static let meetingsMeaning = L10n.string("Meeting time with no app on screen.")
     /// The same, in the detail window, whose list has the meetings whole.
     public static let meetingsNote = L10n.string(
-        "This counts only meeting time with no app on screen. The list shows whole meetings.")
+        "Only meeting time with no app on screen. The list shows whole meetings.")
     /// The detail window's line under the strip, opened from the fact.
     public static func focusMarked(_ range: String) -> String {
         L10n.format("Your longest focus block, %@.", range)
