@@ -147,7 +147,9 @@ if commit=$(git rev-parse HEAD 2>/dev/null); then
   # A commit that landed directly still names its issue in a `(#95)` trailer.
   if [[ "$subject" =~ $merge_re ]]; then
     pr="${BASH_REMATCH[1]}"
-    title=$(git log -1 --pretty=%b | sed -n '/[^[:space:]]/{p;q;}')
+    # awk reads to the end: leaving at the first line would kill `git log` on a long body, and
+    # under pipefail that stops the build.
+    title=$(git log -1 --pretty=%b | awk 'NF && !seen { print; seen = 1 }')
     [[ -n "$title" ]] || title=$(git log -1 --pretty=%s 'HEAD^2' 2>/dev/null || true)
     if [[ "$title" == Merge\ * ]]; then title=""; fi
   elif [[ "$subject" == Merge\ * ]]; then
