@@ -800,7 +800,8 @@ private struct InlineName: View {
                         draft = name
                         settled = false
                         wasRefused = false
-                        focused = true
+                        // Next turn, once the field is in the window.
+                        DispatchQueue.main.async { focused = true }
                         watchClicks()
                     }
                     .onDisappear(perform: stopWatching)

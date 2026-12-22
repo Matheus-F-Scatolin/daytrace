@@ -262,6 +262,11 @@ and opening a fresh empty one above it.
   never for the sample week or an install that was already running.
 
 ### Fixed
+- **The window behind a bar closes clean, and the keyboard goes where you are.** Closing it any
+  way takes the mark off Today. Its strip stays put from bar to bar, its count follows the app you
+  picked, and a moment you found is marked on the strip. The ring shows on Today's bars only after
+  you press Tab, and is gone when you open the window again, so ← changes the day. Esc while
+  renaming a project drops the rename and leaves Settings open.
 - The menu-bar menu opens over a full-screen app while a Daytrace window is open. It used to
   highlight the icon and show nothing, or switch you to the Space where the window was.
 - Daytrace no longer crashes when one of its own windows is in front at a screenshot. It used to

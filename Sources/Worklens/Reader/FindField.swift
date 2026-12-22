@@ -63,7 +63,8 @@ struct FindField: View {
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { model.readerOverlay = nil }
-        .onAppear { focused = true }
+        // Next turn: the page behind lets go of the keyboard first, and the field is in the window.
+        .onAppear { DispatchQueue.main.async { focused = true } }
         .task(id: query) { await search() }
     }
 

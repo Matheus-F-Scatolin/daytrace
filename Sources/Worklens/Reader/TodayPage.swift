@@ -346,6 +346,7 @@ struct WaterfallChart: View {
     /// #357: on the tour's "One bar, opened up" stop the first bar's tooltip is pinned open,
     /// so the stop shows what it says without anybody having to find the bar with the pointer.
     @ObservedObject private var tour = AppModel.shared.tour
+    @Environment(\.readerOverlayOpen) private var overlayOpen
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// I3: a frame of the README's hero loop, set only by `render-demo`.
@@ -422,7 +423,11 @@ struct WaterfallChart: View {
             if isFocused {
                 // Only Tab takes ← → from the days. A click opens a bar, and a window that has just
                 // come to the front can hand the chart the focus with nothing pressed.
-                let key = NSApp.currentEvent.flatMap { $0.type == .keyDown ? $0.keyCode : nil }
+                // The focus can arrive once a quick Tab is already up again, so its key-up counts too.
+                let key = NSApp.currentEvent.flatMap { event in
+                    (event.type == .keyDown || event.type == .keyUp)
+                        && !event.modifierFlags.contains(.command) ? event.keyCode : nil
+                }
                 guard Waterfall.takesKeys(focusedBy: key) else {
                     focused = false
                     return
@@ -436,6 +441,12 @@ struct WaterfallChart: View {
                 keyboardFocus = false
                 if pinned == nil, !pointerInPlot { hot = nil }
             }
+        }
+        // A closed window keeps its views, and with them the focus Tab gave, so it would open again
+        // with the ring up and the arrows taken.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notice in
+            guard (notice.object as? NSWindow)?.identifier?.rawValue == AppModel.readerWindowID else { return }
+            focused = false
         }
         .onDisappear { keysTaken.wrappedValue = false }
     }
@@ -617,7 +628,8 @@ struct WaterfallChart: View {
         // The same day read again: bars and the open card settle to the new numbers. A day turning
         // has its own spring, nearer the bars, which wins there.
         .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout), value: steps)
-        .focusable()
+        // Not under ⌘F, whose field has the keyboard.
+        .focusable(!overlayOpen)
         .focused($focused)
         .focusEffectDisabled()
         .onKeyPress(.leftArrow) { move(by: -1) }
