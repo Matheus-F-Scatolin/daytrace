@@ -295,6 +295,14 @@ public enum ReaderTick {
         )
     }
 
+    /// UX 20: whether a tick reads the detail window's day again by itself: it is on today, and no
+    /// Today page on screen is doing it (Weeks, an earlier day or a closed window does not).
+    public static func rebuildsDetail(
+        day: String?, page: ReaderSelection?, pageIsVisible: Bool, today: String
+    ) -> Bool {
+        day == today && !(pageIsVisible && page == .day(today))
+    }
+
     /// Whether a page is one that changes: today, or the week holding it, whose chart and grid
     /// move with every frame.
     static func holdsToday(

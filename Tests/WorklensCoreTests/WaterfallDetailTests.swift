@@ -185,6 +185,26 @@ struct WaterfallDetailTests {
         #expect(total.moment(covering: .init(start: at(320), end: at(330))) == nil)
     }
 
+    @Test("a click on an app inside Others lands on that app's moment, never on its neighbour's")
+    func landsOnKeptApp() throws {
+        var chart = chart()
+        // Notes filled 22 minutes of the half hour, Music only 8, and Music was clicked.
+        chart.stretches["notes"] = [.init(start: at(300), end: at(322), text: "Adds three lines.")]
+        chart.stretches["music"] = [.init(start: at(322), end: at(330), text: "Starts an album.")]
+        let others = try #require(chart.steps.firstIndex { $0.kind == .others })
+        var request = WaterfallDetailRequest(
+            day: "2026-12-12", chart: chart, index: others,
+            landing: .init(start: at(300), end: at(330)), keptApp: "Music")
+        let detail = try #require(request.detail)
+        #expect(request.keptKey(in: detail) == "music")
+        #expect(request.landed(in: detail)?.text == "Starts an album.")
+        // Nothing of the kept app in that time: no row is lit, rather than a hidden one.
+        request.landing = .init(start: at(300), end: at(320))
+        #expect(request.landed(in: detail) == nil)
+        request.keptApp = nil
+        #expect(request.landed(in: detail)?.key == "notes")
+    }
+
     @Test("a day read again keeps the window on its app, and closes it when the app is gone")
     func refreshed() throws {
         let chart = chart()

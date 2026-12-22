@@ -39,6 +39,7 @@ struct TodayDetailWindow: View {
     /// The day's project spans, and the names just picked, until the spans are read again.
     @State private var spans: [ProjectSpan]?
     @State private var refiled: [String: MomentProjects.Project?] = [:]
+    @State private var visits = 0
     /// The row whose project menu is open.
     @State private var choosing: String?
     /// The row whose project has the keyboard: Return opens its menu then, rather than Done.
@@ -48,6 +49,7 @@ struct TodayDetailWindow: View {
     @State private var last: WaterfallDetailRequest?
 
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.controlActiveState) private var windowState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How long the row a click on Weeks landed on stays washed, and how long the wash takes to go.
@@ -95,6 +97,9 @@ struct TodayDetailWindow: View {
         .onChange(of: model.todayDetail, initial: true) { _, request in
             if let request { last = request }
         }
+        .onChange(of: windowState) { _, state in
+            if state == .key { visits += 1 }
+        }
         // The bar or the day it was on is gone: there is nothing left to read here.
         .onChange(of: model.todayDetail == nil) { _, closed in
             if closed { close() }
@@ -130,13 +135,16 @@ struct TodayDetailWindow: View {
         var page: Page
         var landing: WaterfallFocus.Stretch?
         var keptApp: String?
+        var count: Int
     }
 
-    /// When the day's projects are read: the day, its chart, and each move.
+    /// When the day's projects are read: the day, its chart, each move, and
+    /// each return to the window, since Settings can undo a move or rename a project meanwhile.
     private struct Filing: Equatable {
         var day: String
         var chart: Waterfall
         var generation: Int
+        var visits: Int
     }
 
     private func content(_ request: WaterfallDetailRequest, _ detail: WaterfallDetail) -> some View {
@@ -183,7 +191,7 @@ struct TodayDetailWindow: View {
             }
             // A step to another bar crossfades what it changes, the list back at its top.
             .animation(Theme.Motion.crossfade, value: page)
-            .onChange(of: Opening(page: page, landing: request.landing, keptApp: request.keptApp), initial: true) {
+            .onChange(of: Opening(page: page, landing: request.landing, keptApp: request.keptApp, count: request.opening), initial: true) {
                 open(request, detail, scroller: scroller)
             }
             // The day read again can leave out what you were pointing at or had kept.
@@ -197,7 +205,7 @@ struct TodayDetailWindow: View {
                 if let hoveredApp, !apps.contains(hoveredApp) { self.hoveredApp = nil }
             }
         }
-        .task(id: Filing(day: request.day, chart: request.chart, generation: model.todayDetailFiling)) {
+        .task(id: Filing(day: request.day, chart: request.chart, generation: model.todayDetailFiling, visits: visits)) {
             let read = await model.momentSpans(day: request.day)
             guard !Task.isCancelled else { return }
             withAnimation(Theme.Motion.crossfade) {
@@ -219,10 +227,10 @@ struct TodayDetailWindow: View {
         focusedProject = nil
         landed = nil
         restingPointer = nil
-        let app = request.keptApp.flatMap { name in detail.legend.first { $0.name == name }?.key }
+        let app = request.keptKey(in: detail)
         keptApp = app
         pickedApp = app
-        guard let stretch = request.landing, let moment = detail.moment(covering: stretch) else { return }
+        guard let moment = request.landed(in: detail) else { return }
         landed = moment.id
         needle = moment.start
         needleShown = true
@@ -361,7 +369,7 @@ struct TodayDetailWindow: View {
         _ shown: [WaterfallDetail.Moment], _ request: WaterfallDetailRequest, _ detail: WaterfallDetail
     ) -> some View {
         let timeWidth = Self.timeWidth(detail.moments.map { clock($0.start) })
-        let files = detail.step.kind != .meetings && spans != nil
+        let files = detail.step.kind != .meetings && model.canFileMoments
         let filed = MomentProjects(moments: files ? detail.moments : [], spans: spans ?? [])
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -382,7 +390,8 @@ struct TodayDetailWindow: View {
                         text: moment.text,
                         lit: pointed == moment.id || choosing == moment.id,
                         landed: landed == moment.id,
-                        project: files ? project?.name ?? MomentProjectCopy.none : nil,
+                        filesProjects: files,
+                        project: files && spans != nil ? project?.name ?? MomentProjectCopy.none : nil,
                         choosing: choosing == moment.id,
                         landedFade: Self.landedFade,
                         focusChanged: { on in
@@ -776,7 +785,9 @@ private struct MomentRow: View {
     let lit: Bool
     /// The moment a click on Weeks landed on, whose wash lets go slowly.
     let landed: Bool
-    /// Nil where there is no project to show: Meetings, and the sample week.
+    /// Whether the row keeps room for a project, from before its name is read, so no line wraps
+    /// again when it arrives. Not on Meetings or the sample week.
+    let filesProjects: Bool
     let project: String?
     let choosing: Bool
     let landedFade: Double
@@ -808,14 +819,14 @@ private struct MomentRow: View {
                         Text(app).font(ReaderTheme.Size.small.weight(.semibold)).lineLimit(1)
                     }
                     .padding(.top, 2)
-                    .padding(.trailing, project == nil ? 0 : Self.projectRoom)
+                    .padding(.trailing, filesProjects ? Self.projectRoom : 0)
                 }
                 Text(text)
                     .font(ReaderTheme.Size.moment)
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
-                    .padding(.trailing, app == nil && project != nil ? Self.projectRoom : 0)
+                    .padding(.trailing, app == nil && filesProjects ? Self.projectRoom : 0)
             }
             .foregroundStyle(ReaderTheme.text)
             .frame(maxWidth: .infinity, alignment: .leading)

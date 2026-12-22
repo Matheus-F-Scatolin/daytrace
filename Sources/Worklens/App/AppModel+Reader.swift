@@ -85,9 +85,11 @@ extension AppModel {
     ) {
         guard chart.steps.indices.contains(index) else { return }
         todayDetailToast = nil
-        todayDetail = WaterfallDetailRequest(
+        var request = WaterfallDetailRequest(
             day: day, chart: chart, index: index, focusIndex: marksFocus ? index : nil,
             landing: landing, keptApp: keptApp)
+        request.opening = (todayDetail?.opening ?? 0) + (landing == nil ? 0 : 1)
+        todayDetail = request
         openWindow(id: AppModel.todayDetailWindowID)
     }
 
@@ -100,6 +102,21 @@ extension AppModel {
             return
         }
         if chart != open.chart { todayDetail = open.refreshed(with: chart) }
+    }
+
+    /// UX 20: the tick's read for a detail window on today while the reader is on another page or
+    /// closed, so the window does not wait for you to go back to Today.
+    func refreshDetailOffPage() async {
+        let today = DayBoundaries.dayString(Date())
+        guard !isShowingSampleWeek, ReaderTick.rebuildsDetail(
+            day: todayDetail?.day, page: readerSelection, pageIsVisible: readerIsVisible, today: today
+        ) else { return }
+        readerCache.dropHoldingToday(today)
+        let epoch = readerCacheEpoch
+        let document = await readerBuild(.day(today)).value
+        // A delete, or a swap to the sample week, while it was read.
+        guard readerCacheEpoch == epoch else { return }
+        refreshTodayDetail(from: document)
     }
 
     /// UX 2: what you deleted leaves the page you are on at once, whichever day it is, and the

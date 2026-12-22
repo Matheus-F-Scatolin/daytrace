@@ -163,8 +163,10 @@ public struct WaterfallDetail: Sendable, Equatable {
     }
 
     /// The moment that fills most of a time, or nil when none touches it (UX 26). A Weeks block
-    /// is drawn in 30-minute slots, so nothing has to start when it does.
-    public func moment(covering stretch: WaterfallFocus.Stretch) -> Moment? {
+    /// is drawn in 30-minute slots, so nothing has to start when it does. Among one app's when
+    /// `key` is given, so a click on an app inside Others never lands on its neighbour.
+    public func moment(covering stretch: WaterfallFocus.Stretch, key: String? = nil) -> Moment? {
+        let moments = moments.filter { key == nil || $0.key == key }
         if let title = stretch.title,
            let same = moments.first(where: { $0.text == title && $0.overlap(stretch.start, stretch.end) > 0 }) {
             return same
@@ -272,6 +274,8 @@ public struct WaterfallDetailRequest: Sendable, Equatable {
     public var landing: WaterfallFocus.Stretch?
     /// The app inside Others that click was about, which the legend opens on (UX 23).
     public var keptApp: String?
+    /// Goes up with each landing, so the same block clicked again lands again.
+    public var opening = 0
 
     public init(
         day: String, chart: Waterfall, index: Int, focusIndex: Int? = nil,
@@ -305,6 +309,16 @@ public struct WaterfallDetailRequest: Sendable, Equatable {
     public var markedFocus: FocusBlock? { focusIndex == index ? chart.focus : nil }
 
     public var detail: WaterfallDetail? { WaterfallDetail(chart: chart, index: index) }
+
+    /// The key of the app the window opens on, when `keptApp` is one of `detail`'s.
+    public func keptKey(in detail: WaterfallDetail) -> String? {
+        keptApp.flatMap { name in detail.legend.first { $0.name == name }?.key }
+    }
+
+    /// The moment the window opens on, never one that `keptApp` folds away.
+    public func landed(in detail: WaterfallDetail) -> WaterfallDetail.Moment? {
+        landing.flatMap { detail.moment(covering: $0, key: keptKey(in: detail)) }
+    }
 
     /// The bar `offset` along, going round from the last to the first and back.
     public func stepped(by offset: Int) -> WaterfallDetailRequest {

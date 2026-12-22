@@ -1311,6 +1311,7 @@ final class AppModel: ObservableObject {
     /// frame counts and its timeline. `ReaderTick.decide` is the whole rule, asserted without a
     /// window.
     private func runReaderTick() async {
+        await refreshDetailOffPage()
         guard readerIsVisible else { return }
         let decision = ReaderTick.decide(
             open: readerSelection, today: DayBoundaries.dayString(Date())

@@ -514,6 +514,7 @@ struct WaterfallChart: View {
                         .offset(x: CGFloat(readBar) * gap, y: -6)
                         .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.select), value: readBar)
                         .opacity(tipShows && tipBar == readBar ? 0 : 0.3)
+                        .animation(Theme.Motion.crossfade, value: tipShows && tipBar == readBar)
                         .transition(.opacity)
                 }
             }
@@ -785,10 +786,11 @@ struct WaterfallChart: View {
     /// pinned.
     private func lead(_ step: Waterfall.Step) -> (time: String, text: String?)? {
         guard let landing, let pinned, steps.indices.contains(pinned), steps[pinned].id == step.id else { return nil }
-        let detail = WaterfallDetailRequest(day: dayKey, chart: chart, index: pinned).detail
+        let request = WaterfallDetailRequest(
+            day: dayKey, chart: chart, index: pinned, landing: landing, keptApp: highlight)
         return (
             landing.heading(timeZone: .current, locale: .autoupdatingCurrent),
-            landing.text ?? detail?.moment(covering: landing)?.text
+            landing.text ?? request.detail.flatMap(request.landed(in:))?.text
         )
     }
 

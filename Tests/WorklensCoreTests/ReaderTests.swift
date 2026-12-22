@@ -398,6 +398,19 @@ struct ReaderTickTests {
             .rebuildDocument)
     }
 
+    @Test("the detail window on today is read by itself only when no Today page on screen does it")
+    func detailWindowOffPage() {
+        func rebuilds(_ day: String?, _ page: ReaderSelection?, visible: Bool) -> Bool {
+            ReaderTick.rebuildsDetail(day: day, page: page, pageIsVisible: visible, today: today)
+        }
+        #expect(!rebuilds(today, .day(today), visible: true))
+        #expect(rebuilds(today, .day(today), visible: false))
+        #expect(rebuilds(today, .day("2026-09-10"), visible: true))
+        #expect(rebuilds(today, .week("2026-09-14"), visible: true))
+        #expect(!rebuilds("2026-09-10", .day(today), visible: true))
+        #expect(!rebuilds(nil, nil, visible: false))
+    }
+
     @Test("nothing open, and today outside the loaded pages: nothing to do")
     func nothingToDo() {
         let nothing = ReaderTick.decide(
