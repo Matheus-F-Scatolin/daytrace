@@ -248,11 +248,12 @@ struct ProjectsList: View {
         return VStack(alignment: .leading, spacing: 0) {
             ProjectGroupRow(
                 title: title, count: section.rows.count, isOpen: isOpen, isFixed: match != nil,
-                isOnName: nameHovered == section.id, isRenaming: nameKey != nil && renaming == nameKey,
+                isOnName: isOpen && nameHovered == section.id, isRenaming: nameKey != nil && renaming == nameKey,
                 rename: nameKey.map { key in { rename(group: section, key) } },
                 toggle: { toggle(section) }
             ) {
-                if isOpen, let group = section.group, let nameKey {
+                // One view, open or closed, so the name travels with its row instead of fading into another.
+                if let group = section.group, let nameKey {
                     InlineName(
                         name: group.name, prompt: String(localized: "New name", comment: "Placeholder"),
                         label: match.flatMap { $0.name.contains(where: \.matches) ? $0.name.marked : nil },
