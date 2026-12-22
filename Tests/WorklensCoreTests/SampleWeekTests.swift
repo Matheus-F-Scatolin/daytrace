@@ -361,6 +361,15 @@ struct SampleWeekTests {
 
     // MARK: Through the real reading paths
 
+    @Test("⌘F finds in the sample what its detail window says")
+    func findable() throws {
+        let dataDir = try Self.temporaryDataDir()
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        let db = try SampleWeek.rebuild(dataDir: dataDir, now: Self.wednesday)
+        let hits = try MomentSearch(db, redactor: TextRedactor()).newest("weekend email")
+        #expect(hits.map(\.text).contains { $0.contains("cleared the weekend's email") })
+    }
+
     @Test("the sample reads through the same day index, stats and week grid as a real day")
     func readsLikeARealWeek() throws {
         let dataDir = try Self.temporaryDataDir()

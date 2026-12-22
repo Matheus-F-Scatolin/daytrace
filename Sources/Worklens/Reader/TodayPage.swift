@@ -261,6 +261,7 @@ struct TodayPage: View {
             )
                 .readerNudge(nudge.wrappedValue)
                 .accessibilityAddTraits(.isHeader)
+                .readerCalendarTitle(model)
                 // As wide as the widest date, so ‹ › stay under the pointer from day to day.
                 .frame(minWidth: TodayTitleSlot.width(size: 34, kerning: -0.5, locale: .autoupdatingCurrent))
             ReaderChevron(
@@ -915,27 +916,32 @@ private struct PinnedTooltipDismissal: NSViewRepresentable {
 
     func makeNSView(context: Context) -> MonitorView {
         let view = MonitorView()
-        view.update(isActive: isActive, dismiss: dismiss)
+        view.update(isActive: isActive, takesEscape: !context.environment.readerOverlayOpen, dismiss: dismiss)
         return view
     }
 
     func updateNSView(_ view: MonitorView, context: Context) {
-        view.update(isActive: isActive, dismiss: dismiss)
+        view.update(isActive: isActive, takesEscape: !context.environment.readerOverlayOpen, dismiss: dismiss)
     }
 
-    static func dismantleNSView(_ view: MonitorView, coordinator: ()) { view.update(isActive: false, dismiss: nil) }
+    static func dismantleNSView(_ view: MonitorView, coordinator: ()) {
+        view.update(isActive: false, takesEscape: false, dismiss: nil)
+    }
 
     final class MonitorView: NSView {
         private var dismiss: ((Bool) -> Bool)?
+        private var takesEscape = false
         private var monitor: Any?
 
-        func update(isActive: Bool, dismiss: ((Bool) -> Bool)?) {
+        func update(isActive: Bool, takesEscape: Bool, dismiss: ((Bool) -> Bool)?) {
             self.dismiss = dismiss
+            self.takesEscape = takesEscape
             if isActive, monitor == nil {
                 monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { [weak self] event in
                     guard let self, let window = self.window, event.window === window else { return event }
                     if event.type == .keyDown {
-                        guard event.keyCode == 53,
+                        // One press, one layer, as in `ReaderEscape`.
+                        guard self.takesEscape, event.keyCode == 53, !event.isARepeat,
                               event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
                               !(window.firstResponder is NSText)
                         else { return event }

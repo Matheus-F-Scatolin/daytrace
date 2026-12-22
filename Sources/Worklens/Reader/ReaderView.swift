@@ -44,6 +44,8 @@ struct ReaderView: View {
                                 value: pagePhase
                             )
                     }
+                    // UX 18, 19, 29: the month under the date, the ⌘F field, and two-finger swipes.
+                    .modifier(ReaderPageOverlays(model: model) { step(by: $0) })
                     .id(pageKey)
                     .transition(pageTransition(settings: false))
                 }
@@ -75,7 +77,11 @@ struct ReaderView: View {
             model.readerWindow(isVisible: true)
             await model.readerAppeared()
         }
-        .onDisappear { model.readerWindow(isVisible: false) }
+        .onDisappear {
+            model.readerWindow(isVisible: false)
+            model.readerOverlay = nil
+        }
+        .onChange(of: pageKey) { _, _ in model.readerOverlay = nil }
     }
 
     // MARK: The page
@@ -185,16 +191,16 @@ struct ReaderView: View {
                 .keyboardShortcut(",", modifiers: .command)
             Button(ReaderShellCopy.previousDay) { step(by: 1) }
                 .keyboardShortcut(.leftArrow, modifiers: .command)
-                .disabled(model.settingsSection != nil)
+                .disabled(pageKeysOff)
             Button(ReaderShellCopy.nextDay) { step(by: -1) }
                 .keyboardShortcut(.rightArrow, modifiers: .command)
-                .disabled(model.settingsSection != nil)
+                .disabled(pageKeysOff)
             Button(ReaderShellCopy.previousDay) { step(by: 1) }
                 .keyboardShortcut(.leftArrow, modifiers: [])
-                .disabled(model.settingsSection != nil || chartHasKeys)
+                .disabled(pageKeysOff || chartHasKeys)
             Button(ReaderShellCopy.nextDay) { step(by: -1) }
                 .keyboardShortcut(.rightArrow, modifiers: [])
-                .disabled(model.settingsSection != nil || chartHasKeys)
+                .disabled(pageKeysOff || chartHasKeys)
             // E7: ⌘1 and ⌘2, the rail's Today and Weeks. Like the rail, they leave Settings too.
             Button(ReaderPlace.today.title) { model.openFromRail(.today) }
                 .keyboardShortcut("1", modifiers: .command)
@@ -204,11 +210,18 @@ struct ReaderView: View {
             // fields, and while the tour is walking you through the pages.
             Button(ReaderShellCopy.backToToday) { model.showTodayFromKeyboard() }
                 .keyboardShortcut("t", modifiers: [])
-                .disabled(model.settingsSection != nil || model.tour.state != nil)
+                .disabled(pageKeysOff || model.tour.state != nil)
+            // UX 19: ⌘F opens the find field over the page, and puts it away again.
+            Button(FindCopy.placeholder) { model.toggleReaderOverlay(.find) }
+                .keyboardShortcut("f", modifiers: .command)
+                .disabled(model.settingsSection != nil)
         }
         .opacity(0)
         .accessibilityHidden(true)
     }
+
+    /// Settings has text fields of its own; the open month and the find field take the keys.
+    private var pageKeysOff: Bool { model.settingsSection != nil || model.readerOverlay != nil }
 
     private func step(by offset: Int) {
         // E7: the first arrow is the hint understood.

@@ -1045,3 +1045,8 @@
 "Filed %@ under %@" = "%@ registrado em %@";
 "Took %@ out of its project" = "%@ retirado do projeto";
 "Shows only this app. Press again for all of them" = "Mostra só este app. Pressione de novo para ver todos";
+"Previous month" = "Mês anterior";
+"Next month" = "Próximo mês";
+"Opens a month to pick from" = "Abre um mês para você escolher o dia";
+"Find a moment" = "Encontre um momento";
+"Nothing found for “%@”." = "Nada encontrado para “%@”.";

@@ -276,10 +276,13 @@ public struct WaterfallDetailRequest: Sendable, Equatable {
     public var keptApp: String?
     /// Goes up with each landing, so the same block clicked again lands again.
     public var opening = 0
+    /// UX 19: the moment ⌘F opened the window on, which it scrolls to and washes once. Gone as
+    /// soon as the window steps to another bar.
+    public var found: FoundMoment?
 
     public init(
         day: String, chart: Waterfall, index: Int, focusIndex: Int? = nil,
-        landing: WaterfallFocus.Stretch? = nil, keptApp: String? = nil
+        landing: WaterfallFocus.Stretch? = nil, keptApp: String? = nil, found: FoundMoment? = nil
     ) {
         self.day = day
         self.chart = chart
@@ -287,6 +290,7 @@ public struct WaterfallDetailRequest: Sendable, Equatable {
         self.focusIndex = focusIndex
         self.landing = landing
         self.keptApp = keptApp
+        self.found = found
     }
 
     /// The same bar on the same day, read again (UX 2, UX 20): the bar is found by its app, since
@@ -326,6 +330,7 @@ public struct WaterfallDetailRequest: Sendable, Equatable {
         next.index = neighbour(offset) ?? index
         next.landing = nil
         next.keptApp = nil
+        next.found = nil
         return next
     }
 

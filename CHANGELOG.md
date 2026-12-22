@@ -27,6 +27,13 @@ and opening a fresh empty one above it.
 - **A click on Weeks remembers what you clicked.** Today's card leads with that block or meeting,
   and the bar opens on that moment. A meeting on a day with no Meetings bar opens the app you
   were in for most of it.
+- **The date opens a month.** Click the title on Today or Weeks to pick any day or week you have
+  data for, in all your history, with the pointer or with the arrow keys, Return and Esc.
+- **⌘F finds a moment.** Type a word on Today or Weeks and the newest matching moments are listed;
+  Return opens the day with the detail window at that moment.
+- **Two fingers turn the page.** A sideways swipe goes one day or one week back or on, once per
+  swipe.
+- **A day on the usage chart opens that day.** Click a bar in Settings to see it on Today.
 - **Today says when, and keeps up with the day.** Pointing at a fact above the chart says what it
   counts; the longest focus block says when it was and in which app, lights its bar, and opens it
   with the block marked. The Total card says when the day started and ended. A window left on

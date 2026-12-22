@@ -390,6 +390,10 @@ private struct SpendChart: View {
     @State private var metric: UsageSummary.Metric = .screenshots
     @State private var hovered: Int?
     @State private var tipIndex = 0
+    /// UX 42: the day a press went down on, until the press ends or leaves it.
+    @State private var pressed: Int?
+    /// The press left its day: it opens nothing, even if it comes back.
+    @State private var pressLeft = false
     /// Where the pointer is over the plot. A reference the chart does not observe, so moving the
     /// pointer redraws only the card that follows it.
     @State private var pointer = ChartPointer()
@@ -500,7 +504,8 @@ private struct SpendChart: View {
                     .fill(ReaderTheme.active)
                     .frame(width: step, height: plotHeight + 12)
                     .offset(x: axis + CGFloat(tipIndex) * step, y: -6)
-                    .opacity(hovered != nil ? 0.55 : 0)
+                    .opacity(hovered == nil ? 0 : pressed == nil ? 0.55 : 0.8)
+                    .animation(reduceMotion ? Theme.Motion.crossfade : .easeOut(duration: pressed == nil ? 0.18 : 0.08), value: pressed)
                     .animation(Theme.Motion.wash(entering: hovered != nil, reduceMotion: reduceMotion), value: hovered == nil)
                     .accessibilityHidden(true)
                 // Each bar is a view of its own with plain values in, so a hover that moves from
@@ -527,6 +532,7 @@ private struct SpendChart: View {
                         .accessibilityElement()
                         .accessibilityLabel(bar.spokenDay)
                         .accessibilityValue(bar.spokenValue(metric))
+                        .modifier(OpensDayAction(label: opens(bar) ? bar.openLabel() : nil) { model.openDay(bar.day) })
                     if let label = bar.axisLabel {
                         Text(label)
                             .font(ReaderTheme.Size.chip)
@@ -556,6 +562,14 @@ private struct SpendChart: View {
                             hover(nil)
                         }
                     }
+                    .gesture(press(bars) { at in
+                        // `barIndex` takes a point past either end as the end day; off the plot is
+                        // off every day.
+                        guard CGRect(x: axis, y: 0, width: plotWidth, height: plotHeight).contains(at) else { return nil }
+                        return UsageSummary.barIndex(
+                            atX: Double(at.x), leading: Double(axis), step: Double(step), count: bars.count)
+                    })
+                    .pointingHand(hovered.map { bars.indices.contains($0) && opens(bars[$0]) } ?? false)
                     .accessibilityHidden(true)
             }
             .coordinateSpace(name: Self.plotSpace)
@@ -580,6 +594,34 @@ private struct SpendChart: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(String(localized: "Summaries for the last 30 days", comment: "VoiceOver"))
+    }
+
+    /// The sample week's days are not the ledger's, so nothing opens from here while it is up. A
+    /// day whose screenshots were deleted keeps its usage, but has no page left to open.
+    private func opens(_ bar: UsageChart.Bar) -> Bool {
+        bar.opensDay && !model.isShowingSampleWeek && model.readerEntries[bar.day] != nil
+    }
+
+    /// UX 42: a click on a day with data opens it on Today. The band darkens while the day is
+    /// held, and moving off it before letting go opens nothing.
+    private func press(_ bars: [UsageChart.Bar], day: @escaping (CGPoint) -> Int?) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.plotSpace))
+            .onChanged { drag in
+                guard !pressLeft, let start = day(drag.startLocation), bars.indices.contains(start),
+                      opens(bars[start]) else { return }
+                if day(drag.location) == start {
+                    pressed = start
+                } else {
+                    pressed = nil
+                    pressLeft = true
+                }
+            }
+            .onEnded { _ in
+                let picked = pressed
+                pressed = nil
+                pressLeft = false
+                if let picked, bars.indices.contains(picked) { model.openDay(bars[picked].day) }
+            }
     }
 
     /// D5, UX 59: on the first visit the bars rise left to right in one short sweep, on the curve
@@ -643,6 +685,24 @@ private struct SpendChart: View {
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 7, height: 7)
             Text(title)
+        }
+    }
+}
+
+/// A day of the chart as VoiceOver meets it: a button named for the day it opens, or plain figures
+/// on a day with nothing.
+private struct OpensDayAction: ViewModifier {
+    let label: String?
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if let label {
+            content
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, action)
+                .accessibilityAction(named: label, action)
+        } else {
+            content
         }
     }
 }

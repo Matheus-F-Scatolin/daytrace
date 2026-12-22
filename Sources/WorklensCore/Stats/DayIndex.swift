@@ -204,6 +204,31 @@ public struct DayIndex: Sendable {
         }
     }
 
+    /// Every local day with a screenshot in it, newest first: what the month under the date draws
+    /// (UX 18).
+    ///
+    /// One `MAX` per recorded day, each served by `idx_captures_captured_at`, so years of history
+    /// cost a few hundred index lookups rather than a group over every screenshot.
+    public func allRecordedDays(timeZone: TimeZone = .current) throws -> [String] {
+        try db.writer.read { db in
+            var days: [String] = []
+            var before: Date?
+            while true {
+                let newest = if let before {
+                    try Date.fetchOne(db, sql: "SELECT MAX(captured_at) FROM captures WHERE captured_at < ?", arguments: [before])
+                } else {
+                    try Date.fetchOne(db, sql: "SELECT MAX(captured_at) FROM captures")
+                }
+                guard let newest else { return days }
+                let day = DayBoundaries.dayString(newest, timeZone: timeZone)
+                guard let start = DayBoundaries.range(day: day, timeZone: timeZone)?.start,
+                      start <= newest, start != before else { return days }
+                days.append(day)
+                before = start
+            }
+        }
+    }
+
     /// The oldest local day with a screenshot in it, and the newest — the two ends of what there
     /// is to reach (#244). Nil when nothing has been recorded at all.
     ///

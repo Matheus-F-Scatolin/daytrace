@@ -1,6 +1,19 @@
 import AppKit
 import SwiftUI
 
+private struct ReaderOverlayOpenKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Whether the month or the ⌘F field is open over the page: Esc is theirs then, before a
+    /// pinned card's, a kept legend entry's or Back to week's.
+    var readerOverlayOpen: Bool {
+        get { self[ReaderOverlayOpenKey.self] }
+        set { self[ReaderOverlayOpenKey.self] = newValue }
+    }
+}
+
 /// Esc on a reading page: lets go of a kept legend entry on Weeks, goes back to the week on a day
 /// Weeks opened. A local key monitor rather than a `.keyboardShortcut(.escape)` button, for the
 /// reason Settings' is one: a key equivalent fires before anything else in the window sees the key.
@@ -12,11 +25,13 @@ struct ReaderEscape: NSViewRepresentable {
 
     func makeNSView(context: Context) -> MonitorView {
         let view = MonitorView()
-        view.update(action: isActive ? action : nil)
+        view.update(action: isActive && !context.environment.readerOverlayOpen ? action : nil)
         return view
     }
 
-    func updateNSView(_ view: MonitorView, context: Context) { view.update(action: isActive ? action : nil) }
+    func updateNSView(_ view: MonitorView, context: Context) {
+        view.update(action: isActive && !context.environment.readerOverlayOpen ? action : nil)
+    }
 
     static func dismantleNSView(_ view: MonitorView, coordinator: ()) { view.update(action: nil) }
 

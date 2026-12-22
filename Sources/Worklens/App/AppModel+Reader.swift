@@ -78,17 +78,17 @@ extension AppModel {
     ///
     /// `marksFocus`: opened from the longest focus block, which is marked on the strip.
     /// `landing` and `keptApp`: opened from the bar a click on Weeks pinned, so the window opens
-    /// on that moment (UX 26) and, inside Others, on that app (UX 23).
+    /// on that moment (UX 26) and, inside Others, on that app (UX 23). `found`: opened from ⌘F, on that moment (UX 19).
     func openTodayDetail(
         day: String, chart: Waterfall, index: Int, marksFocus: Bool = false,
-        landing: WaterfallFocus.Stretch? = nil, keptApp: String? = nil
+        landing: WaterfallFocus.Stretch? = nil, keptApp: String? = nil, found: FoundMoment? = nil
     ) {
         guard chart.steps.indices.contains(index) else { return }
         todayDetailToast = nil
         var request = WaterfallDetailRequest(
             day: day, chart: chart, index: index, focusIndex: marksFocus ? index : nil,
-            landing: landing, keptApp: keptApp)
-        request.opening = (todayDetail?.opening ?? 0) + (landing == nil ? 0 : 1)
+            landing: landing, keptApp: keptApp, found: found)
+        request.opening = (todayDetail?.opening ?? 0) + (landing == nil && found == nil ? 0 : 1)
         todayDetail = request
         openWindow(id: AppModel.todayDetailWindowID)
     }
@@ -689,6 +689,19 @@ extension AppModel {
                 week: week, stats: stats, blocksByDay: blocks, labels: labels
             )
         }.value
+    }
+
+    /// Every day with something recorded, however far back, for the month under the date.
+    func allRecordedDays() async -> [String]? {
+        guard let db = readerDB else { return nil }
+        return await Task.detached(priority: .userInitiated) { try? DayIndex(db).allRecordedDays() }.value
+    }
+
+    /// The newest moments that hold every word of `query`, off the main actor.
+    func findMoments(_ query: String) async -> [MomentHit] {
+        guard let db = readerDB else { return [] }
+        let search = MomentSearch(db, labels: readerLabels, redactor: TextRedactor(config: config))
+        return await Task.detached(priority: .userInitiated) { (try? search.newest(query)) ?? [] }.value
     }
 }
 

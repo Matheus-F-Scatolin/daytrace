@@ -181,10 +181,12 @@ struct TodayDetailWindow: View {
                 // The strip makes room for the legend, on the bars that have one.
                 .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout), value: detail.legend.isEmpty)
                 SettingsHairline()
-                ZStack {
-                    moments(shown, request, detail)
-                        .id(page)
-                        .transition(.opacity)
+                FoundMomentScroll(request: request, detail: detail) {
+                    ZStack {
+                        moments(shown, request, detail)
+                            .id(page)
+                            .transition(.opacity)
+                    }
                 }
                 .frame(maxHeight: .infinity)
                 footer(request)
@@ -230,11 +232,12 @@ struct TodayDetailWindow: View {
         let app = request.keptKey(in: detail)
         keptApp = app
         pickedApp = app
+        // `FoundMomentScroll` takes a moment ⌘F found from here.
+        if request.landing != nil || request.found != nil { restingPointer = NSEvent.mouseLocation }
         guard let moment = request.landed(in: detail) else { return }
         landed = moment.id
         needle = moment.start
         needleShown = true
-        restingPointer = NSEvent.mouseLocation
         Task { @MainActor in
             // Twice: the list measures its rows as it draws them, so the first pass can land short.
             for wait in [0.0, 0.05] {
@@ -404,6 +407,7 @@ struct TodayDetailWindow: View {
                     .opacity((hoveredApp ?? keptApp).map { $0 == moment.key } ?? true ? 1 : 0.42)
                     .animation(
                         Theme.Motion.wash(entering: hoveredApp != nil, reduceMotion: reduceMotion), value: hoveredApp)
+                    .foundMomentWash(moment.id)
                     .onContinuousHover { phase in
                         switch phase {
                         case .active: point(moment)

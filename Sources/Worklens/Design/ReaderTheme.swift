@@ -104,6 +104,11 @@ enum ReaderTheme {
         static let detailTitle: Font = serif(26)
         static let detailFigure: Font = .system(size: 20, weight: .semibold)
         static let moment: Font = .system(size: 13.5)
+        /// What you type in the ⌘F field.
+        static let findQuery: Font = .system(size: 15)
+        /// The month's name under the date, and its ‹ ›.
+        static let monthTitle: Font = serif(17)
+        static let monthChevron: Font = .system(size: 11, weight: .semibold)
         /// The day letters in Getting started's small drawing of a week.
         static let miniature: Font = .system(size: 7)
     }
@@ -391,13 +396,14 @@ struct ReaderChevron: View {
     let enabled: Bool
     /// Pressed while there is nothing further this way.
     var atEnd: (() -> Void)?
+    var font: Font = ReaderTheme.Size.rowTitle.weight(.medium)
     let action: () -> Void
     @State private var hovered = false
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(ReaderTheme.Size.rowTitle.weight(.medium))
+                .font(font)
         }
         .buttonStyle(ReaderChevronStyle(hovered: hovered && enabled))
         .disabled(!enabled)

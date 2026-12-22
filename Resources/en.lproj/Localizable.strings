@@ -1303,3 +1303,8 @@
 "Moved %@ out of %@" = "Moved %@ out of %@";
 "Took %@ out of its project" = "Took %@ out of its project";
 "Shows only this app. Press again for all of them" = "Shows only this app. Press again for all of them";
+"Previous month" = "Previous month";
+"Next month" = "Next month";
+"Opens a month to pick from" = "Opens a month to pick from";
+"Find a moment" = "Find a moment";
+"Nothing found for “%@”." = "Nothing found for “%@”.";
