@@ -15,7 +15,7 @@ your day actually went.**
   </picture>
   <br>
   <sub>The built-in sample week. Invented days, not a real one.
-  <a href="https://youtu.be/4Y3poxHNsCY">Watch the demo on YouTube</a></sub>
+  <a href="https://youtu.be/PJJjGA2aiMo">Watch the demo on YouTube</a></sub>
 </p>
 
 <p align="center">
