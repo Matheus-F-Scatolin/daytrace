@@ -15,6 +15,11 @@ and opening a fresh empty one above it.
 ## [Unreleased]
 
 ### Added
+- **Daytrace asks before it deletes, and says what really happened.** A shorter **Keep history
+  for** or a smaller **Screenshots on disk** names what would go and waits for your answer.
+  Deleting a stretch counts down only once the screenshots are gone, and offers Try again when
+  it failed. Uninstall has one button that says whether your data goes too, and Esc always backs
+  out. Capture and update answers from the menu show in one small pill.
 - **The Claude plan card stays current while Daytrace leaves the plan alone.** Once a window
   passes the threshold, or while you are away, no summary brings a reading in, so the card froze
   at its last number or said "No reading". Daytrace now asks `claude -p /usage`, which Claude Code

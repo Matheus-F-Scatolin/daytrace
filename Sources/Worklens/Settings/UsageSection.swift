@@ -13,6 +13,8 @@ struct UsageSection: View {
     @State private var budgetText = ""
     /// What went wrong the last time Change… picked a folder, under the Data folder row (A11).
     @State private var folderProblem: String?
+    /// A smaller limit picked but not saved, and what it would delete.
+    @State private var smaller: (limit: Double, cut: DiskCut)?
     @FocusState private var budgetFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -236,10 +238,10 @@ struct UsageSection: View {
                             .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: model.screenshotBytes)
                         SettingsMenu(
                             label: String(localized: "Screenshots on disk", comment: "Setting"),
-                            options: diskChoices.map { ($0, L10n.format("%@ GB", Format.decimal($0, places: $0.rounded() == $0 ? 0 : 1, locale: .autoupdatingCurrent))) },
+                            options: diskChoices.map { ($0, Self.diskName($0)) },
                             selection: model.config.screenshotDiskBudgetGB
                         ) {
-                            model.saveSetting("SCREENSHOT_DISK_BUDGET_GB", String($0), as: String(localized: "Screenshots on disk", comment: "Setting"))
+                            pickDisk($0)
                         }
                         .disabled(model.isSettingLocked("SCREENSHOT_DISK_BUDGET_GB"))
                     }
@@ -249,6 +251,18 @@ struct UsageSection: View {
                     )
                     .frame(width: 180)
                 }
+            }
+            if let smaller {
+                SettingsConfirm(
+                    question: smaller.cut.question(),
+                    verb: L10n.format("Delete and use %@", Self.diskName(smaller.limit)),
+                    cancel: { withAnimation(layout) { self.smaller = nil } }
+                ) {
+                    withAnimation(layout) { self.smaller = nil }
+                    if saveDisk(smaller.limit) { model.sweepNow(.disk) }
+                }
+                .padding(.bottom, 12)
+                .overlay(alignment: .bottom) { SettingsHairline() }
             }
             SettingsRow(
                 String(localized: "Data folder", comment: "Label"),
@@ -290,6 +304,29 @@ struct UsageSection: View {
     private var folderNote: SettingsRowNote? {
         if let lock = model.dataFolderLock { return SettingsRowNote(text: lock) }
         return folderProblem.map { SettingsRowNote(text: $0, tone: .attention) }
+    }
+
+    private var layout: Animation { Theme.Motion.animation(.layout, reduceMotion: reduceMotion) }
+
+    private static func diskName(_ limit: Double) -> String {
+        L10n.format("%@ GB", Format.decimal(limit, places: limit.rounded() == limit ? 0 : 1, locale: .autoupdatingCurrent))
+    }
+
+    /// As Privacy's Keep history for: a limit under what is on disk asks before it is saved, and
+    /// the box keeps the old one until you answer.
+    private func pickDisk(_ limit: Double) -> Bool {
+        withAnimation(layout) { smaller = nil }
+        switch model.diskCut(limit: limit) {
+        case .nothing: return saveDisk(limit)
+        case .unknown: return false
+        case let .asks(cut):
+            withAnimation(layout) { smaller = (limit, cut) }
+            return false
+        }
+    }
+
+    private func saveDisk(_ limit: Double) -> Bool {
+        model.saveSetting("SCREENSHOT_DISK_BUDGET_GB", String(limit), as: String(localized: "Screenshots on disk", comment: "Setting"))
     }
 
     private var diskChoices: [Double] {

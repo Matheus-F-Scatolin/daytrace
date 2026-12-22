@@ -68,6 +68,45 @@ extension AppModel {
     }
 }
 
+/// What a pick that keeps less would delete right now.
+enum KeepLessPreview<Cut> {
+    case nothing
+    case asks(Cut)
+    /// It could not be worked out. The row says so and nothing is saved: saving could delete
+    /// with no question.
+    case unknown
+}
+
+extension AppModel {
+    func historyCut(days: Int) -> KeepLessPreview<HistoryCut> {
+        guard Retention.isShorter(days, than: config.retentionDays) else { return .nothing }
+        var next = config
+        next.retentionDays = days
+        return keepLess("RETENTION_DAYS") { db in try Retention(config: next, db: db).preview() }
+    }
+
+    func diskCut(limit: Double) -> KeepLessPreview<DiskCut> {
+        guard limit < config.screenshotDiskBudgetGB else { return .nothing }
+        var next = config
+        next.screenshotDiskBudgetGB = limit
+        return keepLess("SCREENSHOT_DISK_BUDGET_GB") { db in DiskBudget(config: next, db: db).preview() }
+    }
+
+    private func keepLess<Cut>(_ key: String, _ look: (Database) throws -> Cut?) -> KeepLessPreview<Cut> {
+        if let db {
+            do {
+                let cut = try look(db)
+                settingsFailures[key] = nil
+                return cut.map { .asks($0) } ?? .nothing
+            } catch {
+                Log.ui.warn("could not count what a smaller \(key) would delete")
+            }
+        }
+        settingsFailures[key] = String(localized: "Daytrace couldn't check what this would delete. Try again.", comment: "Setting error")
+        return .unknown
+    }
+}
+
 extension AppModel {
     /// D7: the check beside the row titled `label`, or — for a change nothing on the page shows,
     /// such as connecting a way to summarize — the old "Saved · …" toast.

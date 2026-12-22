@@ -221,6 +221,49 @@ struct RetentionTests {
         #expect(harness.exists("screenshots/2026-08-09"))
     }
 
+    @Test("a preview counts exactly what the pass then takes, and deletes nothing itself")
+    func preview() throws {
+        let harness = try Harness(days: 30)
+        defer { harness.cleanUp() }
+        #expect(try harness.retention.preview() == nil)
+        try harness.addFrame(day: "2026-08-09")
+        #expect(try harness.retention.preview() == nil, "the 30th day back is kept")
+        let old = try harness.addFrame(day: "2026-08-08")
+        try harness.addFrame(day: "2026-01-02")
+
+        let cut = try #require(try harness.retention.preview())
+        #expect(cut == HistoryCut(
+            screenshots: 2, before: DayBoundaries.range(day: "2026-08-09", timeZone: utc)!.start))
+        #expect(try harness.captures.fetch(id: old.id) != nil)
+        #expect(try harness.retention.sweep().frames == cut.screenshots)
+        #expect(try harness.retention.preview() == nil)
+    }
+
+    @Test("only a shorter history asks: 0 keeps everything")
+    func shorter() {
+        #expect(Retention.isShorter(30, than: 0))
+        #expect(Retention.isShorter(30, than: 90))
+        #expect(!Retention.isShorter(90, than: 30))
+        #expect(!Retention.isShorter(30, than: 30))
+        #expect(!Retention.isShorter(0, than: 30))
+    }
+
+    @Test("the questions name the count, the day and what stays")
+    func questions() {
+        let us = Locale(identifier: "en_US")
+        let day = DayBoundaries.range(day: "2026-08-09", timeZone: utc)!.start
+        func ask(_ n: Int, _ keeps: Bool) -> String {
+            HistoryCut(screenshots: n, before: day).question(keepsTimelines: keeps, now: noon, timeZone: utc, locale: us)
+        }
+        #expect(ask(8412, true) == "Delete 8,412 screenshots from before Aug 9? Timelines stay.")
+        #expect(ask(1, true) == "Delete 1 screenshot from before Aug 9? Timelines stay.")
+        #expect(ask(8412, false) == "Delete 8,412 screenshots from before Aug 9? Their timelines go too.")
+        let disk = DiskCut(bytes: DiskBudget.bytesPerGiB * 92 / 10, through: day)
+        #expect(disk.question(now: noon, timeZone: utc, locale: us)
+            == "This deletes about 9 GB of your oldest screenshots, up to Aug 9. Your timeline stays.")
+        #expect(DiskCut(bytes: DiskBudget.bytesPerGiB * 3 / 2, through: day).size == "1.5 GB")
+    }
+
     @Test("a pass that would take everything still never touches today or yesterday")
     func aPassNeverTakesTodayOrYesterday() throws {
         let harness = try Harness(days: 1)

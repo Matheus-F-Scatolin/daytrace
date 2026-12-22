@@ -137,15 +137,21 @@ public struct UninstallPlan: Equatable, Sendable {
         )
     }
 
-    /// The second confirmation's question: "Delete 41 days of data too?", or, when no day can be
-    /// counted (no captures yet, only settings), "Delete your data too?" rather than "0 days".
-    public static func deleteDataQuestion(days: Int?) -> String {
-        guard let days, days > 0 else { return L10n.string("Delete your data too?") }
-        return L10n.plural(count: days, one: "Delete %lld day of data too?", other: "Delete %lld days of data too?")
+    /// The line that unfolds under the ticked data checkbox: "41 days of screenshots, summaries
+    /// and settings go too. This cannot be undone.", or, when no day can be counted (no captures
+    /// yet, only settings), the same without a number rather than "0 days".
+    public static func deleteDataWarning(days: Int?) -> String {
+        guard let days, days > 0 else {
+            return L10n.string("Your screenshots, summaries and settings go too. This cannot be undone.")
+        }
+        return L10n.plural(
+            count: days,
+            one: "%lld day of screenshots, summaries and settings go too. This cannot be undone.",
+            other: "%lld days of screenshots, summaries and settings go too. This cannot be undone.")
     }
 
-    /// How many local days have a capture: the "41 days" the data checkbox and its second
-    /// confirmation name.
+    /// How many local days have a capture: the "41 days" the data checkbox and its warning
+    /// name.
     public static func capturedDays(_ db: Database) -> Int? {
         try? db.writer.read { db in
             try Int.fetchOne(db, sql: "SELECT COUNT(DISTINCT date(captured_at, 'localtime')) FROM captures")

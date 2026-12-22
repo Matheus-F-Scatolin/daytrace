@@ -151,6 +151,19 @@ public struct DiskBudget: Sendable {
         })
     }
 
+    /// What `sweep()` would free right now, without deleting anything, or nil when the folder is
+    /// already under the limit: what Settings asks about before it saves a smaller one.
+    public func preview() -> DiskCut? {
+        let days = measure()
+        let condemned = Set(DiskBudget.daysToSweep(
+            days: days, budgetBytes: budgetBytes, protecting: protectedDays()))
+        guard let last = condemned.max(),
+              let through = DayBoundaries.range(day: last, timeZone: timeZone)?.start
+        else { return nil }
+        let bytes = days.filter { condemned.contains($0.day) }.reduce(Int64(0)) { $0 + $1.bytes }
+        return DiskCut(bytes: bytes, through: through)
+    }
+
     // MARK: Sweeping
 
     /// Deletes whole day folders, oldest first, until the total is under budget. Idempotent and

@@ -496,6 +496,7 @@ private struct SettingsEscape: NSViewRepresentable {
                 if window.attachedSheet != nil { return event }
                 // An open Settings menu takes Escape to close itself, not the page.
                 if MainActor.assumeIsolated({ SettingsFloatingMenu.isOpen }) { return event }
+                if MainActor.assumeIsolated({ SettingsEscapeHold.isHeld }) { return nil }
                 self.action?()
                 return nil
             }

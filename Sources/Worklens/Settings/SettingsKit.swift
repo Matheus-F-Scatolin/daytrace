@@ -930,9 +930,14 @@ struct SettingsPanel<Content: View>: View {
 }
 
 /// An inline confirm on the accent wash: the question, Cancel, and the verb.
+///
+/// `busy` is the work the verb started still running: both buttons wait for it. `working` puts a
+/// spinner in the verb's button, for work that turned out to take a moment.
 struct SettingsConfirm: View {
     let question: String
     let verb: String
+    var busy = false
+    var working = false
     let cancel: () -> Void
     let confirm: () -> Void
 
@@ -945,8 +950,18 @@ struct SettingsConfirm: View {
             Button(String(localized: "Cancel", comment: "Button"), action: cancel)
                 .buttonStyle(.settings)
                 .keyboardShortcut(.cancelAction)
-            Button(verb, action: confirm)
-                .buttonStyle(.settingsPrimary)
+                .disabled(busy)
+            Button(action: confirm) {
+                Text(verb)
+                    .opacity(working ? 0 : 1)
+                    .overlay {
+                        // Dark, so the spinner is light on the terracotta.
+                        if working { ProgressView().controlSize(.mini).environment(\.colorScheme, .dark) }
+                    }
+            }
+            .buttonStyle(.settingsPrimary)
+            .disabled(busy)
+            .accessibilityLabel(verb)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
@@ -955,6 +970,12 @@ struct SettingsConfirm: View {
         // D6: slides down from under its row, 8 pt, on the accent wash.
         .settingsReveal(from: 8)
     }
+}
+
+/// Something on a Settings page that cannot be left halfway is running: Esc waits for it.
+@MainActor
+enum SettingsEscapeHold {
+    static var isHeld = false
 }
 
 /// A small fixed-width chip naming what kind of thing a row is: App, Site, Window title.
