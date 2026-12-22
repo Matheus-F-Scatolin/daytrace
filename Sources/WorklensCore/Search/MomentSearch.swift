@@ -103,7 +103,7 @@ public struct MomentSearch: Sendable {
     }
 
     private func names(_ key: String, hold word: String) -> Bool {
-        word.count > 1 && labels.app(key).range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        word.count > 1 && ReaderShellCopy.appName(key, labels: labels).range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil
     }
 
     /// The newest stretches whose text holds every word. Rows come newest first from one sorted
@@ -188,7 +188,7 @@ public struct MomentSearch: Sendable {
         }
         return MomentHit(
             id: group.id, day: group.day, start: group.start, appKey: group.appKey,
-            appName: group.appKey.map(labels.app) ?? group.appName ?? "",
+            appName: group.appKey.map { ReaderShellCopy.appName($0, labels: labels) } ?? group.appName ?? "",
             line: Self.line(text, words: words)
         )
     }

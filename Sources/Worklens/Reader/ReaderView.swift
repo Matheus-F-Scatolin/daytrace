@@ -164,7 +164,7 @@ struct ReaderView: View {
                         .transition(.opacity)
                 } else {
                     ReaderMessage(
-                        symbol: "calendar", title: ReaderShellCopy.weekNothing,
+                        symbol: "calendar", title: model.readerSelection.map { ReaderShellCopy.nothing($0) } ?? ReaderShellCopy.weekNothing,
                         detail: model.readerEmptyDetail(for: model.readerSelection)
                     )
                 }

@@ -27,8 +27,6 @@ public struct Waterfall: Sendable, Equatable {
             self.minutes = minutes
             self.key = key
         }
-
-        public var colorHex: UInt32 { AppPalette.hex(forApp: name, key: key) }
     }
 
     public struct Step: Sendable, Equatable, Identifiable {
@@ -76,6 +74,10 @@ public struct Waterfall: Sendable, Equatable {
     /// The longest focus block itself, so the fact that names its length can also say when it
     /// was and in what. Nil on a day without one, or a chart drawn from bare numbers.
     public var focus: FocusBlock?
+    /// Every app's colour by key: the bars', and what the detail window's strip and legend use.
+    public var colors: [String: UInt32] = [:]
+    /// The day drawn, so a time on the evening before can say which day it was.
+    public var day: String?
 
     /// One screen block: when it ran and what it was summarized as.
     public struct Stretch: Sendable, Equatable {
@@ -112,7 +114,9 @@ public struct Waterfall: Sendable, Equatable {
         activeMinutes: Int,
         longestFocusMinutes: Int?,
         contextSwitches: Int,
-        topCount: Int = 3
+        topCount: Int = 3,
+        week: AppColors = AppColors(),
+        offScreenMinutes: Int? = nil
     ) {
         let mostFirst: (Item, Item) -> Bool = { $0.minutes == $1.minutes ? $0.name < $1.name : $0.minutes > $1.minutes }
         let counted = apps.filter { $0.minutes > 0 }
@@ -122,19 +126,31 @@ public struct Waterfall: Sendable, Equatable {
         let isOther: (Item) -> Bool = { $0.key == StatsAggregator.otherKey }
         let sorted = counted.filter { !isOther($0) }.sorted(by: mostFirst)
         let top = Array(sorted.prefix(topCount))
-        let rest = (Array(sorted.dropFirst(topCount)) + counted.filter(isOther)).sorted(by: mostFirst)
+        // The leftovers come last whatever their size: they are not an app beside the others.
+        var rest = Array(sorted.dropFirst(topCount)) + counted.filter(isOther)
+        // What the apps leave of the active time is meetings with nothing on screen, never more
+        // than there were (`offScreenMinutes`), and switches too short for a stretch of their own.
+        let gap = activeMinutes - (top + rest).reduce(0) { $0 + $1.minutes }
+        let meetingMinutes = offScreenMinutes.map { min(gap, $0) } ?? gap
+        if gap - meetingMinutes >= Waterfall.meetingsFloor {
+            rest.append(Item(name: ReaderShellCopy.shortSwitches, minutes: gap - meetingMinutes))
+        }
+        // The week's top apps first, so the colours Weeks names never move, then biggest first.
+        let id: (Item) -> String = { $0.key ?? $0.name }
+        let weekTop = week.order.prefix(WeekCalendar.topAppCount)
+        let leaders = weekTop.flatMap { name in sorted.filter { $0.name == name } }
+        let colors = AppPalette.assign((leaders + sorted).map { (id($0), $0.name) }, preferring: week.byKey)
         // Every bar but Total, biggest first, so a Meetings bar or Others can open the chart.
         var bars: [(kind: Kind, name: String, minutes: Int, colorHex: UInt32?, key: String?)] = top.map {
-            (.app, $0.name, $0.minutes, $0.colorHex, $0.key)
+            (.app, $0.name, $0.minutes, colors[id($0)], $0.key)
         }
         let othersMinutes = rest.reduce(0) { $0 + $1.minutes }
         // An Others with nothing in it is not drawn: a flat "Others 0m" bar says nothing.
         if othersMinutes > 0 {
             bars.append((.others, ReaderShellCopy.others, othersMinutes, nil, nil))
         }
-        let gap = activeMinutes - (top.reduce(0) { $0 + $1.minutes } + othersMinutes)
-        if gap >= Waterfall.meetingsFloor {
-            bars.append((.meetings, ReaderShellCopy.meetings, gap, nil, nil))
+        if meetingMinutes >= Waterfall.meetingsFloor {
+            bars.append((.meetings, ReaderShellCopy.meetings, meetingMinutes, nil, nil))
         }
         let ordered = bars.enumerated()
             .sorted { a, b in
@@ -156,6 +172,12 @@ public struct Waterfall: Sendable, Equatable {
         self.activeMinutes = activeMinutes
         self.longestFocusMinutes = longestFocusMinutes
         self.contextSwitches = contextSwitches
+        self.colors = colors
+    }
+
+    /// An app's colour, on its bar and everywhere the detail window draws it.
+    public func colorHex(forKey key: String) -> UInt32 {
+        colors[key] ?? AppPalette.hex(forApp: names[key] ?? key, key: key)
     }
 
     /// The day's chart from its stats, apps named the way the rest of the reader names them.
@@ -163,26 +185,42 @@ public struct Waterfall: Sendable, Equatable {
     ///
     /// - Parameter blocks: the day's blocks, for what each bar's tooltip says you were doing.
     ///   A real day and the sample week both come through here, with the store's blocks.
+    /// - Parameter week: the colours of the week the day is in.
+    /// - Parameter now: cuts a calendar meeting still running or still to come at this moment,
+    ///   as the stats do, so today's strip and times stop at now.
     public static func of(
-        _ stats: DailyStats, labels: TimelineLabels, blocks: [ActivityBlock] = []
+        _ stats: DailyStats, labels: TimelineLabels, blocks: [ActivityBlock] = [],
+        week: AppColors = AppColors(), now: Date? = nil
     ) -> Waterfall? {
         guard stats.activeMinutes > 0 else { return nil }
+        let blocks = StatsAggregator.clippedToNow(blocks, now: now)
         let apps = stats.byApp.map { slice -> Item in
             Item(name: name(of: slice, labels: labels), minutes: slice.minutes, key: slice.key)
         }
+        let (meetings, offScreen) = meetingStretches(of: blocks)
+        let offScreenSeconds = offScreen.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }
         var chart = Waterfall(
             apps: apps,
             activeMinutes: stats.activeMinutes,
             longestFocusMinutes: stats.longestFocusBlock?.minutes,
-            contextSwitches: stats.contextSwitches
+            contextSwitches: stats.contextSwitches,
+            week: week,
+            offScreenMinutes: blocks.isEmpty ? nil : StatsAggregator.minutes(offScreenSeconds)
         )
+        chart.day = stats.day
         chart.summaries = summaries(of: blocks)
         chart.moments = moments(of: blocks)
         chart.stretches = stretches(of: blocks)
-        chart.names = Dictionary(uniqueKeysWithValues: chart.stretches.keys.map { ($0, labels.app($0)) })
-        (chart.meetings, chart.offScreen) = meetingStretches(of: blocks)
+        chart.names = Dictionary(uniqueKeysWithValues: chart.stretches.keys.map { ($0, ReaderShellCopy.appName($0, labels: labels)) })
+        (chart.meetings, chart.offScreen) = (meetings, offScreen)
         chart.focus = stats.longestFocusBlock
-        if let key = chart.focus?.appKey { chart.names[key] = labels.app(key) }
+        if let key = chart.focus?.appKey { chart.names[key] = ReaderShellCopy.appName(key, labels: labels) }
+        // The apps the stats folded into one row have no item of their own, and still a stretch.
+        // They pick after the ones that have.
+        let folded = chart.stretches.keys.filter { chart.colors[$0] == nil && $0 != StatsAggregator.otherKey }
+        chart.colors = AppPalette.assign(
+            (chart.colors.keys.sorted() + folded.sorted()).map { ($0, chart.names[$0] ?? $0) },
+            preferring: week.byKey.merging(chart.colors) { $1 })
         return chart
     }
 
@@ -326,7 +364,7 @@ public struct Waterfall: Sendable, Equatable {
             let digits = slice.name.filter(\.isNumber)
             return ReaderShellCopy.moreApps(Int(digits) ?? 0)
         }
-        return labels.app(slice.key)
+        return ReaderShellCopy.appName(slice.key, labels: labels)
     }
 
     // MARK: Reading the chart (E2)
@@ -378,11 +416,27 @@ public struct Waterfall: Sendable, Equatable {
             ?? steps.firstIndex { $0.kind == .others }
     }
 
-    /// When the longest focus block ran: `09:30-10:45`.
+    /// When the longest focus block ran: `09:30-10:45`, or `Monday 23:30-01:00`.
     public func focusRange(timeZone: TimeZone, locale: Locale = Format.fixed) -> String? {
         guard let focus else { return nil }
-        return Format.clock(focus.start, timeZone: timeZone, locale: locale)
-            + "-" + Format.clock(focus.end, timeZone: timeZone, locale: locale)
+        return clock(focus.start, timeZone: timeZone, locale: locale)
+            + "-" + clock(focus.end, timeZone: timeZone, locale: locale)
+    }
+
+    /// Whether the focus block's clock times span more than the minutes it counts: short switches
+    /// to other apps inside it are left out, as they are of its app's bar.
+    public var focusSkips: Bool {
+        guard let focus else { return false }
+        return focus.end.timeIntervalSince(focus.start) / 60 - Double(focus.minutes) >= 1
+    }
+
+    /// `23:40`, or `Monday 23:40` when that is not on the day drawn: a stretch that ran over
+    /// midnight belongs to the day it ended in, and its start read as this evening's.
+    func clock(_ date: Date, timeZone: TimeZone, locale: Locale) -> String {
+        let clock = Format.clock(date, timeZone: timeZone, locale: locale)
+        guard let day, let range = DayBoundaries.range(day: day, timeZone: timeZone),
+              date < range.start || date > range.end else { return clock }
+        return "\(Format.weekday(date, timeZone: timeZone, locale: locale)) \(clock)"
     }
 
     /// The first start and the last end of the day's active time: `09:00 to 17:10`.
@@ -391,8 +445,8 @@ public struct Waterfall: Sendable, Equatable {
         guard let start = all.map(\.start).min(), let end = all.map(\.end).max() else { return nil }
         return L10n.format(
             "%1$@ to %2$@",
-            Format.clock(start, timeZone: timeZone, locale: locale),
-            Format.clock(end, timeZone: timeZone, locale: locale)
+            clock(start, timeZone: timeZone, locale: locale),
+            clock(end, timeZone: timeZone, locale: locale)
         )
     }
 
@@ -465,7 +519,8 @@ public struct Waterfall: Sendable, Equatable {
 
     public func sentence(for step: Step) -> String? {
         switch step.kind {
-        case .app, .meetings: return ReaderShellCopy.share(percent(step))
+        case .app: return ReaderShellCopy.share(percent(step))
+        case .meetings: return ReaderShellCopy.share(percent(step)) + "\n" + ReaderShellCopy.meetingsMeaning
         case .others, .total: return nil
         }
     }

@@ -144,6 +144,9 @@ public struct ReaderDocument: Equatable, Sendable {
     public let waterfall: Waterfall?
     /// The Weeks page's grid. Nil for a day.
     public let calendar: WeekCalendar.Week?
+    /// The store could not be read, so an empty page here does not mean an empty day. Such a page
+    /// is never kept (`ReaderDocumentCache.store`).
+    public var readFailed = false
 
     public init(
         selection: ReaderSelection,

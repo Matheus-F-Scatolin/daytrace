@@ -40,10 +40,25 @@ public struct ReaderDocumentCache: Sendable {
         return entry.document
     }
 
+    /// Whether an open past page that drew nothing is worth reading again: its day's row moved
+    /// since, or the read behind it failed. The minute's tick only rebuilds a page holding today, so a past
+    /// day opened too early stayed empty until it was left.
+    public func shouldReadAgain(
+        _ document: ReaderDocument, index: [String: DayIndexEntry], today: String, now: Date = Date()
+    ) -> Bool {
+        if ReaderTick.holdsToday(document.selection, today: today, timeZone: timeZone) { return false }
+        // Not in the index either way, when its week is not loaded.
+        if document.readFailed { return true }
+        guard case let .day(day) = document.selection, document.waterfall == nil,
+              index[day]?.hasTimeline == true else { return false }
+        return self.document(for: document.selection, index: index, now: now) == nil
+    }
+
     /// Keeps `document`, stamped with the rows it was built from.
     public mutating func store(
         _ document: ReaderDocument, builtFrom index: [String: DayIndexEntry], at now: Date = Date()
     ) {
+        guard !document.readFailed else { return }
         let selection = document.selection
         entries[selection] = Entry(
             document: document, rows: rows(of: selection, index: index), builtAt: now

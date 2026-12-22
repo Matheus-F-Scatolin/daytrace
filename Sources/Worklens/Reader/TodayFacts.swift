@@ -97,7 +97,7 @@ struct TodayFacts: View {
             guard let focus = chart.focus, chart.focusBar != nil,
                   let range = chart.focusRange(timeZone: .current, locale: .autoupdatingCurrent),
                   let app = chart.names[focus.appKey] else { return nil }
-            return ReaderShellCopy.focusWhen(range, app: app)
+            return ReaderShellCopy.focusWhen(range, app: app, skips: chart.focusSkips)
         default:
             return ReaderShellCopy.contextSwitchesMeaning
         }

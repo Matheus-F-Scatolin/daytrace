@@ -173,13 +173,10 @@ extension AppModel {
             return
         }
         let loaded = await readReaderIndex(db, paging: ReaderPaging())
-        let entries = Dictionary(
-            loaded.entries.map { ($0.day, $0) }, uniquingKeysWith: { first, _ in first }
-        )
         let today = DayBoundaries.dayString(Date())
         let days = ReaderIndex.weeks(entries: loaded.entries).flatMap(\.days).map(\.day)
         let day = days.contains(today) || days.isEmpty ? today : days[0]
-        let document = await buildReaderDocument(.day(day), db: db, entries: entries)
+        let document = await buildReaderDocument(.day(day), db: db)
         // Left twice at once, or the other call already swapped.
         guard isShowingSampleWeek else { return }
         Theme.Motion.run(.layout) {

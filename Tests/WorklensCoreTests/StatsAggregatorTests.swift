@@ -621,7 +621,7 @@ struct StatsSessionTests {
         #expect(result.sessionMinutes == 30)
     }
 
-    @Test("byTask, hourly and the focus metrics stay block-based")
+    @Test("byTask, hourly and the switch metrics stay block-based")
     func blockDerivedMetricsAreUntouched() {
         let sessions = [
             session(day, (9, 0), (9, 50), chrome),

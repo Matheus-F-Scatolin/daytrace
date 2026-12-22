@@ -161,7 +161,10 @@ struct TodayDetailWindow: View {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     header(detail, page: page)
-                    Text(detail.subtitle(key: keptApp, timeZone: .current, locale: .autoupdatingCurrent) ?? " ")
+                    Text(
+                        detail.subtitle(
+                            in: request.chart, key: keptApp, timeZone: .current, locale: .autoupdatingCurrent) ?? " "
+                    )
                         .font(ReaderTheme.Size.rowDetail)
                         .foregroundStyle(ReaderTheme.muted)
                         .id(page)
@@ -169,7 +172,8 @@ struct TodayDetailWindow: View {
                         .padding(.top, 4)
                         .padding(.horizontal, Self.margin)
                     // Its room is kept on a bar that is one app too, so the strip never moves (UX 21).
-                    ZStack {
+                    // The Meetings bar, which has no legend, says there what it counts.
+                    ZStack(alignment: .leading) {
                         if !detail.legend.isEmpty {
                             DetailLegend(
                                 entries: detail.legend, colorOf: { color(forKey: $0, in: request) },
@@ -178,6 +182,15 @@ struct TodayDetailWindow: View {
                             )
                             .id(page)
                             .transition(.opacity)
+                        } else if let note = detail.note {
+                            Text(note)
+                                .font(ReaderTheme.Size.rowDetail)
+                                .foregroundStyle(ReaderTheme.muted)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                                .padding(.horizontal, DetailLegend.itemPadding)
+                                .id(page)
+                                .transition(.opacity)
                         }
                     }
                     .frame(height: DetailLegend.height)
@@ -529,7 +542,7 @@ struct TodayDetailWindow: View {
 
     /// An app's own colour, on the bars that gather several (UX 23).
     private func color(forKey key: String, in request: WaterfallDetailRequest) -> Color {
-        Color(hex: AppPalette.hex(forApp: request.chart.names[key] ?? key, key: key))
+        Color(hex: request.chart.colorHex(forKey: key))
     }
 }
 
@@ -699,8 +712,8 @@ private struct DetailStrip<Page: Hashable>: View {
                             .monospacedDigit()
                             .foregroundStyle(ReaderTheme.muted)
                             .fixedSize()
-                            // The first label starts at the strip's start, the last ends at its
-                            // end, and the ones between centre on their hour.
+                            // The first label starts at the strip's start, one at the strip's
+                            // end ends there, and the ones between centre on their hour.
                             .alignmentGuide(.leading) { -(CGFloat(fraction) * (width - $0.width)) }
                             .transition(.opacity)
                     }
