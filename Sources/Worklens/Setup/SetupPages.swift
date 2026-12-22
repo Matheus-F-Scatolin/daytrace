@@ -523,11 +523,12 @@ struct SetupKeysPage: View {
     }
 
     /// The plan whose command was copied here is signed in: its line is read for a moment, then it
-    /// connects, unless you have left the page or the footer's button got there first.
+    /// connects, unless you have left the page, closed the window or the footer's button got there
+    /// first.
     private func finish(_ provider: SummaryProvider) {
         Task {
             try? await Task.sleep(for: .seconds(SignInHandoff.hold))
-            guard model.setupPage == .keys, !choice.connecting else { return }
+            guard model.setupWindowVisible, model.setupPage == .keys, !choice.connecting else { return }
             choice.connecting = true
             await model.connectSummaryProvider(provider)
             choice.connecting = false
