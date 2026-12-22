@@ -287,15 +287,18 @@ struct TimelineWriterTests {
             )
         }
 
-        // A quiet machine does this in well under 200 ms; with the whole suite running in
-        // parallel the same rebuild measures 250 ms, so the bound is wide enough to be about
-        // the code (a regression is slow every time) and not the scheduler. Best of three.
-        var elapsed = Double.infinity
+        // Best of three. A quiet machine does this in about 60 ms, a very busy one in 150 ms.
+        var spent = Double.infinity
         for _ in 0..<3 {
-            let started = Date()
-            _ = try await harness.writer.rebuild(day: day)
-            elapsed = min(elapsed, Date().timeIntervalSince(started))
+            spent = min(spent, try await harness.writer.processorSecondsToRebuild(day: day))
         }
-        #expect(elapsed < 1.0, "the fastest rebuild took \(Int(elapsed * 1000)) ms")
+        #expect(spent < 1.0, "the fastest rebuild used \(Int(spent * 1000)) ms of processor time")
+    }
+}
+
+extension TimelineWriter {
+    /// Measured on the actor, where `rebuild` is synchronous.
+    fileprivate func processorSecondsToRebuild(day: String) throws -> Double {
+        try processorSeconds { try rebuild(day: day) }
     }
 }
