@@ -269,7 +269,7 @@ struct ProjectsList: View {
                         field(L10n.format("Another name for %@", project.name)) { commitAlias(project) }
                     } else if !aliases.isEmpty {
                         AliasChips(aliases: aliases) { removeAlias($0, from: project) }
-                            .accessibilityElement(children: .combine)
+                            .accessibilityElement(children: .ignore)
                             .accessibilityLabel(L10n.format("also %@", aliases.joined(separator: ", ")))
                             .accessibilityActions {
                                 ForEach(aliases, id: \.self) { alias in
@@ -323,7 +323,7 @@ struct ProjectsList: View {
         let destinations = taxonomy.map { ProjectsTree.destinations(for: project, in: $0) } ?? []
         let rules = taxonomy.map { ProjectsTree.rules(for: project.key, in: $0) } ?? []
         return Menu {
-            Button(String(localized: "Rename…", comment: "Menu")) { renaming = project.key }
+            Button(String(localized: "Rename…", comment: "Menu")) { isRenaming(project.key).wrappedValue = true }
             Button(String(localized: "Add an alias…", comment: "Menu")) { begin(project, .alias) }
             Menu(String(localized: "Move to", comment: "Menu")) {
                 ForEach(destinations, id: \.key) { group in
@@ -768,6 +768,11 @@ private struct InlineName: View {
     @State private var hovered = false
     /// Return on a refused name can take the caret away for a moment; that is not leaving.
     @State private var holding = false
+    /// Return was refused and the name has not changed since: its line and its buttons stay up.
+    @State private var wasRefused = false
+    /// This edit has been saved or dropped, so nothing is left to do when the field goes.
+    @State private var settled = false
+    @State private var clicks: Any?
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -786,11 +791,19 @@ private struct InlineName: View {
                     .background(box.fill(ReaderTheme.field))
                     .overlay(box.strokeBorder(ReaderTheme.accent, lineWidth: 1.5))
                     .onSubmit(submit)
-                    .onExitCommand { isEditing = false }
+                    .onExitCommand {
+                        settled = true
+                        isEditing = false
+                    }
                     .onAppear {
                         draft = name
+                        settled = false
+                        wasRefused = false
                         focused = true
+                        watchClicks()
                     }
+                    .onDisappear(perform: stopWatching)
+                    .onChange(of: draft) { _, _ in wasRefused = false }
                     .onChange(of: focused) { was, now in if was, !now { left() } }
             } else {
                 Text(name)
@@ -812,18 +825,47 @@ private struct InlineName: View {
         .padding(.horizontal, -7)
         .padding(.vertical, -3)
         .settingsShake(shakes, reduceMotion: reduceMotion)
+        // Another name opened over this one: the field goes without losing the caret first.
+        .onChange(of: isEditing) { _, open in
+            guard !open, !settled else { return }
+            settled = true
+            if case let .save(value) = verdict(draft) { save(value) }
+        }
+    }
+
+    /// A click on an empty part of the page leaves the caret where it is, so a click anywhere
+    /// outside the field ends the edit here. It still does what it was for.
+    private func watchClicks() {
+        stopWatching()
+        clicks = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            guard !wasRefused, let editor = event.window?.firstResponder as? NSTextView else { return event }
+            let box: NSView = editor.superview ?? editor
+            let point = box.convert(event.locationInWindow, from: nil)
+            if !box.bounds.insetBy(dx: -8, dy: -4).contains(point) {
+                DispatchQueue.main.async { focused = false }
+            }
+            return event
+        }
+    }
+
+    private func stopWatching() {
+        if let clicks { NSEvent.removeMonitor(clicks) }
+        clicks = nil
     }
 
     private func submit() {
         let result = verdict(draft)
         switch result {
         case .same:
+            settled = true
             isEditing = false
         case let .save(value):
+            settled = true
             isEditing = false
             save(value)
         case .empty, .taken:
             holding = true
+            wasRefused = true
             refused(result, draft)
             DispatchQueue.main.async {
                 focused = true
@@ -834,6 +876,7 @@ private struct InlineName: View {
 
     private func left() {
         guard isEditing, !holding else { return }
+        settled = true
         isEditing = false
         if case let .save(value) = verdict(draft) { save(value) }
     }
