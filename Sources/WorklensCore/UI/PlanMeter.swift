@@ -130,10 +130,10 @@ public struct PlanMeter: Equatable, Sendable {
 
     // MARK: ChatGPT (C7)
 
-    /// Said in place of a ChatGPT meter: `codex exec` reports tokens per turn and no plan windows,
-    /// so there is no percentage to show, and none is estimated.
+    /// The info mark's tooltip on ChatGPT's card: `codex exec` reports tokens per turn and no plan
+    /// windows, so there is no meter to draw, and no percentage is estimated.
     public static var codexNotShared: String {
-        L10n.string("ChatGPT does not share how full your plan is with Daytrace. Daytrace stops only when ChatGPT says the limit is reached.")
+        L10n.string("ChatGPT doesn't share how full your plan is")
     }
 
     /// `At its limit; Daytrace tries again in 15 minutes.` while the chain is skipping ChatGPT
@@ -156,16 +156,6 @@ public struct PlanMeter: Equatable, Sendable {
             other: "At its limit; Daytrace tries again in %lld minutes.")
     }
 
-    /// `14 screenshots today · 39k sent · 2.9k returned`, or `Nothing summarized today`.
-    public static func usageLine(_ usage: ProviderUsage?, locale: Locale = Format.fixed) -> String {
-        guard let usage, usage.calls > 0 else { return L10n.string("Nothing summarized today") }
-        return [
-            L10n.plural(count: usage.screenshots, one: "%lld screenshot today", other: "%lld screenshots today"),
-            L10n.format("%@ sent", Format.tokens(usage.promptTokens, locale: locale)),
-            L10n.format("%@ returned", Format.tokens(usage.outputTokens, locale: locale)),
-        ].joined(separator: " \u{00B7} ")
-    }
-
     /// Said when Claude is in the order but no call has reported the plan yet.
     public static var noReading: String {
         L10n.string("The next summary through your Claude plan shows how full it is.")
@@ -186,6 +176,40 @@ public enum PlanThreshold {
         let lowest = Double(stops.first ?? 50), highest = Double(stops.last ?? 100)
         let clamped = min(max(percent, lowest), highest)
         return stops.min { abs(Double($0) - clamped) < abs(Double($1) - clamped) } ?? PlanHeadroom.defaultPercent
+    }
+
+    /// What a press on the handle's strip does (UX 60).
+    public enum Press: Sendable, Equatable {
+        /// The knob is held, this many points from its centre, so it never jumps to the pointer.
+        case grab(offset: Double)
+        /// A stop's tick or number: the knob glides there.
+        case go(Int)
+        /// An empty part of the strip.
+        case nothing
+    }
+
+    /// How close to the knob's centre a press takes hold of it, and how close to a stop, across,
+    /// it counts as one on that stop.
+    public static let reach = 14.0
+
+    /// Whether a press here takes hold of the knob. `x` and `y` are in the strip; `knobY` is the
+    /// knob's centre.
+    public static func holdsKnob(x: Double, y: Double, width: Double, value: Int, knobY: Double) -> Bool {
+        hypot(x - width * Double(value) / 100, y - knobY) <= reach
+    }
+
+    /// The knob first; then a stop, from `stopsY` (the top of the ticks) down; then nothing.
+    public static func press(
+        x: Double, y: Double, width: Double, value: Int, knobY: Double, stopsY: Double
+    ) -> Press {
+        guard width > 0 else { return .nothing }
+        if holdsKnob(x: x, y: y, width: width, value: value, knobY: knobY) {
+            return .grab(offset: x - width * Double(value) / 100)
+        }
+        guard y >= stopsY,
+              let stop = stops.min(by: { abs(width * Double($0) / 100 - x) < abs(width * Double($1) / 100 - x) }),
+              stop != value, abs(width * Double(stop) / 100 - x) <= reach else { return .nothing }
+        return .go(stop)
     }
 
     /// The stop `steps` away from `current`, for the arrow keys and VoiceOver: a value the file set

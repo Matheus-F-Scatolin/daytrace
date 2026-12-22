@@ -13,6 +13,13 @@ struct UsageSection: View {
     @State private var budgetText = ""
     /// What went wrong the last time Change… picked a folder, under the Data folder row (A11).
     @State private var folderProblem: String?
+    /// UX 39: the span the services' figures cover. Everything else on their cards is about today.
+    @State private var range: UsageSummary.Range = .today
+    /// UX 59: the bars and the meters rise on the first visit since Daytrace opened, and are
+    /// simply there on every later one.
+    @State private var opens = !UsageOpening.seen
+    /// The Gemini card is lifted over the next one while its tooltip shows.
+    @State private var geminiRaised = false
     @FocusState private var budgetFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -24,16 +31,14 @@ struct UsageSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
-            plans
-            hero
-            if UsageSummary.showsBudget(order: order, spent: spent) {
-                gemini
-            }
-            ProviderCards(model: model)
-            SpendChart(model: model)
+            services
+            SpendChart(model: model, opens: opens)
             storage
         }
-        .onAppear { budgetText = Self.amount(model.config.dailyBudgetUSD) }
+        .onAppear {
+            budgetText = Self.amount(model.config.dailyBudgetUSD)
+            UsageOpening.seen = true
+        }
         .onChange(of: model.config.dailyBudgetUSD) { _, value in
             if !budgetFocused { budgetText = Self.amount(value) }
         }
@@ -52,24 +57,57 @@ struct UsageSection: View {
 
     private var order: [SummaryProvider] { SummaryProviders.effective(model.config) }
 
-    /// C2: the budget is Gemini's alone, so it sits under Gemini's name, says what really happens
-    /// once it is spent, and — with a plan leading the hero — what Gemini spent today.
-    private var gemini: some View {
-        let heroIsScreenshots = UsageSummary.hero(
-            order: order, usage: model.summaryUsageToday, spent: spent, budget: budget
-        ).isScreenshots
-        return SettingsGroup(String(localized: "Gemini API key", comment: "Settings group")) {
-            budgetRow
-            if heroIsScreenshots {
-                SettingsRow(String(localized: "Spent today", comment: "Setting")) {
-                    SettingsValueText(Format.money(spent, locale: .autoupdatingCurrent))
-                        .contentTransition(reduceMotion ? .opacity : .numericText(value: spent))
-                        .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: spent)
+    // MARK: Services
+
+    /// UX 39: one card per service, and one switch beside the group's title. The switch rolls the
+    /// one line on each card that covers a span; the plan meters and the budget are about now.
+    private var services: some View {
+        SettingsGroup(
+            String(localized: "Services", comment: "Settings group: one card per way of summarizing"),
+            trailing: {
+                SettingsSegmented(
+                    label: String(localized: "Range", comment: "VoiceOver"),
+                    options: UsageSummary.Range.allCases.map { ($0, $0.title) },
+                    selection: range
+                ) { range = $0 }
+            }
+        ) {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(UsageSummary.services(order: order, week: model.summaryUsageWeek, spent: spent), id: \.self) { key in
+                    switch SummaryProvider(rawValue: key) {
+                    case .claude: ClaudePlanCard(model: model, range: range, opens: opens)
+                    case .codex: CodexPlanCard(model: model, range: range)
+                    case .gemini: geminiCard
+                    case nil: PlainServiceCard(model: model, provider: key, range: range)
+                    }
                 }
             }
-            // With a plan in the order only Gemini waits; summarizing carries on.
-            if !UsageSummary.hasPlan(order), model.menu.spendLevel == .over,
-               let target = model.menu.budgetRaiseTarget {
+            .padding(.top, 10)
+        }
+    }
+
+    /// The Gemini key's card: today against the budget, the budget itself, and its own line.
+    private var geminiCard: some View {
+        PlanCardFrame(brand: .gemini, title: String(localized: "Your Gemini API key", comment: "Usage card")) {
+            Text(UsageSummary.spentLine(spent: spent, budget: budget))
+                .font(ReaderTheme.Size.control)
+                .foregroundStyle(ReaderTheme.text)
+                .monospacedDigit()
+                .contentTransition(reduceMotion ? .opacity : .numericText(value: spent))
+                .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: spent)
+                .padding(.top, 12)
+            if budget > 0 {
+                SettingsMeter(
+                    fraction: UsageSummary.fraction(spent: spent, budget: budget),
+                    tint: Color(hex: AppPalette.family[4]), height: 8, fills: opens
+                )
+                .padding(.top, 8)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                budgetRow
+                // With a plan in the order only Gemini waits; summarizing carries on.
+                if !UsageSummary.hasPlan(order), model.menu.spendLevel == .over,
+                   let target = model.menu.budgetRaiseTarget {
                     SettingsRow(
                         String(localized: "Summarizing is on hold for today", comment: "Setting"),
                         detail: String(localized: "Screenshots are kept on hold until the budget allows them.", comment: "Setting detail")
@@ -81,81 +119,12 @@ struct UsageSection: View {
                         .buttonStyle(.settingsPrimary)
                     }
                 }
-        }
-    }
-
-    // MARK: Plans
-
-    /// C1, C7: how full each plan in the order is, first, since on a plan the dollars below are $0.
-    /// ChatGPT's card says plainly that its fill is not shared.
-    @ViewBuilder private var plans: some View {
-        let order = SummaryProviders.effective(model.config)
-        if order.contains(.claude) || order.contains(.codex) {
-            VStack(alignment: .leading, spacing: 8) {
-                if order.contains(.claude) { ClaudePlanCard(model: model) }
-                if order.contains(.codex) { CodexPlanCard(model: model) }
             }
+            .environment(\.settingsRowLine, false)
+            .padding(.top, 4)
+            ServiceLineView(model: model, provider: SummaryProvider.gemini.rawValue, range: range, raised: $geminiRaised)
         }
-    }
-
-    // MARK: Today
-
-    /// C2: screenshots summarized today when a plan leads the order, dollars when Gemini does.
-    /// Switching the order crossfades one into the other; the figures roll.
-    private var hero: some View {
-        let hero = UsageSummary.hero(order: order, usage: model.summaryUsageToday, spent: spent, budget: budget)
-        return ZStack(alignment: .topLeading) {
-            switch hero {
-            case let .screenshots(count, line, tokens):
-                VStack(alignment: .leading, spacing: 6) {
-                    heroFigure(Format.count(count, locale: .autoupdatingCurrent), value: Double(count))
-                    heroLine(line)
-                    if let tokens { heroSubline(tokens) }
-                }
-                .transition(Theme.Motion.transition(.opacity.combined(with: .offset(y: 6)), reduceMotion: reduceMotion))
-            case let .dollars(spent, line, plans, fraction):
-                VStack(alignment: .leading, spacing: 6) {
-                    heroFigure(Format.money(spent, locale: .autoupdatingCurrent), value: spent)
-                    heroLine(line)
-                    if let plans { heroSubline(plans) }
-                    SettingsMeter(fraction: fraction)
-                        .padding(.top, 8)
-                }
-                .transition(Theme.Motion.transition(.opacity.combined(with: .offset(y: 6)), reduceMotion: reduceMotion))
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: hero.isScreenshots)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func heroFigure(_ text: String, value: Double) -> some View {
-        Text(text)
-            .font(ReaderTheme.Size.hero)
-            .monospacedDigit()
-            .foregroundStyle(ReaderTheme.text)
-            .contentTransition(reduceMotion ? .opacity : .numericText(value: value))
-            .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: value)
-    }
-
-    /// D5: `$0.18 left` and the like roll with the hero figure when today's spend changes.
-    private func heroLine(_ text: String) -> some View {
-        Text(text)
-            .font(ReaderTheme.Size.rowTitle)
-            .foregroundStyle(ReaderTheme.muted)
-            .monospacedDigit()
-            .contentTransition(reduceMotion ? .opacity : .numericText())
-            .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: text)
-    }
-
-    private func heroSubline(_ text: String) -> some View {
-        Text(text)
-            .font(ReaderTheme.Size.rowDetail)
-            .foregroundStyle(ReaderTheme.faint)
-            .monospacedDigit()
-            .contentTransition(reduceMotion ? .opacity : .numericText())
-            .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: text)
-            .fixedSize(horizontal: false, vertical: true)
+        .zIndex(geminiRaised ? 1 : 0)
     }
 
     private var budgetRow: some View {
@@ -245,7 +214,7 @@ struct UsageSection: View {
                     }
                     SettingsMeter(
                         fraction: budgetBytes > 0 ? Double(model.screenshotBytes) / Double(budgetBytes) : 0,
-                        warnAbove: Self.diskWarnAbove
+                        warnAbove: Self.diskWarnAbove, fills: opens
                     )
                     .frame(width: 180)
                 }
@@ -299,167 +268,77 @@ struct UsageSection: View {
     }
 }
 
-// MARK: - Summaries per provider
+/// UX 59: whether Settings → Usage has been on screen since Daytrace opened.
+@MainActor private enum UsageOpening {
+    static var seen = false
+}
 
-/// C3: one card per way of summarizing — screenshots, tokens sent and returned, the average per
-/// screenshot, dollars only where a call costs money — for today or the last 7 days. Switching
-/// the range slides the segment and rolls the figures; the bar's hover splits the tokens.
-private struct ProviderCards: View {
+/// A way of summarizing Daytrace has no plan or budget for: its name and its line.
+private struct PlainServiceCard: View {
     @ObservedObject var model: AppModel
-    @State private var range: UsageSummary.Range = .today
+    let provider: String
+    let range: UsageSummary.Range
+    @State private var raised = false
 
     var body: some View {
-        let cards = UsageSummary.providerCards(
-            order: SummaryProviders.effective(model.config),
-            usage: range == .today ? model.summaryUsageToday : model.summaryUsageWeek,
-            range: range
-        )
-        if !cards.isEmpty {
-            SettingsGroup(
-                String(localized: "Summaries", comment: "Settings group"),
-                trailing: {
-                    SettingsSegmented(
-                        label: String(localized: "Range", comment: "VoiceOver"),
-                        options: UsageSummary.Range.allCases.map { ($0, $0.title) },
-                        selection: range
-                    ) { range = $0 }
-                }
-            ) {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(cards) { ProviderCardView(card: $0, range: range) }
-                }
-                .padding(.top, 10)
-            }
+        PlanCardFrame(brand: nil, title: UsageSummary.providerTitle(provider)) {
+            ServiceLineView(model: model, provider: provider, range: range, raised: $raised)
         }
+        .zIndex(raised ? 1 : 0)
     }
 }
 
-private struct ProviderCardView: View {
-    let card: UsageSummary.ProviderCard
+/// UX 39: `412 screenshots · 1.2M sent · 38k returned`, for the switch's range. The figures roll
+/// when it changes, and pointing at the line splits them.
+struct ServiceLineView: View {
+    @ObservedObject var model: AppModel
+    let provider: String
     let range: UsageSummary.Range
-    @State private var tipX: CGFloat?
+    /// Up while the tooltip shows, so the card can draw over the one after it.
+    @Binding var raised: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let barHeight: CGFloat = 8
-
     var body: some View {
-        PlanCardFrame(brand: brand, title: card.title, accessory: {
-            if let money = card.money {
-                Text(money)
-                    .font(ReaderTheme.Size.rowDetail)
-                    .foregroundStyle(ReaderTheme.muted)
-                    .monospacedDigit()
-                    .contentTransition(reduceMotion ? .opacity : .numericText())
-                    .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: money)
-            }
-        }) {
-            if let empty = card.empty {
-                Text(empty)
-                    .font(ReaderTheme.Size.rowDetail)
-                    .foregroundStyle(ReaderTheme.faint)
-                    .padding(.top, 6)
-                    .transition(.opacity)
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    (Text(Format.count(card.screenshots, locale: .autoupdatingCurrent))
-                        .font(ReaderTheme.Size.listTitle)
-                        .foregroundColor(ReaderTheme.text)
-                        + Text(" " + card.screenshotsWord)
-                        .font(ReaderTheme.Size.control)
-                        .foregroundColor(ReaderTheme.muted))
-                        .monospacedDigit()
-                        .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(card.screenshots)))
-                    HStack(spacing: 12) {
-                        ForEach(Array(card.figures.enumerated()), id: \.offset) { _, figure in
-                            (Text(figure.before) + Text(figure.value).foregroundColor(ReaderTheme.text).fontWeight(.medium)
-                                + Text(figure.after))
-                                .monospacedDigit()
-                                .contentTransition(reduceMotion ? .opacity : .numericText())
-                        }
-                    }
-                    .font(ReaderTheme.Size.rowDetail)
-                    .foregroundStyle(ReaderTheme.muted)
-                    bar.padding(.top, 4)
-                }
-                .padding(.top, 6)
-                .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: card)
-                .transition(.opacity)
-            }
-        }
-        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: card.empty == nil)
-        .zIndex(tipX == nil ? 0 : 1)
-    }
-
-    private var brand: BrandMark? {
-        switch SummaryProvider(rawValue: card.provider) {
-        case .claude: .claude
-        case .codex: .openAI
-        case .gemini: .gemini
-        case nil: nil
-        }
-    }
-
-    /// The provider's own shade: terracotta for Claude, the dark total bar for ChatGPT, and the
-    /// palette's blue for Gemini.
-    private var tint: Color {
-        switch SummaryProvider(rawValue: card.provider) {
-        case .claude: ReaderTheme.accent
-        case .codex: ReaderTheme.totalBar
-        // AppPalette's fifth family colour, the Gemini card's in the approved mock.
-        case .gemini: Color(hex: AppPalette.family[4])
-        case nil: ReaderTheme.muted
-        }
-    }
-
-    /// Sent fresh, sent from cache, returned: three lengths on one track, as shares of the
-    /// busiest card, so the cards read against each other.
-    private var bar: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let length = { (fraction: Double) -> CGFloat in fraction > 0 ? max(3, CGFloat(fraction) * width) : 0 }
-            HStack(spacing: 0) {
-                Rectangle().fill(tint).frame(width: length(card.freshFraction))
-                Rectangle().fill(tint.opacity(0.42)).frame(width: length(card.cachedFraction))
-                Rectangle().fill(tint).overlay(ReaderTheme.text.opacity(0.45)).frame(width: length(card.returnedFraction))
-                Spacer(minLength: 0)
-            }
-            .frame(height: Self.barHeight)
-            .background(ReaderTheme.line)
-            .clipShape(Capsule())
-            .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout), value: card)
+        let usage = range == .today ? model.summaryUsageToday : model.summaryUsageWeek
+        let line = UsageSummary.serviceLine(provider, usage: usage[provider], range: range)
+        text(line)
+            .font(ReaderTheme.Size.rowDetail)
+            .foregroundStyle(ReaderTheme.muted)
+            .monospacedDigit()
+            .contentTransition(reduceMotion ? .opacity : .numericText())
+            .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: line)
             .contentShape(Rectangle())
-            .onContinuousHover { phase in
-                switch phase {
-                case let .active(location): tipX = location.x
-                case .ended: tipX = nil
-                }
-            }
+            .onHover { raised = $0 && line.empty == nil }
             .overlay(alignment: .topLeading) {
-                if let tipX {
-                    tooltip
-                        .fixedSize()
-                        .alignmentGuide(.top) { $0[.bottom] + 8 }
-                        .alignmentGuide(.leading) { size in
-                            -min(max(0, tipX - size.width / 2), max(0, width - size.width))
-                        }
-                        .allowsHitTesting(false)
-                        .transition(.opacity)
+                if raised, line.empty == nil {
+                    ReaderTooltip(
+                        title: title, value: range.title,
+                        rows: line.tooltip.map { (label: $0.indented ? "   " + $0.label : $0.label, value: $0.value) }
+                    )
+                    .fixedSize()
+                    .alignmentGuide(.top) { $0[.bottom] + 8 }
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
                 }
             }
-            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: tipX == nil)
-        }
-        .frame(height: Self.barHeight)
-        .accessibilityElement()
-        .accessibilityLabel(String(localized: "Tokens sent and returned", comment: "VoiceOver"))
-        .accessibilityValue(card.tooltip.map { "\($0.label) \($0.value)" }.joined(separator: ", "))
+            .animation(Theme.Motion.animation(.hover, reduceMotion: reduceMotion), value: raised)
+            .padding(.top, 12)
+            .padding(.bottom, 2)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(line.spoken)
+            .accessibilityValue(range.title)
     }
 
-    private var tooltip: some View {
-        ReaderTooltip(
-            title: card.title,
-            value: range.title,
-            rows: card.tooltip.map { (label: $0.indented ? "   " + $0.label : $0.label, value: $0.value) }
-        )
+    private var title: String { UsageSummary.providerTitle(provider) }
+
+    private func text(_ line: UsageSummary.ServiceLine) -> Text {
+        if let empty = line.empty { return Text(empty) }
+        return line.figures.enumerated().reduce(Text(verbatim: "")) { text, item in
+            let figure = item.element
+            return text + Text(verbatim: (item.offset == 0 ? "" : " \u{00B7} ") + figure.before)
+                + Text(verbatim: figure.value).foregroundColor(ReaderTheme.text).fontWeight(.semibold)
+                + Text(verbatim: figure.after)
+        }
     }
 }
 
@@ -477,11 +356,17 @@ private struct SpendChart: View {
     /// Where the pointer is over the plot. A reference the chart does not observe, so moving the
     /// pointer redraws only the card that follows it.
     @State private var pointer = ChartPointer()
-    /// False until the first frame, so the bars grow in once when the page opens.
-    @State private var grown = false
+    /// False until the first frame of the first visit, so the bars grow in once (UX 59).
+    @State private var grown: Bool
     /// True once the opening sweep has finished; later changes use the layout spring.
-    @State private var swept = false
+    @State private var swept: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(model: AppModel, opens: Bool) {
+        self.model = model
+        _grown = State(initialValue: !opens)
+        _swept = State(initialValue: !opens)
+    }
 
     var body: some View {
         // Worked out when the ledger was read (`AppModel.refreshSpendHistory`): nothing here or
@@ -660,14 +545,14 @@ private struct SpendChart: View {
         .accessibilityLabel(String(localized: "Summaries for the last 30 days", comment: "VoiceOver"))
     }
 
-    /// D5: as the page opens the bars rise left to right in one sweep, on the curve Today's
-    /// waterfall rises on (a named exception to the tokens, like it), each 14 ms after the one to
-    /// its left. After that, the layout spring with a few milliseconds between bars. No movement
+    /// D5, UX 59: on the first visit the bars rise left to right in one short sweep, on the curve
+    /// Today's waterfall rises on (a named exception to the tokens, like it), each 6 ms after the
+    /// one to its left. After that, the layout spring with a few milliseconds between bars. No movement
     /// under Reduce Motion.
     private func barAnimation(_ index: Int) -> Animation? {
         if reduceMotion { return nil }
         guard swept else {
-            return Self.rise.delay(Self.sweepDelay + Double(index) * Self.sweepStagger)
+            return Self.rise.delay(Double(index) * Self.sweepStagger)
         }
         return Theme.Motion.layout.delay(Double(index) * 0.007)
     }
@@ -683,11 +568,11 @@ private struct SpendChart: View {
     /// The space the bars are laid out in, which the hover reads the pointer in.
     private static let plotSpace = "SpendChart.plot"
 
-    private static let rise: Animation = .timingCurve(0.2, 0.7, 0.2, 1, duration: 0.5)
-    private static let sweepDelay = 0.12
-    private static let sweepStagger = 0.014
+    private static let rise: Animation = .timingCurve(0.2, 0.7, 0.2, 1, duration: riseLength)
+    private static let riseLength = 0.32
+    private static let sweepStagger = 0.006
     /// The whole sweep: the last bar's delay and its rise, and a little to spare.
-    private static let sweepLength = sweepDelay + 30 * sweepStagger + 0.6
+    private static let sweepLength = 30 * sweepStagger + riseLength + 0.1
 
     /// The band and the card's figures move to the day under the pointer at once: a glide behind
     /// the pointer read as lag.
