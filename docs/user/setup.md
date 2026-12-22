@@ -196,7 +196,7 @@ it. Four pages:
 2. **Screen Recording**, which macOS only hands to a copy of Daytrace that starts *after* you
    allow it. One button walks you through: **Allow Screen Recording** asks macOS, waits while
    you are in System Settings, and when you come back counts three seconds down to a relaunch
-   that picks the grant up (**Not now** holds it). **Trouble?** has **Open System Settings** and
+   that picks the grant up (**I haven't turned it on yet** goes back to waiting). **Trouble?** has **Open System Settings** and
    **Check again**. **Skip for now** leaves it for later; the menu keeps offering the grant.
 3. **How Daytrace summarizes.** Three tiles: **Claude**, **ChatGPT** and **Gemini**, each with
    one line and a pill with the same words Settings → Connections uses (**Connected**, **Not

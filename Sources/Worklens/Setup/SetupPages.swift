@@ -239,10 +239,7 @@ struct SetupScreenRecordingPage: View {
                 if !granted {
                     DisclosureGroup(ScreenRecordingFlow.trouble, isExpanded: $showingTrouble) {
                         HStack(spacing: Theme.Space.row) {
-                            Button(String(localized: "Open System Settings", comment: "Button")) {
-                                ScreenCaptureService.openScreenRecordingSettings()
-                                move { flow.openedSettings() }
-                            }
+                            openSystemSettings
                             Text(verbatim: "\u{00B7}").foregroundStyle(ReaderTheme.muted)
                             Button(SetupCopy.checkAgainLabel) { model.recheckPermissions() }
                             Spacer(minLength: 0)
@@ -328,18 +325,33 @@ struct SetupScreenRecordingPage: View {
                 .disabled(!flow.buttonEnabled)
                 .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: title)
             }
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(flow.hint)
                     .font(Theme.Text.metadata)
                     .foregroundStyle(ReaderTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                // The way back to the list, where the hint has just asked you to go.
+                if flow.phase == .waiting {
+                    openSystemSettings
+                        .buttonStyle(.settingsLink)
+                        .font(Theme.Text.metadata)
+                }
                 Spacer(minLength: Theme.Space.row)
-                if flow.offersNotNow {
-                    Button(String(localized: "Not now", comment: "Button")) { move { flow.notNow() } }
+                if flow.offersNotYet {
+                    Button(String(localized: "I haven't turned it on yet", comment: "Button")) {
+                        move { flow.notYet() }
+                    }
                         .buttonStyle(.settingsLink)
                         .font(Theme.Text.metadata)
                 }
             }
+        }
+    }
+
+    private var openSystemSettings: some View {
+        Button(String(localized: "Open System Settings", comment: "Button")) {
+            ScreenCaptureService.openScreenRecordingSettings()
+            move { flow.openedSettings() }
         }
     }
 
@@ -364,7 +376,7 @@ struct SetupScreenRecordingPage: View {
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 280))
             model.relaunch()
             try? await Task.sleep(for: .seconds(2))
-            move { flow.notNow() }
+            move { flow.relaunchDidNotHappen() }
             withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { leaving = false }
         }
     }

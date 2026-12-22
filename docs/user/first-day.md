@@ -55,7 +55,8 @@ button reads **Waiting for you in System Settings…**.
 
 The grant reaches a copy of Daytrace that starts afterwards, so when you come back to Daytrace
 the button counts down, **Relaunching in 3…**, and Daytrace relaunches itself; press it to go at
-once, or **Not now** to leave it on **Relaunch to finish**. The welcome window comes back to the
+once, or **I haven't turned it on yet** to go back to waiting, with
+**Open System Settings** beside the line that says what to do. The welcome window comes back to the
 page you were on: with the grant, the button has become **Screen Recording is on.** beside a
 check that draws itself, and **Continue** lights up; if the answer did not take, one line at the
 top says *Screen Recording is still off.* and the button starts over. **Trouble?** under the button has **Open System Settings** and **Check again**.
@@ -145,7 +146,8 @@ The menu is one line of status, one tally, and at most one row asking to be fixe
   you every `PAUSE_REMINDER_HOURS` (4) that it is still paused, and the menu's first row becomes
   **Resume**. A pause with an end draws its own icon and counts down —
   `Paused · 12 minutes left` — so a pause that comes back by itself never looks like one that
-  stays off until you say otherwise.
+  stays off until you say otherwise. While paused, **Pause for longer** offers only the choices
+  that end later than the pause you are in.
 - **Working.** A thin arc joins whatever the icon was already showing while anything you set
   going — a sync, a reload, a deletion — is still running, and leaves when it finishes. It is a
   treatment over the state, not a state of its own: a paused Daytrace that is syncing still reads

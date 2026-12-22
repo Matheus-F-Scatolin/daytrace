@@ -1679,7 +1679,7 @@ group — instead of eighteen items separated by `Divider()`s. Whether `MenuBarE
 `Section` *header* is macOS's call; where it does not, a section still separates, which is the
 divider the file used before, so the grouping is safe either way. Four things moved or folded.
 The three sibling "Pause …" buttons became one `Menu("Pause")` over `PauseChoice`
-(`15 minutes` / `1 hour` / `Until tomorrow` / `Until I resume`), reachable *while paused*, which is what lets a pause be extended
+(`15 minutes` / `1 hour` / `Until tomorrow` / `Until I resume`), reachable *while paused* with only the choices that end later (`PauseChoice.offered`), which is what lets a pause be extended
 — `MenuModel.canPause` is true for `.paused` now. (#299 removed `activePauseChoice` and the
 optional-permission `advisoryLine`, which #231's menu stopped drawing; the optional grants live in
 Settings → Permissions only.) The build stamp and
@@ -1689,8 +1689,8 @@ menu: a pending update is a fact about the install, not a maintenance control), 
 carry key equivalents (⌘P pause/resume, ⌘N capture now, ⌘O reader, ⌘⌫ delete the
 last 10 minutes); these fire only while the menu is open — an
 `LSUIElement` app has no main menu — so they exist to be drawn at the right edge and read by
-VoiceOver. The one key that works with the menu shut is the global hotkey. Pressing the hotkey now answers on three channels — `note(notice:)`, the `HUD` (E9: the lens and
-"Paused" or "Capturing", a non-activating panel low on the screen; a notification is posted only
+VoiceOver. The one key that works with the menu shut is the global hotkey. Pressing the hotkey now answers on three channels — `note(notice:)`, the `HUD` (E9: a pill reading
+"Paused until you resume" or "Capturing", a non-activating panel low on the screen; a notification is posted only
 when the press resumed capture with Screen Recording missing), and
 an `NSAccessibility.announcementRequested` that is best-effort, since an announcement from a
 background app is not reliably spoken while another app is frontmost — and "Capture now" leaves a
