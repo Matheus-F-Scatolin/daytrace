@@ -970,6 +970,7 @@
 
 /* UX weeks */
 "%lld more" = "mais %lld";
+"Also %@" = "Também %@";
 "Back to this week" = "Voltar para esta semana";
 
 /* UX settings */

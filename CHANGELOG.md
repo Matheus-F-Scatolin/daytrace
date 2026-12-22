@@ -262,6 +262,8 @@ and opening a fresh empty one above it.
   never for the sample week or an install that was already running.
 
 ### Fixed
+- **A Weeks card says the same times as its block.** When a meeting covers part of a block, the card
+  gives the times that are drawn, and names the rest on its own line, such as "Also 09:00-09:20".
 - **The window behind a bar closes clean, and the keyboard goes where you are.** Closing it any
   way takes the mark off Today. Its strip stays put from bar to bar, its count follows the app you
   picked, and a moment you found is marked on the strip. The ring shows on Today's bars only after
