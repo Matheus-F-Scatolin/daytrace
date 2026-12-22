@@ -245,4 +245,9 @@ public enum ReaderShellCopy {
     public static func more(_ count: Int) -> String {
         L10n.format("%lld more", count)
     }
+
+    /// `Also 09:00-09:20`, on a Weeks card: the block's time a meeting left no room to draw.
+    public static func also(_ times: String) -> String {
+        L10n.format("Also %@", times)
+    }
 }

@@ -668,7 +668,8 @@ struct WeekGrid: View {
             }
             if room >= 44 {
                 // The times of the piece that is drawn, so the label agrees with the hours beside
-                // it when a meeting's chip covers part of the block. The card has the whole block.
+                // it when a meeting's chip covers part of the block. The card says the same times, and
+                // names what is left out (`WeekCalendar.cardTimes`).
                 Text(WeekCalendar.range(drawn.start, drawn.end)).opacity(0.7).lineLimit(1)
                     // The narrowest window is a point or two short of both times.
                     .minimumScaleFactor(0.85)
@@ -781,12 +782,16 @@ struct WeekGrid: View {
         // I2: the sentence that says what the stretch was, above its apps.
         if let block = found.block {
             let apps = WeekCalendar.cardApps(block.apps)
+            let times = WeekCalendar.cardTimes(
+                block, drawn: found.drawn, meetings: week.days[found.index].meetings
+            )
             ReaderTooltip(
                 title: block.category.name,
-                value: WeekCalendar.range(block.start, block.end),
+                value: times.shown,
                 detail: block.summary,
                 rows: apps.named.map { ($0.name, Waterfall.duration($0.minutes)) },
                 rest: apps.rest.map { (ReaderShellCopy.more($0.count), Waterfall.duration($0.minutes)) },
+                sentences: times.also.map { [$0] } ?? [],
                 showsWholeDetail: tourOpens,
                 chrome: false
             )
@@ -804,7 +809,8 @@ struct WeekGrid: View {
     }
 
     private typealias Found = (
-        index: Int, top: CGFloat, block: WeekCalendar.Block?, meeting: WeekCalendar.Meeting?
+        index: Int, top: CGFloat, block: WeekCalendar.Block?, drawn: WeekCalendar.Placement.Span?,
+        meeting: WeekCalendar.Meeting?
     )
 
     /// The block or chip `id` names, and where it is drawn from: the card lines up with that.
@@ -815,11 +821,12 @@ struct WeekGrid: View {
         let day = week.days[index]
         let placed = placement(day)
         if parts[1] == "b", let block = day.blocks.first(where: { $0.id == parts[2] }) {
-            return (index, y(placed.blocks[block.id]?.start ?? block.start), block, nil)
+            let drawn = placed.blocks[block.id]
+            return (index, y(drawn?.start ?? block.start), block, drawn, nil)
         }
         if let meeting = day.meetings.first(where: { $0.id == parts[2] }) {
             let top = placed.meetings[meeting.id]?.start ?? max(week.windowStart, meeting.start)
-            return (index, y(top), nil, meeting)
+            return (index, y(top), nil, nil, meeting)
         }
         return nil
     }

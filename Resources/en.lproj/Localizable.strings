@@ -1239,6 +1239,7 @@
 
 /* UX weeks */
 "%lld more" = "%lld more";
+"Also %@" = "Also %@";
 "Back to this week" = "Back to this week";
 
 /* UX settings */

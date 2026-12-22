@@ -83,6 +83,31 @@ extension WeekCalendar {
             rest: (rest.count, rest.reduce(0) { $0 + $1.minutes })
         )
     }
+
+    /// The times a block's card says: `shown` is the piece the grid draws, the same words as the
+    /// block's own label. A meeting's chip can leave part of the block undrawn; the card's minutes
+    /// still count that part, so `also` names it: `Also 09:00-09:20`. Nil when nothing is left out.
+    public static func cardTimes(
+        _ block: Block, drawn: Placement.Span?, meetings: [Meeting]
+    ) -> (shown: String, also: String?) {
+        guard let drawn else { return (range(block.start, block.end), nil) }
+        var left = [
+            Placement.Span(start: block.start, end: drawn.start),
+            Placement.Span(start: drawn.end, end: block.end),
+        ]
+        // A meeting's own minutes are the meeting's, not the block's.
+        for meeting in meetings {
+            left = left.flatMap { piece -> [Placement.Span] in
+                guard meeting.start < piece.end, meeting.end > piece.start else { return [piece] }
+                return [
+                    Placement.Span(start: piece.start, end: meeting.start),
+                    Placement.Span(start: meeting.end, end: piece.end),
+                ]
+            }
+        }
+        let times = left.filter { $0.end - $0.start >= 1 }.map { range($0.start, $0.end) }
+        return (range(drawn.start, drawn.end), times.isEmpty ? nil : ReaderShellCopy.also(times.joined(separator: ", ")))
+    }
 }
 
 extension WeekCalendar.Week {

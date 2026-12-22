@@ -74,6 +74,43 @@ struct WeekHoverTests {
         #expect(ReaderShellCopy.more(rest.count) == "2 more")
     }
 
+    // MARK: The times
+
+    private func block(_ start: Double, _ end: Double) -> WeekCalendar.Block {
+        WeekCalendar.Block(category: .app("Claude Desktop"), start: start, end: end, apps: [])
+    }
+
+    /// The sample Monday: twenty minutes before the standup are too short to draw.
+    @Test func theCardSaysTheTimesItsBlockDoesAndNamesTheRest() {
+        let standup = WeekCalendar.Meeting(title: "Team standup", start: 560, end: 575)
+        let times = WeekCalendar.cardTimes(
+            block(540, 660), drawn: .init(start: 575, end: 660), meetings: [standup])
+        #expect(times.shown == "09:35-11:00")
+        #expect(times.also == "Also 09:00-09:20")
+    }
+
+    @Test func aWholeBlockHasNothingToAdd() {
+        let whole = WeekCalendar.cardTimes(block(540, 660), drawn: .init(start: 540, end: 660), meetings: [])
+        #expect(whole.shown == "09:00-11:00")
+        #expect(whole.also == nil)
+        // A chip that covers only its own meeting leaves nothing of the block out.
+        let after = WeekCalendar.cardTimes(
+            block(540, 660), drawn: .init(start: 555, end: 660),
+            meetings: [WeekCalendar.Meeting(title: "Standup", start: 540, end: 555)])
+        #expect(after.also == nil)
+        #expect(WeekCalendar.cardTimes(block(540, 660), drawn: nil, meetings: []).shown == "09:00-11:00")
+    }
+
+    @Test func bothEndsCanBeLeftOut() {
+        let meetings = [
+            WeekCalendar.Meeting(title: "Standup", start: 550, end: 565),
+            WeekCalendar.Meeting(title: "Sync", start: 640, end: 650),
+        ]
+        let times = WeekCalendar.cardTimes(
+            block(540, 660), drawn: .init(start: 565, end: 640), meetings: meetings)
+        #expect(times.also == "Also 09:00-09:10, 10:50-11:00")
+    }
+
     // MARK: The legend
 
     private func week(_ names: [String], others: Bool) -> WeekCalendar.Week {
