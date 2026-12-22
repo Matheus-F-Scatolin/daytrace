@@ -374,6 +374,11 @@ struct SetupScreenRecordingPage: View {
         withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { leaving = true }
         Task {
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 280))
+            // "I haven't turned it on yet", pressed while the page was fading, still holds.
+            guard flow.buttonRelaunches else {
+                withAnimation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion)) { leaving = false }
+                return
+            }
             model.relaunch()
             try? await Task.sleep(for: .seconds(2))
             move { flow.relaunchDidNotHappen() }

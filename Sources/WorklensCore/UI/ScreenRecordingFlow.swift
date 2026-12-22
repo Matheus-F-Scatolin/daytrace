@@ -55,8 +55,8 @@ public struct ScreenRecordingFlow: Equatable, Sendable {
         phase = .waiting
     }
 
-    /// Open System Settings, beside the hint or under Trouble?: from anywhere but granted, the flow waits
-    /// for you to come back again.
+    /// Open System Settings, beside the hint or under Trouble?: from anywhere but granted, the
+    /// flow waits for you to come back again.
     public mutating func openedSettings() {
         guard phase != .granted else { return }
         phase = .waiting
