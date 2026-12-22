@@ -517,6 +517,8 @@ private struct PlanThresholdScale: View {
     @State private var snapped: Int?
     /// What this press turned out to be, decided once, where it landed.
     @State private var press: PlanThreshold.Press?
+    /// Down while the button is: a drag the system takes away ends here without `onEnded`.
+    @GestureState private var pressing = false
     @State private var overKnob = false
     @FocusState private var focused: Bool
 
@@ -586,6 +588,10 @@ private struct PlanThresholdScale: View {
             }
             .thresholdCursor(over: overKnob || held != nil, holding: held != nil)
             .gesture(drag(width: width), including: enabled ? .all : .none)
+            .onChange(of: pressing) { _, down in
+                // A turn later, so a press that was let go has already been through `onEnded`.
+                if !down { DispatchQueue.main.async { if !pressing { abandon() } } }
+            }
         }
         .frame(height: Self.height)
         .focusable(enabled)
@@ -621,11 +627,13 @@ private struct PlanThresholdScale: View {
 
     private func drag(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($pressing) { _, down, _ in down = true }
             .onChanged { gesture in
                 if press == nil { begin(at: gesture.startLocation, width: width) }
                 guard case let .grab(offset) = press else { return }
-                let x = Double(gesture.location.x) - offset
-                let percent = min(max(x / max(Double(width), 1) * 100, 50), 100)
+                guard let percent = PlanThreshold.held(
+                    x: gesture.location.x, offset: offset, width: width,
+                    moved: snapped != nil || gesture.translation.width != 0) else { return }
                 held = percent
                 let stop = PlanThreshold.snap(percent)
                 if stop != (snapped ?? value) {
@@ -645,6 +653,17 @@ private struct PlanThresholdScale: View {
             }
     }
 
+    /// The press ended without being let go: back to the stop it began on, with nothing saved.
+    private func abandon() {
+        guard press != nil else { return }
+        press = nil
+        guard let from = start else { return }
+        start = nil
+        snapped = nil
+        held = nil
+        onCommit(from)
+    }
+
     private func begin(at point: CGPoint, width: CGFloat) {
         let landed = PlanThreshold.press(
             x: point.x, y: point.y, width: width, value: value,
@@ -654,6 +673,7 @@ private struct PlanThresholdScale: View {
         case .grab:
             focused = true
             start = value
+            held = Double(value)
         case let .go(stop):
             focused = true
             move(to: stop, save: true)

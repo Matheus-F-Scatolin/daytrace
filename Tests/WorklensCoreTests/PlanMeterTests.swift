@@ -187,6 +187,16 @@ struct CodexPlanCardTests {
 
 @Suite("Plan threshold handle (C5)")
 struct PlanThresholdTests {
+    @Test("a click on the knob moves nothing, even between two stops; a drag keeps its offset (UX 60)")
+    func heldKnob() {
+        // 73 from the file, on a strip 600 wide: its knob is at 438, pressed 4 to the right.
+        #expect(PlanThreshold.held(x: 442, offset: 4, width: 600, moved: false) == nil)
+        #expect(PlanThreshold.held(x: 442, offset: 4, width: 600, moved: true) == 73)
+        #expect(PlanThreshold.held(x: 0, offset: 4, width: 600, moved: true) == 50)
+        #expect(PlanThreshold.held(x: 900, offset: 4, width: 600, moved: true) == 100)
+        #expect(PlanThreshold.held(x: 442, offset: 4, width: 0, moved: true) == nil)
+    }
+
     @Test("a press holds the knob, picks a stop, or does nothing (UX 60)")
     func press() {
         // The strip as the card draws it: 600 wide, the knob's centre at 32, ticks from 24 down.

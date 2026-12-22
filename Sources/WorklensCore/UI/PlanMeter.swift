@@ -212,6 +212,13 @@ public enum PlanThreshold {
         return .go(stop)
     }
 
+    /// Where a held knob is, in percent, with the pointer at `x`. Nil until it has moved: a click on
+    /// the knob changes nothing, even with a value the file set between two stops.
+    public static func held(x: Double, offset: Double, width: Double, moved: Bool) -> Double? {
+        guard moved, width > 0 else { return nil }
+        return min(max((x - offset) / width * 100, Double(stops.first ?? 50)), Double(stops.last ?? 100))
+    }
+
     /// The stop `steps` away from `current`, for the arrow keys and VoiceOver: a value the file set
     /// between two stops moves to the next one in that direction. Stays put at either end.
     public static func step(from current: Int, by steps: Int) -> Int {
