@@ -3437,6 +3437,8 @@ final class AppModel: ObservableObject {
     /// Which rail item the window is on (reader redesign). Today shows `readerFocusDay`; Weeks
     /// shows the week around it.
     @Published var readerPlace: ReaderPlace = .today
+    /// The month under the date, or the ⌘F field, while one is open over the page (UX 18, 19).
+    @Published var readerOverlay: ReaderOverlay?
     /// The last day the reader was on, so Weeks → Today lands back on it.
     var readerFocusDay: String?
     /// Whether the page on screen held today, so it moves on with the calendar.

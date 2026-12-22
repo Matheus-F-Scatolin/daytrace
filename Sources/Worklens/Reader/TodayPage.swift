@@ -257,6 +257,7 @@ struct TodayPage: View {
             )
                 .readerNudge(nudge.wrappedValue)
                 .accessibilityAddTraits(.isHeader)
+                .readerCalendarTitle(model)
                 // As wide as the widest date, so ‹ › stay under the pointer from day to day.
                 .frame(minWidth: TodayTitleSlot.width(size: 34, kerning: -0.5, locale: .autoupdatingCurrent))
             ReaderChevron(

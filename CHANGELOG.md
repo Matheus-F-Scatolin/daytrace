@@ -15,6 +15,12 @@ and opening a fresh empty one above it.
 ## [Unreleased]
 
 ### Added
+- **The date opens a month.** Click the title on Today or Weeks to pick any day or week you have
+  data for, in all your history, with the pointer or with the arrow keys, Return and Esc.
+- **⌘F finds a moment.** Type a word on Today or Weeks and the newest matching moments are listed;
+  Return opens the day with the detail window at that moment.
+- **Two fingers turn the page.** A sideways swipe goes one day or one week back or on, once per
+  swipe.
 - **Today says when, and keeps up with the day.** Pointing at a fact above the chart says what it
   counts; the longest focus block says when it was and in which app, lights its bar, and opens it
   with the block marked. The Total card says when the day started and ended. A window left on

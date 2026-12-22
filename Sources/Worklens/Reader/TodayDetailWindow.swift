@@ -84,7 +84,7 @@ struct TodayDetailWindow: View {
             .padding(.top, 20)
             .padding(.bottom, 10)
             SettingsHairline()
-            moments(request, detail)
+            FoundMomentScroll(request: request, detail: detail) { moments(request, detail) }
             footer(request)
         }
         .id(request.index)
@@ -129,6 +129,7 @@ struct TodayDetailWindow: View {
                         text: moment.text,
                         lit: pointed == moment.id
                     )
+                    .foundMomentWash(moment.id)
                     .onHover { inside in
                         if inside {
                             pointed = moment.id

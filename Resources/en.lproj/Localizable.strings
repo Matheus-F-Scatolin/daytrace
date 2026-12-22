@@ -1299,3 +1299,8 @@
 "Delete %@ screenshots from before %@? Their timelines go too." = "Delete %@ screenshots from before %@? Their timelines go too.";
 "This deletes about %@ of your oldest screenshots, up to %@. Your timeline stays." = "This deletes about %@ of your oldest screenshots, up to %@. Your timeline stays.";
 "Daytrace couldn't check what this would delete. Try again." = "Daytrace couldn't check what this would delete. Try again.";
+"Previous month" = "Previous month";
+"Next month" = "Next month";
+"Opens a month to pick from" = "Opens a month to pick from";
+"Find a moment" = "Find a moment";
+"Nothing found for “%@”." = "Nothing found for “%@”.";

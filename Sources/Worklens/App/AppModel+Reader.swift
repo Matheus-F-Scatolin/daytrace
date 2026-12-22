@@ -76,10 +76,12 @@ extension AppModel {
     /// fronts it.
     ///
     /// `marksFocus`: opened from the longest focus block, which is marked on the strip.
-    func openTodayDetail(day: String, chart: Waterfall, index: Int, marksFocus: Bool = false) {
+    func openTodayDetail(
+        day: String, chart: Waterfall, index: Int, marksFocus: Bool = false, found: FoundMoment? = nil
+    ) {
         guard chart.steps.indices.contains(index) else { return }
         todayDetail = WaterfallDetailRequest(
-            day: day, chart: chart, index: index, focusIndex: marksFocus ? index : nil)
+            day: day, chart: chart, index: index, focusIndex: marksFocus ? index : nil, found: found)
         openWindow(id: AppModel.todayDetailWindowID)
     }
 
@@ -629,6 +631,19 @@ extension AppModel {
                 week: week, stats: stats, blocksByDay: blocks, labels: labels
             )
         }.value
+    }
+
+    /// Every day with something recorded, however far back, for the month under the date.
+    func allRecordedDays() async -> [String]? {
+        guard let db = readerDB else { return nil }
+        return await Task.detached(priority: .userInitiated) { try? DayIndex(db).allRecordedDays() }.value
+    }
+
+    /// The newest moments that hold every word of `query`, off the main actor.
+    func findMoments(_ query: String) async -> [MomentHit] {
+        guard let db = readerDB else { return [] }
+        let search = MomentSearch(db, labels: readerLabels, redactor: TextRedactor(config: config))
+        return await Task.detached(priority: .userInitiated) { (try? search.newest(query)) ?? [] }.value
     }
 }
 

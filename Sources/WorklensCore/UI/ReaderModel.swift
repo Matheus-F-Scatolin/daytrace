@@ -236,6 +236,20 @@ public struct ReaderPaging: Equatable, Sendable {
         )
     }
 
+    /// The paging that reaches back to `day`, whole pages at a time, so a day picked from years ago
+    /// is loaded with everything between and ‹ › still step from it (UX 18). Unchanged when the
+    /// day is loaded already, or nothing is.
+    public func reaching(_ day: String, timeZone: TimeZone = .current) -> ReaderPaging {
+        var next = self
+        while let from = next.loadedFrom, day < from {
+            let after = Self.previousWindow(loadedFrom: from, timeZone: timeZone).after
+            guard after < from else { break }
+            next.loadedFrom = after
+            next.pagesLoaded += 1
+        }
+        return next
+    }
+
     /// How many calendar days a window covers, both ends included. The row limit of a bounded
     /// read is sized from this, so a `LIMIT` can never clip a day that is inside the window the
     /// list has loaded — the sidebar would otherwise lose its oldest days to a window that keeps

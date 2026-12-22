@@ -109,6 +109,7 @@ struct WeekPage: View {
                         .readerTurningDim(model.readerIsTurning)
                         .readerNudge(nudge.wrappedValue)
                         .accessibilityAddTraits(.isHeader)
+                        .readerCalendarTitle(model)
                     // I7: the sample says so beside its title too.
                     if model.isShowingSampleWeek { SamplePill() }
                 }

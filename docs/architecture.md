@@ -1846,6 +1846,13 @@ it is where the app's own output is read, and it replaces `NSWorkspace.open` on 
 than Claude Desktop. The menu opens it with **Open Daytrace** (⌘O); the two folder items moved
 to Settings → General under "Your data".
 
+**What lies over a page is `ReaderPageOverlays`**, one at a time, held in `AppModel.readerOverlay`:
+the month under the title (`ReaderCalendarCard`, with its grid and keys in
+`WorklensCore/UI/ReaderMonth.swift`) and the ⌘F field (`FindField`, answered by
+`WorklensCore/Search/MomentSearch.swift`: newest first, one row per stretch, redacted). It also
+hears the sideways swipe, whose rules are `WorklensCore/UI/SwipeTurn.swift`. Every way into a day
+from outside the page arrows goes through `AppModel+Navigate.swift`.
+
 **How the reader *works* is `Sources/Worklens/App/AppModel+Reader.swift` (#233).** Opening and
 selecting, stepping with ⌘← / ⌘→, the day-index read and the document build all live there.
 **#244 gave it the whole history.** The day index is paged rather than capped at 120 days:

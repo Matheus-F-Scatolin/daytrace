@@ -1038,3 +1038,8 @@
 "Delete %@ screenshots from before %@? Their timelines go too." = "Apagar %@ capturas de antes de %@? As linhas do tempo delas também vão.";
 "This deletes about %@ of your oldest screenshots, up to %@. Your timeline stays." = "Isso apaga cerca de %@ das suas capturas mais antigas, até %@. Sua linha do tempo fica.";
 "Daytrace couldn't check what this would delete. Try again." = "O Daytrace não conseguiu verificar o que isso apagaria. Tente de novo.";
+"Previous month" = "Mês anterior";
+"Next month" = "Próximo mês";
+"Opens a month to pick from" = "Abre um mês para você escolher o dia";
+"Find a moment" = "Encontre um momento";
+"Nothing found for “%@”." = "Nada encontrado para “%@”.";

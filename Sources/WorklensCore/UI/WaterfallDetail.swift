@@ -174,12 +174,18 @@ public struct WaterfallDetailRequest: Sendable, Equatable {
     /// The bar a click on `Longest focus block` opened, whose stretch is marked on the strip.
     /// Kept while the window steps to other bars, so coming back to it marks the block again.
     public var focusIndex: Int?
+    /// UX 19: the moment ⌘F opened the window on, which it scrolls to and washes once. Gone as
+    /// soon as the window steps to another bar.
+    public var found: FoundMoment?
 
-    public init(day: String, chart: Waterfall, index: Int, focusIndex: Int? = nil) {
+    public init(
+        day: String, chart: Waterfall, index: Int, focusIndex: Int? = nil, found: FoundMoment? = nil
+    ) {
         self.day = day
         self.chart = chart
         self.index = index
         self.focusIndex = focusIndex
+        self.found = found
     }
 
     /// The focus block to mark on the strip, on the bar it was opened from.
@@ -191,6 +197,7 @@ public struct WaterfallDetailRequest: Sendable, Equatable {
     public func stepped(by offset: Int) -> WaterfallDetailRequest {
         var next = self
         next.index = neighbour(offset) ?? index
+        next.found = nil
         return next
     }
 
