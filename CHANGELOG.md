@@ -262,6 +262,14 @@ and opening a fresh empty one above it.
   never for the sample week or an install that was already running.
 
 ### Fixed
+- Settings opens Usage at once however many calls and screenshots you have: they are now counted
+  off the main thread, which used to hold the page blank until they were done.
+- A long project menu keeps to about eleven rows, opens on the project in force, and highlights
+  nothing until you move the pointer.
+- Pointing beside the usage chart's bars no longer opens the first or last day's card. The words
+  under a Claude plan name the 5-hour window and this week's, and its handle, label and 100 stay
+  together at the end of the track.
+- An alias a project holds twice, in two cases, shows once in Settings.
 - The menu-bar menu opens over a full-screen app while a Daytrace window is open. It used to
   highlight the icon and show nothing, or switch you to the Space where the window was.
 - Daytrace no longer crashes when one of its own windows is in front at a screenshot. It used to

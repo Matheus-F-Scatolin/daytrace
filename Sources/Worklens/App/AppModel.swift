@@ -929,30 +929,41 @@ final class AppModel: ObservableObject {
         )
     }
 
+    /// Read off the main thread: a month of calls is grouped row by row, which can take longer than
+    /// Settings takes to open and would hold the page blank meanwhile.
     func refreshSpendHistory() async {
         guard let db else { return }
-        spendHistory = (try? await cost?.summary(days: 30))
-            ?? (try? LLMCallStore(db).summary(days: 30))
-            ?? []
-        if let today = DayBoundaries.range(day: DayBoundaries.dayString(Date())) {
-            summaryUsageToday = (try? LLMCallStore(db).summaryUsage(from: today.start, to: today.end)) ?? [:]
-        }
-        summaryUsageWeek = (try? LLMCallStore(db).summaryUsage(days: 7)) ?? [:]
-        providerDays = (try? LLMCallStore(db).providerDays(days: 30)) ?? [:]
-        // The Usage chart is worked out here, not when the page draws or the pointer moves.
-        let chart = UsageChart(
-            history: spendHistory, providers: providerDays, today: DayBoundaries.dayString(Date()),
-            order: SummaryProviders.effective(config)
-        )
-        if chart != usageChart { usageChart = chart }
+        let cost = self.cost
+        let order = SummaryProviders.effective(config)
+        let read = await Task.detached(priority: .userInitiated) {
+            let store = LLMCallStore(db)
+            var history = try? await cost?.summary(days: 30)
+            if history == nil { history = try? store.summary(days: 30) }
+            let day = DayBoundaries.dayString(Date())
+            let usageToday = DayBoundaries.range(day: day).map {
+                (try? store.summaryUsage(from: $0.start, to: $0.end)) ?? [:]
+            }
+            let providers = (try? store.providerDays(days: 30)) ?? [:]
+            // The Usage chart is worked out here, not when the page draws or the pointer moves.
+            let chart = UsageChart(history: history ?? [], providers: providers, today: day, order: order)
+            return (
+                history: history ?? [], today: usageToday, week: (try? store.summaryUsage(days: 7)) ?? [:],
+                providers: providers, chart: chart
+            )
+        }.value
+        spendHistory = read.history
+        if let today = read.today { summaryUsageToday = today }
+        summaryUsageWeek = read.week
+        providerDays = read.providers
+        if read.chart != usageChart { usageChart = read.chart }
     }
 
     /// What `DATA_DIR/screenshots` weighs. A directory walk, so it is called at launch, after a
     /// sweep, and when Settings opens — never on a render.
     func refreshScreenshotBytes() async {
         guard let disk else { return }
-        let bytes = disk.totalBytes()
-        screenshotBytes = bytes
+        // One look at every screenshot's file, so not on the main thread.
+        screenshotBytes = await Task.detached(priority: .userInitiated) { disk.totalBytes() }.value
     }
 
     /// #125: what Settings → Models & cost says about the describe queue — the menu's sentence
