@@ -59,7 +59,7 @@ struct FindField: View {
         )
         .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.card).strokeBorder(ReaderTheme.line))
         .contentShape(Rectangle())
-        .background(OverlayKeys(key: press) { model.readerOverlay = nil })
+        .background(OverlayKeys(typesIntoField: true, key: press) { model.readerOverlay = nil })
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { model.readerOverlay = nil }

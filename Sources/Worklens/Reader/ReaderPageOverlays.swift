@@ -147,6 +147,9 @@ struct OverlayKeys: NSViewRepresentable {
     /// Clicks here are not outside: the title the card hangs from, which closes it itself. In the
     /// card's own space.
     var keeping: CGRect = .null
+    /// Whether a letter typed while nothing has the caret goes to the card's text field, which
+    /// takes the caret first.
+    var typesIntoField = false
     /// Returns whether the key was used.
     let key: (Key) -> Bool
     let outside: () -> Void
@@ -191,10 +194,34 @@ struct OverlayKeys: NSViewRepresentable {
             // Mid-word in an input method, the arrows and Return are the input method's.
             if (window.firstResponder as? NSTextView)?.hasMarkedText() == true { return .some(event) }
             let held = event.modifierFlags.intersection([.command, .option, .control, .shift])
-            guard held.isEmpty, let key = Self.key(event.keyCode) else { return .some(event) }
+            guard held.isEmpty, let key = Self.key(event.keyCode) else {
+                if owner.typesIntoField, held.isSubset(of: [.shift, .option]), Self.types(event) { takeCaret(in: window) }
+                return .some(event)
+            }
             // One press, one layer: a held Return or Esc does not go on to the next thing.
             if key == .open || key == .close, event.isARepeat { return .some(nil) }
             return .some(owner.key(key) ? nil : event)
+        }
+
+        /// Not Tab, Delete or a function key.
+        private static func types(_ event: NSEvent) -> Bool {
+            guard let first = event.characters?.unicodeScalars.first else { return true }
+            return first.value >= 0x20 && first.value != 0x7F && !(0xF700...0xF8FF).contains(first.value)
+        }
+
+        private func takeCaret(in window: NSWindow) {
+            guard !(window.firstResponder is NSText), let page = window.contentView else { return }
+            var views = [page]
+            while let view = views.popLast() {
+                if let field = view as? NSTextField, field.isEditable, !field.isHiddenOrHasHiddenAncestor,
+                   bounds.intersects(convert(field.bounds, from: field)) {
+                    window.makeFirstResponder(field)
+                    // Taking the caret selects what is there; typing goes on after it.
+                    field.currentEditor()?.selectedRange = NSRange(location: (field.stringValue as NSString).length, length: 0)
+                    return
+                }
+                views.append(contentsOf: view.subviews)
+            }
         }
 
         private static func key(_ code: UInt16) -> Key? {

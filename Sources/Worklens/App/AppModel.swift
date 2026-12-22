@@ -3459,6 +3459,9 @@ final class AppModel: ObservableObject {
     /// Set by a click on a Today bar (`openTodayDetail`); the window's ‹ › step it.
     /// Nil closes the window.
     @Published var todayDetail: WaterfallDetailRequest?
+    /// How many times it was opened, or landed on a moment. Never starts over, so a bar opened again
+    /// after the window closed is not taken for the page it closed on.
+    var todayDetailOpenings = 0
     /// UX 25: the detail window's own toast, so a move says itself there and not in Settings.
     @Published var todayDetailToast: SettingsToast?
     /// UX 25: bumped by a move or its Undo, so the window reads the day's projects again.

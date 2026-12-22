@@ -110,8 +110,11 @@ struct TodayDetailWindow: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notice in
             guard (notice.object as? NSWindow)?.identifier?.rawValue == AppModel.todayDetailWindowID else { return }
             model.todayDetail = nil
-            // So the same moment opened again is a page of its own, and lands again.
-            last = nil
+            // Once it is off the screen, so the next bar does not fade in from this one.
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(0.3))
+                if model.todayDetail == nil { last = nil }
+            }
         }
     }
 

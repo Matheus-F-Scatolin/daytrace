@@ -88,7 +88,9 @@ extension AppModel {
         var request = WaterfallDetailRequest(
             day: day, chart: chart, index: index, focusIndex: marksFocus ? index : nil,
             landing: landing, keptApp: keptApp, found: found)
-        request.opening = (todayDetail?.opening ?? 0) + (landing == nil && found == nil ? 0 : 1)
+        if todayDetail == nil || landing != nil || found != nil { todayDetailOpenings += 1 }
+        request.opening = todayDetailOpenings
+        request.found?.opening = todayDetailOpenings
         todayDetail = request
         openWindow(id: AppModel.todayDetailWindowID)
     }

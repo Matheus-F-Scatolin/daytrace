@@ -628,7 +628,7 @@ struct WaterfallChart: View {
         // The same day read again: bars and the open card settle to the new numbers. A day turning
         // has its own spring, nearer the bars, which wins there.
         .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout), value: steps)
-        // Not under ⌘F, whose field has the keyboard.
+        // Not under ⌘F or the month, which have the keyboard.
         .focusable(!overlayOpen)
         .focused($focused)
         .focusEffectDisabled()

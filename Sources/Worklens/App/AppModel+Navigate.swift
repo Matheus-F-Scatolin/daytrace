@@ -64,8 +64,7 @@ extension AppModel {
             let page = ReaderSelection.day(hit.day)
             await go(to: page)
             await readerLoad?.value
-            let opening = (todayDetail?.found?.opening ?? 0) + 1
-            let found = FoundMoment(appKey: hit.appKey, start: hit.start, opening: opening)
+            let found = FoundMoment(appKey: hit.appKey, start: hit.start)
             guard readerSelection == page, readerDocument?.selection == page,
                   let chart = readerDocument?.waterfall, let index = found.barIndex(in: chart)
             else { return }

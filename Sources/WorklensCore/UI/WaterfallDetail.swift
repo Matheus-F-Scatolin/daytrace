@@ -303,7 +303,7 @@ public struct WaterfallDetailRequest: Sendable, Equatable {
     public var landing: WaterfallFocus.Stretch?
     /// The app inside Others that click was about, which the legend opens on (UX 23).
     public var keptApp: String?
-    /// Goes up with each landing, so the same block clicked again lands again.
+    /// Goes up with each opening and each landing, so the same block clicked again lands again.
     public var opening = 0
     /// UX 19: the moment ⌘F opened the window on, which it scrolls to and washes once. Gone as
     /// soon as the window steps to another bar.
