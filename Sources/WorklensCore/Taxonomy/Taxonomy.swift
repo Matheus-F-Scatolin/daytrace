@@ -138,9 +138,12 @@ public struct ProjectEntry: Codable, Sendable, Equatable {
 
     /// The aliases with each spelling once, the first way it was written: older catalogs hold some
     /// twice, differing only in case. What a list of them shows.
-    public var distinctAliases: [String] {
+    public var distinctAliases: [String] { ProjectEntry.distinct(aliases ?? []) }
+
+    /// `spellings` with each one once, the first way it was written.
+    static func distinct(_ spellings: [String]) -> [String] {
         var seen: Set<String> = []
-        return (aliases ?? []).filter { seen.insert(ProjectEntry.fold($0)).inserted }
+        return spellings.filter { seen.insert(fold($0)).inserted }
     }
 
     /// `projects` as they are written: an entry that differs from the one in `old` drops its repeated

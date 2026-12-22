@@ -627,5 +627,10 @@ struct CatalogEditorTests {
         try ProjectCatalog(db: f.db, taxonomy: f.store).addAlias("tracer", to: "daytrace")
         #expect(aliases("daytrace") == ["Worklens", "day trace", "tracer"])
         #expect(aliases("old") == others)
+
+        // Taking a repeated alias off takes every spelling of it, and reads as one alias.
+        let removed = try f.editor.apply(.updateProject(key: "old", ProjectPatch(removeAliases: ["Relic"])), actor: .user)
+        #expect(aliases("old") == nil)
+        #expect(removed.summary.hasPrefix("Removed the alias"))
     }
 }

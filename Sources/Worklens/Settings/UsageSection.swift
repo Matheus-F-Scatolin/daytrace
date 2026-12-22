@@ -548,15 +548,14 @@ private struct SpendChart: View {
                             .offset(x: axis + CGFloat(index) * step + step / 2 - 30, y: plotHeight + 6)
                     }
                 }
-                // One hover area for the whole plot, so moving across bars never drops the tooltip
+                // One hover area for the whole plot and its axis (`day` tells them apart), so moving across bars never drops the tooltip
                 // between them. The pointer is read in the chart's own space, the one the bars are
                 // placed in: read in the area's local space it came back still counting the axis,
                 // so the bar three days to the right of the pointer lit up.
                 Rectangle()
                     .fill(Color.clear)
                     .contentShape(Rectangle())
-                    .frame(width: plotWidth, height: plotHeight)
-                    .offset(x: axis)
+                    .frame(width: axis + plotWidth, height: plotHeight)
                     .onContinuousHover(coordinateSpace: .named(Self.plotSpace)) { phase in
                         switch phase {
                         case let .active(location):

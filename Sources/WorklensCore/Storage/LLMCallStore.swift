@@ -61,9 +61,9 @@ public struct LLMCallStore: Sendable {
 
         // day -> purpose -> tally, so an absent purpose stays absent rather than becoming a zero.
         var byDay: [String: (cost: Double, calls: Int, failures: Int, purposes: [LLMPurpose: PurposeSpend])] = [:]
+        var days = LocalDays(timeZone: timeZone)
         for row in rows {
-            let createdAt: Date = row["created_at"]
-            let day = DayBoundaries.dayString(createdAt, timeZone: timeZone)
+            let day = days.day(of: row["created_at"])
             let cost: Double = row["cost_usd"] ?? 0
             let failed = (row["error"] as String?) != nil
             guard let purpose = LLMPurpose(rawValue: row["purpose"] ?? "") else { continue }
@@ -176,9 +176,9 @@ public struct LLMCallStore: Sendable {
                 """, arguments: [LLMPurpose.describe.rawValue, window.start, window.end])
         }
         var byDay: [String: [String: ProviderUsage]] = [:]
+        var days = LocalDays(timeZone: timeZone)
         for row in rows {
-            let createdAt: Date = row["created_at"]
-            let day = DayBoundaries.dayString(createdAt, timeZone: timeZone)
+            let day = days.day(of: row["created_at"])
             let provider: String = row["provider"]
             var usage = byDay[day]?[provider] ?? ProviderUsage()
             usage.costUSD += (row["cost_usd"] as Double?) ?? 0
@@ -193,6 +193,22 @@ public struct LLMCallStore: Sendable {
             byDay[day, default: [:]][provider] = usage
         }
         return byDay
+    }
+
+    /// Names the local day of one date after another. Formatting a date is slow and thousands of
+    /// calls share a day, so each day is worked out once and then only compared with.
+    struct LocalDays {
+        let timeZone: TimeZone
+        private var known: [(start: Date, end: Date, day: String)] = []
+
+        init(timeZone: TimeZone) { self.timeZone = timeZone }
+
+        mutating func day(of date: Date) -> String {
+            if let hit = known.last(where: { date >= $0.start && date < $0.end }) { return hit.day }
+            let day = DayBoundaries.dayString(date, timeZone: timeZone)
+            if let range = DayBoundaries.range(day: day, timeZone: timeZone) { known.append((range.start, range.end, day)) }
+            return day
+        }
     }
 
     /// The half-open instant range covering the last `days` **local** days, ending at tomorrow's

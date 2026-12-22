@@ -273,7 +273,7 @@ public enum CatalogChangeLines {
             if let (_, new) = read.changed(\.entities) { return L10n.format("Updated %@", new.name) }
         case .update:
             if let (old, new) = read.changedProject() {
-                let was = old.aliases ?? []
+                let was = old.distinctAliases
                 let now = new.aliases ?? []
                 let added = now.filter { alias in !was.contains { ProjectEntry.fold($0) == ProjectEntry.fold(alias) } }
                 let removed = was.filter { alias in !now.contains { ProjectEntry.fold($0) == ProjectEntry.fold(alias) } }

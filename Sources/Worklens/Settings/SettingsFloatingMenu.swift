@@ -629,7 +629,9 @@ final class SettingsFloatingMenuModel: ObservableObject {
     func byKey(_ move: (inout MenuCursor) -> Void) {
         move(&cursor)
         guard let viewport else { return }
-        let top = top(of: cursor.index), bottom = top + SettingsFloatingMenu.MenuList.rowHeight
+        let row = top(of: cursor.index), bottom = row + SettingsFloatingMenu.MenuList.rowHeight
+        // The first row brings its heading with it, so Home and ↑ reach the list's top.
+        let top = cursor.index == 0 ? 0 : row
         if top < scrolled { scroll(by: top - scrolled) }
         if bottom > scrolled + viewport { scroll(by: bottom - scrolled - viewport) }
     }

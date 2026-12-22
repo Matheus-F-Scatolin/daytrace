@@ -48,6 +48,10 @@ final class AppModel: ObservableObject {
     /// What `DATA_DIR/screenshots` weighs right now, for Settings → Models & cost. Measured at
     /// launch and after every sweep, not on every render: it is a directory walk.
     @Published private(set) var screenshotBytes: Int64 = 0
+    /// Which read of the calls, and of the screenshots' size, is the latest: both run off the main
+    /// thread, so an older one can finish last.
+    private var spendRead = 0
+    private var screenshotRead = 0
     /// #137: today's one-day budget raise, or nil. Settings shows it; nothing else needs it,
     /// because every budget decision is made against `CostTracker.budgetUSD`.
     @Published private(set) var budgetOverrideUSD: Double?
@@ -935,6 +939,8 @@ final class AppModel: ObservableObject {
         guard let db else { return }
         let cost = self.cost
         let order = SummaryProviders.effective(config)
+        spendRead += 1
+        let turn = spendRead
         let read = await Task.detached(priority: .userInitiated) {
             let store = LLMCallStore(db)
             var history = try? await cost?.summary(days: 30)
@@ -951,6 +957,8 @@ final class AppModel: ObservableObject {
                 providers: providers, chart: chart
             )
         }.value
+        // A read that started later has newer numbers, whichever finishes first.
+        guard turn == spendRead else { return }
         spendHistory = read.history
         if let today = read.today { summaryUsageToday = today }
         summaryUsageWeek = read.week
@@ -963,7 +971,11 @@ final class AppModel: ObservableObject {
     func refreshScreenshotBytes() async {
         guard let disk else { return }
         // One look at every screenshot's file, so not on the main thread.
-        screenshotBytes = await Task.detached(priority: .userInitiated) { disk.totalBytes() }.value
+        screenshotRead += 1
+        let turn = screenshotRead
+        let bytes = await Task.detached(priority: .userInitiated) { disk.totalBytes() }.value
+        // Not over a newer look, or over what a sweep left meanwhile.
+        if turn == screenshotRead { screenshotBytes = bytes }
     }
 
     /// #125: what Settings → Models & cost says about the describe queue — the menu's sentence
@@ -2603,6 +2615,7 @@ final class AppModel: ObservableObject {
         guard let disk else { return }
         do {
             let sweep = try disk.sweep()
+            screenshotRead += 1
             screenshotBytes = sweep.bytesAfter
             resolve(.sweep)
             guard sweep.didAnything else { return }
