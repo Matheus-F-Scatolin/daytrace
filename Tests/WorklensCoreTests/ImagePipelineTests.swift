@@ -250,13 +250,12 @@ struct ImagePipelinePerformanceTests {
         // Warm up the CoreGraphics paths so the measurement is not first-call cost.
         _ = ImagePipeline.fingerprint(ImagePipeline.downscale(image, maxEdge: 1024))
 
-        let clock = ContinuousClock()
-        let elapsed = clock.measure {
+        let spent = processorSeconds {
             let small = ImagePipeline.downscale(image, maxEdge: 1024)
             _ = ImagePipeline.fingerprint(small)
         }
         // Target is < 60 ms on Apple silicon; assert < 250 ms so this stays CI-safe.
-        #expect(elapsed < .milliseconds(250), "downscale + fingerprint took \(elapsed)")
+        #expect(spent < 0.25, "downscale + fingerprint used \(Int(spent * 1000)) ms of processor time")
     }
 }
 

@@ -408,9 +408,7 @@ struct TextRedactorTests {
         _ = redactor.redact(text)
         var best = Double.greatestFiniteMagnitude
         for _ in 0..<5 {
-            let start = DispatchTime.now().uptimeNanoseconds
-            _ = redactor.redact(text)
-            best = min(best, Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000)
+            best = min(best, processorSeconds { _ = redactor.redact(text) } * 1000)
         }
         print("TextRedactor.redact(3000 chars): \(String(format: "%.3f", best)) ms")
         #expect(best < 5.0)
@@ -492,9 +490,7 @@ struct TextRedactorTests {
         _ = redactor.redact(text)
         var best = Double.greatestFiniteMagnitude
         for _ in 0..<5 {
-            let start = DispatchTime.now().uptimeNanoseconds
-            _ = redactor.redact(text)
-            best = min(best, Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000)
+            best = min(best, processorSeconds { _ = redactor.redact(text) } * 1000)
         }
         print("TextRedactor.redact(3000 URL-dense chars): \(String(format: "%.3f", best)) ms")
         #expect(best < 5.0)
