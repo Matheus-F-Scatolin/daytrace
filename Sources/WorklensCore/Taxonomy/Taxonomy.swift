@@ -136,6 +136,28 @@ public struct ProjectEntry: Codable, Sendable, Equatable {
     /// Every spelling this project answers to, the name first.
     public var spellings: [String] { [name] + (aliases ?? []) }
 
+    /// The aliases with each spelling once, the first way it was written: older catalogs hold some
+    /// twice, differing only in case. What a list of them shows.
+    public var distinctAliases: [String] { ProjectEntry.distinct(aliases ?? []) }
+
+    /// `spellings` with each one once, the first way it was written.
+    static func distinct(_ spellings: [String]) -> [String] {
+        var seen: Set<String> = []
+        return spellings.filter { seen.insert(fold($0)).inserted }
+    }
+
+    /// `projects` as they are written: an entry that differs from the one in `old` drops its repeated
+    /// aliases on the way. An entry nobody touched stays as it is.
+    static func tidied(_ projects: [ProjectEntry], changedFrom old: [ProjectEntry]) -> [ProjectEntry] {
+        projects.map { project in
+            let distinct = project.distinctAliases
+            guard distinct.count < (project.aliases ?? []).count, !old.contains(project) else { return project }
+            var project = project
+            project.aliases = distinct
+            return project
+        }
+    }
+
     /// Does `candidate` name this project? Case-, diacritic- and whitespace-insensitive, because
     /// the hint is free text off a screen: "riverbend capital  group" and "Riverbénd Capital Group" are
     /// the same answer.

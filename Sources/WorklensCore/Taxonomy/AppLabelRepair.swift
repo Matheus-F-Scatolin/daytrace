@@ -20,6 +20,10 @@ public struct AppLabelRepair: Sendable {
     /// `app_state` key: days a relabel touched whose rebuild has not succeeded yet, so a retry
     /// rebuilds them even though their rows no longer need changing.
     public static let pendingDaysKey = "app_labels_pending_days"
+    /// `app_state` key: set once the app's own old name has been looked at.
+    public static let ownNameKey = "taxonomy_own_name"
+    /// What the seed called Daytrace before its rename (2026-12-16).
+    static let oldOwnName = "Worklens"
     /// What an install that never recorded a revision has: the seed every install started with.
     static let baseRevision = 1
 
@@ -59,6 +63,26 @@ public struct AppLabelRepair: Sendable {
         }
         try state.set(Self.taxonomyRevisionKey, String(TaxonomySeed.appsRevision))
         return added
+    }
+
+    // MARK: Our own name
+
+    /// Renames Daytrace in a list seeded while it was still called Worklens, once, and only where
+    /// the name is that old default: a name you chose, now or later, stays. True when it renamed.
+    @discardableResult
+    public func renameOwnAppIfDue() throws -> Bool {
+        let state = AppStateStore(db)
+        guard try state.get(Self.ownNameKey) == nil else { return false }
+        var current = taxonomy.current
+        let new = Taxonomy.seed.app(key: "worklens")?.name ?? "Daytrace"
+        let index = current.apps.firstIndex { $0.key == "worklens" && $0.name == Self.oldOwnName }
+        if let index {
+            current.apps[index].name = new
+            try taxonomy.save(current)
+            Log.describe.info("taxonomy.json: renamed the app's own entry")
+        }
+        try state.set(Self.ownNameKey, new)
+        return index != nil
     }
 
     // MARK: Relabel

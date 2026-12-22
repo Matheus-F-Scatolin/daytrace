@@ -486,7 +486,7 @@ public struct ProjectCatalog: Sendable {
 
     private func write(_ projects: [ProjectEntry], ignoredDomains: [String]?) throws {
         var next = taxonomy.current
-        next.projects = projects
+        next.projects = ProjectEntry.tidied(projects, changedFrom: self.projects)
         next.ignoredDomains = ignoredDomains
         try taxonomy.save(next)
     }

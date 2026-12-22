@@ -120,7 +120,7 @@ struct TodayPage: View {
                         .transition(.opacity)
                 } else {
                     EmptyPageLines(
-                        title: ReaderShellCopy.todayNothing,
+                        title: ReaderShellCopy.nothing(.day(dayKey)),
                         detail: model.readerEmptyDetail(for: model.readerDocument?.selection)
                     )
                     .padding(.top, 80)
@@ -346,6 +346,7 @@ struct WaterfallChart: View {
     /// #357: on the tour's "One bar, opened up" stop the first bar's tooltip is pinned open,
     /// so the stop shows what it says without anybody having to find the bar with the pointer.
     @ObservedObject private var tour = AppModel.shared.tour
+    @Environment(\.readerOverlayOpen) private var overlayOpen
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// I3: a frame of the README's hero loop, set only by `render-demo`.
@@ -420,12 +421,18 @@ struct WaterfallChart: View {
         }
         .onChange(of: focused) { _, isFocused in
             if isFocused {
-                // A click opens a bar; it does not take ← → from the days.
-                guard !Self.isClick(NSApp.currentEvent) else {
+                // Only Tab takes ← → from the days. A click opens a bar, and a window that has just
+                // come to the front can hand the chart the focus with nothing pressed.
+                // The focus can arrive once a quick Tab is already up again, so its key-up counts too.
+                let key = NSApp.currentEvent.flatMap { event in
+                    (event.type == .keyDown || event.type == .keyUp)
+                        && !event.modifierFlags.contains(.command) ? event.keyCode : nil
+                }
+                guard Waterfall.takesKeys(focusedBy: key) else {
                     focused = false
                     return
                 }
-                // Tab: the first bar opens, so there is something to move from, and the ring shows.
+                // The first bar opens, so there is something to move from, and the ring shows.
                 keysTaken.wrappedValue = true
                 keyboardFocus = true
                 if hot == nil, pinned == nil, !steps.isEmpty { hot = 0 }
@@ -435,15 +442,16 @@ struct WaterfallChart: View {
                 if pinned == nil, !pointerInPlot { hot = nil }
             }
         }
+        // A closed window keeps its views, and with them the focus Tab gave, so it would open again
+        // with the ring up and the arrows taken.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notice in
+            guard (notice.object as? NSWindow)?.identifier?.rawValue == AppModel.readerWindowID else { return }
+            focused = false
+        }
         .onDisappear { keysTaken.wrappedValue = false }
     }
 
     private var steps: [Waterfall.Step] { chart.steps }
-
-    private static func isClick(_ event: NSEvent?) -> Bool {
-        guard let type = event?.type else { return false }
-        return type == .leftMouseDown || type == .leftMouseDragged || type == .leftMouseUp
-    }
 
     /// The bar that was at `index` before the day was read again.
     private func follow(_ index: Int?, from old: [Waterfall.Step]) -> Int? {
@@ -620,7 +628,8 @@ struct WaterfallChart: View {
         // The same day read again: bars and the open card settle to the new numbers. A day turning
         // has its own spring, nearer the bars, which wins there.
         .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout), value: steps)
-        .focusable()
+        // Not under ⌘F or the month, which have the keyboard.
+        .focusable(!overlayOpen)
         .focused($focused)
         .focusEffectDisabled()
         .onKeyPress(.leftArrow) { move(by: -1) }
@@ -749,7 +758,7 @@ struct WaterfallChart: View {
             .fill(fill(step))
             .overlay {
                 if step.kind == .meetings {
-                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip).strokeBorder(ReaderTheme.line)
+                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip).strokeBorder(ReaderTheme.faint, lineWidth: 1.5)
                 }
             }
             // A slot that holds another app now crossfades to its colour.
@@ -762,7 +771,7 @@ struct WaterfallChart: View {
             )
             .scaleEffect(Theme.Motion.pressScale(pressed == index, reduceMotion: reduceMotion), anchor: .bottom)
             .animation(Theme.Motion.animation(.press, reduceMotion: reduceMotion), value: pressed)
-            .opacity(dims(index) ? 0.42 : 1)
+            .opacity(dims(index) ? (step.kind == .meetings ? 0.8 : 0.42) : 1)
             .overlay {
                 if focused, keyboardFocus, opened == index {
                     RoundedRectangle(cornerRadius: ReaderTheme.Radius.block).stroke(ReaderTheme.accent, lineWidth: 2).padding(-2)

@@ -266,6 +266,18 @@ struct PlanUsageLedgerTests {
         #expect(abs((gemini?.costUSD ?? 0) - 0.0009) < 1e-9)
     }
 
+    @Test("naming a day from the days already seen agrees with the formatter, across a clock change (C5)")
+    func localDays() throws {
+        let zone = try #require(TimeZone(identifier: "America/New_York"))
+        // Four days around 1 November 2026, when that day has 25 hours, out of order.
+        let start = Date(timeIntervalSince1970: 1_793_318_400)
+        var days = LLMCallStore.LocalDays(timeZone: zone)
+        for step in 0..<384 {
+            let date = start.addingTimeInterval(Double(step * 131 % 384) * 900)
+            #expect(days.day(of: date) == DayBoundaries.dayString(date, timeZone: zone))
+        }
+    }
+
     @Test("Usage has one card per service, whatever the range (UX 39)")
     func services() {
         let week = ["claude": ProviderUsage(calls: 3, screenshots: 9), "codex": ProviderUsage(calls: 1, screenshots: 2)]

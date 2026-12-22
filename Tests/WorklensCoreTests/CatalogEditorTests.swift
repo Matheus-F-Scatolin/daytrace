@@ -595,4 +595,42 @@ struct CatalogEditorTests {
         try f.editor.undo(created.id, actor: .user)
         #expect(try TaxonomyStore(dataDir: f.dir).current.project(key: "paper") == nil)
     }
+
+    @Test("an alias stored twice, differing only by case, shows once and is cleaned on the next write to its project (C13)")
+    func repeatedAliases() throws {
+        let f = try fixture()
+        defer { f.cleanUp() }
+        let repeated = ["Worklens", "worklens", "day trace", "Day  Trace"]
+        let others = ["Relic", "relic"]
+        var seeded = f.taxonomy
+        seeded.projects = seeded.projectList.map { project in
+            var project = project
+            if project.key == "daytrace" { project.aliases = repeated }
+            if project.key == "old" { project.aliases = others }
+            return project
+        }
+        try f.store.save(seeded)
+        func aliases(_ key: String) -> [String]? { f.taxonomy.projectList.first { $0.key == key }?.aliases }
+        #expect(f.taxonomy.projectList.first { $0.key == "daytrace" }?.distinctAliases == ["Worklens", "day trace"])
+
+        // A write to another project leaves both as they are.
+        try f.editor.apply(.updateProject(key: "acme", ProjectPatch(about: "Work")), actor: .user)
+        #expect(aliases("daytrace") == repeated)
+
+        let line = try f.editor.apply(.updateProject(key: "daytrace", ProjectPatch(about: "A timeline")), actor: .user)
+        #expect(aliases("daytrace") == ["Worklens", "day trace"])
+        #expect(aliases("old") == others)
+        try f.editor.undo(line.id, actor: .user)
+        #expect(aliases("daytrace") == repeated)
+
+        // The older write path does the same.
+        try ProjectCatalog(db: f.db, taxonomy: f.store).addAlias("tracer", to: "daytrace")
+        #expect(aliases("daytrace") == ["Worklens", "day trace", "tracer"])
+        #expect(aliases("old") == others)
+
+        // Taking a repeated alias off takes every spelling of it, and reads as one alias.
+        let removed = try f.editor.apply(.updateProject(key: "old", ProjectPatch(removeAliases: ["Relic"])), actor: .user)
+        #expect(aliases("old") == nil)
+        #expect(removed.summary.hasPrefix("Removed the alias"))
+    }
 }

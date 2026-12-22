@@ -82,6 +82,7 @@ public struct CatalogEditor: Sendable {
         let old = CatalogDraft(base)
         var draft = old
         let planned = try draft.apply(operation, actor: actor, today: DayBoundaries.dayString(at, timeZone: timeZone))
+        draft.projects = ProjectEntry.tidied(draft.projects, changedFrom: old.projects)
         let next = draft.taxonomy(over: base)
         try Self.validate(next)
         if let key = planned.requiresNoStretches {

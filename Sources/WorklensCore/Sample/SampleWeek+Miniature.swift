@@ -44,7 +44,7 @@ extension SampleWeek {
                 guard let start = minute(run.clock) else { continue }
                 let end = start + Double(run.minutes)
                 if run.onScreen {
-                    let name = labels.app(run.app.key)
+                    let name = ReaderShellCopy.appName(run.app.key, labels: labels)
                     if keyOf[name] == nil { keyOf[name] = run.app.key }
                     spans.append(WeekCalendar.Span(app: name, start: start, end: end))
                 }
@@ -63,8 +63,11 @@ extension SampleWeek {
             }
         }
         let top = WeekCalendar.topApps(minutesByApp.filter { keyOf[$0.key] != StatsAggregator.otherKey })
-        let colourOf = Dictionary(uniqueKeysWithValues: top.map {
-            ($0, AppPalette.hex(forApp: $0, key: keyOf[$0]))
+        let colours = WeekCalendar.colors(
+            outside: minutesByApp, names: Dictionary(uniqueKeysWithValues: keyOf.map { ($1, $0) })
+        ).byKey
+        let colourOf = Dictionary(uniqueKeysWithValues: top.compactMap { name in
+            keyOf[name].flatMap { colours[$0] }.map { (name, $0) }
         })
         let columns = days.map { day -> [Miniature.Block] in
             let blocks = WeekCalendar.blocks(spans: day.spans, meetings: day.meetings, top: top)

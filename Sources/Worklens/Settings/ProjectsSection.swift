@@ -255,7 +255,7 @@ struct ProjectsList: View {
 
     private func rowView(_ row: ProjectsTree.Row) -> some View {
         let project = row.project
-        let aliases = project.aliases ?? []
+        let aliases = project.distinctAliases
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -385,7 +385,9 @@ struct ProjectsList: View {
                 .focused($fieldFocused)
                 .onSubmit(commitNew)
                 .onExitCommand { cancelNew() }
-                .onAppear { fieldFocused = true }
+                // Next turn, once the field is in the window.
+                .onAppear { DispatchQueue.main.async { fieldFocused = true } }
+                .pointerBackAfterTyping()
                 Menu(groupName) {
                     ForEach(groups, id: \.key) { group in
                         Button(group.name) { adding?.group = group.key }
@@ -461,7 +463,9 @@ struct ProjectsList: View {
             .focused($fieldFocused)
             .onSubmit(commit)
             .onExitCommand { editing = nil }
-            .onAppear { fieldFocused = true }
+            // Next turn, once the field is in the window.
+            .onAppear { DispatchQueue.main.async { fieldFocused = true } }
+            .pointerBackAfterTyping()
     }
 
     // MARK: Edits
@@ -587,7 +591,7 @@ struct ProjectsList: View {
         merging = PendingMerge(
             source: project, target: other,
             question: ProjectsCopy.mergeQuestion(
-                source: project.name, target: other.name, stretches: stretches, aliases: project.aliases?.count ?? 0)
+                source: project.name, target: other.name, stretches: stretches, aliases: project.distinctAliases.count)
         )
     }
 
@@ -793,18 +797,19 @@ private struct InlineName: View {
                     .background(box.fill(ReaderTheme.field))
                     .overlay(box.strokeBorder(ReaderTheme.accent, lineWidth: 1.5))
                     .onSubmit(submit)
-                    .onExitCommand {
-                        settled = true
-                        isEditing = false
-                    }
+                    .onExitCommand(perform: cancel)
+                    // UX 6: and with the caret elsewhere, Esc still drops this edit before it leaves the page.
+                    .settingsEscapeLayer(close: cancel)
                     .onAppear {
                         draft = name
                         settled = false
                         wasRefused = false
-                        focused = true
+                        // Next turn, once the field is in the window.
+                        DispatchQueue.main.async { focused = true }
                         watchClicks()
                     }
                     .onDisappear(perform: stopWatching)
+                    .pointerBackAfterTyping()
                     .onChange(of: draft) { _, _ in wasRefused = false }
                     .onChange(of: focused) { was, now in if was, !now { left() } }
             } else {
@@ -853,6 +858,11 @@ private struct InlineName: View {
     private func stopWatching() {
         if let clicks { NSEvent.removeMonitor(clicks) }
         clicks = nil
+    }
+
+    private func cancel() {
+        settled = true
+        isEditing = false
     }
 
     private func submit() {

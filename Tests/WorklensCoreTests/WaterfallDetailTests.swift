@@ -48,7 +48,7 @@ struct WaterfallDetailTests {
         #expect(detail.segments.first?.end == at(70))
         #expect(detail.moments.map(\.text) == ["Plans the Usage chart.", "Reads a crash log."])
         #expect(!detail.tagsApps)
-        #expect(detail.subtitle(timeZone: utc) == "2 moments in 2 stretches, from 09:10 to 13:20")
+        #expect(detail.subtitle(in: chart, timeZone: utc) == "2 moments in 2 stretches, from 09:10 to 13:20")
     }
 
     @Test("Others is every app no bar names; Total is every app, each moment tagged and in time order")
@@ -72,7 +72,7 @@ struct WaterfallDetailTests {
         #expect(detail.moments.isEmpty)
         #expect(detail.segments.count == 1)
         #expect(detail.emptyLine == "Nothing here was summarized on this day.")
-        #expect(detail.subtitle(timeZone: utc) == "0 moments in 1 stretch, from 11:50 to 12:15")
+        #expect(detail.subtitle(in: chart, timeZone: utc) == "0 moments in 1 stretch, from 11:50 to 12:15")
         #expect(WaterfallDetail(chart: chart, index: 99) == nil)
     }
 
@@ -80,16 +80,17 @@ struct WaterfallDetailTests {
     func strip() throws {
         let strip = try #require(DayStrip(chart: chart(), timeZone: utc))
         #expect(strip.start == nine)
-        // 09:10 to 17:05 is eight hours and some: labels every two, ending on one.
+        // 09:10 to 17:05 is eight hours and some: labels every two, and the strip ends at 18:00,
+        // not at the 19:00 the next label would need (A6).
         #expect(strip.every == 2)
-        #expect(strip.end == at(600))
-        #expect(strip.marks.count == 6)
-        #expect(strip.fraction(at(300)) == 0.5)
+        #expect(strip.end == at(540))
+        #expect(strip.marks.count == 5)
+        #expect(strip.fraction(at(270)) == 0.5)
         #expect(strip.fraction(at(-60)) == 0)
         #expect(strip.fraction(at(900)) == 1)
         let short = DayStrip(from: at(15), to: at(50), timeZone: utc)
         #expect(short.every == 1)
-        #expect(short.marks.count == 3)
+        #expect(short.marks.count == 2)
         #expect(DayStrip(from: at(0), to: at(14 * 60), timeZone: utc).every == 3)
     }
 
@@ -123,7 +124,7 @@ struct WaterfallDetailTests {
         #expect(detail.segments.map(\.start) == [at(60), at(88), at(120), at(161)])
         #expect(detail.moments.map(\.text) == ["Valor <> Adalink", "Matheus <> Aboda"])
         #expect(detail.moments.map(\.start) == [at(60), at(120)])
-        #expect(detail.subtitle(timeZone: utc) == "2 meetings in 4 stretches, from 10:00 to 11:45")
+        #expect(detail.subtitle(in: chart, timeZone: utc) == "2 meetings in 4 stretches, from 10:00 to 11:45")
         let strip = try #require(DayStrip(chart: chart, timeZone: utc))
         #expect(strip.start == at(60))
         #expect(strip.end >= at(165))
@@ -161,11 +162,59 @@ struct WaterfallDetailTests {
         let detail = try #require(WaterfallDetail(chart: chart, index: others))
         #expect(detail.legend.map(\.key) == ["notes", "music"])
         #expect(detail.legend.map(\.minutes) == [10, 5])
-        #expect(detail.legend.first?.shortName == "Notes")
+        #expect(detail.legend.first?.label == "Notes")
         let total = try #require(WaterfallDetail(chart: chart, index: chart.steps.count - 1))
         #expect(total.legend.map(\.key) == ["claude", "xcode", "safari", "notes", "music"])
         let app = try #require(WaterfallDetail(chart: chart, index: 0))
         #expect(app.legend.isEmpty)
+    }
+
+    @Test("a site keeps its full name only beside a name it could be taken for")
+    func confusableNames() throws {
+        var chart = chart()
+        chart.names = [
+            "claude": "Claude Desktop", "xcode": "Web browser / Claude", "safari": "Web browser / GitHub",
+            "notes": "Web browser / Notes", "music": "notes",
+        ]
+        let total = try #require(WaterfallDetail(chart: chart, index: chart.steps.count - 1))
+        #expect(total.legend.map(\.label) == [
+            "Claude Desktop", "Web browser / Claude", "GitHub", "Web browser / Notes", "notes",
+        ])
+        // Part of a word is not a name in common.
+        chart.names["claude"] = "Claudette"
+        let apart = try #require(WaterfallDetail(chart: chart, index: chart.steps.count - 1))
+        #expect(apart.legend.map(\.label).prefix(2) == ["Claudette", "Claude"])
+    }
+
+    @Test("with one app kept, the line under the name counts that app's moments and stretches")
+    func keptSubtitle() throws {
+        let chart = chart()
+        let total = try #require(WaterfallDetail(chart: chart, index: chart.steps.count - 1))
+        #expect(total.subtitle(in: chart, key: "claude", timeZone: utc) == "2 moments in 2 stretches, from 09:10 to 13:20")
+        #expect(total.subtitle(in: chart, key: "xcode", timeZone: utc) == "1 moment in 1 stretch, from 10:15 to 11:45")
+        #expect(total.subtitle(in: chart, timeZone: utc) != total.subtitle(in: chart, key: "claude", timeZone: utc))
+    }
+
+    @Test("the strip marks the moment Find opened, and one landed on from Weeks before it")
+    func marked() throws {
+        let chart = chart()
+        let total = chart.steps.count - 1
+        let detail = try #require(WaterfallDetail(chart: chart, index: total))
+        var request = WaterfallDetailRequest(
+            day: "2026-12-12", chart: chart, index: total, found: FoundMoment(appKey: "claude", start: at(200)))
+        #expect(request.landed(in: detail) == nil)
+        #expect(request.marked(in: detail)?.start == at(200))
+        request.landing = .init(start: at(75), end: at(165))
+        #expect(request.marked(in: detail)?.key == "xcode")
+        // Another bar was not what you looked for.
+        #expect(request.stepped(by: 1).marked(in: detail) == nil)
+    }
+
+    @Test("only Tab gives the chart the arrow keys")
+    func chartKeys() {
+        #expect(Waterfall.takesKeys(focusedBy: 48))
+        #expect(!Waterfall.takesKeys(focusedBy: nil))
+        #expect(!Waterfall.takesKeys(focusedBy: 123))
     }
 
     @Test("the strip's marker snaps to the nearest start, inside one app when the legend keeps one")

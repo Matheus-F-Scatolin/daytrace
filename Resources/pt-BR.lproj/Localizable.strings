@@ -459,8 +459,8 @@
 "Live" = "Ao vivo";
 "This page updates while it is open." = "Esta página se atualiza enquanto está aberta.";
 "Up to %@" = "Até %@";
-"Daytrace uses either window up to %@; the other %@ of each is left for your own work." = "O Daytrace usa cada janela até %@; os outros %@ de cada uma ficam para o seu próprio trabalho.";
-"Daytrace uses either window until your plan says it is at its limit." = "O Daytrace usa cada janela até o seu plano dizer que chegou ao limite.";
+"Daytrace uses the 5-hour window and this week's up to %@; the other %@ of each is left for your own work." = "O Daytrace usa a janela de 5 horas e a desta semana até %@; os outros %@ de cada uma ficam para o seu próprio trabalho.";
+"Daytrace uses the 5-hour window and this week's until your plan says one is at its limit." = "O Daytrace usa a janela de 5 horas e a desta semana até o seu plano dizer que uma delas chegou ao limite.";
 "Claude plan · %@ of the 5-hour window" = "Plano Claude · %@ da janela de 5 horas";
 "Claude plan · %@ of this week's window" = "Plano Claude · %@ da janela desta semana";
 "Claude plan · %@ of a usage window" = "Plano Claude · %@ de uma janela de uso";
