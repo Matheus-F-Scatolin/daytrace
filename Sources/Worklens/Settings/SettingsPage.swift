@@ -249,9 +249,9 @@ private struct SettingsContent: View {
             .onChange(of: model.settingsHighlight) { _, _ in scroll(proxy) }
             // F3: a row inside a section (one project) can ask the page to bring another row into
             // view; `SettingsAnchor` names sections only.
-            .environment(\.settingsScrollTo, SettingsScrollTo { id in
+            .environment(\.settingsScrollTo, SettingsScrollTo { id, anchor in
                 withAnimation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout)) {
-                    proxy.scrollTo(id, anchor: .center)
+                    proxy.scrollTo(id, anchor: anchor)
                 }
             })
         }
@@ -527,15 +527,16 @@ private struct SettingsEscape: NSViewRepresentable {
 /// Brings the view carrying `.id(value)` on the current Settings page into view. A no-op outside
 /// a Settings page.
 struct SettingsScrollTo {
-    let perform: (AnyHashable) -> Void
+    let perform: (AnyHashable, UnitPoint?) -> Void
 
-    init(_ perform: @escaping (AnyHashable) -> Void) { self.perform = perform }
+    init(_ perform: @escaping (AnyHashable, UnitPoint?) -> Void) { self.perform = perform }
 
-    func callAsFunction(_ id: some Hashable) { perform(AnyHashable(id)) }
+    /// A nil anchor scrolls only as far as it takes to see the row, and not at all when it shows.
+    func callAsFunction(_ id: some Hashable, anchor: UnitPoint? = .center) { perform(AnyHashable(id), anchor) }
 }
 
 private struct SettingsScrollToKey: EnvironmentKey {
-    static let defaultValue = SettingsScrollTo { _ in }
+    static let defaultValue = SettingsScrollTo { _, _ in }
 }
 
 extension EnvironmentValues {

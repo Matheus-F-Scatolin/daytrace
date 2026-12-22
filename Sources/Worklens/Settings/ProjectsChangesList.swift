@@ -12,6 +12,8 @@ import WorklensCore
 struct ProjectsChangesList: View {
     @ObservedObject var model: AppModel
     @Binding var revision: Int
+    /// The project an Undo here brought back or changed, for the list above to show.
+    @Binding var restored: String?
     @State private var lines: [CatalogChangeLine] = []
     /// More lines than `shown` exist in the log.
     @State private var hasMore = false
@@ -119,9 +121,13 @@ struct ProjectsChangesList: View {
 
     private func undo(_ line: CatalogChangeLine) {
         guard let editor = model.catalogEditor else { return }
+        let before = model.taxonomy?.current
         do {
             try editor.undo(line.id, actor: .user)
             refusal = nil
+            if let before, let after = model.taxonomy?.current {
+                restored = ProjectsTree.touched(from: before, to: after)
+            }
             model.settingsAnnounce(L10n.format("Undid: %@", line.sentence))
         } catch {
             let names = model.taxonomy.map { CatalogChangeLines.Names($0.current).all } ?? [:]

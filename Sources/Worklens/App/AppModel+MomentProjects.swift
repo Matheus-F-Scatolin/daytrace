@@ -19,7 +19,7 @@ extension AppModel {
     func momentProjectMenu() -> MomentProjectMenu? {
         guard canFileMoments, let taxonomy else { return nil }
         return MomentProjectMenu(ProjectsTree.build(
-            taxonomy.current, showQuiet: false, today: DayBoundaries.dayString(Date()),
+            taxonomy.current, today: DayBoundaries.dayString(Date()),
             settings: LifecycleSettings(config: config)
         ))
     }

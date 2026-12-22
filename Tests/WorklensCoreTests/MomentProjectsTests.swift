@@ -24,7 +24,7 @@ struct MomentProjectsTests {
 
     @Test("the menu lists projects under their group, the general time by its name, then none")
     func menu() {
-        let menu = MomentProjectMenu(ProjectsTree.build(taxonomy(), showQuiet: false, today: "2026-12-12"))
+        let menu = MomentProjectMenu(ProjectsTree.build(taxonomy(), today: "2026-12-12"))
         #expect(menu.choices.map(\.name) == ["Work · general", "Harbor", "Garden", "No project"])
         #expect(menu.choices.map(\.heading) == ["Work", nil, "No group", nil])
         #expect(menu.chosen(.init(key: "group:work", name: "Work · general")) == 0)
@@ -35,7 +35,7 @@ struct MomentProjectsTests {
 
     @Test("the toast says the time and where it went, or what it left")
     func toast() {
-        let menu = MomentProjectMenu(ProjectsTree.build(taxonomy(), showQuiet: false, today: "2026-12-12"))
+        let menu = MomentProjectMenu(ProjectsTree.build(taxonomy(), today: "2026-12-12"))
         #expect(MomentProjectCopy.moved(
             from: at(310), to: at(350), into: menu.choices[1], outOf: nil, timeZone: utc
         ) == "Moved 14:10-14:50 to Harbor")

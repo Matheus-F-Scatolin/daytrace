@@ -32,49 +32,131 @@ struct ProjectsSettingsTests {
 
     // MARK: Tree
 
+    private func section(_ id: String, _ tree: ProjectsTree) -> ProjectsTree.Section? {
+        tree.sections.first { $0.id == id }
+    }
+
     @Test("groups in catalog order, the workplace first, then by status and name; no group last")
     func grouping() {
-        let tree = ProjectsTree.build(catalog(), showQuiet: true, today: Self.today)
+        let tree = ProjectsTree.build(catalog(), today: Self.today)
         #expect(tree.sections.map(\.id) == ["work", "side", "research", ProjectsTree.ungroupedID])
         #expect(tree.sections[0].rows.map(\.id) == ["acme", "alpha", "zeta", "beta"])
-        #expect(tree.sections[1].rows.map(\.id) == ["daytrace", "old", "gone"])
         // A project in no group, or in a group the catalog no longer has, lands in the last section.
         #expect(Set(tree.sections[3].rows.map(\.id)) == ["loose", "lost"])
         #expect(tree.sections[3].group == nil)
-        #expect(tree.hidden == 0)
-    }
-
-    @Test("the switch off hides dormant and archived, but never the workplace, and counts them")
-    func quietHidden() {
-        let tree = ProjectsTree.build(catalog(), showQuiet: false, today: Self.today)
-        #expect(tree.sections.first { $0.id == "side" }?.rows.map(\.id) == ["daytrace"])
-        #expect(tree.sections.first { $0.id == "work" }?.rows.first?.id == "acme")
-        #expect(tree.hidden == 2)
         // A project never recomputed reads as active, as the screenshot model treats it.
-        #expect(tree.rows.first { $0.id == "lost" }?.status == .active)
+        #expect(tree.sections[3].rows.first { $0.id == "lost" }?.status == .active)
     }
 
-    @Test("a group whose projects are all hidden is left out")
-    func emptyGroupLeftOut() {
+    @Test("dormant and archived projects wait apart from the rows a group counts, but never the workplace")
+    func quietRows() {
+        let tree = ProjectsTree.build(catalog(), today: Self.today)
+        #expect(section("side", tree)?.rows.map(\.id) == ["daytrace"])
+        #expect(section("side", tree)?.quiet.map(\.id) == ["old", "gone"])
+        #expect(section("work", tree)?.rows.first?.id == "acme")
+        #expect(section("work", tree)?.quiet.isEmpty == true)
+        #expect(tree.section(holding: "gone")?.id == "side")
+        #expect(tree.section(holding: "lost")?.id == ProjectsTree.ungroupedID)
+        #expect(tree.section(holding: "nobody") == nil)
+    }
+
+    @Test("a group with only quiet projects still shows, counting none; one with no project does not")
+    func onlyQuiet() {
         var taxonomy = catalog()
         taxonomy.projects = [ProjectEntry(key: "gone", name: "Gone", group: ProjectGroup.sideKey, status: .archived)]
-        #expect(ProjectsTree.build(taxonomy, showQuiet: false, today: Self.today).sections.isEmpty)
-        #expect(ProjectsTree.build(taxonomy, showQuiet: true, today: Self.today).sections.map(\.id) == ["side"])
+        let tree = ProjectsTree.build(taxonomy, today: Self.today)
+        #expect(tree.sections.map(\.id) == ["side"])
+        #expect(tree.sections[0].rows.isEmpty)
+        // The detail window's menu lists active and cooling projects only, so this group is not in it.
+        #expect(MomentProjectMenu(tree).choices.count == 1)
     }
 
-    @Test("each shown group the model is offered has its general line; one it is not offered has none")
-    func general() {
-        var taxonomy = catalog()
-        taxonomy.groups = ProjectGroup.presets.map { group in
-            var group = group
-            if group.key == ProjectGroup.researchKey { group.enabled = false }
-            if group.key == ProjectGroup.workKey { group.name = "Acme" }
-            return group
+    @Test("the link at a group's foot counts the quiet projects and says which kind they are")
+    func quietTitle() {
+        func title(_ statuses: [ProjectStatus], unfolded: Bool = false) -> String? {
+            let quiet = statuses.enumerated().map { index, status in
+                ProjectsTree.Row(project: ProjectEntry(key: "p\(index)", name: "P\(index)"), status: status)
+            }
+            return ProjectsTree.Section(id: "s", group: nil, rows: [], quiet: quiet)
+                .quietTitle(unfolded: unfolded, locale: Locale(identifier: "en_US"))
         }
-        let tree = ProjectsTree.build(taxonomy, showQuiet: true, today: Self.today)
-        #expect(tree.sections.first { $0.id == "work" }?.generalName == "Acme · general")
-        #expect(tree.sections.first { $0.id == "research" }?.generalName == nil)
-        #expect(tree.sections.first { $0.id == ProjectsTree.ungroupedID }?.generalName == nil)
+        #expect(title([]) == nil)
+        #expect(title([], unfolded: true) == nil)
+        #expect(title([.dormant, .dormant, .dormant]) == "Show 3 dormant")
+        #expect(title([.archived]) == "Show 1 archived")
+        #expect(title([.dormant, .archived]) == "Show 2 dormant and archived")
+        #expect(title([.dormant], unfolded: true) == "Hide dormant")
+        #expect(title([.archived], unfolded: true) == "Hide archived")
+        #expect(title([.dormant, .archived], unfolded: true) == "Hide dormant and archived")
+    }
+
+    // MARK: Find
+
+    private func findable() -> ProjectsTree {
+        var taxonomy = catalog()
+        taxonomy.groups = [ProjectGroup(key: "work", name: "Work", enabled: true), ProjectGroup(key: "home", name: "Home", enabled: true)]
+        taxonomy.projects = [
+            ProjectEntry(key: "billing", name: "Billing API", aliases: ["invoices", "Faturação"], group: "work", status: .active),
+            ProjectEntry(key: "atlas", name: "Atlas", group: "work", status: .active),
+            ProjectEntry(key: "bills", name: "Old bills", group: "home", status: .archived),
+            ProjectEntry(key: "garden", name: "Garden", group: "home", status: .active),
+            ProjectEntry(key: "homework", name: "Homework", status: .active),
+        ]
+        return ProjectsTree.build(taxonomy, today: Self.today)
+    }
+
+    @Test("find matches names under their groups, dormant and archived included, whatever the case")
+    func findByName() {
+        let found = findable().finding("  BILL ")
+        #expect(found.map(\.id) == ["work", "home"])
+        #expect(found.map { $0.rows.map(\.id) } == [["billing"], ["bills"]])
+        #expect(found[0].rows[0].name == [MomentHit.Piece("Bill", matches: true), MomentHit.Piece("ing API")])
+        #expect(found[1].rows[0].name == [
+            MomentHit.Piece("Old "), MomentHit.Piece("bill", matches: true), MomentHit.Piece("s"),
+        ])
+        #expect(found[0].rows[0].aliases.isEmpty)
+        #expect(found[0].name == [MomentHit.Piece("Work")])
+    }
+
+    @Test("find reads aliases, accents aside, and says which one matched")
+    func findByAlias() {
+        let found = findable().finding("faturacao")
+        #expect(found.flatMap { $0.rows.map(\.id) } == ["billing"])
+        #expect(found[0].rows[0].aliases == ["Faturação"])
+        #expect(found[0].rows[0].name == [MomentHit.Piece("Billing API")])
+    }
+
+    @Test("a group's name shows the whole group, and other groups only their own matches")
+    func findByGroup() {
+        let found = findable().finding("home")
+        #expect(found.map(\.id) == ["home", ProjectsTree.ungroupedID])
+        #expect(found[0].rows.map(\.id) == ["garden", "bills"])
+        #expect(found[0].name == [MomentHit.Piece("Home", matches: true)])
+        #expect(found[1].rows.map(\.id) == ["homework"])
+    }
+
+    @Test("nothing typed and nothing matching both find nothing")
+    func findNothing() {
+        #expect(findable().finding("  ").isEmpty)
+        #expect(findable().finding("zzz").isEmpty)
+        #expect(ProjectsTree.pieces("Atlas", finding: "") == [MomentHit.Piece("Atlas")])
+    }
+
+    @Test("an undo names the one project it brought back or changed")
+    func touched() {
+        let whole = catalog()
+        var without = whole
+        without.projects = whole.projectList.filter { $0.key != "alpha" }
+        #expect(ProjectsTree.touched(from: without, to: whole) == "alpha")
+        #expect(ProjectsTree.touched(from: whole, to: without) == nil)
+        #expect(ProjectsTree.touched(from: whole, to: whole) == nil)
+        var moved = whole
+        moved.projects = whole.projectList.map { entry in
+            var entry = entry
+            if entry.key == "beta" { entry.group = ProjectGroup.sideKey }
+            return entry
+        }
+        #expect(ProjectsTree.touched(from: moved, to: whole) == "beta")
     }
 
     @Test("an archive or a revival made since the last recompute shows at once")
