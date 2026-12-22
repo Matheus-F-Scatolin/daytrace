@@ -793,10 +793,9 @@ private struct InlineName: View {
                     .background(box.fill(ReaderTheme.field))
                     .overlay(box.strokeBorder(ReaderTheme.accent, lineWidth: 1.5))
                     .onSubmit(submit)
-                    .onExitCommand {
-                        settled = true
-                        isEditing = false
-                    }
+                    .onExitCommand(perform: cancel)
+                    // UX 6: and with the caret elsewhere, Esc still drops this edit before it leaves the page.
+                    .settingsEscapeLayer(close: cancel)
                     .onAppear {
                         draft = name
                         settled = false
@@ -853,6 +852,11 @@ private struct InlineName: View {
     private func stopWatching() {
         if let clicks { NSEvent.removeMonitor(clicks) }
         clicks = nil
+    }
+
+    private func cancel() {
+        settled = true
+        isEditing = false
     }
 
     private func submit() {

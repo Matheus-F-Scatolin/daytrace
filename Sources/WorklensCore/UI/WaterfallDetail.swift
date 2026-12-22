@@ -44,12 +44,37 @@ public struct WaterfallDetail: Sendable, Equatable {
         public var name: String
         public var minutes: Int
         public var id: String { key }
+        /// What the legend calls it: its short name, or all of it where the short one would be easy
+        /// to take for a neighbour's (`Web browser / Claude` beside `Claude Desktop`).
+        public var label: String
+
+        init(key: String, name: String, minutes: Int) {
+            self.key = key
+            self.name = name
+            self.minutes = minutes
+            label = Self.shortName(name)
+        }
 
         /// The name where room is short: `Web browser / GitHub` is `GitHub`.
-        public var shortName: String {
+        private static func shortName(_ name: String) -> String {
             guard let slash = name.range(of: " / ") else { return name }
             let rest = name[slash.upperBound...].trimmingCharacters(in: .whitespaces)
             return rest.isEmpty ? name : rest
+        }
+
+        /// The entries with their full names back where two short ones are the same, or one opens
+        /// the other.
+        static func labelled(_ entries: [LegendEntry]) -> [LegendEntry] {
+            let short = entries.map { shortName($0.name).lowercased() }
+            func opens(_ one: String, _ other: String) -> Bool { other == one || other.hasPrefix(one + " ") }
+            return entries.enumerated().map { index, entry in
+                let confused = short.indices.contains { other in
+                    other != index && (opens(short[index], short[other]) || opens(short[other], short[index]))
+                }
+                var entry = entry
+                if confused { entry.label = entry.name }
+                return entry
+            }
         }
     }
 
@@ -145,13 +170,14 @@ public struct WaterfallDetail: Sendable, Equatable {
         var counted: [String: Int] = [:]
         for item in chart.others { if let key = item.key { counted[key] = item.minutes } }
         for bar in chart.steps where bar.kind == .app { if let key = bar.key { counted[key] = bar.minutes } }
-        return keys.compactMap { key in
+        let entries = keys.compactMap { key -> LegendEntry? in
             let seconds = (chart.stretches[key] ?? []).reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }
             let minutes = counted[key] ?? Int((seconds / 60).rounded())
             guard minutes > 0 else { return nil }
             return LegendEntry(key: key, name: chart.names[key] ?? TimelineLabels.humanize(key), minutes: minutes)
         }
         .sorted { $0.minutes == $1.minutes ? $0.name < $1.name : $0.minutes > $1.minutes }
+        return LegendEntry.labelled(entries)
     }
 
     /// The moment whose start is nearest a time, among one app's when `key` is given: what the
@@ -196,7 +222,10 @@ public struct WaterfallDetail: Sendable, Equatable {
     }
 
     /// `7 moments in 6 stretches, from 09:10 to 17:16`; nil when it has no stretches.
-    public func subtitle(timeZone: TimeZone, locale: Locale = Format.fixed) -> String? {
+    /// With `key`, only that app's: what the legend keeps is what is counted.
+    public func subtitle(key: String? = nil, timeZone: TimeZone, locale: Locale = Format.fixed) -> String? {
+        let segments = segments.filter { key == nil || $0.key == key }
+        let moments = moments.filter { key == nil || $0.key == key }
         guard let first = segments.first, let last = segments.map(\.end).max() else { return nil }
         return L10n.format(
             "%1$@ in %2$@, from %3$@ to %4$@",
@@ -322,6 +351,13 @@ public struct WaterfallDetailRequest: Sendable, Equatable {
     /// The moment the window opens on, never one that `keptApp` folds away.
     public func landed(in detail: WaterfallDetail) -> WaterfallDetail.Moment? {
         landing.flatMap { detail.moment(covering: $0, key: keptKey(in: detail)) }
+    }
+
+    /// The moment the strip's marker stands on as the window opens: the one landed on from Weeks, or
+    /// the one ⌘F found.
+    public func marked(in detail: WaterfallDetail) -> WaterfallDetail.Moment? {
+        if let landed = landed(in: detail) { return landed }
+        return found?.row(in: detail).flatMap { row in detail.moments.first { $0.id == row } }
     }
 
     /// The bar `offset` along, going round from the last to the first and back.

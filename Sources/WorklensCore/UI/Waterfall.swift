@@ -348,6 +348,10 @@ public struct Waterfall: Sendable, Equatable {
         return min(steps.count - 1, max(0, start + offset))
     }
 
+    /// Whether focus landing on the chart gives it ← →, by the key pressed just then: Tab, either
+    /// way round, and nothing else. A click, or a window coming to the front, leaves them the days'.
+    public static func takesKeys(focusedBy keyCode: UInt16?) -> Bool { keyCode == 48 }
+
     /// Where a bar went when the same day was read again: the slot that now holds `step`, or the
     /// Others bar when its app was folded into it. Nil when the bar is gone.
     public func index(following step: Step) -> Int? {

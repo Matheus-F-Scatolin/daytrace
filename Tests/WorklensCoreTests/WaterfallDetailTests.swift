@@ -161,11 +161,59 @@ struct WaterfallDetailTests {
         let detail = try #require(WaterfallDetail(chart: chart, index: others))
         #expect(detail.legend.map(\.key) == ["notes", "music"])
         #expect(detail.legend.map(\.minutes) == [10, 5])
-        #expect(detail.legend.first?.shortName == "Notes")
+        #expect(detail.legend.first?.label == "Notes")
         let total = try #require(WaterfallDetail(chart: chart, index: chart.steps.count - 1))
         #expect(total.legend.map(\.key) == ["claude", "xcode", "safari", "notes", "music"])
         let app = try #require(WaterfallDetail(chart: chart, index: 0))
         #expect(app.legend.isEmpty)
+    }
+
+    @Test("a site keeps its full name only beside a name it could be taken for")
+    func confusableNames() throws {
+        var chart = chart()
+        chart.names = [
+            "claude": "Claude Desktop", "xcode": "Web browser / Claude", "safari": "Web browser / GitHub",
+            "notes": "Web browser / Notes", "music": "notes",
+        ]
+        let total = try #require(WaterfallDetail(chart: chart, index: chart.steps.count - 1))
+        #expect(total.legend.map(\.label) == [
+            "Claude Desktop", "Web browser / Claude", "GitHub", "Web browser / Notes", "notes",
+        ])
+        // Part of a word is not a name in common.
+        chart.names["claude"] = "Claudette"
+        let apart = try #require(WaterfallDetail(chart: chart, index: chart.steps.count - 1))
+        #expect(apart.legend.map(\.label).prefix(2) == ["Claudette", "Claude"])
+    }
+
+    @Test("with one app kept, the line under the name counts that app's moments and stretches")
+    func keptSubtitle() throws {
+        let chart = chart()
+        let total = try #require(WaterfallDetail(chart: chart, index: chart.steps.count - 1))
+        #expect(total.subtitle(key: "claude", timeZone: utc) == "2 moments in 2 stretches, from 09:10 to 13:20")
+        #expect(total.subtitle(key: "xcode", timeZone: utc) == "1 moment in 1 stretch, from 10:15 to 11:45")
+        #expect(total.subtitle(timeZone: utc) != total.subtitle(key: "claude", timeZone: utc))
+    }
+
+    @Test("the strip marks the moment Find opened, and one landed on from Weeks before it")
+    func marked() throws {
+        let chart = chart()
+        let total = chart.steps.count - 1
+        let detail = try #require(WaterfallDetail(chart: chart, index: total))
+        var request = WaterfallDetailRequest(
+            day: "2026-12-12", chart: chart, index: total, found: FoundMoment(appKey: "claude", start: at(200)))
+        #expect(request.landed(in: detail) == nil)
+        #expect(request.marked(in: detail)?.start == at(200))
+        request.landing = .init(start: at(75), end: at(165))
+        #expect(request.marked(in: detail)?.key == "xcode")
+        // Another bar was not what you looked for.
+        #expect(request.stepped(by: 1).marked(in: detail) == nil)
+    }
+
+    @Test("only Tab gives the chart the arrow keys")
+    func chartKeys() {
+        #expect(Waterfall.takesKeys(focusedBy: 48))
+        #expect(!Waterfall.takesKeys(focusedBy: nil))
+        #expect(!Waterfall.takesKeys(focusedBy: 123))
     }
 
     @Test("the strip's marker snaps to the nearest start, inside one app when the legend keeps one")

@@ -420,12 +420,14 @@ struct WaterfallChart: View {
         }
         .onChange(of: focused) { _, isFocused in
             if isFocused {
-                // A click opens a bar; it does not take ← → from the days.
-                guard !Self.isClick(NSApp.currentEvent) else {
+                // Only Tab takes ← → from the days. A click opens a bar, and a window that has just
+                // come to the front can hand the chart the focus with nothing pressed.
+                let key = NSApp.currentEvent.flatMap { $0.type == .keyDown ? $0.keyCode : nil }
+                guard Waterfall.takesKeys(focusedBy: key) else {
                     focused = false
                     return
                 }
-                // Tab: the first bar opens, so there is something to move from, and the ring shows.
+                // The first bar opens, so there is something to move from, and the ring shows.
                 keysTaken.wrappedValue = true
                 keyboardFocus = true
                 if hot == nil, pinned == nil, !steps.isEmpty { hot = 0 }
@@ -439,11 +441,6 @@ struct WaterfallChart: View {
     }
 
     private var steps: [Waterfall.Step] { chart.steps }
-
-    private static func isClick(_ event: NSEvent?) -> Bool {
-        guard let type = event?.type else { return false }
-        return type == .leftMouseDown || type == .leftMouseDragged || type == .leftMouseUp
-    }
 
     /// The bar that was at `index` before the day was read again.
     private func follow(_ index: Int?, from old: [Waterfall.Step]) -> Int? {

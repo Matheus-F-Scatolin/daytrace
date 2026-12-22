@@ -104,9 +104,13 @@ struct TodayDetailWindow: View {
         .onChange(of: model.todayDetail == nil) { _, closed in
             if closed { close() }
         }
-        // Today's soft band goes with the window, whichever way it closed.
-        .onDisappear {
+        // Today's soft band goes with the window, whichever way it closed: Esc, Done, its button or
+        // ⌘W. The window's own notice, since a closed window keeps its views and `onDisappear`
+        // never comes.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notice in
+            guard (notice.object as? NSWindow)?.identifier?.rawValue == AppModel.todayDetailWindowID else { return }
             model.todayDetail = nil
+            // So the same moment opened again is a page of its own, and lands again.
             last = nil
         }
     }
@@ -154,32 +158,34 @@ struct TodayDetailWindow: View {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     header(detail, page: page)
-                    Text(detail.subtitle(timeZone: .current, locale: .autoupdatingCurrent) ?? " ")
+                    Text(detail.subtitle(key: keptApp, timeZone: .current, locale: .autoupdatingCurrent) ?? " ")
                         .font(ReaderTheme.Size.rowDetail)
                         .foregroundStyle(ReaderTheme.muted)
                         .id(page)
                         .transition(.opacity)
                         .padding(.top, 4)
                         .padding(.horizontal, Self.margin)
-                    if !detail.legend.isEmpty {
-                        DetailLegend(
-                            entries: detail.legend, colorOf: { color(forKey: $0, in: request) },
-                            kept: keptApp, picked: pickedApp, hovered: $hoveredApp,
-                            keep: { keep($0) }, pick: { pickedApp = $0; if keptApp != $0 { keep($0) } }
-                        )
-                        .id(page)
-                        .transition(.opacity)
-                        .padding(.top, 8)
-                        .padding(.horizontal, Self.margin - DetailLegend.itemPadding)
+                    // Its room is kept on a bar that is one app too, so the strip never moves (UX 21).
+                    ZStack {
+                        if !detail.legend.isEmpty {
+                            DetailLegend(
+                                entries: detail.legend, colorOf: { color(forKey: $0, in: request) },
+                                kept: keptApp, picked: pickedApp, hovered: $hoveredApp,
+                                keep: { keep($0) }, pick: { pickedApp = $0; if keptApp != $0 { keep($0) } }
+                            )
+                            .id(page)
+                            .transition(.opacity)
+                        }
                     }
+                    .frame(height: DetailLegend.height)
+                    .padding(.top, 8)
+                    .padding(.horizontal, Self.margin - DetailLegend.itemPadding)
                     if let strip = DayStrip(chart: request.chart, timeZone: .current) {
                         stripView(strip, request, detail, page: page, scroller: scroller)
                     }
                 }
                 .padding(.top, 20)
                 .padding(.bottom, 10)
-                // The strip makes room for the legend, on the bars that have one.
-                .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout), value: detail.legend.isEmpty)
                 SettingsHairline()
                 FoundMomentScroll(request: request, detail: detail) {
                     ZStack {
@@ -232,12 +238,14 @@ struct TodayDetailWindow: View {
         let app = request.keptKey(in: detail)
         keptApp = app
         pickedApp = app
-        // `FoundMomentScroll` takes a moment ⌘F found from here.
+        // `FoundMomentScroll` scrolls to a moment ⌘F found, and washes it.
         if request.landing != nil || request.found != nil { restingPointer = NSEvent.mouseLocation }
+        if let marked = request.marked(in: detail) {
+            needle = marked.start
+            needleShown = true
+        }
         guard let moment = request.landed(in: detail) else { return }
         landed = moment.id
-        needle = moment.start
-        needleShown = true
         Task { @MainActor in
             // Twice: the list measures its rows as it draws them, so the first pass can land short.
             for wait in [0.0, 0.05] {
@@ -354,7 +362,7 @@ struct TodayDetailWindow: View {
                 .animation(Theme.Motion.crossfade, value: pointed)
                 .padding(.top, 8)
         }
-        .padding(.top, detail.legend.isEmpty ? 18 : 12)
+        .padding(.top, 12)
         .padding(.horizontal, Self.margin)
     }
 
@@ -540,7 +548,7 @@ private struct DetailLegend: View {
 
     static let itemPadding: CGFloat = 6
     private static let spacing: CGFloat = 6
-    private static let height: CGFloat = 21
+    static let height: CGFloat = 21
     private static let most = 5
 
     var body: some View {
@@ -569,7 +577,7 @@ private struct DetailLegend: View {
     }
 
     private static func title(_ entry: WaterfallDetail.LegendEntry) -> String {
-        entry.shortName + " " + Waterfall.duration(entry.minutes)
+        entry.label + " " + Waterfall.duration(entry.minutes)
     }
 
     private static func width(_ title: String, swatch: Bool) -> CGFloat {
@@ -600,7 +608,7 @@ private struct DetailLegend: View {
         guard let view = anchor.view else { return }
         SettingsFloatingMenu.open(
             from: view, label: ReaderShellCopy.more(rest.count),
-            rows: rest.map { .init(title: $0.shortName, aside: Waterfall.duration($0.minutes)) },
+            rows: rest.map { .init(title: $0.label, aside: Waterfall.duration($0.minutes)) },
             samples: [], chosen: nil, byKeyboard: NSApp.currentEvent?.type == .keyDown,
             onPick: { pick(rest[$0].key) }, onClose: { menuOpen = false }
         )
