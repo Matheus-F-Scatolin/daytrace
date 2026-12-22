@@ -464,6 +464,12 @@ private struct SpendChart: View {
             let plotWidth = proxy.size.width - axis
             let step = plotWidth / CGFloat(max(bars.count, 1))
             let barWidth = step * 0.62
+            // Off the plot is off every day, for the pointer and for a press alike.
+            let day = { (at: CGPoint) -> Int? in
+                guard at.y >= 0, at.y <= plotHeight else { return nil }
+                return UsageSummary.barIndex(
+                    atX: Double(at.x), leading: Double(axis), step: Double(step), count: bars.count)
+            }
             ZStack(alignment: .topLeading) {
                 // The gridlines glide to the new unit's places; a line the new axis does not
                 // have fades.
@@ -555,20 +561,12 @@ private struct SpendChart: View {
                         switch phase {
                         case let .active(location):
                             pointer.location = location
-                            hover(UsageSummary.barIndex(
-                                atX: Double(location.x), leading: Double(axis),
-                                step: Double(step), count: bars.count))
+                            hover(day(location))
                         case .ended:
                             hover(nil)
                         }
                     }
-                    .gesture(press(bars) { at in
-                        // `barIndex` takes a point past either end as the end day; off the plot is
-                        // off every day.
-                        guard CGRect(x: axis, y: 0, width: plotWidth, height: plotHeight).contains(at) else { return nil }
-                        return UsageSummary.barIndex(
-                            atX: Double(at.x), leading: Double(axis), step: Double(step), count: bars.count)
-                    })
+                    .gesture(press(bars, day: day))
                     .pointingHand(hovered.map { bars.indices.contains($0) && opens(bars[$0]) } ?? false)
                     .accessibilityHidden(true)
             }
