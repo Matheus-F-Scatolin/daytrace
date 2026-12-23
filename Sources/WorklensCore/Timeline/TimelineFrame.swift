@@ -169,12 +169,17 @@ public extension TimelineFrame {
         }
     }
 
+    /// One decoder for every row: a day has hundreds of them.
+    private static let detailsDecoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return decoder
+    }()
+
     /// Tolerant on purpose: an absent, empty or malformed column simply carries no document.
     static func details(json: String?) -> Details {
         guard let data = json?.nonEmpty?.data(using: .utf8) else { return Details() }
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        guard let payload = try? decoder.decode(DetailsPayload.self, from: data) else {
+        guard let payload = try? detailsDecoder.decode(DetailsPayload.self, from: data) else {
             return Details()
         }
         return Details(

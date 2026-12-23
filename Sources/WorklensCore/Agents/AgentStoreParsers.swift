@@ -87,7 +87,7 @@ public enum AgentStoreParsers {
         var turns = TurnBuilder(open: openTurnAt)
         let decoder = JSONDecoder()
         for line in lines(data) {
-            guard let record = try? decoder.decode(ClaudeLine.self, from: line),
+            guard let record = autoreleasepool(invoking: { try? decoder.decode(ClaudeLine.self, from: line) }),
                   let type = record.type, claudeKnownTypes.contains(type)
             else { chunk.unknown += 1; continue }
             chunk.known += 1
@@ -141,7 +141,7 @@ public enum AgentStoreParsers {
         var pendingPrompts: [Date] = []
         let decoder = JSONDecoder()
         for line in lines(data) {
-            guard let record = try? decoder.decode(CodexLine.self, from: line),
+            guard let record = autoreleasepool(invoking: { try? decoder.decode(CodexLine.self, from: line) }),
                   let type = record.type, codexKnownTypes.contains(type)
             else { chunk.unknown += 1; continue }
             chunk.known += 1
@@ -277,8 +277,18 @@ public enum AgentStoreParsers {
         return "\(parts[1])/\(parts[2])"
     }
 
-    static func lines(_ data: Data) -> [Data] {
-        data.split(separator: 0x0A, omittingEmptySubsequences: true).map { Data($0) }
+    /// The non-empty lines, one at a time: a chunk is up to tens of megabytes, and a copy of
+    /// every line at once was as much again.
+    static func lines(_ data: Data) -> some Sequence<Data> {
+        sequence(state: data.startIndex) { (start: inout Data.Index) -> Data? in
+            while start < data.endIndex {
+                let end = data[start...].firstIndex(of: 0x0A) ?? data.endIndex
+                let line = start..<end
+                start = end < data.endIndex ? data.index(after: end) : end
+                if !line.isEmpty { return Data(data[line]) }
+            }
+            return nil
+        }
     }
 
     static func parseDate(_ text: String) -> Date? {

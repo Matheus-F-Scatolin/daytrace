@@ -276,6 +276,21 @@ struct ProjectSpanServiceModelAnswerTests {
         #expect(spans.first?.unattributed == .meetingWithoutCompany)
     }
 
+    @Test("one read gives each frame's hint, key and document")
+    func dayDetails() throws {
+        let store = try Store()
+        try store.screen(from: 9, 0, details: [
+            #"{"project_hint":"Beta Hidden","project_key":"beta","document":"notes.md"}"#,
+            #"{"project_none":true,"project_key":"","document":"plan.md"}"#,
+            "not json",
+        ])
+        let details = try DescriptionStore(store.db).dayDetails(day: day, timeZone: utc)
+        #expect(Array(details.projectHints.values) == ["Beta Hidden"])
+        #expect(Array(details.projectKeys.values) == ["beta"])
+        #expect(details.documents.values.sorted() == ["notes.md", "plan.md"])
+        #expect(try DescriptionStore(store.db).dayDetails(day: "2020-01-01", timeZone: utc) == .init())
+    }
+
     @Test("a none row's hint is neither learned nor read as a project name")
     func noneHintIsNotAProject() throws {
         let store = try Store()
@@ -283,7 +298,7 @@ struct ProjectSpanServiceModelAnswerTests {
             #"{"project_none":true,"project_hint":"some new thing"}"#, #"{"project_hint":"Beta Hidden"}"#,
         ])
         let descriptions = DescriptionStore(store.db)
-        #expect(Array(try descriptions.projectHints(day: day, timeZone: utc).values) == ["Beta Hidden"])
+        #expect(Array(try descriptions.dayDetails(day: day, timeZone: utc).projectHints.values) == ["Beta Hidden"])
         let observations = try descriptions.projectObservations(day: day, timeZone: utc)
         #expect(observations.values.map(\.hint) == ["Beta Hidden"])
         let frames = try TimelineQueries(store.db).frames(day: day, timeZone: utc)

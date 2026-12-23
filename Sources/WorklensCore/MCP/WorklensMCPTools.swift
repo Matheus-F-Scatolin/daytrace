@@ -274,12 +274,9 @@ public enum WorklensMCPTools {
                     throw MCPToolError("week must look like 2026-W37 (got \"\(week)\")")
                 }
                 let catalog = taxonomy.projects, groups = taxonomy.current.groupList
-                // #52: the week's spans read once more, since a week drops each day's.
-                let rollup = rollup(
-                    days: spans(days: isoWeek.days, db: db, taxonomy: taxonomy, timeZone: timeZone, config: config),
-                    catalog: catalog, groups: groups
-                )
-                return try StatsAggregator.prettyJSON(WithRollup(base: try service.weekly(isoWeek), rollup: rollup))
+                let read = try service.weeklyAndSpans(isoWeek)
+                let rollup = rollup(days: read.spans, catalog: catalog, groups: groups)
+                return try StatsAggregator.prettyJSON(WithRollup(base: read.stats, rollup: rollup))
             }
             let day = try arguments.day("day", timeZone: timeZone)
             let stats = try service.daily(day: day)
@@ -731,11 +728,9 @@ public enum WorklensMCPTools {
                 let sheet = try service.timesheet(from: from, to: to, project: project)
                 return try StatsAggregator.prettyJSON(groupedTimesheet(sheet, catalog: catalog, groups: groups))
             }
-            let rollup = rollup(
-                days: spans(days: days, db: db, taxonomy: taxonomy, timeZone: timeZone, config: config),
-                catalog: catalog, groups: groups
-            )
-            return try StatsAggregator.prettyJSON(WithRollup(base: try service.span(from: from, to: to), rollup: rollup))
+            let read = try service.spanAndSpans(from: from, to: to)
+            let rollup = rollup(days: read.spans, catalog: catalog, groups: groups)
+            return try StatsAggregator.prettyJSON(WithRollup(base: read.stats, rollup: rollup))
         }
     }
 
@@ -903,15 +898,16 @@ public enum WorklensMCPTools {
             var projectNames: [String: String] = [:]
             let descriptions = DescriptionStore(db)
             for day in window {
+                let details = try descriptions.dayDetails(day: day, timeZone: timeZone)
                 // #315: a d5 frame's key outranks its hint; a key the catalog lost falls back.
                 var keyed: Set<String> = []
-                for (captureID, key) in try descriptions.projectKeys(day: day, timeZone: timeZone) {
+                for (captureID, key) in details.projectKeys {
                     guard let entry = taxonomy.current.project(forKey: key) else { continue }
                     keyed.insert(captureID)
                     projectNames[entry.key] = entry.name
                     projectDays[entry.key, default: []].insert(day)
                 }
-                for (captureID, hint) in try descriptions.projectHints(day: day, timeZone: timeZone)
+                for (captureID, hint) in details.projectHints
                 where !keyed.contains(captureID) {
                     let entry = taxonomy.resolveProject(hint: hint)
                     let key = entry?.key ?? ProjectEntry.fold(hint)

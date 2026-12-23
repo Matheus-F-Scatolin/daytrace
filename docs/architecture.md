@@ -1465,8 +1465,8 @@ things and is *commoner* than both (`KPL trivia night`) is still the project's n
 busy; it cannot say whether an hour on one project was an hour or six returns to it. A **thread**
 is a maximal run of consecutive screen-active blocks sharing one identity: the canonical project
 its frames named, or — for blocks no project was named on — the block's app plus the `document`
-the describer saw (`DescriptionStore.frameDocuments`, the other half of the `details_json` two
-columns `projectHints` already reads). One identity per block, the heaviest of its frames', so a
+the describer saw (`DescriptionStore.dayDetails`, which reads it with the frames' project
+hints and keys). One identity per block, the heaviest of its frames', so a
 run is either on the thread or it is not; that also makes `ThreadStat.totalMinutes` block minutes,
 which can differ by a minute from the frame-weighted `byProject` row of the same project.
 `StatsAggregator.threads` walks the day's screen blocks **idle ones included** — the opposite

@@ -558,7 +558,7 @@ public struct ProjectSpanService: Sendable {
         let store = AgentSessionStore(db)
         let prompts = try store.prompts(from: range.start.addingTimeInterval(-PromptWindows.after), to: range.end)
         guard !prompts.isEmpty else { return [] }
-        let sessions = Dictionary(uniqueKeysWithValues: try store.sessions().map { ($0.id, $0) })
+        let sessions = try store.sessions(ids: Set(prompts.map(\.sessionId)))
         let windows = prompts.map { prompt in
             let counted = sessions[prompt.sessionId]?.parentId ?? prompt.sessionId
             return PromptWindows.Prompt(

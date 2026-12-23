@@ -56,12 +56,9 @@ public struct StatsService: Sendable {
         let events = try ContextEventStore(db).events(day: day, timeZone: timeZone)
         // #46: exact foreground intervals, where the recorder was running.
         let sessions = try ForegroundSessionStore(db).fetch(day: day, timeZone: timeZone)
-        // #70: what the describer said each frame was *about*, for the by-project table.
-        let projectHints = try DescriptionStore(db).projectHints(day: day, timeZone: timeZone)
-        // #315: and which catalog entry a d5 frame picked, which outranks its hint.
-        let projectKeys = try DescriptionStore(db).projectKeys(day: day, timeZone: timeZone)
-        // #91: and what each frame said was *on screen*, for the threads no project was named on.
-        let frameDocuments = try DescriptionStore(db).frameDocuments(day: day, timeZone: timeZone)
+        // What the describer said each frame was about: its project hint (#70), the catalog entry
+        // a d5 frame picked, which outranks the hint (#315), and what was on screen (#91).
+        let details = try DescriptionStore(db).dayDetails(day: day, timeZone: timeZone)
         // #319: and the document address each frame's window reported, for `byDocument`.
         let frameDocumentURLs = try AXSnapshotStore(db).documentURLs(day: day, timeZone: timeZone)
         let moment = now()
@@ -85,9 +82,9 @@ public struct StatsService: Sendable {
             captures: captures,
             contextEvents: events,
             sessions: sessions,
-            projectHints: projectHints,
-            projectKeys: projectKeys,
-            frameDocuments: frameDocuments,
+            projectHints: details.projectHints,
+            projectKeys: details.projectKeys,
+            frameDocuments: details.documents,
             frameDocumentURLs: frameDocumentURLs,
             projects: projects(),
             ignoredDomains: ignoredDomains(),
@@ -136,8 +133,13 @@ public struct StatsService: Sendable {
     /// `daily` looped over the range and added up. The caller caps the range — one database read
     /// per day is cheap but not free.
     public func span(from: String, to: String) throws -> SpanStats {
+        try spanAndSpans(from: from, to: to).stats
+    }
+
+    /// `span`, and each day's project spans, which the days were built from anyway.
+    func spanAndSpans(from: String, to: String) throws -> (stats: SpanStats, spans: [[ProjectSpan]]) {
         let days = Self.days(from: from, to: to, timeZone: timeZone)
-        let stats = try days.map { try daily(day: $0) }
+        let stats = try Self.sideBySide(days) { try daily(day: $0) }
         var span = SpanStats(
             from: from,
             to: to,
@@ -161,7 +163,7 @@ public struct StatsService: Sendable {
             accounting: DayAccounting.Totals(stats.compactMap(\.accounting))
         )
         span.byDocument = Self.capped(Self.merge(stats.map(\.byDocument)), limit: DocumentTime.limit)
-        return span
+        return (span, stats.map { $0.projectSpans ?? [] })
     }
 
     /// #323: the range by project and by day, uncut. Reads each day's accounting (#320) and
@@ -316,13 +318,22 @@ public struct StatsService: Sendable {
 
     /// Every day of the week that has tracked time, plus last week's totals for the deltas.
     public func weekly(_ week: ISOWeek, includePreviousWeek: Bool = true) throws -> WeeklyStats {
+        try weeklyAndSpans(week, includePreviousWeek: includePreviousWeek).stats
+    }
+
+    /// `weekly`, and each day's project spans, which the days were built from anyway.
+    func weeklyAndSpans(
+        _ week: ISOWeek, includePreviousWeek: Bool = true
+    ) throws -> (stats: WeeklyStats, spans: [[ProjectSpan]]) {
         // #320: a week carries each day's buckets, not its spans.
-        let days = try Self.sideBySide(week.days) { day -> DailyStats in
+        let read = try Self.sideBySide(week.days) { day -> (DailyStats, [ProjectSpan]) in
             var stats = try daily(day: day)
+            let spans = stats.projectSpans ?? []
             stats.accounting = stats.accounting?.withoutSpans
             stats.projectSpans = nil
-            return stats
+            return (stats, spans)
         }
+        let days = read.map(\.0)
         var previous: WeeklyStats?
         if includePreviousWeek, let earlier = week.previous(timeZone: timeZone) {
             let earlierDays = try Self.sideBySide(earlier.days) { try daily(day: $0) }
@@ -336,7 +347,7 @@ public struct StatsService: Sendable {
         stats.weekStart = week.start
         stats.weekEnd = week.end
         stats.isoWeek = week.identifier
-        return stats
+        return (stats, read.map(\.1))
     }
 
     /// `days.map(read)`, with the days read side by side. Each day is its own handful of reads

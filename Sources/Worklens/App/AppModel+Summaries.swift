@@ -197,10 +197,10 @@ extension AppModel {
     /// a sign-in that stopped working, a plan at its limit, and a pile of screenshots that have
     /// been waiting more than an hour. The last only once a subscription is in the order, so a
     /// Gemini-only install keeps exactly the notices it had.
-    func refreshSummaryNotices(db: Database) {
+    func refreshSummaryNotices(db: Database, lastSummaries: [String: Date]? = nil) {
         let now = Date()
         let queries = DescribeQueries(db)
-        lastSummaryByProvider = (try? queries.lastSummaryByProvider()) ?? [:]
+        lastSummaryByProvider = lastSummaries ?? (try? queries.lastSummaryByProvider()) ?? [:]
         let order = SummaryProviders.effective(config)
         let skips = summaryChain?.skipped() ?? []
         let statuses = subscriptionStatuses
