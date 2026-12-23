@@ -84,9 +84,7 @@ struct ReaderLensMark: View {
                 .stroke(lens.isLive ? ReaderTheme.accent : ReaderTheme.faint, lineWidth: 2.2)
                 .frame(width: 15, height: 15)
                 .animation(fade(0.32), value: lens.isLive)
-            breath {
-                Circle().fill(ReaderTheme.accent).frame(width: 5.2, height: 5.2)
-            }
+            dot
             .opacity(lens.isLive ? 1 : 0)
             .animation(fade(0.24), value: lens.isLive)
             HStack(spacing: 1.3) {
@@ -109,16 +107,14 @@ struct ReaderLensMark: View {
     /// Capturing: the dot's opacity goes 1 → 0.55 → 1 over 2.4 s, again and again. Held still
     /// under Reduce Motion and in every other state. The one ambient motion on the rail, a named
     /// exception to the tokens like the tour's pulse: a token is a change, this is a state.
+    /// `AmbientDot` keeps it off the main thread.
     @ViewBuilder
-    private func breath<Dot: View>(@ViewBuilder _ dot: () -> Dot) -> some View {
+    private var dot: some View {
         if lens.mode == .capturing && !reduceMotion {
-            dot().phaseAnimator([1.0, 0.55]) { content, opacity in
-                content.opacity(opacity)
-            } animation: { _ in
-                .easeInOut(duration: 1.2)
-            }
+            AmbientDot(color: ReaderTheme.accent, size: 5.2, motion: .breath(low: 0.55, half: 1.2))
+                .frame(width: 5.2, height: 5.2)
         } else {
-            dot()
+            Circle().fill(ReaderTheme.accent).frame(width: 5.2, height: 5.2)
         }
     }
 }
