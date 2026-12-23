@@ -50,7 +50,7 @@ public struct MomentProjectMenu: Equatable, Sendable {
 
     public init(_ tree: ProjectsTree) {
         var choices: [Choice] = []
-        let named = tree.sections.contains { $0.group != nil }
+        let named = tree.sections.contains { $0.group != nil && !$0.rows.isEmpty }
         for section in tree.sections {
             for (index, row) in section.rows.enumerated() {
                 let spanKey = ProjectSpanService.spanKey(for: row.project)

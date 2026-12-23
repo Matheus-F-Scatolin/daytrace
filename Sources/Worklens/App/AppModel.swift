@@ -3653,8 +3653,8 @@ final class AppModel: ObservableObject {
 
     /// A one-line confirmation at the foot of the Settings page. With `undo`, the toast is the
     /// interactive one (D7): it holds for five seconds, longer while the pointer is on it, and
-    /// its Undo runs `undo`.
-    func settingsToast(_ text: String, undo: (@MainActor () -> Void)? = nil) {
+    /// its Undo runs `undo`, which says whether it went through.
+    func settingsToast(_ text: String, undo: (@MainActor () -> Bool)? = nil) {
         settingsToast = SettingsToast(id: (settingsToast?.id ?? 0) + 1, text: text, undo: undo)
     }
 

@@ -658,7 +658,10 @@ aliases on existing projects; with one, the curator replaces the daily learner
 (`daytrace projects learn --full` still learns in full by hand).
 
 **Settings, agents and the move to groups (#52).** Settings → Projects is a tree, group then
-project (`ProjectsTree`), active and cooling by default with a switch for the rest; each row's
+project (`ProjectsTree`): one closed row per group with the count of its active and cooling
+projects, one group open at a time, its dormant and archived projects behind a link at its foot.
+"Find a project" (`ProjectsTree.finding`) matches names, aliases and group names, quiet projects
+included. Whatever an edit or an Undo touched is opened, scrolled to and lit; each row's
 status is `ProjectLifecycle.effectiveStatus` (the stored status, with a manual archive or a recent
 revival read from the entry, so it shows before the six-hourly refresh). Every edit there goes
 through `CatalogEditor` as `user`: rename, group, aliases (`ProjectPatch.addAliases` and

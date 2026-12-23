@@ -62,7 +62,8 @@ extension SettingsPage {
 struct SettingsToast: Equatable {
     let id: Int
     let text: String
-    var undo: (@MainActor () -> Void)?
+    /// Whether it was undone: a refusal is told by whoever refused, so VoiceOver never hears "Undone".
+    var undo: (@MainActor () -> Bool)?
 
     static func == (lhs: SettingsToast, rhs: SettingsToast) -> Bool {
         lhs.id == rhs.id && lhs.text == rhs.text
@@ -249,9 +250,9 @@ private struct SettingsContent: View {
             .onChange(of: model.settingsHighlight) { _, _ in scroll(proxy) }
             // F3: a row inside a section (one project) can ask the page to bring another row into
             // view; `SettingsAnchor` names sections only.
-            .environment(\.settingsScrollTo, SettingsScrollTo { id in
+            .environment(\.settingsScrollTo, SettingsScrollTo { id, anchor in
                 withAnimation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.layout)) {
-                    proxy.scrollTo(id, anchor: .center)
+                    proxy.scrollTo(id, anchor: anchor)
                 }
             })
         }
@@ -325,6 +326,9 @@ struct SettingsToastView: View {
     @State private var generation = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// The pointer is on Undo, so a press there is for the change the toast names.
+    static var isOnUndo = false
+
     private static let plainHold = 1.8
     private static let undoHold = 5.0
 
@@ -357,6 +361,8 @@ struct SettingsToastView: View {
             if toast.undo != nil {
                 Button(String(localized: "Undo", comment: "Button")) { undo(toast) }
                     .buttonStyle(UndoButtonStyle())
+                    .onHover { Self.isOnUndo = $0 }
+                    .onDisappear { Self.isOnUndo = false }
                     .accessibilityLabel(L10n.format("Undo: %@", toast.text))
             }
         }
@@ -427,8 +433,7 @@ struct SettingsToastView: View {
         generation += 1
         shown = nil
         runningSince = nil
-        toast.undo?()
-        announce(String(localized: "Undone", comment: "VoiceOver"))
+        if toast.undo?() == true { announce(String(localized: "Undone", comment: "VoiceOver")) }
     }
 }
 
@@ -527,15 +532,16 @@ private struct SettingsEscape: NSViewRepresentable {
 /// Brings the view carrying `.id(value)` on the current Settings page into view. A no-op outside
 /// a Settings page.
 struct SettingsScrollTo {
-    let perform: (AnyHashable) -> Void
+    let perform: (AnyHashable, UnitPoint?) -> Void
 
-    init(_ perform: @escaping (AnyHashable) -> Void) { self.perform = perform }
+    init(_ perform: @escaping (AnyHashable, UnitPoint?) -> Void) { self.perform = perform }
 
-    func callAsFunction(_ id: some Hashable) { perform(AnyHashable(id)) }
+    /// A nil anchor scrolls only as far as it takes to see the row, and not at all when it shows.
+    func callAsFunction(_ id: some Hashable, anchor: UnitPoint? = .center) { perform(AnyHashable(id), anchor) }
 }
 
 private struct SettingsScrollToKey: EnvironmentKey {
-    static let defaultValue = SettingsScrollTo { _ in }
+    static let defaultValue = SettingsScrollTo { _, _ in }
 }
 
 extension EnvironmentValues {

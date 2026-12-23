@@ -10,15 +10,13 @@ struct ProjectsSection: View {
     @ObservedObject var model: AppModel
     /// Bumped by every edit and every Undo, so the tree and the change log both read again.
     @State private var revision = 0
+    /// The project an Undo in What changed touched, until the list has shown it.
+    @State private var restored: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 30) {
-            ProjectsList(model: model, revision: $revision)
-                .settingsAnchor(.projects, model: model, cornerRadius: ReaderTheme.Radius.field)
-            ProjectsChangesList(model: model, revision: $revision)
-        }
-        // UX 25: a stretch moved in the detail window is a line here too.
-        .onChange(of: model.todayDetailFiling) { revision += 1 }
+        ProjectsList(model: model, revision: $revision, restored: $restored)
+            // UX 25: a stretch moved in the detail window is a line here too.
+            .onChange(of: model.todayDetailFiling) { revision += 1 }
     }
 }
 
@@ -32,10 +30,15 @@ extension AppModel {
 
 // MARK: - Projects
 
-/// The catalog as a tree (#52): each group, then its projects with their status (active, cooling,
-/// dormant, archived), then the group's "<Group> · general" line. Dormant and archived projects
-/// are hidden until the switch at the top shows them. One ••• menu per project: Rename…, Add an
-/// alias…, Move to, Merge into, Remove a rule, Revive, Archive, Delete.
+/// The catalog as a tree (#52, UX 36): one row per group, closed until you click it, one open at a
+/// time. An open group shows its active and cooling projects; the dormant and archived ones wait
+/// behind a link at its foot. A project says its status only when it is out of the ordinary, and
+/// its aliases and ••• menu show under the pointer (`ProjectRow`): Rename…, Add an alias…, Move to,
+/// Merge into, Remove a rule, Revive, Archive, Delete. "Find a project" in the heading opens every
+/// group with a match, quiet projects included. What is counted, quiet or found is `ProjectsTree`'s.
+///
+/// Whatever a change touched is shown: its group opens, its quiet rows unfold when it is one of
+/// them, and the page scrolls to the row and lights it (`reveal`).
 ///
 /// UX 37: a project's or a group's name is edited where it stands (`InlineName`), an alias goes
 /// by the x its chip shows under the pointer, and Move to ends with New group….
@@ -55,9 +58,17 @@ extension AppModel {
 struct ProjectsList: View {
     @ObservedObject var model: AppModel
     @Binding var revision: Int
+    @Binding var restored: String?
     @State private var taxonomy: Taxonomy?
-    @State private var tree = ProjectsTree(sections: [], hidden: 0)
-    @State private var showQuiet = false
+    @State private var tree = ProjectsTree(sections: [])
+    /// The group that is open, by its section id.
+    @State private var openGroup: String?
+    /// The groups whose dormant and archived projects are unfolded.
+    @State private var unfolded: Set<String> = []
+    /// What is typed in "Find a project".
+    @State private var query = ""
+    /// The open group whose name is under the pointer.
+    @State private var nameHovered: String?
     /// The name being typed over: a project's key, or `groupKey(_:)` for a group's heading.
     @State private var renaming: String?
     /// The extra name or the new group being typed on a project's row.
@@ -75,11 +86,14 @@ struct ProjectsList: View {
     @State private var merging: PendingMerge?
     /// The new project being typed, with the group it goes in; nil when the row is closed.
     @State private var adding: NewProject?
-    @FocusState private var fieldFocused: Bool
+    /// How much of the page shows at once.
+    @State private var pageHeight: CGFloat = 0
+    /// The row whose field has the caret: one value each, so it moves from one open field to another.
+    @FocusState private var fieldFocused: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.settingsScrollTo) private var scrollTo
 
-    private struct Editing: Equatable {
+    private struct Editing: Hashable {
         enum Field { case alias, newGroup }
         let key: String
         let field: Field
@@ -108,53 +122,113 @@ struct ProjectsList: View {
     /// The key a group's heading is edited, shaken and refused under, apart from every project's.
     private static func groupKey(_ key: String) -> String { "\u{1}group:\(key)" }
 
-    /// What shakes when the new group's field is sent empty.
-    private static func groupFieldKey(_ key: String) -> String { "\u{1}new-group:\(key)" }
+    /// What shakes when the field under a project's row is sent empty.
+    private static func fieldKey(_ key: String) -> String { "\u{1}field:\(key)" }
 
     /// The scroll id of a project's row, distinct from every section anchor.
     private static func rowID(_ key: String) -> String { "project-row:\(key)" }
+
+    /// The scroll id of a group's top, and of all of it with some room around.
+    private static func sectionID(_ id: String) -> String { "project-group:\(id)" }
+    private static func wholeID(_ id: String) -> String { "project-group-whole:\(id)" }
+
+    private var isFinding: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private var allProjects: [ProjectEntry] {
         (taxonomy?.projectList ?? []).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     var body: some View {
+        // What changed is in here so that it glides with the rows folding above, not through them.
+        VStack(alignment: .leading, spacing: 30) {
+            catalog
+                .settingsAnchor(.projects, model: model, cornerRadius: ReaderTheme.Radius.field)
+            ProjectsChangesList(model: model, revision: $revision, restored: $restored)
+        }
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: tree)
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: refusal)
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: merging)
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: adding)
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: editing)
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: openGroup)
+        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: unfolded)
+        // UX 6: with the caret elsewhere, Esc closes what is being typed before it leaves the page.
+        .settingsEscapeLayer(isOpen: editing != nil) { cancelEditing() }
+        .settingsEscapeLayer(isOpen: adding != nil) { cancelNew() }
+        .settingsEscapeLayer(isOpen: refusal != nil) { refusal = nil }
+        .onGeometryChange(for: CGFloat.self) { $0.bounds(of: .scrollView(axis: .vertical))?.height ?? 0 } action: { pageHeight = $0 }
+        .onAppear { reload() }
+        // Another process, the MCP server say, may have changed the list while you were away.
+        .onReceive(Self.cameBack, perform: refreshed)
+        .onChange(of: openGroup) { _, _ in dropHidden() }
+        .onChange(of: unfolded) { _, _ in dropHidden() }
+        .onChange(of: revision) { _, _ in reload() }
+        .onChange(of: restored) { _, key in
+            guard let key else { return }
+            restored = nil
+            reload()
+            reveal(key)
+        }
+        .onChange(of: query) { _, _ in
+            // The list is drawn anew as you type, and a field in it would take the caret back.
+            renaming = nil
+            editing = nil
+            merging = nil
+            dropHidden()
+            if isFinding, tree.finding(query).isEmpty { model.settingsAnnounce(nothingFound) }
+        }
+    }
+
+    private var catalog: some View {
         SettingsGroup(
             String(localized: "Projects", comment: "Settings group"),
-            note: String(localized: "Your timeline and stats group your time under these groups and projects.", comment: "Settings note")
+            note: String(localized: "Your timeline groups your time under these. Time that fits no project shows as Group · general.", comment: "Settings note"),
+            trailing: { if !allProjects.isEmpty { ProjectFindField(query: $query) } }
         ) {
+            let matches = tree.finding(query)
             if taxonomy == nil {
                 emptyLine(String(localized: "Daytrace has not finished starting up.", comment: "Label"))
+            } else if allProjects.isEmpty {
+                emptyLine(String(localized: "No projects yet. A name seen on two separate days becomes one.", comment: "Label"))
+            } else if isFinding, matches.isEmpty {
+                emptyLine(nothingFound, font: ReaderTheme.Size.control, room: 16)
+            }
+            if isFinding {
+                ForEach(matches) { sectionView($0.section, match: $0) }
             } else {
-                quietSwitch
-                if allProjects.isEmpty {
-                    emptyLine(String(localized: "No projects yet. A name seen on two separate days becomes one.", comment: "Label"))
-                } else if tree.sections.isEmpty {
-                    emptyLine(String(localized: "Every project is dormant or archived right now.", comment: "Label"))
+                ForEach(tree.sections) { section in
+                    sectionView(section)
+                        // A new group unfolds with the project that made it.
+                        .transition(Theme.Motion.transition(.opacity.combined(with: .offset(y: -6)), reduceMotion: reduceMotion))
                 }
             }
-            ForEach(tree.sections) { section in
-                sectionView(section)
-                    // A new group's heading unfolds with the row that made it.
-                    .transition(Theme.Motion.transition(.opacity.combined(with: .offset(y: -6)), reduceMotion: reduceMotion))
-            }
-            if adding != nil { newProjectRow }
-            HStack(spacing: 10) {
-                if adding == nil {
-                    Button(String(localized: "Add a project", comment: "Button")) { beginAdding() }
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 10) {
+                    Button(String(localized: "Add a project", comment: "Button")) { adding == nil ? beginAdding() : cancelNew() }
                         .buttonStyle(.settings)
                         .disabled(taxonomy == nil)
+                    Button(learning
+                        ? L10n.format("Reading the last %@ days…", String(ProjectCatalog.learningWindow))
+                        : String(localized: "Learn from recent days", comment: "Button")
+                    ) { learn() }
+                        .buttonStyle(.settings)
+                        .disabled(learning || model.projectCatalog == nil)
+                    Spacer(minLength: 0)
+                    if let learned { SettingsValueText(learned) }
                 }
-                Button(learning
-                    ? L10n.format("Reading the last %@ days…", String(ProjectCatalog.learningWindow))
-                    : String(localized: "Learn from recent days", comment: "Button")
-                ) { learn() }
-                    .buttonStyle(.settings)
-                    .disabled(learning || model.projectCatalog == nil)
-                Spacer(minLength: 0)
-                if let learned { SettingsValueText(learned) }
+                .padding(.top, 12)
+                if adding != nil {
+                    newProjectRow
+                        .scrollTarget(Self.newRowKey, above: 40, below: 40)
+                        .settingsReveal()
+                }
             }
-            .padding(.top, 12)
+            // The form leaves with its button, folding up under it, instead of fading over the rows that
+            // open above. The room around is for the focus rings.
+            .padding([.horizontal, .bottom], 12)
+            .clipped()
+            .padding([.horizontal, .bottom], -12)
+            .geometryGroup()
             if let problem {
                 Text(problem)
                     .font(ReaderTheme.Size.rowDetail)
@@ -163,247 +237,241 @@ struct ProjectsList: View {
                     .padding(.top, 6)
             }
         }
-        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: tree)
-        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: refusal)
-        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: merging)
-        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: adding)
-        .animation(Theme.Motion.animation(.layout, reduceMotion: reduceMotion), value: editing)
-        // UX 6: with the caret elsewhere, Esc closes what is being typed before it leaves the page.
-        .settingsEscapeLayer(isOpen: editing != nil) { editing = nil }
-        .settingsEscapeLayer(isOpen: adding != nil) { cancelNew() }
-        .onAppear(perform: reload)
-        .onChange(of: revision) { _, _ in reload() }
-        .onChange(of: showQuiet) { _, _ in reload() }
     }
 
     // MARK: Pieces
 
-    private var quietSwitch: some View {
-        let detail: String = switch tree.hidden {
-        case 0 where !showQuiet: String(localized: "None of your projects is dormant or archived.", comment: "Setting detail")
-        case 1: String(localized: "1 project is hidden.", comment: "Setting detail")
-        case let hidden where hidden > 1:
-            L10n.format("%@ projects are hidden.", Format.count(hidden, locale: .autoupdatingCurrent))
-        default: String(localized: "Projects you have not worked on for a while.", comment: "Setting detail")
-        }
-        return SettingsRow(
-            String(localized: "Show dormant and archived", comment: "Setting"),
-            detail: detail
-        ) {
-            SettingsSwitch(label: String(localized: "Show dormant and archived", comment: "Setting"), isOn: $showQuiet)
-        }
+    private var nothingFound: String {
+        L10n.format("Nothing is called “%@”.", query.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    private func emptyLine(_ text: String) -> some View {
+    private func emptyLine(_ text: String, font: Font = ReaderTheme.Size.rowDetail, room: CGFloat = 12) -> some View {
         Text(text)
-            .font(ReaderTheme.Size.rowDetail)
+            .font(font)
             .foregroundStyle(ReaderTheme.muted)
-            .padding(.vertical, 12)
+            .padding(.vertical, room)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .bottom) { SettingsHairline() }
     }
 
-    private func sectionView(_ section: ProjectsTree.Section) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Group {
-                if let group = section.group {
-                    let key = Self.groupKey(group.key)
+    /// A group and, while it is open, its projects. With a `match` it is open and shows what was found.
+    private func sectionView(_ section: ProjectsTree.Section, match: ProjectsTree.Match? = nil) -> some View {
+        let isOpen = match != nil || openGroup == section.id
+        let title = section.group?.name ?? String(localized: "Not in a group", comment: "Label")
+        let nameKey = section.group.map { Self.groupKey($0.key) }
+        return VStack(alignment: .leading, spacing: 0) {
+            ProjectGroupRow(
+                title: title, count: section.rows.count, isOpen: isOpen, isFixed: match != nil,
+                isOnName: isOpen && nameHovered == section.id, isRenaming: nameKey != nil && renaming == nameKey,
+                rename: nameKey.map { key in { rename(group: section, key) } },
+                toggle: { toggle(section) }
+            ) {
+                // One view, open or closed, so the name travels with its row instead of fading into another.
+                if let group = section.group, let nameKey {
                     InlineName(
                         name: group.name, prompt: String(localized: "New name", comment: "Placeholder"),
-                        isEditing: isRenaming(key), shakes: shakes[key] ?? 0,
+                        label: match.flatMap { $0.name.contains(where: \.matches) ? $0.name.marked : nil },
+                        isEditing: isRenaming(nameKey), shakes: shakes[nameKey] ?? 0,
                         verdict: { typed in taxonomy.map { ProjectNaming.group(group.key, typed: typed, in: $0) } ?? .same },
-                        save: { rename(group, to: $0) }, refused: { refuseName(key, $0, $1) }
+                        save: { rename(group, to: $0) }, refused: { refuseName(nameKey, $0, $1) },
+                        hovering: { on in
+                            if on { nameHovered = section.id } else if nameHovered == section.id { nameHovered = nil }
+                        }
                     )
+                    .foregroundStyle(match?.name.contains(where: \.matches) == true ? ReaderTheme.muted : ReaderTheme.text)
                 } else {
-                    Text(String(localized: "Not in a group", comment: "Label"))
+                    Text(title)
+                        .foregroundStyle(ReaderTheme.text)
+                        .allowsHitTesting(false)
                 }
             }
-            .font(ReaderTheme.Size.groupLabel)
-            .foregroundStyle(ReaderTheme.text)
-            .accessibilityAddTraits(.isHeader)
-            .padding(.top, 18)
-            .padding(.bottom, 6)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .bottom) { SettingsHairline() }
-            if let group = section.group, let refusal, refusal.key == Self.groupKey(group.key) {
+            if let refusal, refusal.key == nameKey {
                 fixNote(refusal, key: refusal.key)
-                    .padding(.vertical, 10)
+                    .padding(.bottom, 10)
                     .settingsReveal()
             }
-            ForEach(section.rows) { row in
-                rowView(row)
-                    .id(Self.rowID(row.project.key))
-                    .transition(Theme.Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
-            }
-            if let general = section.generalName, let group = section.group {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(general)
-                        .font(ReaderTheme.Size.rowTitle)
-                        .foregroundStyle(ReaderTheme.muted)
-                    Text(L10n.format("Time for %@ that fits none of its projects.", group.name))
-                        .font(ReaderTheme.Size.rowDetail)
-                        .foregroundStyle(ReaderTheme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .overlay(alignment: .bottom) { SettingsHairline() }
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-
-    private func rowView(_ row: ProjectsTree.Row) -> some View {
-        let project = row.project
-        let aliases = project.distinctAliases
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    InlineName(
-                        name: project.name, prompt: String(localized: "New name", comment: "Placeholder"),
-                        isEditing: isRenaming(project.key), shakes: 0,
-                        verdict: { typed in taxonomy.map { ProjectNaming.project(project.key, typed: typed, in: $0) } ?? .same },
-                        save: { rename(project, to: $0) }, refused: { refuseName(project.key, $0, $1) }
-                    )
-                    .font(ReaderTheme.Size.rowTitle)
-                    .foregroundStyle(row.status == .archived ? ReaderTheme.muted : ReaderTheme.text)
-                    if editing == Editing(key: project.key, field: .alias) {
-                        field(L10n.format("Another name for %@", project.name)) { commitAlias(project) }
-                    } else if !aliases.isEmpty {
-                        AliasChips(aliases: aliases) { removeAlias($0, from: project) }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(L10n.format("also %@", aliases.joined(separator: ", ")))
-                            .accessibilityActions {
-                                ForEach(aliases, id: \.self) { alias in
-                                    Button(L10n.format("Remove the alias %@", alias)) { removeAlias(alias, from: project) }
-                                }
-                            }
+            if isOpen {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let match {
+                        ForEach(match.rows) { rowView($0.row, match: $0) }
+                    } else {
+                        ForEach(section.rows + (unfolded.contains(section.id) ? section.quiet : [])) { row in
+                            rowView(row).settingsReveal()
+                        }
+                        quietLink(section)
                     }
                 }
-                .settingsShake(shakes[project.key] ?? 0, reduceMotion: reduceMotion)
-                Spacer(minLength: 0)
-                SettingsValueText(row.status.word)
-                menu(row)
-            }
-            .padding(.vertical, 10)
-            .frame(minHeight: 52)
-            if editing == Editing(key: project.key, field: .newGroup) {
-                HStack(spacing: 10) {
-                    field(String(localized: "Name of the new group", comment: "Placeholder")) { commitGroup(project) }
-                    Button(String(localized: "Cancel", comment: "Button")) { editing = nil }
-                        .buttonStyle(.settings)
-                    Button(String(localized: "Save", comment: "Button")) { commitGroup(project) }
-                        .buttonStyle(.settingsPrimary)
-                }
-                .settingsShake(shakes[Self.groupFieldKey(project.key)] ?? 0, reduceMotion: reduceMotion)
                 .padding(.bottom, 10)
                 .settingsReveal()
             }
-            if let refusal, refusal.key == project.key {
-                fixNote(refusal, key: project.key)
-                    .padding(.bottom, 10)
-                    .transition(Theme.Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
-            }
-            if let merging, merging.source.key == project.key {
-                SettingsConfirm(
-                    question: merging.question,
-                    verb: String(localized: "Merge", comment: "Button"),
-                    cancel: { self.merging = nil }
-                ) {
-                    confirmMerge(merging)
-                }
-                .padding(.bottom, 10)
-            }
         }
-        .settingsFlash(flashes[project.key] ?? 0)
+        // Folding rows never draw over the next group; the hover wash and the light still reach past the edge.
+        .padding(.horizontal, 12)
+        .clipped()
+        .padding(.horizontal, -12)
         .overlay(alignment: .bottom) { SettingsHairline() }
+        // It moves as one piece. The row's own animations would otherwise carry its name, its count
+        // and its chevron to the new place each at its own pace.
+        .geometryGroup()
+        .scrollTarget(Self.sectionID(section.id), above: 60)
+        .scrollTarget(Self.wholeID(section.id), above: 20, below: 20)
     }
 
-    private func menu(_ row: ProjectsTree.Row) -> some View {
+    /// "Show 3 dormant" at an open group's foot, then "Hide dormant".
+    @ViewBuilder
+    private func quietLink(_ section: ProjectsTree.Section) -> some View {
+        let isUnfolded = unfolded.contains(section.id)
+        if let title = section.quietTitle(unfolded: isUnfolded) {
+            Button {
+                if isUnfolded { unfolded.remove(section.id) } else { unfolded.insert(section.id) }
+            } label: {
+                Text(title).contentTransition(.opacity)
+            }
+            .buttonStyle(.settingsMutedLink)
+            .padding(.top, 8)
+            .padding(.bottom, 4)
+            .padding(.leading, 18)
+        }
+    }
+
+    private func rowView(_ row: ProjectsTree.Row, match: ProjectsTree.Match.Row? = nil) -> some View {
+        let project = row.project
+        // A row that is only here because its group's name matched reads as it always does.
+        let label = match.flatMap { $0.name.contains(where: \.matches) ? $0.name.marked : nil }
+        let isMarked = label != nil || match?.aliases.isEmpty == false
+        return VStack(alignment: .leading, spacing: 0) {
+            ProjectRow(
+                row: row, found: match?.aliases ?? [], query: match == nil ? "" : query, isRenaming: renaming == project.key,
+                removeAlias: { removeAlias($0, from: project) }
+            ) {
+                InlineName(
+                    name: project.name, prompt: String(localized: "New name", comment: "Placeholder"), label: label,
+                    isEditing: isRenaming(project.key), shakes: 0,
+                    verdict: { typed in taxonomy.map { ProjectNaming.project(project.key, typed: typed, in: $0) } ?? .same },
+                    save: { rename(project, to: $0) }, refused: { refuseName(project.key, $0, $1) }
+                )
+                .foregroundStyle(isMarked || row.isOff ? ReaderTheme.muted : ReaderTheme.text)
+            } actions: {
+                menuItems(row)
+            }
+            .settingsShake(shakes[project.key] ?? 0, reduceMotion: reduceMotion)
+            Group {
+                if let editing, editing.key == project.key { tail(editing, project) }
+                if let refusal, refusal.key == project.key {
+                    fixNote(refusal, key: project.key)
+                        .padding(.bottom, 10)
+                        .settingsReveal()
+                }
+                if let merging, merging.source.key == project.key {
+                    SettingsConfirm(
+                        question: merging.question,
+                        verb: String(localized: "Merge", comment: "Button"),
+                        cancel: { self.merging = nil }
+                    ) {
+                        confirmMerge(merging)
+                    }
+                    .padding(.bottom, 10)
+                }
+            }
+            .padding(.leading, 18)
+        }
+        .settingsFlash(flashes[project.key] ?? 0)
+        // Below, enough to clear the toast its own edit raises.
+        .scrollTarget(Self.rowID(project.key), above: 40, below: 80)
+    }
+
+    /// The field under a project's row: another name for it, or the new group it moves to.
+    private func tail(_ editing: Editing, _ project: ProjectEntry) -> some View {
+        let isAlias = editing.field == .alias
+        let commit = { isAlias ? commitAlias(project) : commitGroup(project) }
+        return HStack(spacing: 10) {
+            field(
+                isAlias ? L10n.format("Another name for %@", project.name)
+                    : String(localized: "Name of the new group", comment: "Placeholder"),
+                commit: commit)
+                .id(editing)
+            Button(String(localized: "Cancel", comment: "Button")) { cancelEditing() }
+                .buttonStyle(.settings)
+            Button(String(localized: "Save", comment: "Button"), action: commit)
+                .buttonStyle(.settingsPrimary)
+        }
+        .settingsShake(shakes[Self.fieldKey(project.key)] ?? 0, reduceMotion: reduceMotion)
+        .padding(.top, 4)
+        .padding(.bottom, 10)
+        .settingsReveal()
+    }
+
+    @ViewBuilder
+    private func menuItems(_ row: ProjectsTree.Row) -> some View {
         let project = row.project
         let others = allProjects.filter { $0.key != project.key }
         let destinations = taxonomy.map { ProjectsTree.destinations(for: project, in: $0) } ?? []
         let rules = taxonomy.map { ProjectsTree.rules(for: project.key, in: $0) } ?? []
-        return Menu {
-            Button(String(localized: "Rename…", comment: "Menu")) { isRenaming(project.key).wrappedValue = true }
-            Button(String(localized: "Add an alias…", comment: "Menu")) { begin(project, .alias) }
-            Menu(String(localized: "Move to", comment: "Menu")) {
-                ForEach(destinations, id: \.key) { group in
-                    Button(group.name) { move(project, to: group) }
-                }
-                if project.group != nil {
-                    Divider()
-                    Button(String(localized: "No group", comment: "Menu")) { move(project, to: nil) }
-                }
+        Button(String(localized: "Rename…", comment: "Menu")) { isRenaming(project.key).wrappedValue = true }
+        Button(String(localized: "Add an alias…", comment: "Menu")) { begin(project, .alias) }
+        Menu(String(localized: "Move to", comment: "Menu")) {
+            ForEach(destinations, id: \.key) { group in
+                Button(group.name) { move(project, to: group) }
+            }
+            if project.group != nil {
                 Divider()
-                Button(String(localized: "New group…", comment: "Menu")) { begin(project, .newGroup) }
-            }
-            if !others.isEmpty {
-                Menu(String(localized: "Merge into", comment: "Menu")) {
-                    ForEach(others, id: \.key) { other in
-                        Button(other.name) { merge(project, into: other) }
-                    }
-                }
-            }
-            if !rules.isEmpty {
-                Menu(String(localized: "Remove a rule", comment: "Menu")) {
-                    ForEach(rules, id: \.id) { rule in
-                        Button(CatalogChangeLines.ruleLabel(rule)) { removeRule(rule, from: project) }
-                    }
-                }
+                Button(String(localized: "No group", comment: "Menu")) { move(project, to: nil) }
             }
             Divider()
-            if row.status == .dormant || row.status == .archived {
-                Button(String(localized: "Revive", comment: "Menu")) { revive(project) }
-            }
-            if row.status != .archived {
-                Button(String(localized: "Archive", comment: "Menu")) { archive(project) }
-            }
-            Button(String(localized: "Delete", comment: "Menu"), role: .destructive) { delete(project) }
-        } label: {
-            Image(systemName: "ellipsis")
-                .foregroundStyle(ReaderTheme.muted)
+            Button(String(localized: "New group…", comment: "Menu")) { begin(project, .newGroup) }
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .accessibilityLabel(L10n.format("More for %@", project.name))
+        if !others.isEmpty {
+            Menu(String(localized: "Merge into", comment: "Menu")) {
+                ForEach(others, id: \.key) { other in
+                    Button(other.name) { merge(project, into: other) }
+                }
+            }
+        }
+        if !rules.isEmpty {
+            Menu(String(localized: "Remove a rule", comment: "Menu")) {
+                ForEach(rules, id: \.id) { rule in
+                    Button(CatalogChangeLines.ruleLabel(rule)) { removeRule(rule, from: project) }
+                }
+            }
+        }
+        Divider()
+        if row.status == .dormant || row.status == .archived {
+            Button(String(localized: "Revive", comment: "Menu")) { revive(project) }
+        }
+        if row.status != .archived {
+            Button(String(localized: "Archive", comment: "Menu")) { archive(project) }
+        }
+        Button(String(localized: "Delete", comment: "Menu"), role: .destructive) { delete(project) }
     }
 
     /// The row a new project is typed into: its name, the group it goes in, Add and Cancel.
     private var newProjectRow: some View {
         let groups = taxonomy?.groupList ?? []
-        let groupName = adding?.group.flatMap { key in groups.first { $0.key == key }?.name }
-            ?? String(localized: "No group", comment: "Menu")
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
+            NewProjectLine {
                 TextField(
                     String(localized: "Project name", comment: "Placeholder"),
                     text: Binding(get: { adding?.name ?? "" }, set: { adding?.name = $0 })
                 )
-                .textFieldStyle(SettingsFieldStyle(width: 220))
-                .focused($fieldFocused)
+                .textFieldStyle(SettingsFieldStyle())
+                .focused($fieldFocused, equals: Self.newRowKey)
                 .onSubmit(commitNew)
                 .onExitCommand { cancelNew() }
                 // Next turn, once the field is in the window.
-                .onAppear { DispatchQueue.main.async { fieldFocused = true } }
+                .onAppear { DispatchQueue.main.async { fieldFocused = Self.newRowKey } }
                 .pointerBackAfterTyping()
-                Menu(groupName) {
-                    ForEach(groups, id: \.key) { group in
-                        Button(group.name) { adding?.group = group.key }
-                    }
-                    Divider()
-                    Button(String(localized: "No group", comment: "Menu")) { adding?.group = nil }
+                SettingsMenu(
+                    label: String(localized: "Group", comment: "VoiceOver label"),
+                    options: groups.map { ($0.key, $0.name) } + [(nil, String(localized: "No group", comment: "Menu"))],
+                    selection: adding?.group
+                ) { adding?.group = $0 }
+                HStack(spacing: 10) {
+                    Button(String(localized: "Cancel", comment: "Button")) { cancelNew() }
+                        .buttonStyle(.settings)
+                    Button(String(localized: "Add", comment: "Button"), action: commitNew)
+                        .buttonStyle(.settingsPrimary)
+                        .disabled((adding?.name ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .accessibilityLabel(L10n.format("Group: %@", groupName))
-                Spacer(minLength: 0)
-                Button(String(localized: "Cancel", comment: "Button")) { cancelNew() }
-                .buttonStyle(.settings)
-                Button(String(localized: "Add", comment: "Button"), action: commitNew)
-                    .buttonStyle(.settingsPrimary)
-                    .disabled((adding?.name ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .settingsShake(shakes[Self.newRowKey] ?? 0, reduceMotion: reduceMotion)
             .padding(.vertical, 10)
@@ -412,7 +480,6 @@ struct ProjectsList: View {
                     .padding(.bottom, 10)
             }
         }
-        .overlay(alignment: .bottom) { SettingsHairline() }
     }
 
     /// The sentence under a refused row, and the fix it offers.
@@ -429,8 +496,7 @@ struct ProjectsList: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
-                if case let .show(owner) = refusal.fix, owner != key,
-                   tree.rows.contains(where: { $0.project.key == owner }) {
+                if case let .show(owner) = refusal.fix, owner != key, tree.section(holding: owner) != nil {
                     Button(String(localized: "Show it", comment: "Button")) { show(owner) }
                         .buttonStyle(.settings)
                 }
@@ -460,12 +526,77 @@ struct ProjectsList: View {
     private func field(_ prompt: String, commit: @escaping () -> Void) -> some View {
         TextField(prompt, text: $draft)
             .textFieldStyle(SettingsFieldStyle(width: 240))
-            .focused($fieldFocused)
+            .focused($fieldFocused, equals: editing?.key)
             .onSubmit(commit)
-            .onExitCommand { editing = nil }
+            .onExitCommand { cancelEditing() }
             // Next turn, once the field is in the window.
-            .onAppear { DispatchQueue.main.async { fieldFocused = true } }
+            .onAppear {
+                DispatchQueue.main.async {
+                    fieldFocused = editing?.key
+                    // It followed its project to another group with text in it: go on after the text,
+                    // which taking the caret selects.
+                    guard !draft.isEmpty else { return }
+                    DispatchQueue.main.async { (NSApp.keyWindow?.firstResponder as? NSTextView)?.moveToEndOfDocument(nil) }
+                }
+            }
             .pointerBackAfterTyping()
+    }
+
+    // MARK: Opening
+
+    /// One group is open at a time.
+    private func toggle(_ section: ProjectsTree.Section) {
+        openGroup = openGroup == section.id ? nil : section.id
+        if openGroup != nil { see(group: section) }
+    }
+
+    /// The rest of a group opened near the bottom comes into view; one taller than the page starts
+    /// at its top.
+    private func see(group section: ProjectsTree.Section) {
+        let rows = section.rows.count + (unfolded.contains(section.id) ? section.quiet.count : 0)
+        // Its own row, its projects, the link at its foot and the room around it.
+        let height = 44 + CGFloat(rows) * 36 + (section.quiet.isEmpty ? 0 : 28) + 10 + 40
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(240))
+            guard openGroup == section.id else { return }
+            if height > pageHeight {
+                scrollTo(Self.sectionID(section.id), anchor: .top)
+            } else {
+                scrollTo(Self.wholeID(section.id), anchor: nil)
+            }
+        }
+    }
+
+    /// Brings a field or a question that just opened into view, once it has unfolded.
+    private func see(_ id: String) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(240))
+            scrollTo(id, anchor: nil)
+        }
+    }
+
+    /// Whether the row an edit was made on is drawn: a project's, a group's name or the new-project row.
+    private func isShown(_ key: String) -> Bool {
+        if key == Self.newRowKey { return adding != nil }
+        if let group = tree.sections.first(where: { Self.groupKey($0.id) == key }) {
+            return isFinding ? tree.finding(query).contains { $0.id == group.id } : openGroup == group.id
+        }
+        return tree.shows(key, open: openGroup, unfolded: unfolded, finding: query)
+    }
+
+    /// Drops what was half done on a row that is no longer drawn, so it neither comes back with
+    /// the row nor holds on to Esc.
+    private func dropHidden() {
+        if let renaming, !isShown(renaming) { self.renaming = nil }
+        if let editing, !isShown(editing.key) { self.editing = nil }
+        if let merging, !isShown(merging.source.key) { self.merging = nil }
+        if let refusal, !isShown(refusal.key) { self.refusal = nil }
+    }
+
+    /// VoiceOver's Rename on a group's row, which may still be closed.
+    private func rename(group section: ProjectsTree.Section, _ key: String) {
+        openGroup = section.id
+        isRenaming(key).wrappedValue = true
     }
 
     // MARK: Edits
@@ -483,18 +614,30 @@ struct ProjectsList: View {
     }
 
     private func begin(_ project: ProjectEntry, _ field: Editing.Field) {
+        cancelNew()
         draft = ""
         editing = Editing(key: project.key, field: field)
+        see(Self.rowID(project.key))
+    }
+
+    /// Closes the field under a row, with the refusal it was given.
+    private func cancelEditing() {
+        if let editing, refusal?.key == editing.key { refusal = nil }
+        editing = nil
     }
 
     private func rename(_ project: ProjectEntry, to name: String) {
-        edit(project.key, .rename(.project(project.key), to: name), toast: L10n.format("Renamed “%@” to %@", project.name, name))
+        if edit(project.key, .rename(.project(project.key), to: name), toast: L10n.format("Renamed “%@” to %@", project.name, name)) != nil {
+            settle(project.key)
+        }
     }
 
     private func rename(_ group: ProjectGroup, to name: String) {
-        edit(
+        let change = edit(
             Self.groupKey(group.key), .rename(.group(group.key), to: name),
             toast: L10n.format("Renamed the group “%@” to %@", group.name, name))
+        // Renamed out of what was typed in Find: show where it went.
+        if change != nil, isFinding { reveal(group: group.key) }
     }
 
     /// A name that cannot be saved: the field shakes and stays, and one that something else has
@@ -516,19 +659,29 @@ struct ProjectsList: View {
 
     private func commitAlias(_ project: ProjectEntry) {
         let value = draft.trimmingCharacters(in: .whitespaces)
-        editing = nil
-        guard !value.isEmpty else { return }
+        guard !value.isEmpty else {
+            shakes[Self.fieldKey(project.key), default: 0] += 1
+            return
+        }
+        // Refused, the field stays with what was typed, as a refused name does.
         if project.matches(value) {
             // Its own name or an alias it has: the editor would change nothing, so say so here.
             refuse(project.key, ProjectsCopy.alreadyGoesBy(project: project.name, alias: value))
         } else {
             // Only the change goes to the editor, so an alias another writer added since this list
             // was read is kept.
-            edit(
+            let change = edit(
                 project.key, .updateProject(key: project.key, ProjectPatch(addAliases: [value])),
                 toast: String(localized: "Alias added", comment: "Toast")
             )
+            if change != nil {
+                editing = nil
+                settle(project.key)
+                return
+            }
         }
+        // Return can take the caret away.
+        DispatchQueue.main.async { fieldFocused = editing?.key }
     }
 
     /// "New group…": the group and the move are one change, so one Undo takes both back.
@@ -536,7 +689,7 @@ struct ProjectsList: View {
         guard let taxonomy else { return }
         switch ProjectNaming.newGroup(draft, for: project, in: taxonomy) {
         case .empty:
-            shakes[Self.groupFieldKey(project.key), default: 0] += 1
+            shakes[Self.fieldKey(project.key), default: 0] += 1
         case .already:
             editing = nil
             lightUp(project.key)
@@ -552,7 +705,9 @@ struct ProjectsList: View {
     }
 
     private func removeAlias(_ alias: String, from project: ProjectEntry) {
-        edit(project.key, .updateProject(key: project.key, ProjectPatch(removeAliases: [alias])), toast: L10n.format("Removed the alias “%@” from %@", alias, project.name))
+        if edit(project.key, .updateProject(key: project.key, ProjectPatch(removeAliases: [alias])), toast: L10n.format("Removed the alias “%@” from %@", alias, project.name)) != nil {
+            settle(project.key)
+        }
     }
 
     /// Takes the project out at once; its toast offers Undo. Refused, with Merge into offered, while
@@ -571,17 +726,21 @@ struct ProjectsList: View {
     }
 
     private func archive(_ project: ProjectEntry) {
-        edit(project.key, .archive(project: project.key), toast: L10n.format("Archived %@", project.name))
+        if edit(project.key, .archive(project: project.key), toast: L10n.format("Archived %@", project.name)) != nil {
+            reveal(project.key)
+        }
     }
 
     private func revive(_ project: ProjectEntry) {
         if edit(project.key, .revive(project: project.key), toast: L10n.format("Revived %@", project.name)) != nil {
-            lightUp(project.key)
+            reveal(project.key)
         }
     }
 
     private func removeRule(_ rule: CatalogRule, from project: ProjectEntry) {
-        edit(project.key, .dropRule(id: rule.id), toast: String(localized: "Rule removed", comment: "Toast"))
+        if edit(project.key, .dropRule(id: rule.id), toast: String(localized: "Rule removed", comment: "Toast")) != nil {
+            settle(project.key)
+        }
     }
 
     /// D7: Merge into asks first, under the row, with what moves.
@@ -593,21 +752,29 @@ struct ProjectsList: View {
             question: ProjectsCopy.mergeQuestion(
                 source: project.name, target: other.name, stretches: stretches, aliases: project.distinctAliases.count)
         )
+        see(Self.rowID(project.key))
     }
 
     private func confirmMerge(_ pending: PendingMerge) {
         merging = nil
         let toast = L10n.format("Merged %@ into %@", pending.source.name, pending.target.name)
         if edit(pending.source.key, .merge(source: pending.source.key, into: pending.target.key), toast: toast) != nil {
-            lightUp(pending.target.key)
+            reveal(pending.target.key)
             model.settingsAnnounce(toast)
         }
     }
 
     private func beginAdding() {
+        cancelEditing()
         refusal = nil
         let groups = taxonomy?.groupList ?? []
-        adding = NewProject(group: (groups.first { $0.enabled } ?? groups.first)?.key)
+        // It goes in the group you are looking at; with none, or several found, in the first one in use.
+        if let inView = tree.inView(open: openGroup, finding: query) {
+            adding = NewProject(group: inView.group?.key)
+        } else {
+            adding = NewProject(group: (groups.first { $0.enabled } ?? groups.first)?.key)
+        }
+        see(Self.newRowKey)
     }
 
     private func cancelNew() {
@@ -618,7 +785,10 @@ struct ProjectsList: View {
     private func commitNew() {
         guard let new = adding else { return }
         let name = new.name.trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty else { return }
+        guard !name.isEmpty else {
+            shakes[Self.newRowKey, default: 0] += 1
+            return
+        }
         let entry = ProjectEntry(key: "", name: name, group: new.group)
         guard edit(Self.newRowKey, .createProject(entry), toast: L10n.format("Added %@", name)) != nil else { return }
         adding = nil
@@ -634,9 +804,10 @@ struct ProjectsList: View {
     private func edit(_ key: String, _ operation: CatalogOperation, toast: String) -> CatalogChange? {
         guard let editor = model.catalogEditor else { return nil }
         problem = nil
-        defer { changed() }
+        let names = names
         do {
             let change = try editor.apply(operation, actor: .user)
+            changed()
             // Id 0: the catalog was already that way, so no line was written. Say so on the row.
             guard change.id != 0 else {
                 refuse(key, ProjectsCopy.nothingChanged)
@@ -646,34 +817,48 @@ struct ProjectsList: View {
             model.settingsToast(toast) { undo(change.id, key: key) }
             return change
         } catch {
+            changed()
             refuse(key, ProjectsCopy.sentence(for: error, names: names), fix: ProjectsCopy.fix(for: error))
             return nil
         }
     }
 
-    /// A refusal on `key`'s row, which shakes.
+    /// A refusal on `key`'s row, which shakes, or under the list when that row is gone.
     private func refuse(_ key: String, _ sentence: String, fix: ProjectsCopy.Fix? = nil) {
+        guard isShown(key) else {
+            problem = sentence
+            return
+        }
         refusal = Refusal(key: key, sentence: sentence, fix: fix)
         shakes[key, default: 0] += 1
     }
 
-    /// The toast's Undo: the same `CatalogEditor.undo` What changed runs. A refusal lands on the
-    /// row when it is there to land on, or under the list.
-    private func undo(_ id: Int64, key: String) {
-        guard let editor = model.catalogEditor else { return }
+    /// The toast's Undo: the same `CatalogEditor.undo` What changed runs. A refusal brings the
+    /// project's row on screen and lands on it, or under the list when the project is gone. False
+    /// when it was refused, which VoiceOver hears here.
+    private func undo(_ id: Int64, key: String) -> Bool {
+        guard let editor = model.catalogEditor else { return false }
+        let names = names
         do {
             try editor.undo(id, actor: .user)
             changed()
-            lightUp(key)
+            if let group = tree.sections.first(where: { Self.groupKey($0.id) == key }) {
+                reveal(group: group.id)
+            } else {
+                reveal(key)
+            }
+            return true
         } catch {
             changed()
             let sentence = ProjectsCopy.sentence(for: error, names: names)
-            if tree.rows.contains(where: { $0.project.key == key }) {
+            model.settingsAnnounce(sentence)
+            if tree.section(holding: key) != nil {
+                reveal(key, refused: true)
                 refusal = Refusal(key: key, sentence: sentence, fix: ProjectsCopy.fix(for: error))
-                shakes[key, default: 0] += 1
             } else {
                 problem = sentence
             }
+            return false
         }
     }
 
@@ -686,41 +871,80 @@ struct ProjectsList: View {
         }
     }
 
+    /// Lights the row an edit changed, or shows where it went when Find no longer matches it.
+    private func settle(_ key: String) {
+        if isFound(key) { lightUp(key) } else { reveal(key) }
+    }
+
     /// "Show it": the row that already has the name, scrolled to and lit for a moment.
     private func show(_ key: String) {
         refusal = nil
         renaming = nil
+        editing = nil
         reveal(key)
     }
 
-    /// UX 61: scrolls to a row once it is drawn, and lights it when the page has landed, so the
-    /// light is never spent off screen.
-    private func reveal(_ key: String) {
+    /// Whether `key`'s row is in what Find shows, or nothing is being found.
+    private func isFound(_ key: String) -> Bool {
+        !isFinding || tree.finding(query).contains { $0.rows.contains { $0.id == key } }
+    }
+
+    /// Opens the group holding a project, and its quiet rows when it is one of them, then (UX 61)
+    /// scrolls to the row once it is drawn and lights it when the page has landed, so the light is
+    /// never spent off screen. A row already in view does not move the page, and one Find is
+    /// showing stays where it is found. A `refused` one shakes instead.
+    private func reveal(_ key: String, refused: Bool = false) {
+        guard let section = tree.section(holding: key) else { return }
+        if !isFound(key) { query = "" }
+        openGroup = section.id
+        if section.quiet.contains(where: { $0.id == key }) { unfolded.insert(section.id) }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(60))
-            scrollTo(Self.rowID(key))
+            scrollTo(Self.rowID(key), anchor: nil)
             try? await Task.sleep(for: reduceMotion ? SettingsLight.afterJump : SettingsLight.afterScroll)
-            flashes[key, default: 0] += 1
+            // The groups have finished folding by now, so this lands where the first was headed.
+            scrollTo(Self.rowID(key), anchor: nil)
+            if refused { shakes[key, default: 0] += 1 } else { flashes[key, default: 0] += 1 }
         }
+    }
+
+    /// Opens a group and brings it into view, unless Find already shows it.
+    private func reveal(group id: String) {
+        if isFinding, isShown(Self.groupKey(id)) { return }
+        guard let section = tree.sections.first(where: { $0.id == id }) else { return }
+        query = ""
+        openGroup = section.id
+        see(group: section)
     }
 
     private var names: [String: String] {
         taxonomy.map { CatalogChangeLines.Names($0).all } ?? [:]
     }
 
-    private func changed() {
-        reload()
+    private func changed(keepingField: Bool = false) {
+        reload(keepingField: keepingField)
         revision += 1
     }
 
-    private func reload() {
+    private static let cameBack = NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+
+    private func refreshed(_: Notification) { changed(keepingField: true) }
+
+    /// `keepingField` follows a project that was moved elsewhere while a field was open under it,
+    /// so what was typed is not lost.
+    private func reload(keepingField: Bool = false) {
+        // The file as it is now: an edit it just refused was judged by the file, not by the store's copy.
+        model.taxonomy?.refresh()
         taxonomy = model.taxonomy?.current
         let today = DayBoundaries.dayString(Date())
         let settings = LifecycleSettings(config: model.config)
-        tree = taxonomy.map { ProjectsTree.build($0, showQuiet: showQuiet, today: today, settings: settings) }
-            ?? ProjectsTree(sections: [], hidden: 0)
-        // A merge waiting on a project that is gone has nothing left to ask about.
-        if let merging, !tree.rows.contains(where: { $0.project.key == merging.source.key }) { self.merging = nil }
+        tree = taxonomy.map { ProjectsTree.build($0, today: today, settings: settings) }
+            ?? ProjectsTree(sections: [])
+        if keepingField, !isFinding, let key = editing?.key, !isShown(key), let section = tree.section(holding: key) {
+            openGroup = section.id
+            if section.quiet.contains(where: { $0.id == key }) { unfolded.insert(section.id) }
+        }
+        dropHidden()
     }
 
     private func learn() {
@@ -763,12 +987,16 @@ struct ProjectsList: View {
 private struct InlineName: View {
     let name: String
     let prompt: String
+    /// The name with what Find matched marked in it; nil to draw it plain.
+    var label: Text?
     @Binding var isEditing: Bool
     /// Shakes this name alone; a project's row shakes as a whole.
     let shakes: Int
     let verdict: (String) -> ProjectNaming.Verdict
     let save: (String) -> Void
     let refused: (ProjectNaming.Verdict, String) -> Void
+    /// The pointer came onto the name, or left it.
+    var hovering: (Bool) -> Void = { _ in }
 
     @State private var draft = ""
     @State private var hovered = false
@@ -811,15 +1039,22 @@ private struct InlineName: View {
                     .onDisappear(perform: stopWatching)
                     .pointerBackAfterTyping()
                     .onChange(of: draft) { _, _ in wasRefused = false }
+                    // Renamed elsewhere before anything was typed: the field follows, so leaving it
+                    // does not put the old name back.
+                    .onChange(of: name) { was, now in if draft == was { draft = now } }
                     .onChange(of: focused) { was, now in if was, !now { left() } }
             } else {
-                Text(name)
+                (label ?? Text(name))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(box.fill(ReaderTheme.rail).opacity(hovered ? 1 : 0))
+                    .background(box.fill(ReaderTheme.active).opacity(hovered ? 0.5 : 0))
                     .animation(Theme.Motion.wash(entering: hovered, reduceMotion: reduceMotion), value: hovered)
                     .contentShape(Rectangle())
-                    .onHover { hovered = $0 }
+                    .onHover {
+                        hovered = $0
+                        hovering($0)
+                    }
+                    .onDisappear { hovering(false) }
                     .textCursor()
                     .onTapGesture {
                         hovered = false
@@ -845,7 +1080,8 @@ private struct InlineName: View {
     private func watchClicks() {
         stopWatching()
         clicks = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
-            guard !wasRefused, let editor = event.window?.firstResponder as? NSTextView else { return event }
+            // An Undo on show takes back what it says, not the name this would save first.
+            guard !wasRefused, !SettingsToastView.isOnUndo, let editor = event.window?.firstResponder as? NSTextView else { return event }
             let box: NSView = editor.superview ?? editor
             let point = box.convert(event.locationInWindow, from: nil)
             if !box.bounds.insetBy(dx: -8, dy: -4).contains(point) {
@@ -894,7 +1130,57 @@ private struct InlineName: View {
     }
 }
 
+/// The new project's name, its group and its two buttons on one line. The name, first of them, gives
+/// up width before anything else; when that is not enough, what does not fit goes on the next line.
+private struct NewProjectLine: Layout {
+    private static let gap: CGFloat = 10
+    private static let name: ClosedRange<CGFloat> = 110...220
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(in: proposal.width ?? .infinity, subviews)
+        return CGSize(width: proposal.width ?? frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, frames(in: bounds.width, subviews)) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(in width: CGFloat, _ subviews: Subviews) -> [CGRect] {
+        guard let first = subviews.first else { return [] }
+        let others = subviews.dropFirst().map { $0.sizeThatFits(.unspecified) }
+        // The name shares its line with as many of the others as leave it its least width.
+        var beside: CGFloat = 0
+        for size in others {
+            guard beside + Self.gap + size.width + Self.name.lowerBound <= width else { break }
+            beside += Self.gap + size.width
+        }
+        let name = min(max(width - beside, Self.name.lowerBound), Self.name.upperBound)
+        let field = first.sizeThatFits(ProposedViewSize(width: name, height: nil))
+        var frames: [CGRect] = []
+        var (x, y, line): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+        for size in [CGSize(width: name, height: field.height)] + others {
+            if x > 0, x + size.width > width + 0.5 { (x, y, line) = (0, y + line + Self.gap, 0) }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            x += size.width + Self.gap
+            line = max(line, size.height)
+        }
+        // Centred on their own line.
+        return frames.map { frame in
+            let tallest = frames.filter { $0.minY == frame.minY }.map(\.height).max() ?? frame.height
+            return frame.offsetBy(dx: 0, dy: (tallest - frame.height) / 2)
+        }
+    }
+}
+
 extension View {
+    /// What `settingsScrollTo` brings into view under `id`: this view with some room around it, so
+    /// it never lands flush against the page's edge.
+    fileprivate func scrollTarget(_ id: String, above: CGFloat = 0, below: CGFloat = 0) -> some View {
+        background(Color.clear.id(id).padding(.top, -above).padding(.bottom, -below).accessibilityHidden(true))
+    }
+
     /// The text cursor over a name that can be typed over (macOS 15 and later).
     @ViewBuilder
     fileprivate func textCursor() -> some View {
@@ -902,106 +1188,6 @@ extension View {
             pointerStyle(.horizontalText)
         } else {
             self
-        }
-    }
-}
-
-/// A project's other names as small chips, wrapping onto a second line when there are many.
-private struct AliasChips: View {
-    let aliases: [String]
-    let remove: (String) -> Void
-
-    var body: some View {
-        WrappingStack(spacing: 4, lineSpacing: 4) {
-            ForEach(aliases, id: \.self) { alias in
-                AliasChip(alias: alias) { remove(alias) }
-                    .transition(.opacity)
-            }
-        }
-    }
-}
-
-/// One alias, with a small x at its corner while the pointer or the keyboard is on it (UX 37).
-private struct AliasChip: View {
-    let alias: String
-    let remove: () -> Void
-    @State private var hovered = false
-    @FocusState private var focused: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let reach: CGFloat = 6
-
-    var body: some View {
-        let shows = hovered || focused
-        Text(alias)
-            .font(ReaderTheme.Size.chip)
-            .foregroundStyle(ReaderTheme.muted)
-            .lineLimit(1)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip).fill(ReaderTheme.rail))
-            .overlay(RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip).strokeBorder(ReaderTheme.line))
-            // Room for the x past the corner, so reaching for it does not leave the chip.
-            .padding([.top, .trailing], Self.reach)
-            .overlay(alignment: .topTrailing) {
-                Button(action: remove) {
-                    Image(systemName: "xmark")
-                        .resizable()
-                        .fontWeight(.bold)
-                        .frame(width: 6, height: 6)
-                        .foregroundStyle(ReaderTheme.canvas)
-                        .frame(width: 15, height: 15)
-                        .background(Circle().fill(ReaderTheme.text))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .focused($focused)
-                // Not quite gone, so the keyboard can still reach it.
-                .opacity(shows ? 1 : 0.001)
-                .animation(Theme.Motion.wash(entering: shows, reduceMotion: reduceMotion), value: shows)
-                .accessibilityLabel(L10n.format("Remove the alias %@", alias))
-            }
-            .contentShape(Rectangle())
-            .onHover { hovered = $0 }
-            .padding([.top, .trailing], -Self.reach)
-            .zIndex(shows ? 1 : 0)
-    }
-}
-
-/// Left-to-right, wrapping to a new line when the next view would not fit.
-struct WrappingStack: Layout {
-    var spacing: CGFloat = 4
-    var lineSpacing: CGFloat = 4
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > width {
-                y += line + lineSpacing
-                x = 0
-                line = 0
-            }
-            x += size.width + spacing
-            line = max(line, size.height)
-            widest = max(widest, x - spacing)
-        }
-        return CGSize(width: proposal.width ?? widest, height: y + line)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + size.width > bounds.maxX {
-                y += line + lineSpacing
-                x = bounds.minX
-                line = 0
-            }
-            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing
-            line = max(line, size.height)
         }
     }
 }

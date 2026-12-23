@@ -81,6 +81,12 @@ and opening a fresh empty one above it.
   last two are refused while time is filed under the project.
 
 ### Changed
+- **Settings → Projects is a short list of groups.** Each group is one row with its count; click it
+  to open its projects, one group at a time. A project's aliases and its ••• menu show under the
+  pointer, and only an unusual status is written out. Dormant and archived projects wait behind a
+  link at the foot of their group, in place of the switch. **Find a project** searches names and
+  aliases across every group. After a move, a merge, a new project or an Undo, the page opens the
+  right group and lights the row.
 - **Today moves less.** The arrows beside the date stay put from day to day, the bars rise once
   per opening, a refresh settles bars in place with the open card, and holding an arrow turns
   the dates without restarting the slide. The waiting line sits under the chart, and only when
