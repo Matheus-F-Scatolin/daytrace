@@ -110,12 +110,26 @@ public struct AgentSessionStore: Sendable {
     /// Runs `RepoMap` over every stored session and writes back what changed.
     @discardableResult
     public func resolveRepos() throws -> Int {
-        // Read and worked out before the write, so a capture never waits behind it.
-        let (sessions, prs) = try db.writer.read { db in
-            (try AgentSession.fetchAll(db), try AgentSessionPR.fetchAll(db))
+        // Most rounds change nothing, and those never wait for the writer or hold it. One that does
+        // works it out again inside the write, so a sync in another process is never undone.
+        guard try !db.writer.read({ db in try Self.repoChanges(db) }).isEmpty else { return 0 }
+        return try db.writer.write { db in
+            let changes = try Self.repoChanges(db)
+            for (id, next) in changes {
+                try db.execute(
+                    sql: "UPDATE agent_sessions SET repo = ?, repo_rule = ?, parent_id = ? WHERE id = ?",
+                    arguments: [next.repo, next.rule, next.parentId, id]
+                )
+            }
+            return changes.count
         }
+    }
+
+    /// The sessions `RepoMap` now answers differently from what is stored.
+    private static func repoChanges(_ db: GRDB.Database) throws -> [(id: String, next: RepoMap.Resolution)] {
+        let sessions = try AgentSession.fetchAll(db)
         var prRepos: [String: [String]] = [:]
-        for pr in prs {
+        for pr in try AgentSessionPR.fetchAll(db) {
             if let repo = AgentStoreParsers.repo(ofPRKey: pr.prKey) { prRepos[pr.sessionId, default: []].append(repo) }
         }
         let resolved = RepoMap.resolve(sessions.map {
@@ -124,22 +138,12 @@ public struct AgentSessionStore: Sendable {
                 prRepos: prRepos[$0.id] ?? [], vcsRepo: $0.vcsRepo
             )
         })
-        let changes = sessions.compactMap { session -> (id: String, next: RepoMap.Resolution)? in
+        return sessions.compactMap { session in
             let next = resolved[session.id] ?? RepoMap.Resolution(repo: nil, rule: nil)
             guard next.repo != session.repo || next.rule != session.repoRule || next.parentId != session.parentId
             else { return nil }
             return (session.id, next)
         }
-        guard !changes.isEmpty else { return 0 }
-        try db.writer.write { db in
-            for (id, next) in changes {
-                try db.execute(
-                    sql: "UPDATE agent_sessions SET repo = ?, repo_rule = ?, parent_id = ? WHERE id = ?",
-                    arguments: [next.repo, next.rule, next.parentId, id]
-                )
-            }
-        }
-        return changes.count
     }
 
     // MARK: Reading

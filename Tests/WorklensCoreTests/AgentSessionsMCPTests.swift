@@ -147,7 +147,8 @@ struct AgentSessionsByIdTests {
         ]
         let store = AgentSessionStore(db)
         try store.apply(write)
-        try store.resolveRepos()
+        #expect(try store.resolveRepos() > 0)
+        #expect(try store.resolveRepos() == 0)
         #expect(Set(try store.sessions(ids: ["consult", "gone"]).keys) == ["claude", "consult"])
         #expect(Set(try store.sessions(ids: ["claude"]).keys) == ["claude"])
         #expect(try store.sessions(ids: []).isEmpty)
