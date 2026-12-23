@@ -103,6 +103,13 @@ public enum RepoMap {
             }
         }
 
+        // The Claude sessions of each worktree, in the order they came: a consult's possible parents.
+        var hosts: [String: [Session]] = [:]
+        for session in sessions where session.tool == AgentStoreParsers.claudeCode {
+            guard let tree = session.cwd.flatMap(worktree(of:)) else { continue }
+            hosts[tree, default: []].append(session)
+        }
+
         var out: [String: Resolution] = [:]
         for session in sessions {
             var resolution: Resolution
@@ -124,7 +131,7 @@ public enum RepoMap {
             } else {
                 resolution = Resolution(repo: nil, rule: nil)
             }
-            resolution.parentId = parent(of: session, among: sessions)
+            resolution.parentId = parent(of: session, among: hosts)
             out[session.id] = resolution
         }
         return out
@@ -132,17 +139,15 @@ public enum RepoMap {
 
     /// A Codex run inside a Claude Code worktree is a consult: its parent is the Claude session
     /// in the same worktree that overlaps it most.
-    static func parent(of session: Session, among sessions: [Session]) -> String? {
+    static func parent(of session: Session, among hosts: [String: [Session]]) -> String? {
         guard session.tool == AgentStoreParsers.codex,
               let cwd = session.cwd, let tree = worktree(of: cwd),
               let start = session.start
         else { return nil }
         let end = session.end ?? start
         var best: (id: String, overlap: TimeInterval)?
-        for other in sessions where other.tool == AgentStoreParsers.claudeCode {
-            guard let otherCwd = other.cwd, worktree(of: otherCwd) == tree,
-                  let otherStart = other.start
-            else { continue }
+        for other in hosts[tree] ?? [] {
+            guard let otherStart = other.start else { continue }
             let otherEnd = other.end ?? otherStart
             let overlap = min(end, otherEnd).timeIntervalSince(max(start, otherStart))
             guard overlap >= 0 else { continue }

@@ -59,4 +59,16 @@ struct RepoMapTests {
         #expect(map["plain"]?.parentId == nil)
         #expect(map["long"]?.parentId == nil)
     }
+
+    @Test("two sessions that overlap a consult equally give the first one, whatever else is stored")
+    func parentTie() {
+        let tree = "/c/app/.claude/worktrees/fix"
+        let map = RepoMap.resolve([
+            RepoMap.Session(id: "first", tool: "claude_code", cwd: tree, start: t0, end: t0 + 3_600),
+            RepoMap.Session(id: "no-start", tool: "claude_code", cwd: tree),
+            RepoMap.Session(id: "second", tool: "claude_code", cwd: tree, start: t0, end: t0 + 3_600),
+            RepoMap.Session(id: "consult", tool: "codex", cwd: tree, start: t0 + 60, end: t0 + 120),
+        ])
+        #expect(map["consult"]?.parentId == "first")
+    }
 }

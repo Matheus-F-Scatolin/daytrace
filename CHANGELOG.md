@@ -271,6 +271,8 @@ and opening a fresh empty one above it.
 - **Daytrace works your Mac less.** The small breathing dots are drawn by macOS rather than by the
   app, the quarter-hourly look at your screenshots no longer holds up the window, and the month
   under the date and the window behind a bar follow the pointer without a pause.
+- **Longer ranges answer sooner.** Asking Claude about a few weeks reads the days side by side and
+  each of them once, and the numbers in the menu are counted without holding up the window.
 - **A busy or full disk no longer costs you your history.** Daytrace put the database aside and
   started an empty one whenever it could not open it. It now does that only for a damaged file, and
   the commands and the MCP server never do. They also answer sooner.

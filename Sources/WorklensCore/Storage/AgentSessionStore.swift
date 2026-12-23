@@ -110,33 +110,36 @@ public struct AgentSessionStore: Sendable {
     /// Runs `RepoMap` over every stored session and writes back what changed.
     @discardableResult
     public func resolveRepos() throws -> Int {
+        // Read and worked out before the write, so a capture never waits behind it.
+        let (sessions, prs) = try db.writer.read { db in
+            (try AgentSession.fetchAll(db), try AgentSessionPR.fetchAll(db))
+        }
+        var prRepos: [String: [String]] = [:]
+        for pr in prs {
+            if let repo = AgentStoreParsers.repo(ofPRKey: pr.prKey) { prRepos[pr.sessionId, default: []].append(repo) }
+        }
+        let resolved = RepoMap.resolve(sessions.map {
+            RepoMap.Session(
+                id: $0.id, tool: $0.tool, cwd: $0.cwd, start: $0.startAt, end: $0.endAt,
+                prRepos: prRepos[$0.id] ?? [], vcsRepo: $0.vcsRepo
+            )
+        })
+        let changes = sessions.compactMap { session -> (id: String, next: RepoMap.Resolution)? in
+            let next = resolved[session.id] ?? RepoMap.Resolution(repo: nil, rule: nil)
+            guard next.repo != session.repo || next.rule != session.repoRule || next.parentId != session.parentId
+            else { return nil }
+            return (session.id, next)
+        }
+        guard !changes.isEmpty else { return 0 }
         try db.writer.write { db in
-            let sessions = try AgentSession.fetchAll(db)
-            let prs = try AgentSessionPR.fetchAll(db)
-            var prRepos: [String: [String]] = [:]
-            for pr in prs {
-                if let repo = AgentStoreParsers.repo(ofPRKey: pr.prKey) { prRepos[pr.sessionId, default: []].append(repo) }
-            }
-            let resolved = RepoMap.resolve(sessions.map {
-                RepoMap.Session(
-                    id: $0.id, tool: $0.tool, cwd: $0.cwd, start: $0.startAt, end: $0.endAt,
-                    prRepos: prRepos[$0.id] ?? [], vcsRepo: $0.vcsRepo
-                )
-            })
-            var changed = 0
-            for session in sessions {
-                let next = resolved[session.id] ?? RepoMap.Resolution(repo: nil, rule: nil)
-                guard next.repo != session.repo || next.rule != session.repoRule
-                    || next.parentId != session.parentId
-                else { continue }
+            for (id, next) in changes {
                 try db.execute(
                     sql: "UPDATE agent_sessions SET repo = ?, repo_rule = ?, parent_id = ? WHERE id = ?",
-                    arguments: [next.repo, next.rule, next.parentId, session.id]
+                    arguments: [next.repo, next.rule, next.parentId, id]
                 )
-                changed += 1
             }
-            return changed
         }
+        return changes.count
     }
 
     // MARK: Reading
@@ -149,6 +152,18 @@ public struct AgentSessionStore: Sendable {
 
     public func sessions() throws -> [AgentSession] {
         try db.writer.read { db in try AgentSession.order(Column("start_at")).fetchAll(db) }
+    }
+
+    /// The sessions with these ids and the sessions those were started from, by id: what a day's
+    /// prompts need, without the whole history.
+    public func sessions(ids: Set<String>) throws -> [String: AgentSession] {
+        try db.writer.read { db in
+            var found = Dictionary(
+                try AgentSession.fetchAll(db, keys: ids).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let parents = Set(found.values.compactMap(\.parentId)).subtracting(ids)
+            for parent in try AgentSession.fetchAll(db, keys: parents) { found[parent.id] = parent }
+            return found
+        }
     }
 
     public func session(id: String) throws -> AgentSession? {

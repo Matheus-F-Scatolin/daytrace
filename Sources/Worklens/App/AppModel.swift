@@ -861,16 +861,31 @@ final class AppModel: ObservableObject {
         )
     }
 
+    /// Which `refreshCounters` is the newest.
+    private var countersTurn = 0
+
     func refreshCounters() async {
         guard let db else { return }
-        let counts = (try? MenuCounts.today(db: db)) ?? .zero
-        state.counts = counts
+        // Off the main thread: a few reads over the day's rows, on every screenshot. A refresh that
+        // a newer one overtook, or that outlived its database, leaves the numbers to that one.
+        countersTurn += 1
+        let turn = countersTurn
+        let read = await Task.detached(priority: .userInitiated) {
+            let queries = DescribeQueries(db)
+            return (
+                counts: (try? MenuCounts.today(db: db)) ?? .zero,
+                describedAt: try? queries.lastDescribedAt(),
+                summaries: (try? queries.lastSummaryByProvider()) ?? [:]
+            )
+        }.value
+        guard turn == countersTurn, self.db === db else { return }
+        state.counts = read.counts
+        lastDescribedAt = read.describedAt
         // Cheap, and the grant can be revoked from Settings while the app runs.
         refreshAccessibility()
         // #141: whether a source is failing in a way only the user can clear.
         await refreshIntegrationAttention()
         refreshBrowserURLs(db: db)
-        lastDescribedAt = try? DescribeQueries(db).lastDescribedAt()
         if let cost {
             // #137: the budget in force, raise included, so the menu, Settings and the gate that
             // actually stops a call can never quote different numbers.
@@ -878,7 +893,7 @@ final class AppModel: ObservableObject {
             budgetOverrideUSD = await cost.overrideToday()
         }
         await refreshGoogleReconnect()
-        refreshSummaryNotices(db: db)
+        refreshSummaryNotices(db: db, lastSummaries: read.summaries)
         render()
     }
 

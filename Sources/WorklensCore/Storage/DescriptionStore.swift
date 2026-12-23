@@ -118,66 +118,40 @@ public struct DescriptionStore: Sendable {
         return redactions.values.reduce(0, +)
     }
 
-    /// `capture_id` → the raw `project_hint`, for one local day (#70).
-    ///
-    /// Two columns rather than `fetch(day:)`'s whole rows, so a day's `raw_json` never comes along
-    /// for a table of project minutes. Inherited rows carry a copy of `details_json`, so a frame
-    /// that inherited its description carries its hint too. The JSON itself is decoded by #69's
-    /// `TimelineFrame.details`, the one place that knows the shape of `details_json`.
-    /// A d7 row that answered `none` (#51) has none: its hint is the curator's, not a project's.
-    public func projectHints(day: String, timeZone: TimeZone = .current) throws -> [String: String] {
-        try detailsField(day: day, timeZone: timeZone) { $0.projectNone ? nil : $0.projectHint }
+    /// What the describer said each frame of one local day was about, by `capture_id`.
+    public struct DayDetails: Sendable, Equatable {
+        /// The raw `project_hint` (#70). A d7 row that answered `none` (#51) has none: its hint is
+        /// the curator's, not a project's.
+        public var projectHints: [String: String] = [:]
+        /// The catalog `project_key` a d5 frame picked (#315); older rows are absent. Not checked
+        /// against the catalog here: `ProjectNames.resolve` drops one the catalog no longer has.
+        public var projectKeys: [String: String] = [:]
+        /// The frame's `document` (#91): what a thread falls back to when no project was named, so
+        /// "the lyrics doc in Chrome" can still be counted as one thread returned to eight times.
+        public var documents: [String: String] = [:]
     }
 
-    /// `capture_id` → the catalog `project_key` a d5 frame picked (#315), for one local day. Rows
-    /// older than d5 have none and are simply absent. The key is not checked against the
-    /// catalog here: `ProjectNames.resolve` drops one the catalog no longer has.
-    public func projectKeys(day: String, timeZone: TimeZone = .current) throws -> [String: String] {
-        try detailsField(day: day, timeZone: timeZone) { $0.projectKey }
-    }
-
-    /// One field of `details_json` per capture for one local day, read from the same two columns.
-    private func detailsField(
-        day: String, timeZone: TimeZone, _ pick: @escaping @Sendable (TimelineFrame.Details) -> String?
-    ) throws -> [String: String] {
-        guard let range = DayBoundaries.range(day: day, timeZone: timeZone) else { return [:] }
+    /// Two columns rather than `fetch(day:)`'s whole rows, so a day's `raw_json` never comes along,
+    /// and one pass, since decoding is most of the cost. Inherited rows carry a copy of
+    /// `details_json`, so a frame that inherited its description carries these too.
+    public func dayDetails(day: String, timeZone: TimeZone = .current) throws -> DayDetails {
+        guard let range = DayBoundaries.range(day: day, timeZone: timeZone) else { return DayDetails() }
         return try db.writer.read { db in
-            var values: [String: String] = [:]
-            let rows = try Row.fetchAll(db, sql: """
+            var answer = DayDetails()
+            let rows = try Row.fetchCursor(db, sql: """
                 SELECT d.capture_id AS capture_id, d.details_json AS details_json
                 FROM descriptions d
                 JOIN captures c ON c.id = d.capture_id
                 WHERE c.captured_at >= ? AND c.captured_at < ? AND d.details_json IS NOT NULL
                 """, arguments: [range.start, range.end])
-            for row in rows {
-                guard let value = pick(TimelineFrame.details(json: row["details_json"])) else { continue }
-                values[row["capture_id"]] = value
+            while let row = try rows.next() {
+                let id: String = row["capture_id"]
+                let details = TimelineFrame.details(json: row["details_json"])
+                if !details.projectNone, let hint = details.projectHint { answer.projectHints[id] = hint }
+                if let key = details.projectKey { answer.projectKeys[id] = key }
+                if let document = details.document { answer.documents[id] = document }
             }
-            return values
-        }
-    }
-
-    /// `capture_id` → the frame's `document` (#91), for one local day.
-    ///
-    /// The same two columns as `projectHints`, read for the other half of `details_json`: the
-    /// document is what a thread falls back to when the frame named no project, so "the lyrics
-    /// doc in Chrome" can still be counted as one thread returned to eight times.
-    public func frameDocuments(day: String, timeZone: TimeZone = .current) throws -> [String: String] {
-        guard let range = DayBoundaries.range(day: day, timeZone: timeZone) else { return [:] }
-        return try db.writer.read { db in
-            var documents: [String: String] = [:]
-            let rows = try Row.fetchAll(db, sql: """
-                SELECT d.capture_id AS capture_id, d.details_json AS details_json
-                FROM descriptions d
-                JOIN captures c ON c.id = d.capture_id
-                WHERE c.captured_at >= ? AND c.captured_at < ? AND d.details_json IS NOT NULL
-                """, arguments: [range.start, range.end])
-            for row in rows {
-                guard let document = TimelineFrame.details(json: row["details_json"]).document
-                else { continue }
-                documents[row["capture_id"]] = document
-            }
-            return documents
+            return answer
         }
     }
 

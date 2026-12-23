@@ -269,3 +269,18 @@ struct AgentStoreParsersTests {
         #expect(RepoMap.repo(remoteURL: "https://gitlab.com/o/r.git") == nil)
     }
 }
+
+@Suite("Reading an agent log line by line")
+struct AgentLogLinesTests {
+    @Test("empty lines are skipped, a last line needs no newline, and a slice reads from its own start")
+    func lines() {
+        func read(_ data: Data) -> [String] {
+            AgentStoreParsers.lines(data).map { String(decoding: $0, as: UTF8.self) }
+        }
+        #expect(read(Data()).isEmpty)
+        #expect(read(Data("\n\n".utf8)).isEmpty)
+        #expect(read(Data("a\n\nbc\n".utf8)) == ["a", "bc"])
+        #expect(read(Data("a\nbc".utf8)) == ["a", "bc"])
+        #expect(read(Data("skip\na\nb\n".utf8).dropFirst(5)) == ["a", "b"])
+    }
+}

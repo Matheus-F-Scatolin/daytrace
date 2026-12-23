@@ -129,3 +129,27 @@ struct AgentSessionsMCPTests {
         #expect(result.text.components(separatedBy: "  sessions: ").count == 2, "\(result.text)")
     }
 }
+
+@Suite("Sessions by id")
+struct AgentSessionsByIdTests {
+    @Test("a session comes with the one it was started from, and an unknown id with nothing")
+    func parentsComeAlong() throws {
+        let db = try WorklensCore.Database.inMemory()
+        let start = Date(timeIntervalSince1970: 1_757_260_800)
+        func session(_ id: String, _ tool: String) -> AgentSession {
+            AgentSession(
+                id: id, tool: tool, startAt: start, endAt: start.addingTimeInterval(600),
+                cwd: "/c/app/.claude/worktrees/fix")
+        }
+        var write = AgentWrite()
+        write.sessions = [
+            session("claude", AgentStoreParsers.claudeCode), session("consult", AgentStoreParsers.codex),
+        ]
+        let store = AgentSessionStore(db)
+        try store.apply(write)
+        try store.resolveRepos()
+        #expect(Set(try store.sessions(ids: ["consult", "gone"]).keys) == ["claude", "consult"])
+        #expect(Set(try store.sessions(ids: ["claude"]).keys) == ["claude"])
+        #expect(try store.sessions(ids: []).isEmpty)
+    }
+}
