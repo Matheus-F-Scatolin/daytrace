@@ -21,7 +21,7 @@ struct ExpectRestartCommand: ParsableCommand {
 
     func run() throws {
         let config = try CLIConfig.load()
-        let db = try Database(dataDir: config.dataDir)
+        let db = try Database.attached(dataDir: config.dataDir)
         try RunMarkers(AppStateStore(db)).expectRestart()
     }
 }

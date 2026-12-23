@@ -42,7 +42,7 @@ struct ShippedCommand: AsyncParsableCommand {
 
         func run() throws {
             let config = try CLIConfig.load()
-            let db = try Database(dataDir: config.dataDir)
+            let db = try Database.attached(dataDir: config.dataDir)
             let toDay = to?.string ?? DayBoundaries.dayString(Date())
             let fromDay = from?.string ?? DayBoundaries.dayString(
                 Date().addingTimeInterval(-Double(ShippedCommand.defaultDays - 1) * 86_400)
@@ -102,7 +102,7 @@ struct ShippedCommand: AsyncParsableCommand {
             guard config.githubShipped else {
                 throw CLIFailure.config("GITHUB_SHIPPED is false: set it to true to sync what you shipped.")
             }
-            let db = try Database(dataDir: config.dataDir)
+            let db = try Database.attached(dataDir: config.dataDir)
             let memo = MemoOutputs.forConfig(config, db: db)
             switch await OutputSync(db: db, memo: memo).sync(days: days) {
             case let .success(result):
@@ -127,7 +127,7 @@ struct ShippedCommand: AsyncParsableCommand {
 
         func run() throws {
             let config = try CLIConfig.load()
-            let db = try Database(dataDir: config.dataDir)
+            let db = try Database.attached(dataDir: config.dataDir)
             let removed = OutputSync.forget(db: db)
             print("Deleted \(removed) shipped \(removed == 1 ? "item" : "items").")
             if config.githubShipped {

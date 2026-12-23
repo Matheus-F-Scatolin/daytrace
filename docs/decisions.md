@@ -629,10 +629,11 @@ was standing in for.
 
 Pointing `DATA_DIR` at iCloud Drive or Dropbox is the most natural thing a new user will try and
 the one way to lose the history outright. Both of the storage layer's assumptions break over a
-file provider: `Database` opens a WAL `DatabasePool`, and `Database.init` catches *every* error
-from open, migrate or `PRAGMA quick_check` and sets the file aside — so a transient lock or a
-half-materialised `-wal` renames a healthy `worklens.sqlite` to `worklens.sqlite.corrupt-<ts>`
-and starts an empty one. `InstanceLock`'s `flock` is worse: it is a kernel lock on one machine,
+file provider: `Database` opens a WAL `DatabasePool`, and `Database.init` sets aside a file that
+reads as damaged — so a half-materialised `-wal` renames a healthy `worklens.sqlite` to
+`worklens.sqlite.corrupt-<ts>` and starts an empty one. (Until 2026-12-23 any error did that, a
+transient lock or a full disk included. Those are now thrown and the file stays; and only the app
+recovers a file at all, since a command or the MCP server opens it with `Database.attached`.) `InstanceLock`'s `flock` is worse: it is a kernel lock on one machine,
 so two Macs signed into the same account interleave writes and neither ever sees the other.
 
 So `DataDirLocation` refuses rather than warns: capture does not start, the writing CLI

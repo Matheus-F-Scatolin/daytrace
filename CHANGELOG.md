@@ -268,6 +268,12 @@ and opening a fresh empty one above it.
   never for the sample week or an install that was already running.
 
 ### Fixed
+- **Daytrace works your Mac less.** The small breathing dots are drawn by macOS rather than by the
+  app, the quarter-hourly look at your screenshots no longer holds up the window, and the month
+  under the date and the window behind a bar follow the pointer without a pause.
+- **A busy or full disk no longer costs you your history.** Daytrace put the database aside and
+  started an empty one whenever it could not open it. It now does that only for a damaged file, and
+  the commands and the MCP server never do. They also answer sooner.
 - **A Weeks card says the same times as its block.** When a meeting covers part of a block, the card
   gives the times that are drawn, and names the rest on its own line, such as "Also 09:00-09:20".
 - **The window behind a bar closes clean, and the keyboard goes where you are.** Closing it any
@@ -334,6 +340,8 @@ and opening a fresh empty one above it.
   same way, and a closed dialog stops it with nothing else changed.
 
 ### Security
+- The copies of a client's settings kept when you connect or remove Daytrace are readable by your
+  account only, and the ones already there are made so at the next launch.
 - A capture is dropped when the focused app, window, tab or page changed at any point while it was
   taken, not only when the two ends differ, so a quick switch through a blocked site is not kept.
 - Redaction now catches YAML multi-line values, camelCase credential names (`awsSecretAccessKey`,

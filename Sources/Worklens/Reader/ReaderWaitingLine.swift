@@ -139,7 +139,6 @@ struct ReaderWaitingPulse: View {
     static let size: CGFloat = 7
     let color: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var swelling = false
 
     var body: some View {
         Circle()
@@ -147,22 +146,11 @@ struct ReaderWaitingPulse: View {
             .frame(width: Self.size, height: Self.size)
             .background {
                 if !reduceMotion {
-                    Circle()
-                        .fill(color.opacity(0.55))
-                        .scaleEffect(swelling ? 3 : 1)
-                        .opacity(swelling ? 0 : 1)
+                    // The one ambient motion on the page, like the tour's pulse: a named exception to
+                    // the tokens, because a token is a change of state and this is a state holding.
+                    AmbientDot(color: color, size: Self.size, motion: .ripple(scale: 3, from: 0.55, duration: 1.6))
                 }
             }
-            .onAppear { startPulse() }
-            .onChange(of: reduceMotion) { _, _ in startPulse() }
             .accessibilityHidden(true)
-    }
-
-    private func startPulse() {
-        swelling = false
-        guard !reduceMotion else { return }
-        // The one ambient motion on the page, like the tour's pulse: a named exception to the
-        // tokens, because a token is a change of state and this is a state holding.
-        withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { swelling = true }
     }
 }

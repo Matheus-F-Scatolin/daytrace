@@ -839,17 +839,9 @@ struct SettingsPill: View {
 
 /// The ring that grows out of a pill's needs-you dot and fades, once every second and a half.
 private struct PillPulse: View {
-    @State private var out = false
-
     var body: some View {
-        Circle()
-            .fill(ReaderTheme.accent)
+        AmbientDot(color: ReaderTheme.accent, size: 6, motion: .ripple(scale: 2.4, from: 0.55, duration: 1.5))
             .frame(width: 6, height: 6)
-            .scaleEffect(out ? 2.4 : 1)
-            .opacity(out ? 0 : 0.55)
-            .onAppear {
-                withAnimation(.easeOut(duration: 1.5).repeatForever(autoreverses: false)) { out = true }
-            }
             .accessibilityHidden(true)
     }
 }

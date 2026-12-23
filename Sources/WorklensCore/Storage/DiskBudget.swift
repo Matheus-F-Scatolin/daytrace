@@ -96,11 +96,12 @@ public struct DiskBudget: Sendable {
             let folder = root.appendingPathComponent(name)
             var bytes: Int64 = 0
             var files = 0
-            for file in (try? manager.contentsOfDirectory(atPath: folder.path)) ?? [] {
-                let attributes = try? manager.attributesOfItem(
-                    atPath: folder.appendingPathComponent(file).path
-                )
-                bytes += (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+            // The sizes come with the listing: asking for each file's attributes in turn took
+            // seconds over a full folder.
+            let listed = (try? manager.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+            for file in listed {
+                bytes += Int64((try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
                 files += 1
             }
             days.append(ScreenshotDay(day: name, bytes: bytes, files: files))

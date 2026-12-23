@@ -437,6 +437,56 @@ struct DatabaseHygieneTests {
         #expect(try CaptureStore(reopened).countToday() == 1)
     }
 
+    @Test("a database something else has locked is left where it is")
+    func lockedDatabaseStays() throws {
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("worklens-locked-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+
+        // Rollback mode, so the exclusive lock below stops the switch to WAL at open.
+        let path = dataDir.appendingPathComponent("worklens.sqlite").path
+        var holding = Configuration()
+        holding.allowsUnsafeTransactions = true
+        let holder = try DatabaseQueue(path: path, configuration: holding)
+        try holder.write { try $0.execute(sql: "CREATE TABLE theirs (id INTEGER)") }
+        try holder.writeWithoutTransaction { try $0.execute(sql: "BEGIN EXCLUSIVE") }
+
+        var impatient = Database.configuration()
+        impatient.busyMode = .timeout(0.05)
+        #expect {
+            _ = try Database(dataDir: dataDir, configuration: impatient)
+        } throws: { error in
+            (error as? GRDB.DatabaseError)?.resultCode == .SQLITE_BUSY
+        }
+        try holder.writeWithoutTransaction { try $0.execute(sql: "ROLLBACK") }
+
+        #expect(try holder.read { try $0.tableExists("theirs") })
+        let names = try FileManager.default.contentsOfDirectory(atPath: dataDir.path)
+        #expect(!names.contains { $0.contains("corrupt-") })
+    }
+
+    @Test("a command beside the app never moves a file aside, and still creates a missing one")
+    func attachedNeverRecovers() throws {
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("worklens-attached-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+
+        let db = try Database.attached(dataDir: dataDir)
+        try CaptureStore(db).insert(Capture(capturedAt: Date()))
+        #expect(try CaptureStore(Database.attached(dataDir: dataDir)).countToday() == 1)
+
+        let broken = dataDir.appendingPathComponent("broken")
+        try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)
+        let bytes = Data(repeating: 0xFF, count: 4096)
+        let path = broken.appendingPathComponent("worklens.sqlite")
+        try bytes.write(to: path)
+        #expect(throws: (any Error).self) { try Database.attached(dataDir: broken) }
+        #expect(try Data(contentsOf: path) == bytes)
+        let names = try FileManager.default.contentsOfDirectory(atPath: broken.path)
+        #expect(!names.contains { $0.contains("corrupt-") })
+    }
+
     @Test("checkpoint and vacuum both run on a real file")
     func checkpointAndVacuum() throws {
         let dataDir = FileManager.default.temporaryDirectory

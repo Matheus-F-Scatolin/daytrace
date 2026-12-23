@@ -30,7 +30,7 @@ public final class AppStateGoogleAccountRecord: GoogleAccountRecord, @unchecked 
     private var state: AppStateStore? {
         lock.withLock {
             if let opened { return AppStateStore(opened) }
-            guard let db = try? Database(dataDir: dataDir) else { return nil }
+            guard let db = try? Database.attached(dataDir: dataDir) else { return nil }
             opened = db
             return AppStateStore(db)
         }

@@ -94,9 +94,8 @@ public enum MCPSmokeTest {
             throw Failure.noDataDir(config.dataDir)
         }
         // Read-only on purpose. This runs inside the app, against the directory the app itself
-        // has open, and `Database(dataDir:)` reads a busy file as a corrupt one: a smoke test
-        // that lands during the weekly VACUUM would move somebody's history aside and start an
-        // empty database. Listing tools needs no writer (#140).
+        // has open, and listing tools needs no writer (#140): it must not wait on one, migrate
+        // the file or be able to move it aside.
         let db = try Database.readOnly(dataDir: config.dataDir)
         let taxonomy = try TaxonomyStore(dataDir: config.dataDir)
         let registry = WorklensMCPTools.registry(config: config, db: db, taxonomy: taxonomy)

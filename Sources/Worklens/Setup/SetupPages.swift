@@ -398,18 +398,17 @@ struct SetupBreathingDot: View {
     /// White on the waiting button; the accent where it sits on the page itself.
     var color: Color = .white
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dim = false
 
     var body: some View {
-        Circle()
-            .fill(color)
-            .frame(width: 6, height: 6)
-            .opacity(dim ? 0.35 : 1)
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(TourClickRing.pulse) { dim = true }
+        Group {
+            if reduceMotion {
+                Circle().fill(color)
+            } else {
+                AmbientDot(color: color, size: 6, motion: .breath(low: 0.35, half: 1.1))
             }
-            .accessibilityHidden(true)
+        }
+        .frame(width: 6, height: 6)
+        .accessibilityHidden(true)
     }
 }
 

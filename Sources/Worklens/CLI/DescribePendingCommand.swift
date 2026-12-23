@@ -30,7 +30,7 @@ struct DescribeStack {
                     + "Claude Code, Codex and Gemini each need."
             )
         }
-        db = try Database(dataDir: config.dataDir)
+        db = try Database.attached(dataDir: config.dataDir)
         // The real budget gate, exactly as the app wires it: `describe-pending` is the same
         // spend on the same ledger, and a CLI that ignored DAILY_BUDGET_USD would be a way around
         // it rather than a way to run the stage.

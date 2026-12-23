@@ -113,7 +113,7 @@ struct ReaderCalendarCard: View {
                     .transition(.opacity)
             }
             // Drawn in place when the month turns; it glides only inside a month.
-            if let cell = month.cursorCell {
+            if let cell = cells.first(where: { $0.day == month.cursor && $0.number != nil }) {
                 RoundedRectangle(cornerRadius: ReaderTheme.Radius.segment)
                     .fill(ReaderTheme.active)
                     .modifier(CellFrame(cell: cell, whole: weeks, column: Self.column, row: Self.rowHeight))

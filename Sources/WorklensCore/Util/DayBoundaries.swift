@@ -1,9 +1,23 @@
 import Foundation
+import os
 
 /// Days in Daytrace are local calendar days written `YYYY-MM-DD`; timestamps in the database are
 /// absolute. These helpers are the only place that conversion happens.
 public enum DayBoundaries {
+    /// One formatter per time zone: making one costs far more than using it, and a page asks
+    /// hundreds of times. It is shared between threads, so a caller must never change it.
+    private static let formatters = OSAllocatedUnfairLock(initialState: [TimeZone: DateFormatter]())
+
     public static func formatter(_ timeZone: TimeZone) -> DateFormatter {
+        formatters.withLock { made in
+            if let known = made[timeZone] { return known }
+            let formatter = makeFormatter(timeZone)
+            made[timeZone] = formatter
+            return formatter
+        }
+    }
+
+    private static func makeFormatter(_ timeZone: TimeZone) -> DateFormatter {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")
