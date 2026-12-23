@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 
 /// Drains the describe queue: every `pending` capture becomes a `descriptions` row via one vision
 /// call, every `inherited` capture gets a free copy of the frame before it, and both outcomes —
@@ -427,6 +428,22 @@ public actor DescribeWorker {
         let provider = response.provider ?? describer.provider
         let answered = items.filter { answers[$0.capture.id] != nil }
         let shares = SummaryBatching.shares(of: response.usage, costUSD: response.costUSD, count: answered.count)
+        // Before the answers are saved: the call is paid for whether or not they can be.
+        try ledger.insert(LLMCall(
+            provider: provider,
+            model: response.model,
+            purpose: .describe,
+            promptTokens: response.usage.promptTokens,
+            outputTokens: response.usage.outputTokens,
+            thoughtTokens: response.usage.thoughtTokens,
+            cachedTokens: response.usage.cachedTokens,
+            costUsd: response.costUSD,
+            latencyMs: response.latencyMs,
+            httpStatus: 200,
+            frames: sent.count,
+            createdAt: now()
+        ))
+
         var shareIndex = 0
         for item in items {
             let capture = item.capture
@@ -448,31 +465,23 @@ public actor DescribeWorker {
             }
             let share = shares[shareIndex]
             shareIndex += 1
-            let description = try saveDescription(
-                frame, for: capture, resolved: item.resolved, redactions: item.redactions, hints: item.hints,
-                provider: provider, model: response.model,
-                usage: share.usage, costUSD: share.costUSD, latencyMs: response.latencyMs,
-                rawJSON: DescribePrompt.rawJSON(modelOutput: answer.raw)
-            )
+            let description: Description
+            do {
+                description = try saveDescription(
+                    frame, for: capture, resolved: item.resolved, redactions: item.redactions, hints: item.hints,
+                    provider: provider, model: response.model,
+                    usage: share.usage, costUSD: share.costUSD, latencyMs: response.latencyMs,
+                    rawJSON: DescribePrompt.rawJSON(modelOutput: answer.raw)
+                )
+            } catch where DescribeWorker.isDeleted(error) {
+                outcomes.append(.retryLater("deleted"))
+                continue
+            }
             try applyRetention(to: capture, isSensitive: description.isSensitive)
             notifyDescribed(capture)
             outcomes.append(.described(descriptionId: description.id, costUSD: share.costUSD))
         }
 
-        try ledger.insert(LLMCall(
-            provider: provider,
-            model: response.model,
-            purpose: .describe,
-            promptTokens: response.usage.promptTokens,
-            outputTokens: response.usage.outputTokens,
-            thoughtTokens: response.usage.thoughtTokens,
-            cachedTokens: response.usage.cachedTokens,
-            costUsd: response.costUSD,
-            latencyMs: response.latencyMs,
-            httpStatus: 200,
-            frames: sent.count,
-            createdAt: now()
-        ))
         await cost.ledgerChanged()
         try appState.delete(DescribeWorker.backoffKey)
         return outcomes
@@ -619,6 +628,8 @@ public actor DescribeWorker {
                 createdAt: now()
             )
             try descriptions.insert(copy)
+            // Same screen, same rule: the window text of a frame flagged sensitive goes with it.
+            try applyRetention(to: capture, isSensitive: copy.isSensitive)
             outcomes.append(.inherited(descriptionId: copy.id))
         }
         return outcomes
@@ -931,13 +942,7 @@ public actor DescribeWorker {
         redactions: [TextRedactor.Kind: Int] = [:],
         hints: DescribeHints = .empty
     ) async throws -> Outcome {
-        let description = try saveDescription(
-            raw, for: capture, resolved: resolved, redactions: redactions, hints: hints,
-            provider: response.provider ?? describer.provider, model: response.model,
-            usage: response.usage, costUSD: response.costUSD, latencyMs: response.latencyMs,
-            rawJSON: DescribePrompt.rawJSON(modelOutput: response.json)
-        )
-
+        // First, as in a batch: the call is paid for whether or not its answer can be saved.
         try ledger.insert(LLMCall(
             provider: response.provider ?? describer.provider,
             model: response.model,
@@ -951,6 +956,19 @@ public actor DescribeWorker {
             httpStatus: 200,
             createdAt: now()
         ))
+
+        let description: Description
+        do {
+            description = try saveDescription(
+                raw, for: capture, resolved: resolved, redactions: redactions, hints: hints,
+                provider: response.provider ?? describer.provider, model: response.model,
+                usage: response.usage, costUSD: response.costUSD, latencyMs: response.latencyMs,
+                rawJSON: DescribePrompt.rawJSON(modelOutput: response.json)
+            )
+        } catch where DescribeWorker.isDeleted(error) {
+            await cost.ledgerChanged()
+            return .retryLater("deleted")
+        }
         await cost.ledgerChanged()
 
         try applyRetention(to: capture, isSensitive: description.isSensitive)
@@ -958,6 +976,12 @@ public actor DescribeWorker {
 
         notifyDescribed(capture)
         return .described(descriptionId: description.id, costUSD: response.costUSD)
+    }
+
+    /// The screenshot was deleted while its call was out (Delete the last 10 minutes), so there is
+    /// no row left for the answer to belong to.
+    private static func isDeleted(_ error: any Error) -> Bool {
+        (error as? GRDB.DatabaseError)?.extendedResultCode == .SQLITE_CONSTRAINT_FOREIGNKEY
     }
 
     private func notifyDescribed(_ capture: Capture) {

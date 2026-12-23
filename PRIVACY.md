@@ -317,7 +317,7 @@ Moving to a new Mac is a folder copy with both apps quit — docs/user/data.md, 
 | Screenshots | until `DATA_DIR/screenshots` passes `SCREENSHOT_DISK_BUDGET_GB`, at which point whole day folders are deleted oldest-first — never today or yesterday. The rows and descriptions stay; the day just loses its pixels. (`Storage/DiskBudget.swift`) |
 | Screenshots, if you prefer | deleted the moment a frame has been described, with `DELETE_SCREENSHOTS_AFTER_DESCRIBE=true` — which now takes the window text with them. Settings → Privacy switches it on and off; it is not retroactive, and a frame whose pixels are gone can never be described again |
 | The focused window's text | stored in SQLite (`ax_snapshots.text`), and dropped by the same two settings below that drop screenshots. Its hash, the redaction counts and how much of the window was read stay behind, so the app can still tell a changed screen from an unchanged one. (`Describe/DescribeWorker.swift`) |
-| Frames the describer flagged sensitive | the image is deleted immediately and `image_path` set to NULL, by default (`DELETE_SENSITIVE_SCREENSHOTS=true`, a switch in Settings → Privacy). The description stays; it is written to describe the *activity* without quoting what was on screen. (`Describe/DescribeWorker.swift`) |
+| Frames the describer flagged sensitive | the image is deleted immediately and `image_path` set to NULL, by default (`DELETE_SENSITIVE_SCREENSHOTS=true`, a switch in Settings → Privacy). The window text goes too, also on the unchanged frames that follow. The description stays; it is written to describe the *activity* without quoting what was on screen. (`Describe/DescribeWorker.swift`) |
 | Screenshots, descriptions, window text and sessions, if you set a number | deleted once they are older than `RETENTION_DAYS` days, today included — a quarter-hourly pass, never touching today or yesterday. It ships as `0`, which keeps everything and is what Daytrace did before this setting existed. Settings → Privacy shows what it is set to; picking a shorter time there names how many screenshots would go and asks first, then deletes them straight away. A value changed in a file is not asked about. (`Privacy/Retention.swift`) |
 | Activity blocks, and any timeline files and friction rows an older build wrote | forever, until you delete them: a retention pass leaves the blocks as the surviving record of a day whose screenshots it removed, and never rebuilds them from frames that are gone. Nothing writes timeline files or friction rows since 2026-10-05 (#299). `RETENTION_KEEP_REPORTS=false` removes those days' blocks, timeline files and friction rows too |
 | Reports written before 2026-10-05 | forever, until you delete them. Daytrace no longer writes reports, and nothing removes the ones it wrote: the `reports` table and `DATA_DIR/reports` stay as they are |
@@ -408,6 +408,8 @@ timeline file, and the agent prompts and turns inside it (#321). What stays is
 `coverage_events`, which is a timestamp, a transition (started, paused, resumed, stopped) and, for
 a pause, whether it was you or a missing Screen Recording grant. Nothing about what was on screen
 is in it, and deleting a stretch of time does not make Daytrace claim it was watching then.
+The deleted rows are overwritten in the database file rather than only unlinked, and the search
+index and the write-ahead log are cleaned right after, so the words are not left in either file.
 (`Privacy/DataEraser.swift`)
 
 **Delete what one integration synced:** Settings → Connections → Sources, the ••• menu on the

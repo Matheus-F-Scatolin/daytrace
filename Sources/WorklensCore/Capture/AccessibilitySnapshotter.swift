@@ -233,7 +233,8 @@ public struct AccessibilitySnapshotter: AccessibilitySnapshotting {
     public func header(pid: pid_t) -> AXHeader? {
         guard AccessibilityPermission.isTrusted else { return nil }
         let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, Float(limits.timeoutMs) / 2_000)
+        let timeout = AccessibilitySnapshotter.messagingTimeout(limits)
+        AXUIElementSetMessagingTimeout(app, timeout)
         guard let window = AccessibilitySnapshotter.window(of: app) else {
             // Trusted, but nothing to read: a header with no title and no URL, which the
             // collector treats exactly like a missing attribute.
@@ -242,8 +243,8 @@ public struct AccessibilitySnapshotter: AccessibilitySnapshotting {
         let focused = AccessibilitySnapshotter.copyElement(app, kAXFocusedUIElementAttribute as String)
         return AXHeader.make(
             pid: pid,
-            window: AXLiveElement(window),
-            focused: focused.map(AXLiveElement.init),
+            window: AXLiveElement(window, timeout: timeout),
+            focused: focused.map { AXLiveElement($0, timeout: timeout) },
             documentURL: AccessibilitySnapshotter.copyString(window, kAXDocumentAttribute as String)
         )
     }
@@ -277,7 +278,7 @@ public struct AccessibilitySnapshotter: AccessibilitySnapshotting {
         // The messaging timeout is the second half of the deadline: the walk checks the clock
         // between nodes, but a single hung `AXUIElementCopyMultipleAttributeValues` would block
         // past it without this. Half the walk budget, so one slow node cannot eat all of it.
-        AXUIElementSetMessagingTimeout(app, Float(limits.timeoutMs) / 2_000)
+        AXUIElementSetMessagingTimeout(app, messagingTimeout(limits))
 
         // Electron builds its tree only on request. Documented as side-effect-free, so it is set
         // unconditionally and never reset.
@@ -332,9 +333,10 @@ public struct AccessibilitySnapshotter: AccessibilitySnapshotting {
             guard let window = AccessibilitySnapshotter.window(of: app) else {
                 return (AXSnapshot(coverage: .none, elapsedMs: elapsed(since: startedAt)), false)
             }
-            windowSource = AXLiveElement(window)
+            let timeout = messagingTimeout(limits)
+            windowSource = AXLiveElement(window, timeout: timeout)
             focusedSource = copyElement(app, kAXFocusedUIElementAttribute as String)
-                .map(AXLiveElement.init)
+                .map { AXLiveElement($0, timeout: timeout) }
             documentURL = copyString(window, kAXDocumentAttribute as String)
         }
 
@@ -373,6 +375,11 @@ public struct AccessibilitySnapshotter: AccessibilitySnapshotting {
     }
 
     // MARK: Raw AX helpers
+
+    /// Half the walk's budget, in seconds, so one slow node cannot eat all of it.
+    private static func messagingTimeout(_ limits: AXWalkLimits) -> Float {
+        Float(limits.timeoutMs) / 2_000
+    }
 
     /// The focused window, else the main one. The header and the walk agree on this by calling
     /// the same function — a header that named one window while the walk read another would put
@@ -413,8 +420,14 @@ final class AXLiveElement: AXElementSource {
     private let element: AXUIElement
     private var cached: AXElementRead?
 
-    init(_ element: AXUIElement) {
+    private let timeout: Float
+
+    /// A messaging timeout belongs to one element object, not to its application, so each one is
+    /// given its own: without it a hung app holds a read for the system's six seconds.
+    init(_ element: AXUIElement, timeout: Float) {
         self.element = element
+        self.timeout = timeout
+        AXUIElementSetMessagingTimeout(element, timeout)
     }
 
     /// `CFEqual`, not pointer identity: the same element fetched twice is two objects.
@@ -454,8 +467,8 @@ final class AXLiveElement: AXElementSource {
             description: AXLiveElement.stringify(values[3]),
             url: AXLiveElement.stringify(values[5]),
             frame: AXLiveElement.rect(values[6]),
-            children: AXLiveElement.elements(values[7]),
-            parent: AXLiveElement.elements(values[8]).first,
+            children: AXLiveElement.elements(values[7], timeout: timeout),
+            parent: AXLiveElement.elements(values[8], timeout: timeout).first,
             value: { AXLiveElement.stringify(secureSlot) }
         )
         cached = read
@@ -486,17 +499,17 @@ final class AXLiveElement: AXElementSource {
         return rect
     }
 
-    static func elements(_ raw: CFTypeRef?) -> [AXLiveElement] {
+    static func elements(_ raw: CFTypeRef?, timeout: Float) -> [AXLiveElement] {
         guard let raw else { return [] }
         if CFGetTypeID(raw) == AXUIElementGetTypeID() {
             // swiftlint:disable:next force_cast
-            return [AXLiveElement(raw as! AXUIElement)]
+            return [AXLiveElement(raw as! AXUIElement, timeout: timeout)]
         }
         guard CFGetTypeID(raw) == CFArrayGetTypeID(), let array = raw as? [CFTypeRef] else { return [] }
         return array.compactMap { item in
             guard CFGetTypeID(item) == AXUIElementGetTypeID() else { return nil }
             // swiftlint:disable:next force_cast
-            return AXLiveElement(item as! AXUIElement)
+            return AXLiveElement(item as! AXUIElement, timeout: timeout)
         }
     }
 }

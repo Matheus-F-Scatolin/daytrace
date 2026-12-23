@@ -479,3 +479,47 @@ struct DataEraserSessionTests {
         #expect(try remaining(harness).count == 2)
     }
 }
+
+@Suite("What an erase leaves on disk")
+struct EraseOnDiskTests {
+    @Test("the deleted words are in neither the database file nor its log")
+    func nothingLeftInTheFile() async throws {
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("worklens-scrub-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        var config = Config.defaults()
+        config.dataDir = dataDir
+        let db = try WorklensCore.Database(dataDir: dataDir)
+        let captures = CaptureStore(db), outlines = AXSnapshotStore(db)
+        for minute in 0..<40 {
+            let at = nine.addingTimeInterval(Double(minute) * 60)
+            let word = minute < 20 ? "quetzalcoatlus" : "archaeopteryx"
+            let capture = Capture(capturedAt: at, appName: "Slack", windowTitle: "\(word) \(minute)")
+            try captures.insert(capture)
+            let text = String(repeating: "\(word) number \(minute) ", count: 60)
+            try outlines.insert(AXSnapshotRecord(
+                captureId: capture.id, coverage: .full, nodeCount: 40, textChars: text.count,
+                elapsedMs: 4, textHash: AXOutline.hash(text), text: text, createdAt: at))
+        }
+        func holds(_ word: String) throws -> Bool {
+            try ["worklens.sqlite", "worklens.sqlite-wal"].contains { name in
+                let file = dataDir.appendingPathComponent(name)
+                guard FileManager.default.fileExists(atPath: file.path) else { return false }
+                return try Data(contentsOf: file).range(of: Data(word.utf8)) != nil
+            }
+        }
+        #expect(try holds("quetzalcoatlus"))
+
+        let eraser = DataEraser(config: config, db: db, timeZone: utc, now: { nine })
+        try await eraser.erase(from: nine, to: nine.addingTimeInterval(19.5 * 60))
+        await eraser.scrub()
+
+        #expect(try !holds("quetzalcoatlus"))
+        #expect(try holds("archaeopteryx"))
+        let found = try await db.writer.read { db in
+            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM search_fts WHERE search_fts MATCH 'archaeopteryx'")
+        }
+        #expect((found ?? 0) > 0, "the index still answers for what was kept")
+    }
+}

@@ -166,6 +166,10 @@ public struct DataEraser: Sendable {
     public func erase(from: Date, to: Date) async throws -> EraseSummary {
         guard from <= to else { return try await erase(from: to, to: from) }
 
+        // Deleted rows are overwritten with zeros, not only marked as free space.
+        setSecureDelete(true)
+        defer { setSecureDelete(false) }
+
         // The days are read off the rows before they go: a range can start in one local day and
         // end in the next, and after the delete there is nothing left to ask.
         let condemnedDays = try daysCovered(from: from, to: to)
@@ -203,6 +207,41 @@ public struct DataEraser: Sendable {
         // written down again on the way out.
         Log.storage.info("erased \(summary.frames) frames over \(days.count) day(s)")
         return summary
+    }
+
+    /// Takes what an erase leaves in the file: the search index keeps deleted words until its
+    /// segments merge, and the write-ahead log keeps the pages as they were. Best effort, in small
+    /// writes so a capture never waits long behind it, and nothing on screen depends on it.
+    public func scrub() async {
+        setSecureDelete(true)
+        defer { setSecureDelete(false) }
+        do {
+            // The negative first step puts every segment in one merge; the rest carry it on until
+            // a step has nothing left to do.
+            var pages = -200
+            for _ in 0..<5_000 {
+                let step = pages
+                let changed = try await db.writer.write { db in
+                    let before = db.totalChangesCount
+                    try db.execute(
+                        sql: "INSERT INTO search_fts(search_fts, rank) VALUES('merge', ?)", arguments: [step]
+                    )
+                    return db.totalChangesCount - before
+                }
+                if changed < 2 { break }
+                pages = 200
+            }
+            try db.checkpoint()
+        } catch {
+            Log.storage.warn("could not clear deleted text from the database file: \(error.localizedDescription)")
+        }
+    }
+
+    private func setSecureDelete(_ on: Bool) {
+        // FAST is what macOS's SQLite starts with.
+        try? db.writer.writeWithoutTransaction { db in
+            _ = try Int.fetchOne(db, sql: "PRAGMA secure_delete = \(on ? "ON" : "FAST")")
+        }
     }
 
     public func lastErase() throws -> LastErase? {

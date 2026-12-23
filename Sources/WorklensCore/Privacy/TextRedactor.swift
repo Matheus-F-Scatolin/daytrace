@@ -380,7 +380,16 @@ public struct TextRedactor: Sendable {
         ),
 
         // --- Secret shapes.
-        Rule(kind: .secret, regex: rx(#"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"#)),
+        // A key whose END line is off the screen, or cut by the outline's length limit, goes as far
+        // as its base64 does.
+        Rule(
+            kind: .secret,
+            regex: rx(
+                #"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"#
+                    + #"|(?:\s*(?:Proc-Type|DEK-Info):[^\n]*)*(?:\s*[A-Za-z0-9+/=]{16,})+"#
+                    + #"(?:\s+[A-Za-z0-9+/=]{1,15}(?=\s*(?:\n|$|…)))?)"#
+            )
+        ),
         Rule(kind: .secret, regex: rx(#"\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}"#)),
         Rule(kind: .secret, regex: rx(#"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{12,}"#)),
         Rule(kind: .secret, regex: rx(#"(?<![A-Za-z0-9])AIza[A-Za-z0-9_-]{16,}"#)),

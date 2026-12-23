@@ -207,8 +207,8 @@ public actor GoogleAuth {
             throw error
         }
 
-        if let error = callback.error { throw Failure.declined(error) }
         guard callback.state == state else { throw Failure.stateMismatch }
+        if let error = callback.error { throw Failure.declined(error) }
         guard let code = callback.code else { throw Failure.declined("no authorization code") }
 
         let response = try await http.postForm(GoogleAuth.tokenEndpoint, fields: [
