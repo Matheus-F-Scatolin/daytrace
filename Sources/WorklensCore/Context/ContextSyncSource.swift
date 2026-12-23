@@ -351,6 +351,19 @@ public enum ContextSyncError: Error, Equatable, CustomStringConvertible {
     }
 }
 
+public extension ContextSyncError {
+    /// What the log may say. A response body or a decoding detail can quote an event's title, so
+    /// neither is written down; the Integrations panel still shows `description`.
+    var logDescription: String {
+        switch self {
+        case .decode: return "could not decode the response"
+        case let .http(status, _): return "HTTP \(status)"
+        case .unauthorized: return "the credential was rejected"
+        case .notConfigured, .rateLimited, .unavailable: return description
+        }
+    }
+}
+
 // MARK: - Actionable or transient (#141)
 
 public extension ContextSyncError {

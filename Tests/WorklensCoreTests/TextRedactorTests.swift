@@ -95,6 +95,29 @@ struct TextRedactorTests {
         #expect(result.counts == [.secret: 1])
     }
 
+    @Test("a private key with its end cut off goes as far as its base64 does")
+    func truncatedPrivateKey() {
+        let body = "MIIEowIBAAKCAQEAx7Vv0mB0Q6h1kQ8+5nJq2s3Rr5aTn0mQmMhFqQ3Yc8t3F9wB"
+        let cases = [
+            ("-----BEGIN PRIVATE KEY-----\n\(body)\n\(body)\n9m0eJ6Yh…", "[SECRET_1]…"),
+            ("-----BEGIN OPENSSH PRIVATE KEY-----\n\(body)\nnotes for today", "[SECRET_1]\nnotes for today"),
+            (
+                "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,0A1B\n\n\(body)\n",
+                "[SECRET_1]\n"
+            ),
+            // The words on their own, in a page about keys, are not a key.
+            (
+                "The file starts with -----BEGIN PRIVATE KEY----- and then a body.",
+                "The file starts with -----BEGIN PRIVATE KEY----- and then a body."
+            ),
+        ]
+        for (raw, expected) in cases {
+            let once = redactor.redact(raw).text
+            #expect(once == expected)
+            #expect(redactor.redact(once).text == once)
+        }
+    }
+
     @Test("other secret shapes are replaced")
     func secretShapes() {
         #expect(redactor.redact("AIzaSyD-9tSrke72PouQMnMX-a7eZSW0jkFMBWY").text == "[SECRET_1]")

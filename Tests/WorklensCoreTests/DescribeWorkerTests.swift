@@ -60,6 +60,23 @@ struct OverBudgetGate: CostGate {
 
 private let noon = Date(timeIntervalSince1970: 1_757_260_800)   // 2025-09-07T16:00:00Z
 
+/// Runs `body` while the call is out, as a delete from the menu can.
+private struct DeletingDescriber: VisionDescriber {
+    let inner: StubDescriber
+    let body: @Sendable () -> Void
+    var provider: String { inner.provider }
+
+    init(inner: StubDescriber, body: @escaping @Sendable () -> Void) {
+        self.inner = inner
+        self.body = body
+    }
+
+    func describe(_ request: DescribeRequest) async throws -> DescribeResponse {
+        body()
+        return try await inner.describe(request)
+    }
+}
+
 private func goodJSON(
     app: String = "terminal",
     task: String = "coding_with_agent",
@@ -782,6 +799,45 @@ struct DescribeWorkerInheritanceTests {
         #expect(copied.costUsd == 0)
         #expect(copied.promptTokens == 0)
         #expect(harness.describer.callCount == 1)
+    }
+
+    @Test("an unchanged frame after a sensitive one loses its window text too", arguments: [true, false])
+    func inheritsRetention(deletes: Bool) async throws {
+        let harness = try Harness(
+            describer: StubDescriber(json: goodJSON(sensitive: true)), deleteSensitive: deletes)
+        defer { harness.cleanUp() }
+        let first = try harness.addCapture(at: noon)
+        _ = try await harness.worker.processOne(captureId: first.id)
+        let second = try harness.addCapture(
+            at: noon.addingTimeInterval(60), status: .inherited, withImage: false)
+        try harness.addAXSnapshot(second, text: "[AXTextField] account 12345")
+
+        _ = try await harness.worker.fillInherited()
+
+        #expect(try harness.descriptions.fetch(captureId: second.id)?.isSensitive == true)
+        let outline = try #require(try harness.axSnapshots.fetch(captureId: second.id))
+        #expect((outline.text == nil) == deletes)
+        #expect(!outline.textHash.isEmpty)
+    }
+
+    @Test("a frame deleted while its call was out costs a ledger row and nothing else")
+    func deletedMidCall() async throws {
+        let captures = LockedBox<(CaptureStore, Capture)?>(nil)
+        let harness = try Harness(
+            describer: StubDescriber(json: goodJSON()),
+            chain: DeletingDescriber(inner: StubDescriber(json: goodJSON())) {
+                guard let (store, capture) = captures.withLock({ $0 }) else { return }
+                _ = try? store.deleteRange(from: capture.capturedAt, to: capture.capturedAt)
+            })
+        defer { harness.cleanUp() }
+        let capture = try harness.addCapture()
+        captures.withLock { $0 = (harness.captures, capture) }
+
+        #expect(try await harness.worker.processOne(captureId: capture.id) == .retryLater("deleted"))
+        #expect(try harness.descriptions.fetch(captureId: capture.id) == nil)
+        let spent = try LLMCallStore(harness.db)
+            .spend(from: noon.addingTimeInterval(-60), to: noon.addingTimeInterval(60))
+        #expect(spent == 0.0005)
     }
 
     @Test("a frame with nothing before it is marked failed: an unchanged row has no image to describe")

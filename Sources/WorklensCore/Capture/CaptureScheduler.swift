@@ -214,6 +214,10 @@ public final class CaptureScheduler: ObservableObject {
     private let redactor: TextRedactor
 
     private var loopTask: Task<Void, Never>?
+    /// The tick a wake schedules. One at a time, and none after `stop()`.
+    private var wakeTask: Task<Void, Never>?
+    /// Ticks past the throttle and not finished, so a tick that starts meanwhile stands down.
+    private var ticksInFlight = 0
     /// Bumped by every transition you make — start, pause, resume, stop — so a tick can tell
     /// that one landed while it was awaiting a capture.
     private var transitions = 0
@@ -330,6 +334,8 @@ public final class CaptureScheduler: ObservableObject {
         let ran = loopTask != nil
         loopTask?.cancel()
         loopTask = nil
+        wakeTask?.cancel()
+        wakeTask = nil
         system.stop(owner: self)
         transitions += 1
         state = .stopped
@@ -510,10 +516,13 @@ public final class CaptureScheduler: ObservableObject {
     }
 
     private func scheduleWakeTick() {
-        Task { [weak self] in
+        wakeTask?.cancel()
+        wakeTask = Task { [weak self] in
             guard let self else { return }
             try? await self.clock.sleep(for: .seconds(CaptureScheduler.wakeTickDelay))
-            guard self.loopTask != nil else { return }
+            guard !Task.isCancelled, self.loopTask != nil else { return }
+            // Past its wait it is an ordinary tick, which the next wake must not cancel.
+            self.wakeTask = nil
             _ = await self.tick()
         }
     }
@@ -611,13 +620,19 @@ public final class CaptureScheduler: ObservableObject {
         // and outside a meeting nothing used to stop the pair (#63). `lastCaptureAt` moves on
         // every persisted row, text-only ones included, so this holds for every `CAPTURE_SOURCE`
         // mode. A forced tick — `captureNow` — is the user asking, and is never throttled.
-        if !forced, let last = lastCaptureAt,
-           startedAt.timeIntervalSince(last) < baseInterval * 0.5 {
+        // Nor does one that starts while another is still reading the screen: `lastCaptureAt`
+        // only moves when that one writes its row.
+        let throttled = ticksInFlight > 0
+            || lastCaptureAt.map { startedAt.timeIntervalSince($0) < baseInterval * 0.5 } ?? false
+        if !forced, throttled {
             return TickResult(
                 captureId: nil, decision: .tooSoon,
                 elapsedMs: elapsedMs(since: startedAt), appName: ctx.appName
             )
         }
+
+        ticksInFlight += 1
+        defer { ticksInFlight -= 1 }
 
         // 6. The accessibility snapshot. `CAPTURE_SOURCE` (#54) decides what a tick collects:
         // `screenshot` never walks, `both` does both every tick, `accessibility` never
@@ -962,7 +977,13 @@ public final class CaptureScheduler: ObservableObject {
             row.skipReason = .unchanged
         }
 
-        try store.insert(row)
+        do {
+            try store.insert(row)
+        } catch {
+            // No row, no way to find or delete the picture later, so it goes now.
+            if let path = row.imagePath { ScreenshotPaths.unlink(relativePaths: [path], dataDir: config.dataDir) }
+            throw error
+        }
 
         // The outline is stored redacted, and only redacted: `ax.text` was put through
         // `TextRedactor` on the way out of the walk and the raw string is already gone.

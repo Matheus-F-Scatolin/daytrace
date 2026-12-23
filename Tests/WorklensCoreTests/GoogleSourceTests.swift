@@ -110,6 +110,31 @@ struct LoopbackReceiverTests {
         #expect(LoopbackReceiver.page(for: nil).contains("not a Google callback"))
     }
 
+    @Test("the reason in the address is shown as text, never as markup")
+    func responsePageEscapes() {
+        let page = LoopbackReceiver.page(
+            for: .init(code: nil, state: nil, error: "<script>alert('x')</script>&\""))
+        #expect(!page.contains("<script"))
+        #expect(page.contains("&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;&amp;&quot;"))
+    }
+
+    @Test("a request for another path is answered and the wait goes on")
+    func otherRequestsDoNotEndTheWait() async throws {
+        let receiver = try LoopbackReceiver()
+        let redirect = try await receiver.start()
+        let session = URLSession(configuration: .ephemeral)
+        let waiting = Task { try await receiver.wait(timeout: 10) }
+
+        let icon = try #require(URL(string: redirect.replacingOccurrences(of: "/callback", with: "/favicon.ico")))
+        let (page, _) = try await session.data(from: icon)
+        #expect(String(decoding: page, as: UTF8.self).contains("not a Google callback"))
+        _ = try await session.data(from: try #require(URL(string: "\(redirect)?code=abc&state=xyz")))
+
+        let callback = try await waiting.value
+        #expect(callback.code == "abc")
+        #expect(callback.state == "xyz")
+    }
+
     @Test("the callback page is themed, named and dark-mode aware (#139)")
     func responsePageIsThemed() {
         for page in [

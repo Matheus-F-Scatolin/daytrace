@@ -21,7 +21,6 @@ public actor LoopbackReceiver {
     public enum Failure: Error, CustomStringConvertible, Equatable {
         case couldNotListen(String)
         case timedOut(seconds: Int)
-        case badRequest
         /// The user pressed Cancel while the listener was still waiting (#139).
         case cancelled
 
@@ -30,7 +29,6 @@ public actor LoopbackReceiver {
             case let .couldNotListen(detail): return "could not open the loopback listener: \(detail)"
             case let .timedOut(seconds):
                 return "Google did not come back in \(LoopbackReceiver.spell(seconds: seconds))."
-            case .badRequest: return "the browser sent something that was not an OAuth callback"
             case .cancelled: return "You stopped connecting Google. Nothing was stored."
             }
         }
@@ -139,6 +137,12 @@ public actor LoopbackReceiver {
             connection.cancel()
             return
         }
+        // A browser's speculative connection sends nothing, and any program on this Mac can reach
+        // the port, so only a request for the callback path ends the wait.
+        guard !request.isEmpty else {
+            connection.cancel()
+            return
+        }
         let callback = LoopbackReceiver.parse(request)
         let page = LoopbackReceiver.page(for: callback)
         let response = """
@@ -153,11 +157,7 @@ public actor LoopbackReceiver {
             connection.cancel()
         })
 
-        guard let callback else {
-            finish(with: .failure(Failure.badRequest))
-            return
-        }
-        finish(with: .success(callback))
+        if let callback { finish(with: .success(callback)) }
     }
 
     private func fail(with error: any Error) {
@@ -208,7 +208,7 @@ public actor LoopbackReceiver {
         if let error = callback?.error {
             return page(
                 title: "Not connected",
-                message: "Authorization was declined (\(error)). Nothing was stored. "
+                message: "Authorization was declined (\(escaped(error))). Nothing was stored. "
                     + "You can close this tab and try again from Daytrace."
             )
         }
@@ -223,6 +223,15 @@ public actor LoopbackReceiver {
             message: "Something else answered this address. Nothing was stored. You can close "
                 + "this tab and try again from Daytrace."
         )
+    }
+
+    /// The reason comes from the address, so it is text here and never markup.
+    private static func escaped(_ text: String) -> String {
+        text.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "'", with: "&#39;")
     }
 
     /// The themed shell. No network fonts, no images, no script: one file, served once, from a

@@ -535,3 +535,14 @@ struct ContextSyncSchedulerTests {
         var titles: [String] { events.compactMap(\.title) }
     }
 }
+
+@Suite("What a sync failure writes in the log")
+struct ContextSyncLogTests {
+    @Test("a response body and a decoding detail stay out of it")
+    func bodiesStayOut() {
+        #expect(ContextSyncError.http(502, "Lunch with Ana").logDescription == "HTTP 502")
+        #expect(ContextSyncError.decode("Lunch with Ana").logDescription == "could not decode the response")
+        #expect(ContextSyncError.unauthorized("token of Ana").logDescription == "the credential was rejected")
+        #expect(ContextSyncError.rateLimited(retryAfter: 5).logDescription == "rate limited; retry in 5s")
+    }
+}

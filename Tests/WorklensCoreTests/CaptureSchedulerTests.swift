@@ -1047,6 +1047,27 @@ struct CaptureSchedulerTests {
         #expect(try harness.rows().count == 1)
     }
 
+    @Test("A tick that starts while another is still capturing stands down")
+    func aTickDuringATickIsTooSoon() async throws {
+        let harness = try Harness { $0.captureIntervalSeconds = 60 }
+        defer { harness.cleanUp() }
+
+        let inner = LockedBox<[TickDecision]>([])
+        let scheduler = harness.scheduler
+        harness.capture.setDuringCaptureAsync {
+            let decision = await scheduler.tick().decision
+            inner.withLock { $0.append(decision) }
+        }
+        #expect(await scheduler.tick().decision == .describedPending)
+        #expect(inner.withLock { $0 } == [.tooSoon])
+        #expect(try harness.rows().count == 1)
+
+        // The count comes back down, so the next tick is an ordinary one.
+        harness.capture.setDuringCaptureAsync(nil)
+        harness.clock.advance(60)
+        #expect(await scheduler.tick().decision != .tooSoon)
+    }
+
     @Test("A tick past half the interval captures normally")
     func aLaterTickIsNotTooSoon() async throws {
         let harness = try Harness { $0.captureIntervalSeconds = 60 }

@@ -2903,6 +2903,7 @@ final class AppModel: ObservableObject {
                 await self.reloadReaderAfterErase()
                 await self.refreshCounters()
                 await self.refreshScreenshotBytes()
+                Task.detached(priority: .utility) { await eraser.scrub() }
             } catch {
                 self.note(
                     failed: failed, error: error, origin: .erase(label),

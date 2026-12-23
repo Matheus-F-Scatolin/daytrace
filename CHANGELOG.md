@@ -312,6 +312,11 @@ and opening a fresh empty one above it.
   summarized as soon as a way works again while the screenshot file is still on disk.
 - The first-summary notification is no longer lost when your first summaries arrived while
   Worklens was closed, and summaries from the offline fake no longer count as your first day.
+- **Connecting Google survives a stray request.** A browser asking for the page's icon could end
+  the wait with an error before the real answer came.
+- **One app that does not answer no longer holds up a screenshot**, waking the Mac twice in a row
+  takes one, and a screenshot whose row could not be saved leaves no file behind.
+- **A summary paid for is always counted**, even when you delete the screenshot while it is out.
 
 ### Changed
 - **The tour's "Open your week" step has no Back.** With Next already hidden there, Back was
@@ -348,6 +353,13 @@ and opening a fresh empty one above it.
   `clientSecret`), quoted values with escaped quotes, and short values after a credential name.
   Plain prose such as "Password: troubleshooting guide" is left alone.
 - `worklens capture-once --out` writes its screenshot readable only by you.
+- **What you delete is gone from the file.** Deleting a stretch left its words in the unused parts
+  of the database file until something overwrote them. They are now wiped, and the search index
+  and the log are cleaned right after.
+- **A sensitive screen that did not change loses its window text too.** The first screenshot of
+  one already did; the unchanged ones after it kept theirs.
+- **A private key cut off half way is redacted.** So is one with encryption headers.
+- **A sync that fails logs only what kind of failure it was**, never what the service answered.
 
 ## [0.1.0] - 2026-10-12
 

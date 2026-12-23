@@ -175,7 +175,8 @@ public actor ContextSyncScheduler {
             } catch {
                 record(failure: error, for: source)
                 results[source.id] = .failure(error)
-                Log.net.warn("\(source.id.rawValue) sync failed: \(Self.describe(error))")
+                let reason = (error as? ContextSyncError)?.logDescription ?? Self.describe(error)
+                Log.net.warn("\(source.id.rawValue) sync failed: \(reason)")
             }
         }
 
