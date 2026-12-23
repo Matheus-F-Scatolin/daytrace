@@ -51,6 +51,13 @@ public enum Format {
     public static func clock(
         _ date: Date, timeZone: TimeZone, locale: Locale = Format.fixed
     ) -> String {
+        clockFormatter(timeZone: timeZone, locale: locale).string(from: date)
+    }
+
+    /// What `clock` writes with, for a list of times: one formatter for all of them.
+    public static func clockFormatter(
+        timeZone: TimeZone, locale: Locale = Format.fixed
+    ) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.timeZone = timeZone
         if isFixed(locale) {
@@ -62,7 +69,7 @@ public enum Format {
             // hard-coded `HH` shows 24-hour time to somebody whose Mac is set to 12-hour.
             formatter.setLocalizedDateFormatFromTemplate("jm")
         }
-        return formatter.string(from: date)
+        return formatter
     }
 
     /// `3 Sep` — a day without its year, for a menu that only ever names recent days.

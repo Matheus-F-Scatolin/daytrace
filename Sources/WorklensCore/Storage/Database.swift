@@ -40,26 +40,61 @@ public final class Database: Sendable {
     /// and `-shm`) and a new one takes its place, with `recoveredFrom` set so the user hears
     /// about it. Nothing is deleted — a corrupt database is still the only copy of a history,
     /// and `sqlite3 .recover` on it later is a real option.
-    public init(dataDir: URL) throws {
+    ///
+    /// Only a verdict on the file does that. A lock held past the timeout, a full disk, an I/O
+    /// error or a permission says nothing about the history inside, so those are thrown and the
+    /// file stays where it is.
+    ///
+    /// This is the app's own way in. A command or a server that runs beside the app uses
+    /// `attached(dataDir:)`.
+    public convenience init(dataDir: URL) throws {
+        try self.init(dataDir: dataDir, configuration: Database.configuration())
+    }
+
+    init(dataDir: URL, configuration: Configuration) throws {
         try FilePermissions.createPrivateDirectory(at: dataDir)
         let url = dataDir.appendingPathComponent("worklens.sqlite")
         Database.preparePrivateFiles(url)
         do {
-            let pool = try DatabasePool(path: url.path, configuration: Database.configuration())
+            let pool = try DatabasePool(path: url.path, configuration: configuration)
             try Migrations.migrator.migrate(pool)
             try Database.quickCheck(pool)
             self.writer = pool
             self.recoveredFrom = nil
+        } catch let error where Database.isEnvironmental(error) {
+            throw error
         } catch {
             let detail = (error as? DatabaseError)?.description ?? "\(error)"
             let movedTo = try Database.setAside(url)
             Log.storage.error("database unusable (\(detail)); moved to \(movedTo.lastPathComponent)")
             Database.preparePrivateFiles(url)
-            let pool = try DatabasePool(path: url.path, configuration: Database.configuration())
+            let pool = try DatabasePool(path: url.path, configuration: configuration)
             try Migrations.migrator.migrate(pool)
             self.writer = pool
             self.recoveredFrom = .replacedCorrupt(movedTo: movedTo.path, detail: detail)
         }
+    }
+
+    /// Whether `error` is about the moment rather than the file: something else holds the lock,
+    /// the disk is full or failing, or the account may not open it.
+    private static func isEnvironmental(_ error: Error) -> Bool {
+        guard let code = (error as? GRDB.DatabaseError)?.resultCode else { return false }
+        return [
+            .SQLITE_BUSY, .SQLITE_LOCKED, .SQLITE_PROTOCOL, .SQLITE_IOERR, .SQLITE_FULL,
+            .SQLITE_CANTOPEN, .SQLITE_PERM, .SQLITE_READONLY, .SQLITE_AUTH, .SQLITE_NOMEM,
+            .SQLITE_INTERRUPT,
+        ].contains(code)
+    }
+
+    /// Opens `dataDir/worklens.sqlite` for reading and writing beside the app: the CLI commands,
+    /// the MCP server and the Google account record. It creates and migrates the file as
+    /// `init(dataDir:)` does, but never moves it aside and never runs `quick_check`, which reads
+    /// the whole history before the first answer. Checking and recovering are the app's job.
+    public static func attached(dataDir: URL) throws -> Database {
+        try FilePermissions.createPrivateDirectory(at: dataDir)
+        let url = dataDir.appendingPathComponent("worklens.sqlite")
+        preparePrivateFiles(url)
+        return try Database(writer: DatabasePool(path: url.path, configuration: configuration()))
     }
 
     private init(writer: any DatabaseWriter) throws {
@@ -74,10 +109,8 @@ public final class Database: Sendable {
     }
 
     /// Opens `dataDir/worklens.sqlite` **read-only**, with no migration and no `quick_check` —
-    /// and so with no path that moves the file aside. `init(dataDir:)` treats every failure to
-    /// open as corruption, `SQLITE_BUSY` past the five-second timeout included, which a caller
-    /// that only wants to read must not be able to do to a database the app itself has open
-    /// (#140). A data directory with no file in it yet gets a fresh in-memory database rather
+    /// and so with no path that moves the file aside, which a caller that only wants to read must
+    /// not be able to do to a database the app itself has open (#140). A data directory with no file in it yet gets a fresh in-memory database rather
     /// than a new file on disk.
     public static func readOnly(dataDir: URL) throws -> Database {
         let url = dataDir.appendingPathComponent("worklens.sqlite")

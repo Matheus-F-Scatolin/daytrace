@@ -27,7 +27,7 @@ struct TimelineCommand: AsyncParsableCommand {
 
     func run() async throws {
         let config = try CLIConfig.load()
-        let db = try Database(dataDir: config.dataDir)
+        let db = try Database.attached(dataDir: config.dataDir)
         let taxonomy = try TaxonomyStore(dataDir: config.dataDir)
         let writer = TimelineWriter(config: config, db: db, taxonomy: taxonomy)
         let day = date.string

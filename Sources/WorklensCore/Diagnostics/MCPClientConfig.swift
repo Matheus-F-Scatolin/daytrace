@@ -522,12 +522,34 @@ public struct MCPClientConfig: Sendable, Equatable {
         let candidate = backupURL(for: url, now: now)
         if !FileManager.default.fileExists(atPath: candidate.path) {
             do {
-                try data.write(to: candidate, options: .atomic)
+                // 0600: these files can hold other tools' tokens, and a fresh file would
+                // otherwise take the umask rather than the original's mode.
+                try FilePermissions.writePrivate(data, to: candidate)
             } catch {
                 throw InstallError.write("could not write the backup beside \(url.path)")
             }
         }
         return candidate
+    }
+
+    /// Makes the backups an earlier build left readable owner-only: files named exactly as
+    /// `backupURL` names them, beside each client's settings. Changes modes and nothing else, and
+    /// never the settings themselves. Returns how many changed.
+    @discardableResult
+    public static func restrictBackups(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> Int {
+        var changed = 0
+        for client in Client.allCases {
+            let config = client.configURL(home: home)
+            let folder = config.deletingLastPathComponent()
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+            for name in names
+                where name.hasPrefix("\(config.lastPathComponent).worklens-") && name.hasSuffix(".bak") {
+                if FilePermissions.restrict(folder.appendingPathComponent(name)) { changed += 1 }
+            }
+        }
+        return changed
     }
 
     // MARK: - Removing (#155)

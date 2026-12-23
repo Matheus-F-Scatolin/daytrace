@@ -25,7 +25,7 @@ struct SearchCommand: ParsableCommand {
         guard limit > 0 else { throw ValidationError("--limit must be at least 1") }
 
         let config = try CLIConfig.load()
-        let db = try Database(dataDir: config.dataDir)
+        let db = try Database.attached(dataDir: config.dataDir)
         let hits = try SearchService(db).search(query: query, days: range(), limit: limit)
 
         if json {

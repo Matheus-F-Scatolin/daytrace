@@ -100,6 +100,33 @@ struct MCPInstallTests {
         #expect(try String(contentsOf: backup, encoding: .utf8) == before)
     }
 
+    private func mode(_ url: URL) throws -> Int {
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        return (attributes[.posixPermissions] as? NSNumber)?.intValue ?? -1
+    }
+
+    /// These files can hold other tools' tokens.
+    @Test("the copy kept aside is private, and so becomes one an older build left readable")
+    func backupsArePrivate() throws {
+        let home = try temporaryDirectory()
+        let url = MCPClientConfig.Client.claudeCode.configURL(home: home)
+        try Data(#"{"mcpServers":{}}"#.utf8).write(to: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        let backup = try #require(try MCPClientConfig.install(plan(), at: url).backup)
+        #expect(try mode(backup) == 0o600)
+        #expect(try mode(url) == 0o600)
+
+        let old = home.appendingPathComponent(".claude.json.worklens-20260101-000000.bak")
+        let unrelated = home.appendingPathComponent(".claude.json.bak")
+        for file in [old, unrelated] {
+            try Data("{}".utf8).write(to: file)
+            try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        }
+        #expect(MCPClientConfig.restrictBackups(home: home) == 1)
+        #expect(try mode(old) == 0o600)
+        #expect(try mode(unrelated) == 0o644)
+    }
+
     @Test("a file that is not JSON is refused, not replaced")
     func refusesUnmergeableFile() throws {
         let dir = try temporaryDirectory()
@@ -255,7 +282,7 @@ struct MCPSmokeTestTests {
     }
 
     /// It runs inside the app, against the directory the app has open, so it opens the database
-    /// read-only: `Database(dataDir:)` reads a busy file as a corrupt one and moves it aside.
+    /// read-only: listing tools must not wait on a writer or be able to move the file aside.
     @Test("the round trip opens no writer on the database")
     func readsWithoutWriting() throws {
         let dir = try temporaryDirectory()

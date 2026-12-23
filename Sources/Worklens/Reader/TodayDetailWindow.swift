@@ -395,7 +395,9 @@ struct TodayDetailWindow: View {
     private func moments(
         _ shown: [WaterfallDetail.Moment], _ request: WaterfallDetailRequest, _ detail: WaterfallDetail
     ) -> some View {
-        let timeWidth = Self.timeWidth(detail.moments.map { clock($0.start) })
+        // One for the whole list: this runs again each time the pointer reaches another moment.
+        let clocks = Format.clockFormatter(timeZone: .current, locale: .autoupdatingCurrent)
+        let timeWidth = Self.timeWidth(detail.moments.map { clocks.string(from: $0.start) })
         let files = detail.step.kind != .meetings && model.canFileMoments
         let filed = MomentProjects(moments: files ? detail.moments : [], spans: spans ?? [])
         return ScrollView {
@@ -410,7 +412,7 @@ struct TodayDetailWindow: View {
                 ForEach(shown) { moment in
                     let project = refiled[moment.id] ?? filed.byMoment[moment.id]
                     MomentRow(
-                        time: clock(moment.start),
+                        time: clocks.string(from: moment.start),
                         timeWidth: timeWidth,
                         app: detail.tagsApps ? moment.app : nil,
                         swatch: color(forKey: moment.key, in: request),
@@ -789,11 +791,11 @@ private struct DetailStrip<Page: Hashable>: View {
 
     /// The stretches, read out: `09:10 to 10:10, 12:20 to 13:20`.
     private var spoken: String {
-        segments.map { item in
+        let clocks = Format.clockFormatter(timeZone: .current, locale: .autoupdatingCurrent)
+        return segments.map { item in
             L10n.format(
                 "%1$@ to %2$@",
-                Format.clock(item.segment.start, timeZone: .current, locale: .autoupdatingCurrent),
-                Format.clock(item.segment.end, timeZone: .current, locale: .autoupdatingCurrent)
+                clocks.string(from: item.segment.start), clocks.string(from: item.segment.end)
             )
         }
         .joined(separator: ", ")

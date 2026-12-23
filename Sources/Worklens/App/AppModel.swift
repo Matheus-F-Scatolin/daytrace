@@ -52,6 +52,8 @@ final class AppModel: ObservableObject {
     /// thread, so an older one can finish last.
     private var spendRead = 0
     private var screenshotRead = 0
+    /// The sweep under way or the last one done, which the next one waits for.
+    private var screenshotSweep: Task<DiskSweep, Error>?
     /// #137: today's one-day budget raise, or nil. Settings shows it; nothing else needs it,
     /// because every budget decision is made against `CostTracker.budgetUSD`.
     @Published private(set) var budgetOverrideUSD: Double?
@@ -395,7 +397,7 @@ final class AppModel: ObservableObject {
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(AppModel.refreshInterval))
-                guard let self else { return }
+                guard !Task.isCancelled, let self else { return }
                 await self.refreshCounters()
                 self.recheckPermissions()
                 self.remindIfStillPaused()
@@ -404,7 +406,7 @@ final class AppModel: ObservableObject {
         readerTickTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(AppModel.readerTickInterval))
-                guard let self else { return }
+                guard !Task.isCancelled, let self else { return }
                 await self.runReaderTick()
             }
         }
@@ -414,7 +416,7 @@ final class AppModel: ObservableObject {
             await self?.runHousekeeping()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(AppModel.housekeepingInterval))
-                guard let self else { return }
+                guard !Task.isCancelled, let self else { return }
                 await self.runHousekeeping()
             }
         }
@@ -519,6 +521,8 @@ final class AppModel: ObservableObject {
             Task.detached(priority: .utility) {
                 let changed = FilePermissions.tightenTree(at: dataDir)
                 if changed > 0 { Log.storage.info("made \(changed) data file(s) private to this account") }
+                let backups = MCPClientConfig.restrictBackups()
+                if backups > 0 { Log.storage.info("made \(backups) settings backup(s) private to this account") }
             }
             let taxonomy = try TaxonomyStore(dataDir: config.dataDir)
             // #312: apps a later seed added, merged once, before anything resolves a frame.
@@ -2470,12 +2474,19 @@ final class AppModel: ObservableObject {
             let retired = await cost.tick()
             if retired > 0 { await refreshCounters() }
         }
+        // Quitting or a reload cancels the pass between steps: `shutdown()` is closing what the
+        // next one would use.
+        guard !Task.isCancelled else { return }
         await sweepScreenshots()
+        guard !Task.isCancelled else { return }
         await ageOutHistory()
+        guard !Task.isCancelled else { return }
         learnProjectsIfDue()
         curateProjectsIfDue()
         await refreshProjectStatusIfDue()
+        guard !Task.isCancelled else { return }
         await relabelAppsIfDue()
+        guard !Task.isCancelled else { return }
         await vacuumIfIdle()
     }
 
@@ -2614,9 +2625,19 @@ final class AppModel: ObservableObject {
 
     /// Brings `DATA_DIR/screenshots` back under budget, oldest whole day first.
     private func sweepScreenshots() async {
-        guard let disk else { return }
+        guard let disk, let db else { return }
+        // A look at every screenshot's file, so not on the main thread; one at a time, so a pass
+        // and a click on Settings never both report the same days.
+        let previous = screenshotSweep
+        let work = Task.detached(priority: .utility) {
+            _ = await previous?.result
+            return try disk.sweep()
+        }
+        screenshotSweep = work
         do {
-            let sweep = try disk.sweep()
+            let sweep = try await work.value
+            // Not when a reload has moved to another folder meanwhile.
+            guard self.db === db else { return }
             screenshotRead += 1
             screenshotBytes = sweep.bytesAfter
             resolve(.sweep)
@@ -2649,7 +2670,8 @@ final class AppModel: ObservableObject {
 
         let before = db.fileBytes(dataDir: config.dataDir)
         do {
-            try db.vacuum()
+            // Seconds over a long history, so not on the main thread.
+            try await Task.detached(priority: .utility) { try db.vacuum() }.value
             try? appState.setDate(AppModel.lastVacuumKey, Date())
             let after = db.fileBytes(dataDir: config.dataDir)
             Log.storage.info(

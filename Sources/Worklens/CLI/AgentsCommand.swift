@@ -33,7 +33,7 @@ struct AgentsCommand: AsyncParsableCommand {
 
         func run() throws {
             let config = try CLIConfig.load()
-            let db = try Database(dataDir: config.dataDir)
+            let db = try Database.attached(dataDir: config.dataDir)
             let toDay = to?.string ?? DayBoundaries.dayString(Date())
             let fromDay = from?.string ?? DayBoundaries.dayString(
                 Date().addingTimeInterval(-Double(AgentsCommand.defaultDays - 1) * 86_400)
@@ -90,7 +90,7 @@ struct AgentsCommand: AsyncParsableCommand {
             guard config.agentSessions else {
                 throw CLIFailure.config("AGENT_SESSIONS is false: set it to true to read your agent sessions.")
             }
-            let db = try Database(dataDir: config.dataDir)
+            let db = try Database.attached(dataDir: config.dataDir)
             let sync = AgentSessionSync(config: config, db: db, log: { _, _ in })
             var files = 0, bytes: Int64 = 0, prompts = 0
             // A first read can be over a gigabyte: keep going a round at a time until it is done.
@@ -124,7 +124,7 @@ struct AgentsCommand: AsyncParsableCommand {
 
         func run() throws {
             let config = try CLIConfig.load()
-            let db = try Database(dataDir: config.dataDir)
+            let db = try Database.attached(dataDir: config.dataDir)
             let removed = AgentSessionSync.forget(db: db)
             print("Deleted \(removed) agent \(removed == 1 ? "session" : "sessions").")
             if config.agentSessions {

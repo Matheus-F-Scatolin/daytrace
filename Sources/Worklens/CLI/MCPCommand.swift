@@ -29,7 +29,7 @@ struct MCPCommand: ParsableCommand {
         let client = MCPCommand.claimStdout()
 
         let config = try CLIConfig.load()
-        let db = try Database(dataDir: config.dataDir)
+        let db = try Database.attached(dataDir: config.dataDir)
         let taxonomy = try TaxonomyStore(dataDir: config.dataDir)
         let registry = WorklensMCPTools.registry(config: config, db: db, taxonomy: taxonomy)
 

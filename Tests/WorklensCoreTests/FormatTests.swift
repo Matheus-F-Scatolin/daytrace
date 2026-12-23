@@ -27,6 +27,16 @@ struct FormatTests {
         #expect(Format.cadence(150) == "2.5 min")
     }
 
+    @Test("one clock formatter for a list writes what clock writes", arguments: ["en_US", "pt_BR", "en_US_POSIX"])
+    func clockFormatterMatches(name: String) {
+        let locale = Locale(identifier: name)
+        let clocks = Format.clockFormatter(timeZone: utc, locale: locale)
+        for hour in 0..<24 {
+            let date = afternoon.addingTimeInterval(Double(hour) * 3600)
+            #expect(clocks.string(from: date) == Format.clock(date, timeZone: utc, locale: locale))
+        }
+    }
+
     @Test("a NumberFormatter set to en_US_POSIX would not: it writes a space after the symbol")
     func fixedIsNotTheFormatter() {
         // The reason `Format` hand-rolls the fixed branch. If this ever starts failing,

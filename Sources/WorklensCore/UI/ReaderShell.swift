@@ -190,18 +190,27 @@ public enum ReaderShellCopy {
         _ day: String, timeZone: TimeZone = .current, locale: Locale = .current
     ) -> String {
         guard let start = DayBoundaries.range(day: day, timeZone: timeZone)?.start else { return day }
+        return dayTitleFormatter(timeZone: timeZone, locale: locale).string(from: start)
+    }
+
+    private static func dayTitleFormatter(timeZone: TimeZone, locale: Locale) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.timeZone = timeZone
         formatter.locale = locale
         formatter.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
-        return formatter.string(from: start)
+        return formatter
     }
 
     /// The titles the widest day can have, for the slot the date stands in: every weekday in
     /// every month, on two-digit days.
     public static func dayTitleSamples(locale: Locale = .current) -> [String] {
-        (1...12).flatMap { month in
-            (22...28).map { dayTitle(String(format: "2026-%02d-%02d", month, $0), locale: locale) }
+        let written = DayBoundaries.formatter(.current)
+        let title = dayTitleFormatter(timeZone: .current, locale: locale)
+        return (1...12).flatMap { month in
+            (22...28).map { day in
+                let day = String(format: "2026-%02d-%02d", month, day)
+                return written.date(from: day).map(title.string(from:)) ?? day
+            }
         }
     }
 

@@ -32,7 +32,7 @@ struct ProjectsCommand: ParsableCommand {
     static func editing() throws -> (catalog: ProjectCatalog, store: TaxonomyStore, editor: CatalogEditor) {
         let config = try CLIConfig.load()
         let store = try TaxonomyStore(dataDir: config.dataDir)
-        let db = try Database(dataDir: config.dataDir)
+        let db = try Database.attached(dataDir: config.dataDir)
         return (ProjectCatalog(db: db, taxonomy: store), store, CatalogEditor(db: db, taxonomy: store))
     }
 
@@ -381,7 +381,7 @@ extension ProjectsCommand {
 
             let taxonomy = try? TaxonomyStore(dataDir: config.dataDir)
             let service = ProjectSpanService(
-                try Database(dataDir: config.dataDir), taxonomy: taxonomy,
+                try Database.attached(dataDir: config.dataDir), taxonomy: taxonomy,
                 baseIntervals: DayAccounting.BaseIntervals(config: config)
             )
             let payload = Payload(try service.coverage(from: fromDay, to: toDay))
@@ -428,7 +428,7 @@ extension ProjectsCommand {
     static func corrector() throws -> ProjectCorrector {
         let config = try CLIConfig.load()
         return ProjectCorrector(
-            db: try Database(dataDir: config.dataDir),
+            db: try Database.attached(dataDir: config.dataDir),
             taxonomy: try TaxonomyStore(dataDir: config.dataDir),
             baseIntervals: DayAccounting.BaseIntervals(config: config)
         )
@@ -524,7 +524,7 @@ extension ProjectsCommand {
         func run() throws {
             let config = try CLIConfig.load()
             let taxonomy = try TaxonomyStore(dataDir: config.dataDir)
-            let assignments = try ProjectAssignmentStore(try Database(dataDir: config.dataDir)).all()
+            let assignments = try ProjectAssignmentStore(try Database.attached(dataDir: config.dataDir)).all()
             let list = ProjectCorrections.ruleList(taxonomy.projects, assignments: assignments)
             try CLIOutput.printOrJSON(
                 json: output.json, text: ProjectCorrections.lines(list).joined(separator: "\n"), payload: list

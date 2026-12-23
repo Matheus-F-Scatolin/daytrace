@@ -177,4 +177,12 @@ struct TodayPageRulesTests {
         #expect(samples.count == 84)
         #expect(samples.contains { $0.contains("Wednesday") && $0.contains("September") })
     }
+
+    @Test(arguments: ["en_US", "pt_BR", "de_DE", "ja_JP"])
+    func theSamplesAreWrittenAsTheTitleIs(name: String) {
+        let locale = Locale(identifier: name)
+        let days = (1...12).flatMap { month in (22...28).map { String(format: "2026-%02d-%02d", month, $0) } }
+        #expect(ReaderShellCopy.dayTitleSamples(locale: locale)
+            == days.map { ReaderShellCopy.dayTitle($0, locale: locale) })
+    }
 }
