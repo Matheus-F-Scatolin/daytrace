@@ -43,7 +43,7 @@ endif
 help:  ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
 
-bootstrap:  ## What the one-line install runs: clone into ~/Library/Application Support/Worklens/src, then setup (BOOTSTRAP_ARGS=--dry-run prints the plan)
+bootstrap:  ## What the one-line install runs: clone into ~/Library/Application Support/Daytrace/src, then setup (BOOTSTRAP_ARGS=--dry-run prints the plan)
 	scripts/bootstrap.sh $(BOOTSTRAP_ARGS)
 
 setup:  ## First run on a new Mac: check the toolchain, build, sign, install, and say what is next
@@ -117,6 +117,6 @@ doctor-toolchain:  ## Check the toolchain traps that have to be true before a bu
 clean:  ## Remove build products
 	rm -rf .build build
 
-install-env:  ## Point an installed app at this checkout: merge ./.env into ~/Library/Application Support/Worklens/.env with DATA_DIR pinned here (ARGS="--data-dir PATH", ARGS=--no-pin, ARGS=--force)
+install-env:  ## Point an installed app at this checkout: merge ./.env into ~/Library/Application Support/Daytrace/.env with DATA_DIR pinned here (ARGS="--data-dir PATH", ARGS=--no-pin, ARGS=--force)
 	@./scripts/install-env.sh $(ARGS)
 

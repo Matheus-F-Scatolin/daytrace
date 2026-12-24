@@ -8,7 +8,7 @@ import Foundation
 /// app, and a Finder or login-item launch passes no environment at all. So the app writes the
 /// answer down at startup and the script reads it back.
 ///
-/// The file lives at a **fixed** path, `~/Library/Application Support/Worklens/.launch-env`, and
+/// The file lives at a **fixed** path, `~/Library/Application Support/Daytrace/.launch-env`, and
 /// deliberately not inside `DATA_DIR`: `DATA_DIR` is the value in dispute, so a script that had
 /// to find the handshake underneath it would already need the answer it came for.
 ///
@@ -19,7 +19,7 @@ import Foundation
 ///
 /// It holds a path, never a value: nothing here can leak an API key.
 public enum LaunchEnv {
-    /// `~/Library/Application Support/Worklens/.launch-env`.
+    /// `~/Library/Application Support/Daytrace/.launch-env`.
     public static var defaultURL: URL {
         Config.appSupportDir().appendingPathComponent(".launch-env")
     }
@@ -29,7 +29,7 @@ public enum LaunchEnv {
         # to read, through WORKLENS_ENV_FILE. scripts/launch.sh relaunches with exactly this
         # file, so an update does not silently move the app onto another configuration (#129).
         # Deleting it is safe: the next launch writes it again, and a launch without it reads
-        # ~/Library/Application Support/Worklens/.env like any other install.
+        # ~/Library/Application Support/Daytrace/.env like any other install.
         """
 
     /// The file's text for a given override.

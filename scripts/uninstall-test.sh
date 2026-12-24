@@ -205,6 +205,18 @@ everything_still_there "dry run"
 check_log_is_fake "dry run"
 pass "--dry-run lists everything and changes nothing"
 
+mv "$SUPPORT" "${SUPPORT%/*}/Daytrace"
+uninstall "$SCRIPT" --dry-run
+(( status == 0 )) || fail "new folder: exit $status"
+for want in "the source at ${SUPPORT%/*}/Daytrace/src" "keeping your data in ${SUPPORT%/*}/Daytrace:"; do
+  [[ "$out" == *"$want"* ]] || fail "new folder: does not mention '$want'"
+done
+mkdir "$SUPPORT"
+uninstall "$SCRIPT" --dry-run
+[[ "$out" != *"Application Support/Daytrace"* ]] || fail "both folders: does not keep to the older one"
+rmdir "$SUPPORT"; mv "${SUPPORT%/*}/Daytrace" "$SUPPORT"
+pass "a new install's Daytrace folder is found, and an older Worklens one wins"
+
 uninstall -c "$(cat "$SCRIPT")" -- --dry-run
 (( status == 0 )) && [[ "$out" == *"dry run: nothing above actually happened"* ]] || fail "one-line form: exit $status"
 everything_still_there "one-line dry run"

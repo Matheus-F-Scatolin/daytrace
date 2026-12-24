@@ -266,12 +266,12 @@ public enum ConfigLayer: String, Sendable, CaseIterable, Codable {
     case process = "env"
     /// The file `$WORKLENS_ENV_FILE` names.
     case explicitFile = "WORKLENS_ENV_FILE"
-    /// `~/Library/Application Support/Worklens/settings.json` — the layer Daytrace itself
+    /// `~/Library/Application Support/Daytrace/settings.json` — the layer Daytrace itself
     /// writes, from Settings and from `daytrace config set`. Below `WORKLENS_ENV_FILE` on
     /// purpose: that variable is how worktrees, tests and scripts pin `DATA_DIR`, and a file
     /// the GUI rewrites must not be able to outrank it (#34). It still beats both `.env` files.
     case appSettings = "settings"
-    /// `~/Library/Application Support/Worklens/.env`.
+    /// `~/Library/Application Support/Daytrace/.env`.
     case appSupport = "app-support"
     /// `<cwd>/.env`.
     case cwd = "cwd"
@@ -552,7 +552,7 @@ public struct Config: Sendable, Equatable {
     /// against `cwd`; the bundled app cannot, because LaunchServices gives it `/` as its working
     /// directory and `/data` is not creatable — that is the "Configuration error" a Finder,
     /// Spotlight or login-item launch used to open with (#116). So the bundled app defaults to
-    /// `~/Library/Application Support/Worklens/data` instead. Any layer that sets `DATA_DIR`
+    /// `~/Library/Application Support/Daytrace/data` instead. Any layer that sets `DATA_DIR`
     /// still wins over both: this is only where the value comes from when nobody said.
     public static func defaults(
         cwd: URL = Config.currentDirectory,
@@ -599,8 +599,8 @@ public struct Config: Sendable, Equatable {
     /// Resolution order, first hit wins **per key**:
     /// 1. process environment
     /// 2. `$WORKLENS_ENV_FILE` (if set)
-    /// 3. `~/Library/Application Support/Worklens/settings.json` — what Settings writes
-    /// 4. `~/Library/Application Support/Worklens/.env`
+    /// 3. `~/Library/Application Support/Daytrace/settings.json` — what Settings writes
+    /// 4. `~/Library/Application Support/Daytrace/.env`
     /// 5. `<cwd>/.env`
     ///
     /// Missing keys take their default. Missing API keys are allowed here; the features that
@@ -646,7 +646,7 @@ public struct Config: Sendable, Equatable {
         ) {
             throw ConfigError.outOfRange(
                 key: "DATA_DIR", value: config.dataDir.path,
-                range: "anywhere outside ~/Library/Application Support/Worklens, the real app's folder"
+                range: "anywhere outside ~/Library/Application Support/Daytrace, the real app's folder"
             )
         }
         // #128: the single seam where what you blocked in the app meets what the files said.
@@ -820,7 +820,7 @@ public struct Config: Sendable, Equatable {
     /// One `.env` file as a layer. A relative `DATA_DIR` in a file means "next to this file",
     /// not "wherever the process happens to be running": the bundled app is launched by
     /// LaunchServices with `/` as its working directory, so the documented default `./data` in
-    /// `~/Library/Application Support/Worklens/.env` (or in the file `WORKLENS_ENV_FILE` names)
+    /// `~/Library/Application Support/Daytrace/.env` (or in the file `WORKLENS_ENV_FILE` names)
     /// would otherwise resolve to `/data` and the app would come up unable to open it. For the
     /// `<cwd>/.env` layer the two readings are the same path.
     static func fileLayer(_ url: URL) -> [String: String] {
@@ -1055,7 +1055,7 @@ public struct Config: Sendable, Equatable {
             || AppIdentity.current == .rehearsal
     }
 
-    /// `~/Library/Application Support/Worklens` (`… /Worklens Rehearsal` for the rehearsal) —
+    /// `~/Library/Application Support/Daytrace` (`… /Worklens Rehearsal` for the rehearsal) —
     /// the app's own corner of the disk, and the only place it writes without being told to.
     public static func appSupportDir() -> URL {
         AppIdentity.current.appSupportDir(home: FileManager.default.homeDirectoryForCurrentUser)

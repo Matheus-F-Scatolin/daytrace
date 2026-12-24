@@ -20,7 +20,7 @@ public enum SettingsStoreError: Error, CustomStringConvertible, Equatable {
     }
 }
 
-/// The one settings file Daytrace owns: `~/Library/Application Support/Worklens/settings.json`,
+/// The one settings file Daytrace owns: `~/Library/Application Support/Daytrace/settings.json`,
 /// mode 0600, a flat map of the same `KEY` names `.env` uses.
 ///
 /// It exists so the app can change a setting without editing a file the user also edits by hand —

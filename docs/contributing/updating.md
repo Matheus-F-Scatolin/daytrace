@@ -14,7 +14,7 @@ while the old app is still running, so a compile error costs you nothing: nothin
 and the app you had keeps going.
 
 It relaunches the way a double-click does, so an installed
-`~/Library/Application Support/Worklens/.env` keeps deciding `DATA_DIR`. `make run` follows the
+`~/Library/Application Support/Daytrace/.env` keeps deciding `DATA_DIR`. `make run` follows the
 same rule: it only forces this checkout's `.env` on a Mac that has no installed one, because
 doing it anywhere else would point the app at a different data directory and look for all the
 world like a day of captures had vanished. The quit itself is a plain `SIGTERM`, which ends the

@@ -38,6 +38,7 @@ pass "the rehearsal scripts parse under /bin/bash $BASH_VERSION"
 
 guard() { (source scripts/app-identity.sh; wl_identity "$1"; shift; wl_guard "$@") >/dev/null 2>&1; }
 for real in "/Applications/Daytrace.app" "/Applications/Daytrace.app/Contents/MacOS/Worklens" \
+    "$H/Library/Application Support/Daytrace" "$H/Library/Application Support/Daytrace/data" \
     "$REAL_SUPPORT" "$REAL_SUPPORT/" "$REAL_SUPPORT/data" "$REAL_SUPPORT/src/build/Daytrace Rehearsal.app" \
     "/usr/local/bin/worklens" "worklens" "/usr/local/bin/daytrace" "daytrace" "dev.worklens.app" "dev.worklens.google"; do
   guard rehearsal "$real"; st=$?
@@ -49,6 +50,17 @@ for own in "/Applications/Daytrace Rehearsal.app" "$SUPPORT" "$SUPPORT/data" "/u
 done
 guard main "/Applications/Daytrace.app" "$REAL_SUPPORT" || fail "the guard refused the real app its own paths"
 pass "the guard refuses the real app's paths in a rehearsal, and nothing else"
+
+# Which folder the real app's scripts use: the older one where there is one, a dead link included.
+support() { (HOME="$T/pick"; source scripts/app-identity.sh; wl_identity "$1"; echo "${WL_SUPPORT##*/}"); }
+base="$T/pick/Library/Application Support"; mkdir -p "$base/Daytrace"
+[[ "$(support main)" == Daytrace ]] || fail "a new install's folder is $(support main)"
+ln -s "$T/absent-disk" "$base/Worklens"
+[[ "$(support main)" == Worklens ]] || fail "a link to an absent disk: picked $(support main)"
+rm "$base/Worklens"; mkdir "$base/Worklens"
+[[ "$(support main)" == Worklens ]] || fail "an older install's folder: picked $(support main)"
+[[ "$(support rehearsal)" == "Worklens Rehearsal" ]] || fail "the rehearsal's folder is $(support rehearsal)"
+pass "a new install uses a Daytrace folder, an older one keeps Worklens"
 
 # ---------------------------------------------------------------- the stubs
 

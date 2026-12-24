@@ -58,7 +58,7 @@ struct AppIdentityTests {
     // MARK: The names
 
     /// The strings scripts/app-identity.sh spells too; a change here is a change there.
-    @Test("the real app is Daytrace on the surface and keeps its old data folder")
+    @Test("the real app is Daytrace on the surface, its data folder included")
     func mainNames() {
         let main = AppIdentity.main
         #expect(main.bundleIdentifier == "dev.worklens.app")
@@ -66,7 +66,7 @@ struct AppIdentityTests {
         #expect(main.legacyName == "Worklens")
         #expect(main.appBundleName == "Daytrace.app")
         #expect(main.legacyAppBundleName == "Worklens.app")
-        #expect(main.appSupportDir(home: home).path == "/Users/someone/Library/Application Support/Worklens")
+        #expect(main.appSupportDir(home: home).path == "/Users/someone/Library/Application Support/Daytrace")
         #expect(main.keychainService("google") == "dev.worklens.google")
         #expect(main.commandName == "daytrace")
         #expect(main.legacyCommandNames == ["worklens"])
@@ -92,6 +92,36 @@ struct AppIdentityTests {
         #expect(rehearsal.legacyCommandNames.isEmpty)
         #expect(rehearsal.legacyMCPServerNames.isEmpty)
         #expect(!rehearsal.updatesInPlace)
+    }
+
+    /// An install from before the rename must open its own history, never a new empty folder.
+    /// scripts/bootstrap-test.sh, uninstall-test.sh and rehearse-test.sh hold the scripts to it.
+    @Test("an older install keeps its folder: beside a new one, and as a link to an absent disk")
+    func olderInstallKeepsItsFolder() throws {
+        let files = FileManager.default
+        let home = files.temporaryDirectory.appendingPathComponent("daytrace-home-\(UUID().uuidString)")
+        let base = home.appendingPathComponent("Library/Application Support")
+        try files.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: home) }
+        let old = base.appendingPathComponent("Worklens"), new = base.appendingPathComponent("Daytrace")
+        let main = AppIdentity.main
+
+        #expect(main.appSupportDir(home: home).path == new.path)
+        try files.createDirectory(at: new, withIntermediateDirectories: true)
+        #expect(main.appSupportDir(home: home).path == new.path)
+        try files.createDirectory(at: old, withIntermediateDirectories: true)
+        #expect(main.appSupportDir(home: home).path == old.path)
+
+        try files.removeItem(at: old)
+        try files.createSymbolicLink(
+            at: old, withDestinationURL: URL(fileURLWithPath: "/nowhere/\(UUID().uuidString)")
+        )
+        #expect(main.appSupportDir(home: home).path == old.path)
+
+        // The rehearsal has one name and stays out of both of the real app's.
+        #expect(AppIdentity.rehearsal.appSupportDir(home: home).lastPathComponent == "Worklens Rehearsal")
+        #expect(AppIdentity.rehearsal.refusesDataDir(old.appendingPathComponent("data"), home: home))
+        #expect(AppIdentity.rehearsal.refusesDataDir(new.appendingPathComponent("data"), home: home))
     }
 
     @Test("no rehearsal name is, or sits inside, the real app's")

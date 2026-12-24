@@ -1014,6 +1014,14 @@ exists it is still the one `scripts/sign.sh` uses, even beside the new one: that
 tied to it. The uninstaller looks for the old name first for the same reason. The social card
 GitHub serves is an upload of its own, so the rename did not reach it (see below).
 
+**The data folder followed for new Macs (2026-12-24).** A new install makes
+`~/Library/Application Support/Daytrace`. A Mac that has the `Worklens` folder keeps using it, even
+beside a new one, and nothing is moved: it holds the database, the settings and the checkout the
+app updates from, and a move that stopped halfway would cost more than the name is worth. The rule
+is in `AppIdentity.appSupportDir(home:)`, `scripts/app-identity.sh`, `scripts/bootstrap.sh` and
+`scripts/uninstall.sh` (the last two run with no checkout beside them), and each has a test. A link
+under the old name counts even while its disk is away. The rehearsal's folder keeps its name.
+
 ## Things only the user can do
 
 Settings → Connections checks the keys and the `claude_desktop_config.json` entry, and

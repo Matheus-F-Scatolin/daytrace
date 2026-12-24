@@ -521,7 +521,7 @@ private extension Config {
                 semicolons: either works, since no bundle id can contain one.
                 Settings → Privacy and the menu’s “Never capture …” add to and take
                 away from this list without touching this file: what they change is recorded in
-                `~/Library/Application Support/Worklens/blocklists.json`, and this line stays the
+                `~/Library/Application Support/Daytrace/blocklists.json`, and this line stays the
                 layer underneath it (#128).
                 """,
             apply: { c, v, _ in c.blockedBundleIDs = Config.list(v, separators: [",", ";"]) ?? c.blockedBundleIDs },
@@ -539,7 +539,7 @@ private extension Config {
                 semicolons only: a comma is legal inside a quantifier such as `{2,3}`, so splitting on one
                 would break the pattern. A value with a comma and no semicolon gets a warning at load.
                 Editable from Settings → Privacy, which records what you changed
-                in `~/Library/Application Support/Worklens/blocklists.json` rather than here (#128).
+                in `~/Library/Application Support/Daytrace/blocklists.json` rather than here (#128).
                 """,
             apply: { c, v, _ in c.blockedTitlePatterns = Config.list(v, separator: ";") ?? c.blockedTitlePatterns },
             read: { $0.blockedTitlePatterns.joined(separator: ";") }
@@ -556,7 +556,7 @@ private extension Config {
                 Separated by semicolons or commas: either works, since no hostname can contain one. Empty
                 by default: which banks and clinics you use is yours to name.
                 Editable from Settings → Privacy and from the menu while the site is in front of you; those
-                write `~/Library/Application Support/Worklens/blocklists.json` and leave this file alone (#128).
+                write `~/Library/Application Support/Daytrace/blocklists.json` and leave this file alone (#128).
                 """,
             apply: { c, v, _ in c.blockedURLHosts = Config.list(v, separators: [";", ","]) ?? c.blockedURLHosts },
             read: { $0.blockedURLHosts.joined(separator: ";") }
@@ -648,7 +648,7 @@ private extension Config {
             help: "Where the SQLite DB, screenshots, timelines and reports live.",
             docs: """
                 Where the SQLite DB, screenshots, timelines and reports live. Unset, it is ./data beside a
-                checkout and ~/Library/Application Support/Worklens/data for an installed app, whose working
+                checkout and ~/Library/Application Support/Daytrace/data for an installed app, whose working
                 directory is `/`. ~ and relative paths work; a relative path in a file means "next to that
                 file", and `make install-env` makes it absolute. Daytrace never writes this key itself:
                 pinning the data directory is what `WORKLENS_ENV_FILE` is for, and a settings file the app

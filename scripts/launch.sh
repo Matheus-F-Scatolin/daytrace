@@ -4,7 +4,7 @@
 # between a configured app and a degraded one.
 #
 # Shared by `make run` and scripts/update.sh so the two cannot drift. The rule about the
-# environment is #34's: ~/Library/Application Support/Worklens/.env outranks every checkout, so
+# environment is #34's: ~/Library/Application Support/Daytrace/.env outranks every checkout, so
 # forcing WORKLENS_ENV_FILE at an installed setup would point the app at this checkout's DATA_DIR
 # and look, convincingly, like a day of captures had vanished. Only build/Daytrace.app, on a
 # machine with no installed .env and a checkout that has one, gets the override. An installed app
@@ -14,7 +14,7 @@
 #
 # Usage: scripts/launch.sh [--restore]
 #   --restore  relaunch into the configuration the running app was reading, from the handshake
-#              Daytrace writes at ~/Library/Application Support/Worklens/.launch-env (#129).
+#              Daytrace writes at ~/Library/Application Support/Daytrace/.launch-env (#129).
 #              This is what `scripts/update.sh` wants: it quits a running app and has to put it
 #              back on the same file, which no amount of guessing from this checkout can work
 #              out. A missing record — or one naming a file that is gone — falls through to the
@@ -33,7 +33,10 @@ done
 
 cd "$(dirname "$0")/.."
 REPO="$PWD"
-SUPPORT="$HOME/Library/Application Support/Worklens"
+# shellcheck source=scripts/app-identity.sh
+source scripts/app-identity.sh
+wl_identity main
+SUPPORT="$WL_SUPPORT"
 INSTALLED_ENV="$SUPPORT/.env"
 LAUNCH_ENV="$SUPPORT/.launch-env"
 

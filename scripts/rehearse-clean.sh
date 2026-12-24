@@ -14,7 +14,7 @@
 # "worklens-rehearsal" entry in Claude Desktop (only while Claude Desktop is not open).
 #
 # Every path it would touch passes scripts/app-identity.sh's guard first: one that is the real
-# app's (Daytrace.app, Application Support/Worklens, the worklens command, dev.worklens.app)
+# app's (Daytrace.app, Application Support/Daytrace, the worklens command, dev.worklens.app)
 # stops the script before anything is removed.
 set -euo pipefail
 

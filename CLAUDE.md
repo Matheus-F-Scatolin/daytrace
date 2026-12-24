@@ -19,7 +19,7 @@ CONTRIBUTING.md and the rest of this file.
 **What to run.** Pick one, then follow the steps below for it.
 
 - No checkout yet (the usual case): the one-line install. It clones into
-  `~/Library/Application Support/Worklens/src`, the folder the app updates itself from.
+  `~/Library/Application Support/Daytrace/src`, the folder the app updates itself from.
   ```bash
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)" -- --dry-run
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/bootstrap.sh)" -- --yes
@@ -71,7 +71,7 @@ CONTRIBUTING.md and the rest of this file.
   person: Screen Recording, Accessibility, Automation, the keychain and the certificate trust
   prompt are all theirs.
 - Never run `make install-env` or set `DATA_DIR`; the installed app keeps its data in
-  `~/Library/Application Support/Worklens` on its own.
+  `~/Library/Application Support/Daytrace` on its own.
 - Do not create an `AGENTS.md` or any other file in the checkout. An untracked file there makes
   the app's **Update and restart…** skip its `git pull`.
 - No `sudo`. Nothing in the install needs it; if a step seems to, stop and say so.

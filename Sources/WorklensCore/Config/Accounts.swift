@@ -8,7 +8,7 @@ import Foundation
 /// this file logs anything at all.
 ///
 /// **Where a key is written.** Settings writes `SettingsStore`
-/// (`~/Library/Application Support/Worklens/settings.json`, mode 0600), which is its own
+/// (`~/Library/Application Support/Daytrace/settings.json`, mode 0600), which is its own
 /// `ConfigLayer` so the app, the CLI and the MCP server — one binary — agree about what the key
 /// is. That layer outranks both `.env` files and loses to the process environment and to
 /// `WORKLENS_ENV_FILE`, which is what worktrees, tests and `make install-env` rely on (#34). When
@@ -263,7 +263,7 @@ public struct AccountRow: Sendable, Equatable {
         case .appSettings, .fallback:
             return nil
         case .appSupport:
-            return "Coming from ~/Library/Application Support/Worklens/.env. Saving here writes "
+            return "Coming from \((Config.appSupportEnvURL().path as NSString).abbreviatingWithTildeInPath). Saving here writes "
                 + "Daytrace's own settings file, which outranks it."
         case .cwd:
             return "Coming from the .env beside this checkout. Saving here writes Daytrace's own "

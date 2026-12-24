@@ -25,7 +25,7 @@ their own time; there is no SLA and no bug bounty.
 
 In rough order of how much damage a leak does:
 
-- **API keys.** `GEMINI_API_KEY` lives in `~/Library/Application Support/Worklens/settings.json`
+- **API keys.** `GEMINI_API_KEY` lives in `~/Library/Application Support/Daytrace/settings.json`
   when you paste it into the app, or in a `.env` (that folder's, or a checkout's) when you put it
   there. `GRANOLA_API_KEY` sits beside it once you connect Granola, and a Google OAuth refresh
   token lives in the Keychain once you connect Google Calendar. These are the only credentials

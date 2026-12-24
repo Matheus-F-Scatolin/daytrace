@@ -10,7 +10,7 @@
 # Screen Recording, Accessibility and Automation answers macOS keeps for dev.worklens.app, the
 # Google token in your keychain, the "Daytrace Dev" signing certificate with its trust
 # setting, Daytrace.app, its preferences and caches, the `daytrace` and `worklens` symlinks on your PATH, and the
-# source checkout at ~/Library/Application Support/Worklens/src.
+# source checkout at ~/Library/Application Support/Daytrace/src.
 #
 # Your data is not on that list. The database, the screenshots, settings.json and the .env with
 # your key are your work: they stay unless you answer a separate question by typing `delete`, or
@@ -24,7 +24,7 @@
 #   --dry-run      print what would be removed, ask nothing, change nothing
 #   --yes          the person has read the list and said yes (an agent asks them in chat);
 #                  it keeps the data
-#   --delete-data  also delete ~/Library/Application Support/Worklens: the database,
+#   --delete-data  also delete ~/Library/Application Support/Daytrace: the database,
 #                  screenshots, settings and the .env holding your key
 #   --list         a dry run that prints only the list, one tab-separated line per thing, for
 #                  the app's Settings → Advanced → Uninstall Daytrace… sheet (H9): `app PATH`,
@@ -63,7 +63,7 @@ usage() {
 usage: bash scripts/uninstall.sh [--dry-run] [--yes] [--delete-data]
   --dry-run      print what would be removed, ask nothing, change nothing
   --yes          the person has read the list and said yes; the data is kept
-  --delete-data  also delete ~/Library/Application Support/Worklens (database, screenshots,
+  --delete-data  also delete ~/Library/Application Support/Daytrace (database, screenshots,
                  settings and the .env holding your key)
   --list         a dry run that prints only the list, one tab-separated line per thing
   --gui          say how it went in a macOS dialog at the end (the app's Uninstall uses it)
@@ -116,7 +116,12 @@ HOME="$(cd "$HOME" 2>/dev/null && pwd -P)" || die "HOME is not a folder"
 cd "$HOME"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
 
+# A Mac set up before the rename keeps its folder: its data and its checkout are in there. The same
+# rule as scripts/app-identity.sh, repeated because this script runs with no checkout beside it.
 SUPPORT="$HOME/Library/Application Support/Worklens"
+if [[ ! -e "$SUPPORT" && ! -L "$SUPPORT" ]]; then
+  SUPPORT="$HOME/Library/Application Support/Daytrace"
+fi
 SRC="$SUPPORT/src"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 CERT_NAME="${SIGN_IDENTITY:-Daytrace Dev}"

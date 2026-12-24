@@ -43,7 +43,7 @@ API keys.
 ### Data directory (`DATA_DIR`, `./data` in dev, Application Support in the app)
 
 With no layer setting `DATA_DIR`, `Config.defaults(cwd:isBundledApp:)` answers `./data` beside
-the working directory for a checkout and `~/Library/Application Support/Worklens/data` for the
+the working directory for a checkout and `~/Library/Application Support/Daytrace/data` for the
 bundled app (#116), which LaunchServices launches with `/` as its working directory and which
 therefore used to fail to create `/data` and come up on a two-item "Configuration error" menu.
 `isBundledApp` defaults to `Bundle.main.bundleIdentifier == Config.bundleIdentifier` — the app's
@@ -65,7 +65,7 @@ data/
 ### Config layering and provenance (#34, #108)
 
 Per key, first hit wins: process environment → `$WORKLENS_ENV_FILE` → `~/Library/Application
-Support/Worklens/settings.json` → `~/Library/Application Support/Worklens/.env` → `<cwd>/.env` →
+Support/Daytrace/settings.json` → `~/Library/Application Support/Daytrace/.env` → `<cwd>/.env` →
 the built-in default. `ConfigLayer` names those six (`env`, `WORKLENS_ENV_FILE`, `settings`,
 `app-support`, `cwd`, `default`) and its raw values are the labels `daytrace config-dump` prints
 beside each value, secrets still masked.
@@ -97,7 +97,7 @@ the effective list is `(built-in defaults ∪ .env ∪ what you added) − what 
 are why it is two sets and not one: `com.1password.1password` is a Swift constant
 (`Config.defaultBlockedBundleIDs`), and Settings → Privacy puts a "×" on every row.
 
-`BlocklistStore` owns the file — `~/Library/Application Support/Worklens/blocklists.json`, mode
+`BlocklistStore` owns the file — `~/Library/Application Support/Daytrace/blocklists.json`, mode
 0600, atomic, beside `settings.json` and resolved *relative to it*, so a test or a worktree that
 points `settingsFile` at a scratch directory never reads the real one. `Config.loadWithProvenance`
 applies it, which is the single seam for both processes: the menu-bar app and `PrivacyPolicy`
@@ -212,7 +212,7 @@ menu, Settings → General and the tests all say the same thing. `<cwd>/.env` is
 part of it: a bundled app's working directory is `/`, so that layer only ever applies to a CLI
 run.
 
-`AppModel.start()` then writes the path to `~/Library/Application Support/Worklens/.launch-env`
+`AppModel.start()` then writes the path to `~/Library/Application Support/Daytrace/.launch-env`
 (`WorklensCore/Config/LaunchEnv.swift`) — a **fixed** location, never inside `DATA_DIR`, because
 `DATA_DIR` is the value in dispute and a script that had to find the handshake underneath it
 would already need the answer it came for. Only a real override is recorded: naming the App
@@ -233,7 +233,7 @@ the app's own writable layer, since `settings.json`'s sibling database lives ins
 
 Nothing about a plain install needs a terminal. `Config.loadWithProvenance` records every file
 it consulted, `ConfigProvenance.noFilesFound` is true when not one of them exists, and on that
-`AppModel.start()` writes `~/Library/Application Support/Worklens/.env` from `EnvTemplate` —
+`AppModel.start()` writes `~/Library/Application Support/Daytrace/.env` from `EnvTemplate` —
 mode 0600, in a directory created 0700 — through `FirstRunEnv.createIfMissing`, which never
 touches a file that is already there. `EnvTemplate` renders from `Config.keys` like
 `EnvExample` does, with two differences: only `.secret` keys are live lines (blank, waiting),
@@ -790,7 +790,7 @@ strings from `Identifiers.new()` — except `ax_snapshots`, whose primary key *i
 | `WorklensCore/Util/MachineName.swift` | which Mac this is (`Host.current().localizedName`), recorded in `app_state.machine_name` on first run and compared on every launch: `Match` is `.firstRun` / `.same` / `.different`, and a difference restamps the row so a renamed Mac says it once while two Macs taking turns say it every launch |
 | `WorklensCore/Util/RelaunchPlan.swift` | the shell one-liner that quits and comes back (#117): wait out this process's own pid with `kill -0`, then `open` the bundle. `scripts/update.sh`'s order, and the only one that survives `SingleInstance`; the wait is on a pid because `update.sh`'s `pgrep -a -f "$APP_BIN"` would match the helper's own command line |
 | `WorklensCore/Util/CheckoutLocator.swift` | which checkout a bundle came from — `WLRepoPath` first, the bundle's grandparent second (#119); `AppModel.repoRoot` is one call to it |
-| `WorklensCore/Config/AppIdentity.swift` | which app this is: `.main` (`dev.worklens.app`) or `.rehearsal` (`dev.worklens.rehearsal`, the install rehearsal of [rehearsal.md](rehearsal.md)), read only from the running bundle's identifier (`Bundle.main`, else the bundle the executable resolves into), never from the environment. Every name that ties an install to this Mac follows from it: `Config.bundleIdentifier`, `Config.appSupportDir()` (and so `settings.json`, `blocklists.json`, `.launch-env` and the default `DATA_DIR`), the Google keychain service, the CLI's command name, the MCP server name and which client entries it may claim (`claimsMCPEntry`), and whether the updater runs (`updatesInPlace`). `scripts/app-identity.sh` is its shell twin and `wl_guard` there refuses any rehearsal path that is the real app's |
+| `WorklensCore/Config/AppIdentity.swift` | which app this is: `.main` (`dev.worklens.app`) or `.rehearsal` (`dev.worklens.rehearsal`, the install rehearsal of [rehearsal.md](rehearsal.md)), read only from the running bundle's identifier (`Bundle.main`, else the bundle the executable resolves into), never from the environment. Every name that ties an install to this Mac follows from it (`appSupportDir(home:)` picks the older `Worklens` folder where one exists and `Daytrace` where none does): `Config.bundleIdentifier`, `Config.appSupportDir()` (and so `settings.json`, `blocklists.json`, `.launch-env` and the default `DATA_DIR`), the Google keychain service, the CLI's command name, the MCP server name and which client entries it may claim (`claimsMCPEntry`), and whether the updater runs (`updatesInPlace`). `scripts/app-identity.sh` is its shell twin and `wl_guard` there refuses any rehearsal path that is the real app's |
 | `WorklensCore/Util/BundleLayout.swift` | whether the running binary is the one inside `Daytrace.app` or the loose development build, and that bundle's `Info.plist` — both asked of the resolved executable path rather than of `Bundle.main`, which is the symlink's directory when the CLI is reached through `worklens` (#119) |
 | `WorklensCore/Capture/ImagePipeline.swift` | `FrameFingerprint`, downscale, JPEG, `changeScore`, `hamming`; `ScreenshotPaths` for on-disk layout |
 | `WorklensCore/Capture/SystemStateMonitor.swift` | `SystemStateProviding` (locked / asleep / idle seconds) and `SystemStateHandlers` — `onWake`, `onLock`, `onSleep`. Several observers may register; `start(owner:handlers:)` installs the OS observers once and `stop(owner:)` removes only that owner's |
@@ -2098,7 +2098,7 @@ writable — and symlinks that copy's binary to `/usr/local/bin/worklens` when t
 already exists and is writable, `~/.local/bin` otherwise; it never creates `/usr/local/bin`,
 which is absent on a clean Apple-silicon Mac and needs `sudo`. `APPS_DIR` and `BIN_DIR` override
 both and `--dry-run` prints without writing. It deliberately does not touch
-`~/Library/Application Support/Worklens/.env`, which outranks every checkout (#34) and which the
+`~/Library/Application Support/Daytrace/.env`, which outranks every checkout (#34) and which the
 app writes for itself on a first run (#116) — that file is `make install-env`'s to decide, and
 only if the user asks for it.
 

@@ -1,6 +1,6 @@
 # Where your data lives
 
-Everything is under `DATA_DIR` — `~/Library/Application Support/Worklens/data` for an installed
+Everything is under `DATA_DIR` — `~/Library/Application Support/Daytrace/data` for an installed
 app, `./data` beside a checkout (git-ignored), wherever you point it if you set the key
 (Settings → Usage → Data folder → **Change…** sets it for you):
 
@@ -14,6 +14,10 @@ data/
   run/cli-empty/             # the empty folder `claude` and `codex` summarize in, if you use a plan
   run/cli-tmp/               # short-lived files `codex` needs as paths, deleted after each call
 ```
+
+If you installed Daytrace before it had this name, your folder is
+`~/Library/Application Support/Worklens` instead. It stays there and everything works from it: read
+that name wherever these pages say `~/Library/Application Support/Daytrace`, and do not rename it.
 
 The folder and everything in it are readable by your macOS account only: folders are 0700 and
 files 0600, and Daytrace tightens anything looser each time it starts.
