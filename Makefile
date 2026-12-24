@@ -64,10 +64,10 @@ icon:  ## Re-render AppIcon.icns, the glyph previews, the social card and the de
 demo-media:  ## Re-render the README's today.png, week.png and moving hero.webp from the sample week, the date pinned (DEMO_DATE=2026-10-05; needs img2webp)
 	scripts/demo-media.sh
 
-dev-cert:  ## Create the self-signed "Worklens Dev" certificate (once per Mac; asks for your password)
+dev-cert:  ## Create the self-signed "Daytrace Dev" certificate (once per Mac; asks for your password)
 	scripts/make-dev-cert.sh
 
-sign:  ## Codesign the app (uses the "Worklens Dev" certificate if present, else ad-hoc)
+sign:  ## Codesign the app (uses the "Daytrace Dev" certificate if present, else ad-hoc)
 	scripts/sign.sh
 
 install:  ## Copy the app to /Applications and put a `daytrace` command (and its old name, `worklens`) on PATH

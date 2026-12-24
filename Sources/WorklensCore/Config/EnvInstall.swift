@@ -106,13 +106,13 @@ public enum EnvInstall {
 
     /// The note `--pin` leaves above a `DATA_DIR` it had to append.
     static let pinnedNote = """
-        # Pinned by `worklens install-env`: the bundled app's working directory is `/`,
+        # Pinned by `daytrace install-env`: the bundled app's working directory is `/`,
         # so a relative DATA_DIR here would not mean that checkout.
         """
 
     /// The comment that introduces keys taken from the checkout.
     static func addedNote(checkout: URL) -> String {
-        "# Added by `worklens install-env` from \(checkout.path)."
+        "# Added by `daytrace install-env` from \(checkout.path)."
     }
 
     // MARK: - Planning

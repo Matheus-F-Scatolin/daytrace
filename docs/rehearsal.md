@@ -15,9 +15,9 @@ and takes every name that ties an install to this Mac from it:
 | App | `/Applications/Daytrace.app` | `/Applications/Daytrace Rehearsal.app` |
 | Bundle identifier | `dev.worklens.app` | `dev.worklens.rehearsal` |
 | Folder | `~/Library/Application Support/Worklens` | `~/Library/Application Support/Worklens Rehearsal` |
-| Command | `worklens` | `worklens-rehearsal` |
+| Command | `daytrace` | `worklens-rehearsal` |
 | Keychain items | `dev.worklens.*` | `dev.worklens.rehearsal.*` |
-| MCP entry | `worklens` | `worklens-rehearsal` |
+| MCP entry | `daytrace` | `worklens-rehearsal` |
 
 Because macOS keys Screen Recording, notifications, preferences and Launch Services on the
 bundle identifier, the rehearsal asks for everything again, like a new install does, and its
@@ -35,12 +35,12 @@ rehearsal refuses a `DATA_DIR` inside the real app's folder, whatever a file say
 |---|---|
 | The download (`bootstrap.sh` cloning into Application Support) | Simulated: it builds this checkout as it is, uncommitted changes included |
 | Apple's command line tools install | Simulated when they are already there, which they are on a Mac that builds Daytrace |
-| The "Worklens Dev" certificate | Real, and shared: the rehearsal reuses yours |
+| The "Daytrace Dev" certificate | Real, and shared: the rehearsal reuses yours |
 | Build, bundle, sign, install, the command on your `PATH` | Real, under the rehearsal's names |
 | The welcome window, Screen Recording, Relaunch | Real |
 | Connect for your Claude or ChatGPT plan | Real: the same signed-in `claude` and `codex` commands as the real app |
 | Screenshots and summaries | Real: it captures your screen, and summaries count against your plan's usage |
-| Claude Desktop | Real, as `worklens-rehearsal`; `worklens` is never touched |
+| Claude Desktop | Real, as `worklens-rehearsal`; `daytrace` is never touched |
 | Notifications | Real, as their own app in System Settings |
 
 The rehearsal never signs in for you and never reads the `claude` or `codex` credentials:
@@ -58,7 +58,7 @@ numbered checklist: the welcome window, the sample week, Screen Recording and Re
 Daytrace summarizes, Connect for each plan (`worklens-rehearsal summaries check` before and
 after), the first screenshots, their summaries (`worklens-rehearsal describe-pending --provider
 claude --limit 3`), the timeline, Claude Desktop, notifications, and a last check that the real
-`worklens` command and Claude Desktop entry are as they were. You answer each step pass, fail or
+`daytrace` command and Claude Desktop entry are as they were. You answer each step pass, fail or
 skip, with a note if you like. The report lands in
 `~/Library/Application Support/Worklens Rehearsal/rehearsals/<date-time>.md`.
 
@@ -85,7 +85,7 @@ closed. A Claude Code or Codex entry it names for you to remove with their own c
 
 Every rehearsal script passes each path, link and identifier it is about to use through
 `wl_guard` in `scripts/app-identity.sh`. Anything that is the real app's (`Daytrace.app`,
-`~/Library/Application Support/Worklens`, the `worklens` command, `dev.worklens.app`) stops the
+`~/Library/Application Support/Worklens`, the `daytrace` command, `dev.worklens.app`) stops the
 script before it does anything. One case worth knowing: a checkout inside
 `~/Library/Application Support/Worklens/src`, the one the one-line install makes, cannot run the
 rehearsal, because its `build/` is inside the real app's folder. Rehearse from another checkout.

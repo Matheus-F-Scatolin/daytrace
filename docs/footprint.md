@@ -77,9 +77,9 @@ photographed.
 ## What could not be measured, and why
 
 - **CPU per capture tick.** A tick needs a screen to photograph. The measurement session ran
-  while the Mac was locked, and `worklens capture-once` answers *"No display is available to
+  while the Mac was locked, and `daytrace capture-once` answers *"No display is available to
   capture"* — so there was no honest number to take. To measure it: with the screen unlocked, run
-  `/usr/bin/time -p worklens capture-once --out /tmp/frame.png` a few times for the screenshot and
+  `/usr/bin/time -p daytrace capture-once --out /tmp/frame.png` a few times for the screenshot and
   encode alone, or sample `ps -o time=` across a window in which the app wrote *n* real capture
   rows and divide. Do not infer it from the idle figure above: the idle soak contains no capture
   at all.
@@ -100,7 +100,7 @@ while :; do
 done
 
 # CPU per capture tick — needs an unlocked screen.
-/usr/bin/time -p worklens capture-once --out /tmp/frame.png
+/usr/bin/time -p daytrace capture-once --out /tmp/frame.png
 ```
 
 The bytes-per-hour table is `du` over `screenshots/<day>/` against

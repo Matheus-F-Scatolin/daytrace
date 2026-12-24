@@ -8,7 +8,7 @@
 # remove: the running menu bar app, the `daytrace` (or older `worklens`) entry in Claude Desktop's, Claude Code's and
 # Codex's MCP configuration (that entry only, with a copy of the old file kept beside it), the
 # Screen Recording, Accessibility and Automation answers macOS keeps for dev.worklens.app, the
-# Google token in your keychain, the "Worklens Dev" signing certificate with its trust
+# Google token in your keychain, the "Daytrace Dev" signing certificate with its trust
 # setting, Daytrace.app, its preferences and caches, the `daytrace` and `worklens` symlinks on your PATH, and the
 # source checkout at ~/Library/Application Support/Worklens/src.
 #
@@ -119,7 +119,13 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
 SUPPORT="$HOME/Library/Application Support/Worklens"
 SRC="$SUPPORT/src"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
-CERT_NAME="${SIGN_IDENTITY:-Worklens Dev}"
+CERT_NAME="${SIGN_IDENTITY:-Daytrace Dev}"
+# A Mac set up before the rename has its certificate under the old name instead.
+if [[ -z "${SIGN_IDENTITY:-}" ]] \
+    && security find-certificate -a -c "Worklens Dev" "$KEYCHAIN" 2>/dev/null \
+      | grep -F '"labl"<blob>="Worklens Dev"' >/dev/null; then
+  CERT_NAME="Worklens Dev"
+fi
 BUNDLE_ID="dev.worklens.app"
 GOOGLE_SERVICE="dev.worklens.google"
 APP_DIRS=("${APPS_DIR:-/Applications}" "$HOME/Applications")

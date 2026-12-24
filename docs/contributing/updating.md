@@ -48,7 +48,7 @@ captured. So a merge on GitHub is enough; nothing on this Mac needs clicking.
 This is not something CI can do — a GitHub runner cannot reach your Mac, and the release build,
 the signature and the relaunch are the whole point — so the app that is already running does the
 polling. It declines, and says why in the menu, when the checkout is dirty, is on a branch other
-than `main`, has no upstream, or when this Mac has no **Worklens Dev** certificate: signing
+than `main`, has no upstream, or when this Mac has no **Daytrace Dev** certificate: signing
 ad-hoc would look to macOS like a different app and quietly take Screen Recording with it. It
 also waits while the app is busy (a sync, a reload, a deletion), and never tries the same commit twice in one run — so
 a commit that fails to build stops the app you have, once, and leaves it running.
@@ -56,4 +56,4 @@ a commit that fails to build stops the app you have, once, and leaves it running
 Which build you are on is the line above that button, **This build** — `#105 · 0ae882e · updated 3
 hours ago`, the pull request and commit the *running* app was built from, not whatever the
 checkout has moved on to since. `scripts/bundle.sh` stamps it into the bundle, so
-`worklens version` prints it too.
+`daytrace version` prints it too.

@@ -44,11 +44,11 @@ this software.
 | **OpenAI, through your `codex` command** — whatever Codex connects to | the same, under the ChatGPT plan `codex` is signed in to. The screenshot is passed as a file path, the rest on stdin | once per frame worth summarizing, or once per batch of them (several screenshots in one request, each labelled with its time) while `SUMMARY_BATCH` is `every` or `app_switch`, only while `codex` is in `SUMMARY_PROVIDERS` | take `codex` out of `SUMMARY_PROVIDERS` (`LLM/CodexDescriber.swift`) |
 | **GitHub** — `github.com` | one `git ls-remote origin refs/heads/main` — the question "what does `main` point at?". No screen content, no account, no identifier: it is the same request `git` would make from your shell, over whatever credentials your checkout already uses | when you press Check now, or, with `AUTO_UPDATE_ENABLED=true` (off by default), every `AUTO_UPDATE_POLL_MINUTES` (15 by default), starting a minute after launch; either way **only when the app is running from the checkout it was built from** — a bundle copied anywhere else never polls at all (`AppModel.repoRoot`) | leave `AUTO_UPDATE_ENABLED=false`, the default (`App/AutoUpdater.swift`, `App/AppModel.swift`) |
 | **Granola** — `public-api.granola.ai` | your Granola API key and a request for your own recent notes and their transcripts | once per context sync, only while `GRANOLA_API_KEY` is set — plus one request for a single note each time you press Test in Granola's setup sheet under Settings → Connections, which stores nothing | leave `GRANOLA_API_KEY` unset (`Context/Sources/GranolaSource.swift`) |
-| **GitHub, through the `gh` command** — `api.github.com` | under the login `gh` already holds (Daytrace never reads its token): three searches for your own PRs, your own issues and the PRs you reviewed, updated since a date; one request for your username; and one request for the reviews on each PR of someone else's you reviewed; and, with `MEMO_REPOS` set, one file list (paths and change types, never contents) per merged PR of yours in those repos, read once. The answers keep each item's title, link, repo, number, state and times — never a body, a diff or a review's text | once per context sync while `GITHUB_SHIPPED=true` (the default) and `gh` is installed and logged in, and when you run `worklens shipped sync`, and, for a memo repo's merged PR, once when it first lands or when `MEMO_REPOS` changes | `GITHUB_SHIPPED=false`, which also deletes what was stored; an empty `MEMO_REPOS` (the default) reads no file list and deletes the memo rows (`Outputs/GHRunner.swift`, `Outputs/OutputSync.swift`, `Outputs/MemoOutputs.swift`) |
+| **GitHub, through the `gh` command** — `api.github.com` | under the login `gh` already holds (Daytrace never reads its token): three searches for your own PRs, your own issues and the PRs you reviewed, updated since a date; one request for your username; and one request for the reviews on each PR of someone else's you reviewed; and, with `MEMO_REPOS` set, one file list (paths and change types, never contents) per merged PR of yours in those repos, read once. The answers keep each item's title, link, repo, number, state and times — never a body, a diff or a review's text | once per context sync while `GITHUB_SHIPPED=true` (the default) and `gh` is installed and logged in, and when you run `daytrace shipped sync`, and, for a memo repo's merged PR, once when it first lands or when `MEMO_REPOS` changes | `GITHUB_SHIPPED=false`, which also deletes what was stored; an empty `MEMO_REPOS` (the default) reads no file list and deletes the memo rows (`Outputs/GHRunner.swift`, `Outputs/OutputSync.swift`, `Outputs/MemoOutputs.swift`) |
 | **Google Calendar** — `www.googleapis.com` | your Google access token and a request for your primary calendar's events in a date window | once per context sync, only after you connect Google in Settings → Connections, and never while Daytrace may read this Mac's calendars, which it then reads instead | *Disconnect* in that source's ••• menu (`Context/Google/CalendarSource.swift`) |
 | **Google sign-in** — `accounts.google.com`, `oauth2.googleapis.com` | the OAuth exchange itself: your client id and secret, the authorisation code, a refresh token on renewal or revocation, and one `userinfo` call for the address of the account you connected. The browser's redirect comes back to a loopback server on `127.0.0.1` that is open only for those few seconds and never leaves the Mac (`Context/Google/LoopbackReceiver.swift`) | when you connect or disconnect Google, and when an access token expires | do not connect Google (`Context/Google/GoogleAuth.swift`) |
 | **Pages you open from a menu or a button** — `console.cloud.google.com`, `myaccount.google.com`, `app.granola.ai`, `claude.ai`, `code.claude.com`, `openai.com`, `chatgpt.com`, `github.com`, `aistudio.google.com` | nothing from Daytrace. These are the pages Settings → Connections' setup steps, the "Revoke at …" item in each source's ••• menu, "Get Claude Desktop" and "Get Codex" (shown only when that app is not installed), the welcome window's "Get a Gemini key", "Install Claude Code", "Install Codex" and privacy-setting links, and the Help menu's documents link to; clicking one opens it in your own browser, which then connects exactly as it would for any link you clicked. Daytrace sends them no request and no credential. | only when you click a setup or revoke link, the key link on the welcome window, a Help menu item or a **Learn more** link | do not click them; the same steps are written out in `docs/user/integrations.md`, and the Help menu's documents normally open the copies inside the app rather than the web at all (`Context/IntegrationSetup.swift`, `Context/IntegrationRemoval.swift`, `Settings/ConnectionsSection.swift`, `UI/HelpDoc.swift`, `Setup/SetupPages.swift`) |
-| **An MCP client, if you configure one** | over stdin/stdout, not the network — but the client will normally send it on to its own model. See below | only while a client keeps `worklens mcp` running | remove the `worklens` entry from the client's configuration (`MCP/WorklensMCPTools.swift`) |
+| **An MCP client, if you configure one** | over stdin/stdout, not the network — but the client will normally send it on to its own model. See below | only while a client keeps `daytrace mcp` running | remove the `daytrace` entry from the client's configuration (`MCP/WorklensMCPTools.swift`) |
 
 **`--fake` reaches none of these hosts.** The offline provider (#121) makes its sentences up
 locally, so no key is needed and nothing is sent. Everything it writes says
@@ -111,7 +111,7 @@ updater and no "Update and restart…" button in Settings → General → Update
 GitHub. In a checkout the poll is off by default too (`AUTO_UPDATE_ENABLED=false`); set it to `true` to
 turn it on. The button works either way.
 
-**The MCP client is a destination you create (#89).** `worklens mcp` serves your history over
+**The MCP client is a destination you create (#89).** `daytrace mcp` serves your history over
 stdin/stdout to whichever client you put in its configuration — Claude Desktop, Cowork, Codex. It
 collects nothing new: every read tool reads the same already-redacted text the app stores. Since
 #52 a client can also change your project catalog, and nothing else: create, revive, archive or
@@ -125,7 +125,7 @@ never a window title or an address. What changes is where the
 data can go. A timeline, a day's statistics, a search hit or a meeting summary that a
 client asks for is sent to that client, and that client will normally send it on to its own model
 under its own privacy terms — for Claude Desktop, Anthropic's. Nothing is sent until a client asks,
-the server runs only while a client keeps it running, and removing the `worklens` entry from
+the server runs only while a client keeps it running, and removing the `daytrace` entry from
 `~/Library/Application Support/Claude/claude_desktop_config.json` ends it. Full meeting transcripts
 stay out of this too: `context_events` cuts a body at 400 characters. A meeting's title, body and
 next steps were typed by somebody else and are stored as synced, so `context_events`, the
@@ -201,7 +201,7 @@ build if a new host appears in `Sources/` without a row here
   span of each agent turn and the PR links. It decodes a fixed list of fields and never stores a
   prompt's text, a command, a tool's output, a file's contents or a session's title. Reading them
   sends nothing anywhere, runs no git command and asks for no permission.
-  `AGENT_SESSIONS=false` stops it and deletes what was kept; `worklens agents forget` deletes it
+  `AGENT_SESSIONS=false` stops it and deletes what was kept; `daytrace agents forget` deletes it
   once. (`Agents/`, #321)
 
 **Nothing is captured before you have been told all of this (#131).** On a first launch Daytrace
@@ -247,7 +247,7 @@ One folder, `DATA_DIR`: `~/Library/Application Support/Worklens/data` for the in
 `./data` beside a checkout, wherever you point it if you set the key. Nothing is written outside
 it except five things. `~/Library/Application Support/Worklens/.env` — your configuration, which
 the app creates empty at mode 600 on its first launch if you have none and never writes to again.
-`~/Library/Application Support/Worklens/settings.json` — the file Settings and `worklens config
+`~/Library/Application Support/Worklens/settings.json` — the file Settings and `daytrace config
 set` write, mode 600, which since #124 is also where an API key typed into Settings → Connections →
 AI providers is kept: plain JSON, unreadable by other accounts on this Mac, readable by
 anything running as you, and included in any backup of that folder. (The macOS Keychain would be
@@ -268,7 +268,7 @@ asks for your login password again after every rebuild, and the keychain otherwi
 Advanced → **Keep the Google sign-in in** changes it and writes the answer to
 `GOOGLE_TOKEN_STORE`. And, only if you ask for it,
 `~/Library/Application Support/Claude/claude_desktop_config.json`: Settings → Connections → Claude
-Desktop → **Connect**, and `worklens mcp install`, merge one `mcpServers` entry into that file so Claude Desktop can launch `worklens mcp` (#140). Your old file is copied beside it first as
+Desktop → **Connect**, and `daytrace mcp install`, merge one `mcpServers` entry into that file so Claude Desktop can launch `daytrace mcp` (#140). Your old file is copied beside it first as
 `claude_desktop_config.json.worklens-<timestamp>.bak` — nothing deletes those copies, so they stay
 until you do. Nothing else in the file is changed, and a file Daytrace cannot parse is refused
 rather than replaced (`Diagnostics/MCPClientConfig.swift`).
@@ -286,7 +286,7 @@ data/
   evals/exports/…                 # only if you ran `export-evals` before #300 removed it
   logs/worklens-YYYY-MM-DD.log
   google-token.json               # only with GOOGLE_TOKEN_STORE=file: the Google grant, 0600
-  .lock                           # so two Worklenses never run against one folder
+  .lock                           # so two copies of Daytrace never run against one folder
 ```
 
 `data/` is git-ignored. `rm -rf data` deletes everything Daytrace knows about you.
@@ -299,11 +299,11 @@ readable (`Util/FilePermissions.swift`). A checkout's `.env` is 0600 from `setup
 **It has to be a folder on this Mac's own disk.** If `DATA_DIR` is inside iCloud Drive, Dropbox,
 Google Drive, OneDrive, `~/Library/CloudStorage`, or on a volume that is not local, Daytrace does
 not capture into it: a file provider can sync the SQLite write-ahead log out from under an open
-database, and the `.lock` that keeps two Worklenses off one history is a kernel lock this Mac
+database, and the `.lock` that keeps two copies of Daytrace off one history is a kernel lock this Mac
 cannot enforce on another one. Reading what is already there still works. `ALLOW_NONLOCAL_DATA_DIR=true`
 overrides it, at the cost of the database it protects.
 
-**Two Macs means two Worklenses, each with its own `DATA_DIR`, and the histories do not merge.**
+**Two Macs means two copies of Daytrace, each with its own `DATA_DIR`, and the histories do not merge.**
 Nothing syncs between them, because nothing here leaves your disk except the calls named under
 "What leaves your machine". Each Mac writes its own name — what "About This Mac" calls it — into `app_state`
 on first run; if a data directory turns out to have been written by a different Mac, the menu
@@ -322,16 +322,16 @@ Moving to a new Mac is a folder copy with both apps quit — docs/user/data.md, 
 | Activity blocks, and any timeline files and friction rows an older build wrote | forever, until you delete them: a retention pass leaves the blocks as the surviving record of a day whose screenshots it removed, and never rebuilds them from frames that are gone. Nothing writes timeline files or friction rows since 2026-10-05 (#299). `RETENTION_KEEP_REPORTS=false` removes those days' blocks, timeline files and friction rows too |
 | Reports written before 2026-10-05 | forever, until you delete them. Daytrace no longer writes reports, and nothing removes the ones it wrote: the `reports` table and `DATA_DIR/reports` stay as they are |
 | The spend ledger and your calendar and Granola events | forever, until you delete them. Neither a retention pass nor the date-range delete touches them: money was really spent, and a meeting you attended is not something Daytrace watched you do |
-| What you shipped on GitHub (`outputs`) | forever, until you delete it. Neither a retention pass nor the date-range delete touches it, for the same reason as a meeting: a PR you merged is not something Daytrace watched you do. `worklens shipped forget` deletes it; `GITHUB_SHIPPED=false` deletes it and stops the sync (#314). Memo rows (#317) keep the company's name and the memo file's path (`corpus/companies/<company>/<file>.md`); an empty `MEMO_REPOS` deletes them |
-| Your agent sessions' prompt instants and turns (`agent_prompts`, `agent_turns`) | like captures: a retention pass removes those before the cutoff and the date-range delete removes those inside the range, and a later read of the agents' logs skips both, so neither comes back. The per-session rows and PR links stay until `worklens agents forget` or `AGENT_SESSIONS=false` (#321) |
-| Your project rules and assignments (the `rules` and `domains` on a project in `taxonomy.json`, and `project_assignments`) | forever, until you remove them with `worklens projects rule remove`. Neither a retention pass nor the date-range delete touches them: they are corrections you wrote, not something Daytrace watched you do. An assignment holds a start, an end, a project key and when you made it; a URL prefix rule never keeps a query or a fragment (#324) |
+| What you shipped on GitHub (`outputs`) | forever, until you delete it. Neither a retention pass nor the date-range delete touches it, for the same reason as a meeting: a PR you merged is not something Daytrace watched you do. `daytrace shipped forget` deletes it; `GITHUB_SHIPPED=false` deletes it and stops the sync (#314). Memo rows (#317) keep the company's name and the memo file's path (`corpus/companies/<company>/<file>.md`); an empty `MEMO_REPOS` deletes them |
+| Your agent sessions' prompt instants and turns (`agent_prompts`, `agent_turns`) | like captures: a retention pass removes those before the cutoff and the date-range delete removes those inside the range, and a later read of the agents' logs skips both, so neither comes back. The per-session rows and PR links stay until `daytrace agents forget` or `AGENT_SESSIONS=false` (#321) |
+| Your project rules and assignments (the `rules` and `domains` on a project in `taxonomy.json`, and `project_assignments`) | forever, until you remove them with `daytrace projects rule remove`. Neither a retention pass nor the date-range delete touches them: they are corrections you wrote, not something Daytrace watched you do. An assignment holds a start, an end, a project key and when you made it; a URL prefix rule never keeps a query or a fragment (#324) |
 | Log files | 14 days, pruned at launch (`Util/FileLog.swift`) |
 
 Log files never contain a window title, a URL, a summary or an API key above `debug` level.
 `LOG_LEVEL=debug` is the only setting that lets user content into them, and `Log.redactForLog`
 is what the other levels use to keep the shape without the content.
 
-The configuration warnings the log, the menu, the Settings banner and `worklens config-dump`
+The configuration warnings the log, the menu, the Settings banner and `daytrace config-dump`
 print follow the same rule: they name **keys**, never values, because a mistyped key name could
 be sitting next to an API key — or be one. The two exceptions are deliberate and are not yours:
 a model id (`DESCRIBE_MODEL=gemini-9-flash`, so you can see why its calls are costed at $0) and the

@@ -77,7 +77,7 @@ public struct UninstallPlan: Equatable, Sendable {
         case .cert:
             return Item(
                 kind: kind, title: L10n.string("Its signing certificate"),
-                detail: L10n.format("“%@”, its key and its trust setting", certs.first ?? "Worklens Dev")
+                detail: L10n.format("“%@”, its key and its trust setting", certs.first ?? "Daytrace Dev")
             )
         case .mcp:
             return Item(

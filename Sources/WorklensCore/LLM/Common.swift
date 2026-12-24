@@ -225,7 +225,7 @@ public extension URLSession {
         configuration.timeoutIntervalForRequest = 60
         configuration.timeoutIntervalForResource = 120
         configuration.waitsForConnectivity = false
-        configuration.httpAdditionalHeaders = ["User-Agent": "Worklens/\(WorklensVersion.short)"]
+        configuration.httpAdditionalHeaders = ["User-Agent": "Daytrace/\(WorklensVersion.short)"]
         return URLSession(configuration: configuration)
     }()
 }

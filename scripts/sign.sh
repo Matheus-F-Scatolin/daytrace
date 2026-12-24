@@ -3,7 +3,7 @@
 #
 # macOS ties Screen Recording permission to the code signature, so an ad-hoc signature ("-")
 # makes every rebuild look like a brand-new app and the permission has to be re-granted.
-# Run `make dev-cert` once to create the self-signed "Worklens Dev" certificate and plain
+# Run `make dev-cert` once to create the self-signed "Daytrace Dev" certificate and plain
 # `make sign` finds it; SIGN_IDENTITY overrides the name, and SIGN_IDENTITY=- forces ad-hoc.
 #
 # usage: scripts/sign.sh [--rehearsal]
@@ -27,7 +27,9 @@ wl_identity "$VARIANT"
 
 APP="$WL_BUILD_APP"
 wl_guard "$APP" "$PWD/$APP"
-DEFAULT_IDENTITY="Worklens Dev"
+DEFAULT_IDENTITY="Daytrace Dev"
+# The name before the rename. It wins where it exists: the grants on that Mac are tied to it.
+LEGACY_IDENTITY="Worklens Dev"
 ENTITLEMENTS="Resources/Worklens.entitlements"
 
 if [[ ! -d "$APP" ]]; then
@@ -41,7 +43,9 @@ fi
 # separate step from creating it — which is exactly what `make dev-cert` does for you.
 IDENTITY="${SIGN_IDENTITY-}"
 if [[ -z "$IDENTITY" ]]; then
-  if security find-identity -v -p codesigning | grep -Fq "\"$DEFAULT_IDENTITY\""; then
+  if security find-identity -v -p codesigning | grep -F "\"$LEGACY_IDENTITY\"" >/dev/null; then
+    IDENTITY="$LEGACY_IDENTITY"
+  elif security find-identity -v -p codesigning | grep -Fq "\"$DEFAULT_IDENTITY\""; then
     IDENTITY="$DEFAULT_IDENTITY"
   else
     IDENTITY="-"

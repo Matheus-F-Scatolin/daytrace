@@ -20,7 +20,7 @@ change merged is to open an issue first and agree on the shape of it.
 Copy `.env.example` to `.env` and add `GEMINI_API_KEY` before running the app. Never commit a `.env`. (An installed app needs no checkout: it writes its own `.env` under
 `~/Library/Application Support/Worklens` on first launch and keeps its data beside it.)
 
-You do not need the key to work on the pipeline: `worklens describe-pending --fake` runs the
+You do not need the key to work on the pipeline: `daytrace describe-pending --fake` runs the
 describe stage with an offline fake provider, for $0. Point `DATA_DIR` at a scratch directory
 first. Nothing in the configuration selects the fake — it is the flag or nothing.
 
@@ -34,7 +34,7 @@ These are all of them — `make help` prints the same list.
 | `make build` | Release build of the `Worklens` binary |
 | `make dev` | Debug build |
 | `make bundle` | Assemble `build/Daytrace.app` from the release binary and stamp the build into its `Info.plist` |
-| `make sign` | Codesign the app (the "Worklens Dev" certificate if present, ad-hoc otherwise) |
+| `make sign` | Codesign the app (the "Daytrace Dev" certificate if present, ad-hoc otherwise) |
 | `make dev-cert` | Create that certificate — once per Mac, asks for your login password |
 | `make install` | Copy the app to `/Applications` and symlink `daytrace` (and its old name, `worklens`) onto your `PATH` |
 | `make uninstall` | Remove what setup put on this Mac and keep the data (`UNINSTALL_ARGS=--dry-run` prints the list; `--delete-data` deletes the data too) |
@@ -51,7 +51,7 @@ These are all of them — `make help` prints the same list.
 | `make check` | `format-check`, `lint-strings`, `lint-design`, `test-scripts`, then `test` |
 | `make doctor-toolchain` | Check the build toolchain — `make build` runs these first and never fails on them |
 | `make icon` | Re-render `Resources/AppIcon.icns`, the glyph previews, `docs/media/social-preview.png` and `docs/media/demo-thumbnail.png` from `WorklensMark.swift`; `ARGS=--banner` renders those two images alone. Uploading the card to the repository is the owner's step — see [docs/decisions.md](docs/decisions.md) → "Things only the user can do" |
-| `make demo-media` | Re-render the README's `docs/media/today.png`, `week.png` and the moving `hero.webp` from the sample week, with the hidden `worklens render-demo` under a throwaway home and data folder. The date is pinned (`DEMO_DATE`, default `2026-10-05`), so a re-render of unchanged pages changes no file. The hero's frames are stepped from `HeroLoop` with animations off, then encoded by `img2webp` (`brew install webp`) |
+| `make demo-media` | Re-render the README's `docs/media/today.png`, `week.png` and the moving `hero.webp` from the sample week, with the hidden `daytrace render-demo` under a throwaway home and data folder. The date is pinned (`DEMO_DATE`, default `2026-10-05`), so a re-render of unchanged pages changes no file. The hero's frames are stepped from `HeroLoop` with animations off, then encoded by `img2webp` (`brew install webp`) |
 | `make clean` | Remove build products |
 
 `make check` fails today, and that is expected: 45 k lines of Swift predate `.swift-format`, so

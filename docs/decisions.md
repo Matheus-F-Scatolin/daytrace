@@ -368,7 +368,7 @@ The scheduled and catch-up paths were doing the same job for the same period onc
 became "the period that just ended", so they are one path now, due at the report time or 30 s after
 launch, whichever is later. The prompt is `r2`: it says the day is over, the section is "Three
 things to try today", and `yesterdaySuggestions` still reads the `r1` heading so continuity
-survives the rename. The menu action and `worklens report --date` are unchanged — writing today's
+survives the rename. The menu action and `daytrace report --date` are unchanged — writing today's
 report on demand is the preview, and the user asked for it.
 
 #148 finished the sentence that decision started. The preview stayed, and so did `report --date`;
@@ -539,7 +539,7 @@ be cleaned without guessing which lines are dead.
 
 Daytrace's data was only reachable from Daytrace: the menu bar, the Ask window, the CLI. The Ask
 window got one question in two days while Claude Desktop got 99 minutes on 2026-09-09, so the data
-moved to where the asking already happens — `worklens mcp`, a stdio MCP server inside the same
+moved to where the asking already happens — `daytrace mcp`, a stdio MCP server inside the same
 binary, exposing `search`, `timeline`, `stats`, `report`, `context_events`, `friction` and `days`.
 Screenpipe's MCP server is that product's main 2026 draw; Dayflow, AutoJournal and Granola all ship
 one.
@@ -759,7 +759,7 @@ the client's way rather than the app's, so "7 tools ready, reading …" is a cla
 process Claude Desktop will start rather than about this one. `initialize` now also carries that
 directory in its `instructions`, which makes a mismatch answerable from inside the client. All of
 it lives in `MCPClientConfig` and `MCPSmokeTest` in `WorklensCore`, with the executable path
-passed in from the app, so the button and `worklens mcp install` cannot drift apart.
+passed in from the app, so the button and `daytrace mcp install` cannot drift apart.
 
 ## 2026-09-23: Slack and Gmail sources removed (#285)
 
@@ -787,7 +787,7 @@ meeting. How it lands on an existing install:
   why it runs synchronously at launch before anything reads one — plus Slack's cached identity and
   names and both sync statuses, behind the `retired_sources_removed` flag in `app_state`. The Slack
   token Daytrace saved in `settings.json` is revoked with a best-effort `auth.revoke` and then
-  removed. `worklens context forget slack` runs the same cleanup for someone who only uses the CLI,
+  removed. `daytrace context forget slack` runs the same cleanup for someone who only uses the CLI,
   explains, and exits 0.
 - **The timeline loses two lines and the stats two counts.** "Emails sent" and "Slack: N messages
   sent" went from the Context section, and `emailsSent` / `slackMessagesSent` from `DailyStats`,
@@ -818,7 +818,7 @@ bill (≈ $0.26 of ≈ $0.40 a day) and the only reason a second API key existed
 one kind of model call, Gemini describing a frame.
 
 What went: the report generator, its prompts, the Anthropic client, the scheduler's report half,
-`worklens report`, the MCP `report` tool and the `days` report column, the report notifications
+`daytrace report`, the MCP `report` tool and the `days` report column, the report notifications
 and menu row, the report reader on the Weeks page (now calendar-only), the Claude key in setup,
 Settings and doctor, and the five report keys. Settings → Reports became Settings → Log, holding
 Projects and "Learn from recent days"; the language picker moved to Capture. How it lands on an
@@ -840,7 +840,7 @@ existing install:
 ## 2026-10-05: The friction ledger and the cuts' dead code go (#299)
 
 With the reports gone, the friction ledger had one writer left, a detector over the day's blocks,
-and no page to show it on. #299 removed it — the detector, its store, the panel, `worklens
+and no page to show it on. #299 removed it — the detector, its store, the panel, `daytrace
 friction`, the MCP `friction` tool and the `what_am_i_repeating` prompt — together with the
 `DATA_DIR/timeline/*.md` files, the Recent screenshots window, the menu-bar icon's hover text, the
 #285 Slack and Gmail cleanup and the menu members nothing drew any more. The MCP server now lists
@@ -1008,6 +1008,12 @@ except Claude Desktop's while it is open, which it would write back over; the ne
 it quits fixes it. Grants survive because TCC keys them to the bundle identifier and the
 signature's requirement, not the path; a Dock icon pinned to the old bundle does not.
 
+**The certificate followed for new Macs (2026-12-24).** `make dev-cert` now creates "Daytrace
+Dev", because its name is in the keychain dialogs a first install raises. Where "Worklens Dev"
+exists it is still the one `scripts/sign.sh` uses, even beside the new one: that Mac's grants are
+tied to it. The uninstaller looks for the old name first for the same reason. The social card
+GitHub serves is an upload of its own, so the rename did not reach it (see below).
+
 ## Things only the user can do
 
 Settings → Connections checks the keys and the `claude_desktop_config.json` entry, and
@@ -1023,8 +1029,8 @@ below is the owner's own to-do list and the reasons behind it.
 - Upload `docs/media/social-preview.png` under the repository's **Settings → Social preview**
   (#152). The file is rendered by `make icon` from the same `WorklensMark` the app icon comes
   from, so it never drifts, but GitHub takes it only through that settings page and it does
-  nothing at all while the repository is private — which it is today. Re-upload after any change
-  to the mark; this is the one asset a `git push` does not publish.
+  nothing at all while the repository is private. Re-upload after any change to the mark or the
+  name; this is the one asset a `git push` does not publish.
 - Remove the Worklens Slack app at [api.slack.com/apps](https://api.slack.com/apps), and, if you
   want it gone, the Gmail grant at
   [myaccount.google.com/permissions](https://myaccount.google.com/permissions) (#285). The first
@@ -1051,7 +1057,7 @@ below is the owner's own to-do list and the reasons behind it.
   agent can do this step. Done once on 2026-09-09 (findings above); the grant to Claude.app is
   still to be revoked.
 - Grant **Accessibility** (System Settings → Privacy & Security → Accessibility) to whatever
-  launches the binary: Terminal or iTerm for `worklens ax-snapshot` and for
+  launches the binary: Terminal or iTerm for `daytrace ax-snapshot` and for
   `swift run Worklens ax-snapshot`, Daytrace.app for the app. TCC attributes the request to the
   launching app, and the grant is bound to the code signature, so an ad-hoc rebuild loses it —
   the same "Worklens Dev" certificate that keeps Screen Recording is what keeps this. The
@@ -1064,7 +1070,7 @@ below is the owner's own to-do list and the reasons behind it.
   copies share one signature, but only while the certificate does; an ad-hoc build does not.
 - **Connect Claude Desktop (`claude_desktop_config.json`), then quit and reopen Claude Desktop**
   (#140). The app no longer asks anyone to hand-edit that file: Settings → Integrations →
-  Claude Desktop → **Install into Claude Desktop**, or `worklens mcp install`, copies the file
+  Claude Desktop → **Install into Claude Desktop**, or `daytrace mcp install`, copies the file
   aside with a timestamp, merges only `mcpServers.worklens` and writes it back atomically — with
   the path it resolved for itself, so there is no path to get wrong. What is still the user's:
   pressing **Connect**, and quitting and reopening Claude Desktop, which reads the file only at
@@ -1079,5 +1085,5 @@ below is the owner's own to-do list and the reasons behind it.
   only layer the launched process will find, and `make install-env` is what puts it there. This
   supersedes the earlier claim here that only the user can edit that file — the user confirms it,
   the app performs it. `make setup` still prints the JSON for a client Daytrace does not write
-  (Cowork, Codex), as does `worklens mcp install --print`, and the user-facing page is
+  (Cowork, Codex), as does `daytrace mcp install --print`, and the user-facing page is
   `docs/user/claude-desktop.md`.

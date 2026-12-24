@@ -57,7 +57,7 @@ Two rules the code already tries to keep, and a violation of either is a bug wor
   At that point they can read the screen directly.
 - The database being unencrypted. That is a documented decision, not a defect —
   see [PRIVACY.md](PRIVACY.md).
-- The self-signed ("Worklens Dev") or ad-hoc code signature. There is no Apple Developer account
+- The self-signed ("Daytrace Dev") or ad-hoc code signature. There is no Apple Developer account
   for this project, so builds are not notarized and macOS treats them accordingly.
 - Sending your own screen contents to Google. That is what the app is for; what it sends, and
   how to stop it, is in [PRIVACY.md](PRIVACY.md).

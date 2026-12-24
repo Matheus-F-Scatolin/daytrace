@@ -187,11 +187,11 @@ struct MCPProtocolTests {
 
         // The notification says nothing; everything else is one line.
         #expect(lines.all.count == 5)
-        #expect(lines.all[0].hasPrefix("worklens mcp: tools/list -> ok in "))
-        #expect(lines.all[1].hasPrefix("worklens mcp: tools/call echo -> ok in "))
-        #expect(lines.all[2].hasPrefix("worklens mcp: tools/call boom -> tool error in "))
-        #expect(lines.all[3].hasPrefix("worklens mcp: tools/call erase -> error -32602 in "))
-        #expect(lines.all[4].hasPrefix("worklens mcp: unreadable request -> error -32700 in "))
+        #expect(lines.all[0].hasPrefix("daytrace mcp: tools/list -> ok in "))
+        #expect(lines.all[1].hasPrefix("daytrace mcp: tools/call echo -> ok in "))
+        #expect(lines.all[2].hasPrefix("daytrace mcp: tools/call boom -> tool error in "))
+        #expect(lines.all[3].hasPrefix("daytrace mcp: tools/call erase -> error -32602 in "))
+        #expect(lines.all[4].hasPrefix("daytrace mcp: unreadable request -> error -32700 in "))
         #expect(!lines.all.joined().contains("secret"))
         #expect(lines.all.allSatisfy { $0.hasSuffix(" ms") })
     }

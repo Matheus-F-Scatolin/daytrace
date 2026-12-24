@@ -61,7 +61,7 @@ Daytrace stopped writing them, stay either way.
 Pointing `DATA_DIR` at iCloud Drive, Dropbox, Google Drive, OneDrive or a network share is the
 natural thing to try — "then my history follows me" — and it is the one way to lose the history
 outright. Daytrace keeps a SQLite database there with a write-ahead log, and takes a lock on
-`.lock` in the same folder so two Worklenses can never capture into one history. A file provider
+`.lock` in the same folder so two copies of Daytrace can never capture into one history. A file provider
 breaks both: it can sync a `-wal` out from under an open database, which Daytrace reads as
 corruption and answers by moving the file aside and starting an empty one; and the lock is a
 kernel lock on *this* Mac, which another Mac syncing the same folder never sees.

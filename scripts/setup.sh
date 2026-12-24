@@ -370,8 +370,8 @@ fi
 # ------------------------------------------------------------------ 3. the certificate
 
 step "Code-signing certificate"
-if security find-identity -v -p codesigning 2>/dev/null | grep -Fq '"Worklens Dev"'; then
-  detail "\"Worklens Dev\" is already installed and trusted"
+if security find-identity -v -p codesigning 2>/dev/null | grep -Fq -e '"Daytrace Dev"' -e '"Worklens Dev"'; then
+  detail "the signing certificate is already installed and trusted"
   if (( REHEARSAL )); then
     detail "the rehearsal reuses it: a new Mac creates it here, and macOS asks for your password"
   fi
@@ -381,7 +381,7 @@ else
     certificate every rebuild looks like a brand-new app, both permissions have to be granted
     again, and auto-update refuses to run at all.
 
-    'make dev-cert' creates a self-signed "Worklens Dev" certificate in your login keychain and
+    'make dev-cert' creates a self-signed "Daytrace Dev" certificate in your login keychain and
     marks it trusted for code signing. The trust step raises the macOS password dialog — that is
     your login password, asked for by macOS, and this script never sees it. Nothing here needs an
     Apple Developer account.

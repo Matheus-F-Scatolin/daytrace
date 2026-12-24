@@ -20,7 +20,7 @@ started** over an **Open .env…** item. Put `GEMINI_API_KEY` in that
 file, choose **Reload configuration**, and it is set up. Nothing else in the file has to change.
 
 If anything here does not behave, `make doctor-toolchain` checks the build tools,
-`worklens config-dump` prints the configuration layers and which one won, and
+`daytrace config-dump` prints the configuration layers and which one won, and
 [docs/user/troubleshooting.md](../user/troubleshooting.md#start-here) covers the rest.
 
 ## Working on Daytrace rather than just running it
@@ -45,7 +45,7 @@ and appended when the installed file sets none; when that file already names a d
 pin is a disagreement like any other, kept until `--force` or `--data-dir`. Either way the path
 the installed file ends on is printed. A relative `DATA_DIR` in either file means "next to that
 file", since the app's own working directory is `/`. The installed file outranks every
-checkout's `.env`, so if a value surprises you, `worklens config-dump` — or Settings → General →
+checkout's `.env`, so if a value surprises you, `daytrace config-dump` — or Settings → General →
 Advanced, which shows the same thing — says which layer supplied it.
 `scripts/install-env.sh --data-dir <path>` moves the pin, and `--no-pin` hands the data
 directory back to the app's default. On a Mac that has run `make install-env`, `make run` opens
@@ -62,7 +62,7 @@ The make targets themselves are listed in [CONTRIBUTING.md](../../CONTRIBUTING.m
 one table, not three copies of one. The two paragraphs the README carried under it are these.
 
 `make install` picks `/Applications` when it is writable and `~/Applications` otherwise, and
-`/usr/local/bin` for the `worklens` symlink only when that directory already exists and is
+`/usr/local/bin` for the `daytrace` symlink only when that directory already exists and is
 writable — it is absent on a clean Apple-silicon Mac and creating it needs `sudo` — falling back
 to `~/.local/bin` and printing the `PATH` line to add if it is not already there. `APPS_DIR` and
 `BIN_DIR` override both, and `scripts/install.sh --dry-run` prints what it would do.

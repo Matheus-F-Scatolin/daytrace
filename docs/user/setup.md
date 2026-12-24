@@ -317,7 +317,7 @@ order, whatever of these it finds:
 - the Screen Recording, Accessibility and Automation answers macOS keeps for Daytrace
   (`tccutil reset`, no sudo)
 - the Google Calendar token in your keychain
-- the **Worklens Dev** signing certificate, its key and its trust setting; macOS may ask for your
+- the **Daytrace Dev** signing certificate, its key and its trust setting; macOS may ask for your
   password for the trust setting, and Cancel keeps the certificate
 - `Daytrace.app` in `/Applications` or `~/Applications`, and its preferences and caches
 - the `daytrace` and `worklens` commands on your `PATH`, when they point at a Daytrace.app
