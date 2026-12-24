@@ -4,7 +4,7 @@ import Foundation
 ///
 /// `.env.example` lives in the repository; someone who installed the app rather than the
 /// checkout has no copy of it, so the same content is generated from `Config.keys` here and
-/// written to `~/Library/Application Support/Worklens/.env` the first time the app comes up
+/// written to `~/Library/Application Support/Daytrace/.env` the first time the app comes up
 /// with no configuration file anywhere. Two differences from `EnvExample`:
 ///
 /// - **Only the credentials are live lines.** Every other key is written commented out, at its
@@ -29,7 +29,7 @@ public enum EnvTemplate {
         # `daytrace config-dump` prints which layer supplied each value, so a surprising value
         # has somewhere to be traced to.
         #
-        # Your data lives in ~/Library/Application Support/Worklens/data unless DATA_DIR below
+        # Your data lives in ~/Library/Application Support/Daytrace/data unless DATA_DIR below
         # says otherwise. Settings you change in the app are written to settings.json beside
         # this file and outrank it.
         """

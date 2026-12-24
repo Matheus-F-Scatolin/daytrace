@@ -12,7 +12,7 @@
 #     asks for Screen Recording on its own account even though it is byte-for-byte the binary
 #     inside Daytrace.app. What the symlink buys is one name, a release build, and the exact
 #     path an MCP client needs.
-#   * It does not touch ~/Library/Application Support/Worklens/.env. That file outranks every
+#   * It does not touch ~/Library/Application Support/Daytrace/.env. That file outranks every
 #     checkout's .env (#34) and pointing an installed app at a checkout would move DATA_DIR out
 #     from under it. `make install-env` is the command that decides that, and only it.
 #

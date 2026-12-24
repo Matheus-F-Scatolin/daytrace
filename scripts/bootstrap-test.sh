@@ -115,6 +115,12 @@ done
 run() {
   local start="$1"; shift
   rm -rf "$STATE" "$TMP/home"; mkdir -p "$STATE" "$TMP/home"; : > "$STATE/calls"
+  # OLD_FOLDER=dir or link: a Mac set up before the rename, or one whose folder is on an absent disk.
+  local base="$TMP/home/Library/Application Support"
+  case "${OLD_FOLDER:-}" in
+    dir) mkdir -p "$base/Worklens" "$base/Daytrace" ;;
+    link) mkdir -p "$base"; ln -s "$TMP/absent-disk" "$base/Worklens" ;;
+  esac
   case "$start" in
     ready) mkdir -p "$STATE/dev"; touch "$STATE/installed" ;;
     ready-cert) mkdir -p "$STATE/dev"; touch "$STATE/installed" "$STATE/cert" ;;
@@ -176,10 +182,18 @@ STUB_INSTALL=finish run missing --yes --clone-only
 [[ "$out" == *"A macOS dialog is waiting for you"* ]] || fail "missing, install: off a terminal, does not say a dialog is waiting"$'\n'"$out"
 [[ "$out" == *"Waiting for the command line tools · 0:0"* ]] || fail "missing, install: no progress line"$'\n'"$out"
 [[ "$out" == *"✓ Installed Apple's command line tools: Apple Swift version 6.4 · 0:0"* ]] || fail "missing, install: never said the tools arrived"$'\n'"$out"
-[[ "$calls" == *"clone $TMP/home/Library/Application Support/Worklens/src"* ]] || fail "missing, install: did not go on to the clone"$'\n'"$calls"
+[[ "$calls" == *"clone $TMP/home/Library/Application Support/Daytrace/src"* ]] || fail "missing, install: did not go on to the clone"$'\n'"$calls"
 [[ "$(head -1 "$STATE/calls")" == install ]] || fail "missing, install: ran something before the install: $calls"
 no_dashes "missing, install"
 pass "missing tools, --yes: installed through Apple's dialog, waited, then carried on to the clone"
+
+for old in dir link; do
+  OLD_FOLDER=$old run ready-cert --dry-run
+  (( status == 0 )) || fail "older install ($old): exit $status"$'\n'"$out"$'\n'"$err"
+  [[ "$out" == *"Application Support/Worklens/src"* && "$out" != *"Application Support/Daytrace"* ]] \
+    || fail "older install ($old): does not use its own folder"$'\n'"$out"
+done
+pass "a Mac set up before the rename keeps its Worklens folder"
 
 STUB_INSTALL=cancel run missing --yes --clone-only
 (( status == 1 )) || fail "missing, cancelled: exit $status"

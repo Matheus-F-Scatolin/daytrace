@@ -10,9 +10,9 @@ Keys resolve in this order, first hit wins per key:
 
 1. the process environment
 2. `$WORKLENS_ENV_FILE`, if set
-3. `~/Library/Application Support/Worklens/settings.json` — what Settings and `daytrace config
+3. `~/Library/Application Support/Daytrace/settings.json` — what Settings and `daytrace config
    set` write; mode 0600, validated before anything lands in it
-4. `~/Library/Application Support/Worklens/.env`
+4. `~/Library/Application Support/Daytrace/.env`
 5. `./.env`
 6. the built-in default
 

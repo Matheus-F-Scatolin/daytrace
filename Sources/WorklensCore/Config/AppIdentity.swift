@@ -67,9 +67,9 @@ public enum AppIdentity: String, Sendable, CaseIterable {
         }
     }
 
-    /// The project's name before it became Daytrace. The Application Support folder keeps it, so
-    /// an install keeps its data through the rename, and so does the bundle an older build was
-    /// installed as (`legacyAppBundleName`). Never shown as the product's name.
+    /// The project's name before it became Daytrace: what the Application Support folder of an
+    /// older install is called (`appSupportDir(home:)`), and the bundle it was installed as
+    /// (`legacyAppBundleName`). Never shown as the product's name.
     public var legacyName: String {
         switch self {
         case .main: return "Worklens"
@@ -85,13 +85,28 @@ public enum AppIdentity: String, Sendable, CaseIterable {
     /// that still launches the binary inside it is repointed (`MCPClientConfig.repointLegacyEntry`).
     public var legacyAppBundleName: String { legacyName + ".app" }
 
-    /// The folder under `~/Library/Application Support`: the legacy name, on purpose.
-    public var appSupportFolderName: String { legacyName }
+    /// The folder a new install makes under `~/Library/Application Support`. The rehearsal, which
+    /// only the owner sees, keeps its first name.
+    public var appSupportFolderName: String {
+        switch self {
+        case .main: return displayName
+        case .rehearsal: return legacyName
+        }
+    }
 
     /// `~/Library/Application Support/<folder>`, for a given home directory.
+    ///
+    /// A Mac that has the folder under the old name keeps it, even beside one with the new name:
+    /// its data, its settings and the checkout it updates from are in there, and nothing moves
+    /// them. A link counts even while what it points at is missing, so an unmounted disk never
+    /// starts a second, empty history. `scripts/app-identity.sh`, `scripts/bootstrap.sh` and
+    /// `scripts/uninstall.sh` apply the same rule.
     public func appSupportDir(home: URL) -> URL {
-        home.appendingPathComponent("Library/Application Support", isDirectory: true)
-            .appendingPathComponent(appSupportFolderName, isDirectory: true)
+        let base = home.appendingPathComponent("Library/Application Support", isDirectory: true)
+        let legacy = base.appendingPathComponent(legacyName, isDirectory: true)
+        // `attributesOfItem` does not follow a link, which `fileExists` does.
+        if (try? FileManager.default.attributesOfItem(atPath: legacy.path)) != nil { return legacy }
+        return base.appendingPathComponent(appSupportFolderName, isDirectory: true)
     }
 
     /// What every keychain service this identity owns starts with: `dev.worklens.google` for
@@ -170,15 +185,20 @@ public enum AppIdentity: String, Sendable, CaseIterable {
         }
     }
 
-    /// True when `dataDir` is the real app's Application Support folder or anything inside it,
-    /// which the rehearsal refuses to open whatever a `.env` says. Always false for `.main`.
+    /// True when `dataDir` is the real app's Application Support folder, under either name, or
+    /// anything inside it, which the rehearsal refuses to open whatever a `.env` says. Always false for `.main`.
     public func refusesDataDir(_ dataDir: URL, home: URL) -> Bool {
         guard self == .rehearsal else { return false }
-        let real = AppIdentity.main.appSupportDir(home: home).standardizedFileURL.path
+        let base = home.appendingPathComponent("Library/Application Support", isDirectory: true)
+        let real = [AppIdentity.main.appSupportFolderName, AppIdentity.main.legacyName].map {
+            base.appendingPathComponent($0, isDirectory: true).standardizedFileURL.path
+        }
         let candidates = [
             dataDir.standardizedFileURL.path,
             dataDir.standardizedFileURL.resolvingSymlinksInPath().path,
         ]
-        return candidates.contains { $0 == real || $0.hasPrefix(real + "/") }
+        return candidates.contains { path in
+            real.contains { path == $0 || path.hasPrefix($0 + "/") }
+        }
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Creating `~/Library/Application Support/Worklens/.env` the first time there is none (#116).
+/// Creating `~/Library/Application Support/Daytrace/.env` the first time there is none (#116).
 ///
 /// Someone who installed the app rather than the checkout has no `.env.example` to copy and no
 /// `make install-env` to run, so the app writes the file itself — once, at mode 600, from

@@ -18,7 +18,7 @@ change merged is to open an issue first and agree on the shape of it.
   `.xcodeproj`.
 
 Copy `.env.example` to `.env` and add `GEMINI_API_KEY` before running the app. Never commit a `.env`. (An installed app needs no checkout: it writes its own `.env` under
-`~/Library/Application Support/Worklens` on first launch and keeps its data beside it.)
+`~/Library/Application Support/Daytrace` on first launch and keeps its data beside it.)
 
 You do not need the key to work on the pipeline: `daytrace describe-pending --fake` runs the
 describe stage with an offline fake provider, for $0. Point `DATA_DIR` at a scratch directory
@@ -41,7 +41,7 @@ These are all of them — `make help` prints the same list.
 | `make rehearse` | Rehearse a new person's first install with a second app, Daytrace Rehearsal, that never touches your real one, then a pass/fail checklist and a report ([docs/rehearsal.md](docs/rehearsal.md); `REHEARSE_ARGS=--dry-run` prints the plan) |
 | `make rehearse-clean` | List what the rehearsal added; `REHEARSE_CLEAN_ARGS=--yes` removes it |
 | `make run` | Launch the installed app if there is one, else `build/Daytrace.app` |
-| `make install-env` | Point an installed app at this checkout: `./.env` merged into `~/Library/Application Support/Worklens/.env` with `DATA_DIR` pinned here, keeping every key that file already sets unless `ARGS=--force` (optional — the app writes its own `.env` and uses Application Support when there is none) |
+| `make install-env` | Point an installed app at this checkout: `./.env` merged into `~/Library/Application Support/Daytrace/.env` with `DATA_DIR` pinned here, keeping every key that file already sets unless `ARGS=--force` (optional — the app writes its own `.env` and uses Application Support when there is none) |
 | `make update` | Pull, rebuild, re-sign, re-install and relaunch — what Settings → General → Updates' "Update and restart…" runs |
 | `make test` | Run the test suite; `make test FILTER=<pattern>` runs a subset |
 | `make format` | Rewrite `Sources` and `Tests` with `swift-format` |
@@ -212,7 +212,7 @@ Three things worth knowing:
   and the same entitlements, so the hardened-runtime flags *are* exercised; what is not is whether
   TCC grants survive a rebuild, which needs a real signing identity on a real Mac.
 - **The artifact is `build/Daytrace.app` and nothing else.** Never `data/`, never a `.env`, never
-  `~/Library/Application Support/Worklens/`. The `config-dump` step is safe to print because
+  `~/Library/Application Support/Daytrace/`. The `config-dump` step is safe to print because
   `ConfigDumpCommand` masks every secret.
 
 A second job scans the full git history with gitleaks. `.gitleaks.toml` allowlists by path —

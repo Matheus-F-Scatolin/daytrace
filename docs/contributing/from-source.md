@@ -14,8 +14,8 @@ That puts a small lens ring in the menu bar — its centre says what Daytrace is
 hovering it spells that out; the menu has a Quit item. There is no Dock icon
 (`LSUIElement`) unless you turn on Settings → General → Show Daytrace in the Dock (#147).
 On its first launch the app finds no configuration, so it writes itself one at
-`~/Library/Application Support/Worklens/.env`, keeps its data in
-`~/Library/Application Support/Worklens/data`, and the menu says **Add your Gemini API key to get
+`~/Library/Application Support/Daytrace/.env`, keeps its data in
+`~/Library/Application Support/Daytrace/data`, and the menu says **Add your Gemini API key to get
 started** over an **Open .env…** item. Put `GEMINI_API_KEY` in that
 file, choose **Reload configuration**, and it is set up. Nothing else in the file has to change.
 
@@ -36,7 +36,7 @@ make install-env          # optional: a Finder or Spotlight launch reads this ch
 `make run` hands the app this checkout's `.env` through `WORKLENS_ENV_FILE`, which a
 Finder, Spotlight or login-item launch has no way to receive — it says so in a line, and
 `make install-env` is what fixes it. That command *merges* this checkout's `.env` into
-`~/Library/Application Support/Worklens/.env`: keys only the installed file sets are kept, keys
+`~/Library/Application Support/Daytrace/.env`: keys only the installed file sets are kept, keys
 only this checkout sets are added, and a key the two disagree about is printed as a three-column
 diff and left at the installed value until you pass `--force`. A key this checkout leaves blank —
 `GEMINI_API_KEY=`, the shape `.env.example` ships — is not a value at all, so not even `--force`
@@ -53,7 +53,7 @@ the installed app with no override at all rather than pointing it back at this c
 
 While `WORKLENS_ENV_FILE` is in play, the menu and Settings both show
 `Dev override: reading <path>`, and Daytrace records that path at
-`~/Library/Application Support/Worklens/.launch-env` so "Update and restart…" puts the app back
+`~/Library/Application Support/Daytrace/.launch-env` so "Update and restart…" puts the app back
 on the same file instead of guessing.
 
 ## What `make install` and `make install-env` actually do
@@ -68,7 +68,7 @@ to `~/.local/bin` and printing the `PATH` line to add if it is not already there
 `BIN_DIR` override both, and `scripts/install.sh --dry-run` prints what it would do.
 
 A bundled app does not inherit your shell's working directory, so it will not see `./.env`. It
-does not need to — it reads `~/Library/Application Support/Worklens/.env`, writing a starter one
+does not need to — it reads `~/Library/Application Support/Daytrace/.env`, writing a starter one
 there if there is none. `make install-env` is what merges this checkout's into it, and the result
 gets an absolute `DATA_DIR` — the checkout you ran it from, unless that file already names a
 different one, which the command reports and keeps — because the file it writes outranks the

@@ -230,7 +230,7 @@ if (( REHEARSAL )); then
 
   # ---------------------------------------------------------------- 0. the download
 
-  # scripts/bootstrap.sh clones into Application Support/Worklens/src before it runs this script.
+  # scripts/bootstrap.sh clones into Application Support/Daytrace/src before it runs this script.
   # The rehearsal builds this checkout instead, so the real app's src is never pulled into.
   substep "Downloading Daytrace (simulated: download)"
   detail "a new person's one-line install clones the repository first; the rehearsal uses this"
@@ -278,7 +278,7 @@ detail "macOS $(sw_vers -productVersion)"
 
 step "Configuration"
 # A checkout keeps its configuration in the checkout. The app itself needs none — since #116 it
-# writes ~/Library/Application Support/Worklens/.env on its first launch and says "Add your API
+# writes ~/Library/Application Support/Daytrace/.env on its first launch and says "Add your API
 # keys to get started" in the menu — so this creates the file and reports what is missing rather
 # than refusing to continue. A Daytrace with no key still captures; it just describes nothing,
 # and the menu says so.

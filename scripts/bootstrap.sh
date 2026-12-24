@@ -9,7 +9,7 @@
 # waits for it), clones the source into one fixed path, and hands over to scripts/setup.sh, which
 # does the rest.
 #
-# The path is fixed on purpose: ~/Library/Application Support/Worklens/src. An installed Daytrace
+# The path is fixed on purpose: ~/Library/Application Support/Daytrace/src. An installed Daytrace
 # finds the checkout it was built from by the absolute path stamped into the bundle, so a checkout
 # that moves can never update the app again. A folder nobody has a reason to drag somewhere else
 # is the cheapest way to make "Update and restart…" keep working forever.
@@ -34,7 +34,13 @@
 set -euo pipefail
 
 REPO_URL="https://github.com/Matheus-F-Scatolin/daytrace.git"
-SRC="$HOME/Library/Application Support/Worklens/src"
+# A Mac set up before the rename keeps its folder: its data and its checkout are in there. The same
+# rule as scripts/app-identity.sh, repeated because this script runs with no checkout beside it.
+SUPPORT="$HOME/Library/Application Support/Worklens"
+if [[ ! -e "$SUPPORT" && ! -L "$SUPPORT" ]]; then
+  SUPPORT="$HOME/Library/Application Support/Daytrace"
+fi
+SRC="$SUPPORT/src"
 # The certificate script, for a run with no checkout yet: the same place this script came from.
 CERT_URL="https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/make-dev-cert.sh"
 CERT_NAME="Daytrace Dev"

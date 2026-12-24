@@ -19,7 +19,7 @@ struct InstallEnvCommand: ParsableCommand {
         commandName: "install-env",
         abstract: "Merge this checkout's .env into the one an installed Daytrace reads.",
         discussion: """
-            Merges ./.env into ~/Library/Application Support/Worklens/.env, which is where a
+            Merges ./.env into ~/Library/Application Support/Daytrace/.env, which is where a
             bundled app looks. Keys only the installed file sets are kept, keys only this
             checkout sets are added, and a key both set differently is listed and left at the
             installed value: `--force` takes this checkout's instead.
@@ -44,7 +44,7 @@ struct InstallEnvCommand: ParsableCommand {
 
     @Option(
         name: .long,
-        help: "The .env to merge into (default: ~/Library/Application Support/Worklens/.env)."
+        help: "The .env to merge into (default: ~/Library/Application Support/Daytrace/.env)."
     )
     var dest: String?
 
@@ -102,7 +102,7 @@ struct InstallEnvCommand: ParsableCommand {
         } else {
             print(
                 "DATA_DIR is not set here; the app uses its own default "
-                    + "(~/Library/Application Support/Worklens/data)"
+                    + "(\((Config.appSupportDataDir().path as NSString).abbreviatingWithTildeInPath))"
             )
         }
         if let previous = plan.previousDataDir {

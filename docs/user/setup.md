@@ -92,7 +92,7 @@ leaves a ✓ line with how long it took:
 The build, the long part, is a bar with the time left, timed from your Mac's last build (the
 first one guesses two and a half minutes, and says "still going" with a clock if it runs over).
 Everything the compiler prints goes to the data folder's `logs/build.log`
-(`~/Library/Application Support/Worklens/data/logs/build.log` unless you set `DATA_DIR`; setup
+(`~/Library/Application Support/Daytrace/data/logs/build.log` unless you set `DATA_DIR`; setup
 prints the exact path) instead of your terminal, and that file is replaced on every run. If the build stops, setup stops with it and prints the last error
 lines, the log's path and the section of [troubleshooting](troubleshooting.md) for what went
 wrong; fix that and run the line again. Every other step's output goes to `logs/setup.log` beside
@@ -111,10 +111,10 @@ Two things worth knowing about that path:
   checkout it was built from by the absolute path stamped into the bundle at build time, so a
   folder that is renamed, moved or deleted leaves the app with no **Update and restart…** item
   ever again — [troubleshooting](troubleshooting.md#daytrace-cannot-update-itself-after-i-moved-the-source-folder).
-  `~/Library/Application Support/Worklens/src` is chosen because nobody has a reason to drag it
+  `~/Library/Application Support/Daytrace/src` is chosen because nobody has a reason to drag it
   somewhere else.
 - **Your data never moves into it.** The app keeps its `.env`, its database and its screenshots in
-  `~/Library/Application Support/Worklens`, beside that folder and not inside it. The unattended
+  `~/Library/Application Support/Daytrace`, beside that folder and not inside it. The unattended
   path deliberately declines `make install-env`, the step that would pin `DATA_DIR` to the
   checkout — see [Configuration](#configuration).
 
@@ -275,7 +275,7 @@ Improvement** in [Privacy settings](https://claude.ai/settings/data-privacy-cont
 > used to improve their models. On a paid project they are not.
 
 The Gemini key goes in the welcome window or Settings → Connections, or in
-`~/Library/Application Support/Worklens/.env` followed by **Reload configuration**. What each way
+`~/Library/Application Support/Daytrace/.env` followed by **Reload configuration**. What each way
 costs is in [cost.md](cost.md).
 
 If anything does not behave, [troubleshooting.md](troubleshooting.md#start-here) says where to
@@ -321,12 +321,12 @@ order, whatever of these it finds:
   password for the trust setting, and Cancel keeps the certificate
 - `Daytrace.app` in `/Applications` or `~/Applications`, and its preferences and caches
 - the `daytrace` and `worklens` commands on your `PATH`, when they point at a Daytrace.app
-- the source in `~/Library/Application Support/Worklens/src`, unless something in it is yours:
+- the source in `~/Library/Application Support/Daytrace/src`, unless something in it is yours:
   changes, files git ignores or commits that are not on GitHub (never deleted here), or a `.env`
   or your data (deleted only with your data)
 
 **Your data stays.** The database, the screenshots, `settings.json` and the `.env` with your
-Gemini key stay in `~/Library/Application Support/Worklens`, and the script ends by saying so.
+Gemini key stay in `~/Library/Application Support/Daytrace`, and the script ends by saying so.
 To delete them as well, type `delete` when it asks, or run it with `-- --delete-data`; `--yes`
 on its own never deletes them. A `DATA_DIR` outside that folder is never deleted; the script
 names it instead.

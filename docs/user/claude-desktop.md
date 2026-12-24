@@ -108,7 +108,7 @@ the path itself and why Settings → Connections reads the file back and checks 
 exists and that `args` and the pinned environment are what this build would write.
 
 That last one is the other silent failure. With that minimal environment and no working
-directory, `~/Library/Application Support/Worklens/.env` is the only layer the launched process
+directory, `~/Library/Application Support/Daytrace/.env` is the only layer the launched process
 will ever see — unless the entry pins one, which is what the button writes when the app itself
 was started with `WORKLENS_ENV_FILE` (running from a checkout, the usual case). Installed by hand
 from a checkout, run `make install-env` once, or the server will answer from an empty database

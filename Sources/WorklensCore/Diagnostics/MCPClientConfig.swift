@@ -8,7 +8,7 @@ import Foundation
 /// nothing surfaces. So the
 /// checks here are the three: the command has to exist and be executable, the arguments have to
 /// be exactly `["mcp"]`, and — because the client launches the binary with a minimal
-/// environment, no shell and no working directory — `~/Library/Application Support/Worklens/.env`
+/// environment, no shell and no working directory — `~/Library/Application Support/Daytrace/.env`
 /// has to exist, since it is the only configuration layer that process will ever find.
 public struct MCPClientConfig: Sendable, Equatable {
     /// An MCP client on this Mac whose configuration Daytrace can write (#248).

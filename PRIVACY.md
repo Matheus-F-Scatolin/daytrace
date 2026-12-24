@@ -243,18 +243,19 @@ marked sensitive, is not quoted, and the quote is never written to the log.
 
 ## Where the data lives
 
-One folder, `DATA_DIR`: `~/Library/Application Support/Worklens/data` for the installed app,
+One folder, `DATA_DIR`: `~/Library/Application Support/Daytrace/data` for the installed app
+(`Worklens` in place of `Daytrace`, here and below, if you installed before the rename),
 `./data` beside a checkout, wherever you point it if you set the key. Nothing is written outside
-it except five things. `~/Library/Application Support/Worklens/.env` — your configuration, which
+it except five things. `~/Library/Application Support/Daytrace/.env` — your configuration, which
 the app creates empty at mode 600 on its first launch if you have none and never writes to again.
-`~/Library/Application Support/Worklens/settings.json` — the file Settings and `daytrace config
+`~/Library/Application Support/Daytrace/settings.json` — the file Settings and `daytrace config
 set` write, mode 600, which since #124 is also where an API key typed into Settings → Connections →
 AI providers is kept: plain JSON, unreadable by other accounts on this Mac, readable by
 anything running as you, and included in any backup of that folder. (The macOS Keychain would be
 a better home for it; its access dialog returns after every rebuild of a self-signed build, so it
 is not usable until this build has a Developer ID — see `docs/decisions.md`. Daytrace never shows
 a stored key again: every surface prints the same seven-character prefix `config-dump` does.)
-`~/Library/Application Support/Worklens/.launch-env`, a one-line note of *which* configuration
+`~/Library/Application Support/Daytrace/.launch-env`, a one-line note of *which* configuration
 file this launch was told to read so an update can put the app back on it (a path, never a
 value; deleting it is safe). And the macOS keychain entry for a Google refresh token if you
 connect Calendar (`Context/Google/Keychain.swift`) — unless it is kept in the data folder,
@@ -381,7 +382,7 @@ next capture on:
 Settings → Privacy edits all three in place, as one **Never look at** list with a type on each
 row, and **Choose an app…** reads an app's bundle identifier out of the app so you never have to
 know one. **Daytrace never writes your `.env`.** What you
-change is recorded in `~/Library/Application Support/Worklens/blocklists.json` (mode 0600) as the
+change is recorded in `~/Library/Application Support/Daytrace/blocklists.json` (mode 0600) as the
 entries you added and the entries you removed, and the effective list is your `.env` and the
 built-in defaults with those changes folded in — which is why you can take
 `com.1password.1password` off the list if you want to, and why each row in Settings says whether

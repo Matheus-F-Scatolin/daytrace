@@ -218,7 +218,7 @@ single **Screen Recording is off — Fix…** line ([above](#nothing-is-being-ca
 
 Nothing was deleted: you are looking at a different data directory. Configuration resolves one
 key at a time through the layers in [configuration.md](configuration.md#the-layers), and
-`~/Library/Application Support/Worklens/.env` outranks the `.env` in a checkout — so an installed
+`~/Library/Application Support/Daytrace/.env` outranks the `.env` in a checkout — so an installed
 app and a checkout can disagree about `DATA_DIR` without either of them being wrong.
 
 ```bash
@@ -275,17 +275,17 @@ The path to the source is stamped into the app at build time, so Daytrace looks 
 was built from exactly where it was. Rename, move or delete that folder and the app can no longer
 find it: **Update and restart…** disappears from the menu, it stops checking GitHub at all, and
 **Check now** in Settings → General says *Daytrace can't find the folder it was built from*. The
-one-line install puts the source at `~/Library/Application Support/Worklens/src` for this reason —
+one-line install puts the source at `~/Library/Application Support/Daytrace/src` for this reason —
 it is a folder nobody has a reason to drag somewhere else.
 
 Nothing is lost. Your database, `.env` and screenshots live in
-`~/Library/Application Support/Worklens` and are not in the source folder, so they are unaffected.
+`~/Library/Application Support/Daytrace` and are not in the source folder, so they are unaffected.
 
 To get updating back, put the source where the app expects it and rebuild from there:
 
 ```bash
-mv /wherever/you/moved/worklens "$HOME/Library/Application Support/Worklens/src"
-cd "$HOME/Library/Application Support/Worklens/src" && make update
+mv /wherever/you/moved/src "$HOME/Library/Application Support/Daytrace/src"
+cd "$HOME/Library/Application Support/Daytrace/src" && make update
 ```
 
 If you no longer have the folder, run the one-line install from
@@ -296,7 +296,7 @@ the installed app, leaving your data where it is.
 
 `make setup` and the one-line install show the build as one line, and send everything the
 compiler prints to `logs/build.log` in the data folder
-(`~/Library/Application Support/Worklens/data/logs/build.log` unless you moved `DATA_DIR`; setup
+(`~/Library/Application Support/Daytrace/data/logs/build.log` unless you moved `DATA_DIR`; setup
 prints the exact path). When the build stops, setup stops with it and prints the last error
 lines, that log's path and a link to one of the sections below. Nothing after the build ran, and
 running the same command again is safe: every step checks whether it already happened.

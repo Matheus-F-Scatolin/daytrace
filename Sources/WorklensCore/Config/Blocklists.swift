@@ -233,7 +233,7 @@ public struct BlocklistOverlay: Codable, Sendable, Equatable {
 // MARK: - The file
 
 /// The app-owned half of the blocklists:
-/// `~/Library/Application Support/Worklens/blocklists.json`, mode 0600, beside `settings.json`.
+/// `~/Library/Application Support/Daytrace/blocklists.json`, mode 0600, beside `settings.json`.
 ///
 /// A file of its own rather than three keys in `settings.json`, because that file is a *layer* —
 /// one value per key, winning outright — and a blocklist has to add to and subtract from the

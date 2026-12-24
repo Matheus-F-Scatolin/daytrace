@@ -13,7 +13,10 @@ struct BundledDefaultsTests {
     func dataDirDependsOnTheBundle() {
         #expect(Config.defaults(cwd: cwd, isBundledApp: false).dataDir.path == "/tmp/worklens-test-cwd/data")
         #expect(Config.defaults(cwd: cwd, isBundledApp: true).dataDir == appSupportData)
-        #expect(appSupportData.path.hasSuffix("Library/Application Support/Worklens/data"))
+        // The old name on a Mac that already has that folder (`AppIdentity.appSupportDir`).
+        #expect(["Daytrace", "Worklens"].contains {
+            appSupportData.path.hasSuffix("Library/Application Support/\($0)/data")
+        })
     }
 
     @Test("the test runner is not a bundled app, so every other test keeps ./data")

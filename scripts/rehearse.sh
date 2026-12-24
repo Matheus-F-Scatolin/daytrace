@@ -188,7 +188,7 @@ cat <<EOF
       count against that plan's usage;
     - it never signs in for you: 'claude auth login' and 'codex login' are yours to run.
 
-    It never touches Daytrace.app, ~/Library/Application Support/Worklens, the worklens command,
+    It never touches Daytrace.app, ~/Library/Application Support/Daytrace, the worklens command,
     dev.worklens.app or the "worklens" entry in Claude Desktop. 'make rehearse-clean' removes
     everything it adds.
 EOF

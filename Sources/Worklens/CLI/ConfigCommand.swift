@@ -4,7 +4,7 @@ import WorklensCore
 
 /// `worklens config get|set|unset|path` — the command-line half of the settings layer.
 ///
-/// It writes `~/Library/Application Support/Worklens/settings.json`, the same file the Settings
+/// It writes `~/Library/Application Support/Daytrace/settings.json`, the same file the Settings
 /// window writes, never `.env`. Whatever it writes is validated first and can still be outranked
 /// by the process environment or `WORKLENS_ENV_FILE`, so every verb says which layer actually
 /// wins the key afterwards rather than leaving the user to guess.

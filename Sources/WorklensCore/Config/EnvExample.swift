@@ -14,16 +14,16 @@ public enum EnvExample {
         #   cp .env.example .env
         # Every value below is the built-in default, so an empty .env is a valid .env.
         # Resolution order per key: process environment → $WORKLENS_ENV_FILE →
-        # ~/Library/Application Support/Worklens/settings.json →
-        # ~/Library/Application Support/Worklens/.env → ./.env → default.
+        # ~/Library/Application Support/Daytrace/settings.json →
+        # ~/Library/Application Support/Daytrace/.env → ./.env → default.
 
         # Anything you put here is a secret: keep the real file at mode 600 and never commit it
         # (`.env` is git-ignored). `daytrace config-dump` prints which of the layers above
         # supplied each value, so a surprising value has somewhere to be traced to.
 
         # An installed app needs none of this: with no .env anywhere it writes itself one at
-        # ~/Library/Application Support/Worklens/.env on first launch and keeps its data in
-        # ~/Library/Application Support/Worklens/data. `make install-env` is the developer step
+        # ~/Library/Application Support/Daytrace/.env on first launch and keeps its data in
+        # ~/Library/Application Support/Daytrace/data. `make install-env` is the developer step
         # that points it at a checkout instead, copying this file there with a relative DATA_DIR
         # pinned to this checkout on the way.
 

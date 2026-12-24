@@ -7,7 +7,7 @@
 # scripts/setup.sh all name it, and because it is the one place that knows how to find a binary
 # in a checkout.
 #
-# What the command does: it merges ./.env into ~/Library/Application Support/Worklens/.env, where
+# What the command does: it merges ./.env into ~/Library/Application Support/Daytrace/.env, where
 # a bundled Daytrace.app looks for it. Keys only the installed file sets are kept, keys only this
 # checkout sets are added, and a key the two disagree about is printed as a three-column diff and
 # left at the installed value — `--force` takes this checkout's instead. It used to be a copy,

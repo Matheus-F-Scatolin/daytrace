@@ -14,7 +14,7 @@ and takes every name that ties an install to this Mac from it:
 |---|---|---|
 | App | `/Applications/Daytrace.app` | `/Applications/Daytrace Rehearsal.app` |
 | Bundle identifier | `dev.worklens.app` | `dev.worklens.rehearsal` |
-| Folder | `~/Library/Application Support/Worklens` | `~/Library/Application Support/Worklens Rehearsal` |
+| Folder | `~/Library/Application Support/Daytrace` | `~/Library/Application Support/Worklens Rehearsal` |
 | Command | `daytrace` | `worklens-rehearsal` |
 | Keychain items | `dev.worklens.*` | `dev.worklens.rehearsal.*` |
 | MCP entry | `daytrace` | `worklens-rehearsal` |
@@ -85,8 +85,8 @@ closed. A Claude Code or Codex entry it names for you to remove with their own c
 
 Every rehearsal script passes each path, link and identifier it is about to use through
 `wl_guard` in `scripts/app-identity.sh`. Anything that is the real app's (`Daytrace.app`,
-`~/Library/Application Support/Worklens`, the `daytrace` command, `dev.worklens.app`) stops the
+`~/Library/Application Support/Daytrace`, the `daytrace` command, `dev.worklens.app`) stops the
 script before it does anything. One case worth knowing: a checkout inside
-`~/Library/Application Support/Worklens/src`, the one the one-line install makes, cannot run the
+`~/Library/Application Support/Daytrace/src`, the one the one-line install makes, cannot run the
 rehearsal, because its `build/` is inside the real app's folder. Rehearse from another checkout.
 `scripts/rehearse-test.sh` (part of `make test-scripts`) holds all of this to a fake home.

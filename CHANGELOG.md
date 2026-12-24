@@ -81,6 +81,9 @@ and opening a fresh empty one above it.
   last two are refused while time is filed under the project.
 
 ### Changed
+- **A new install keeps its data in a folder named Daytrace.** That is
+  `~/Library/Application Support/Daytrace`. If you already have the older `Worklens` folder,
+  Daytrace keeps using it where it is and moves nothing.
 - **A new install's keychain dialogs say Daytrace.** The signing certificate it makes is now
   called "Daytrace Dev". A Mac that already has the older one keeps using it, so an update
   asks for no permission again.

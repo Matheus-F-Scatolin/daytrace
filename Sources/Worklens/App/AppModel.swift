@@ -144,7 +144,7 @@ final class AppModel: ObservableObject {
     /// Which layer supplied each key at the last load. Published so a Settings control can grey
     /// itself out when something above the settings file wins its key (#108).
     @Published private(set) var configProvenance = ConfigProvenance()
-    /// The app-owned settings layer (`~/Library/Application Support/Worklens/settings.json`).
+    /// The app-owned settings layer (`~/Library/Application Support/Daytrace/settings.json`).
     let settings = SettingsStore()
     /// The app-owned half of the three blocklists (#128), beside that file. Published as the
     /// overlay it holds, so Settings → Privacy can mark which rows you added.
