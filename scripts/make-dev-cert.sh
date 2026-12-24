@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Creates the self-signed "Worklens Dev" code-signing certificate that `make sign` looks for.
+# Creates the self-signed "Daytrace Dev" code-signing certificate that `make sign` looks for.
 #
 # macOS ties Screen Recording and Accessibility to the code signature. An ad-hoc signature ("-")
 # is a different signature every time, so without a certificate every rebuild is a brand-new app
@@ -26,7 +26,12 @@ say() { (( QUIET )) || echo "$@"; }
 
 cd "$(dirname "$0")/.."
 
-NAME="${SIGN_IDENTITY:-Worklens Dev}"
+NAME="${SIGN_IDENTITY:-Daytrace Dev}"
+# A Mac set up before the rename keeps its certificate: a second one would reset its grants.
+if [[ -z "${SIGN_IDENTITY:-}" ]] \
+    && security find-identity -v -p codesigning | grep -F '"Worklens Dev"' >/dev/null; then
+  NAME="Worklens Dev"
+fi
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 # LibreSSL, deliberately: OpenSSL 3 from Homebrew writes a PKCS#12 with PBKDF2/AES that
 # `security import` rejects, and $PATH may well have one.

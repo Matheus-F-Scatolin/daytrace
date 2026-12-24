@@ -247,7 +247,7 @@ public enum UpdateBlock: Equatable, Sendable {
         case .localChanges: return "the checkout has uncommitted changes"
         case .noUpstream: return "the checkout's branch has no upstream"
         case .notSigned:
-            return "no \"Worklens Dev\" certificate: run `make dev-cert` once; an update would reset Screen Recording"
+            return "no \"Daytrace Dev\" certificate: run `make dev-cert` once; an update would reset Screen Recording"
         }
     }
 }

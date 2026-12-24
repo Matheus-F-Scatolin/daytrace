@@ -5,14 +5,18 @@ import Security
 ///
 /// Moved out of `AutoUpdater` for #118. Two questions live here:
 ///
-/// - `hasIdentity(named:)` is about the **keychain**: could a build be signed properly? The
+/// - `hasIdentity()` is about the **keychain**: could a build be signed properly? The
 ///   updater refuses to rebuild without one.
 /// - `runningTeamIdentifier` is about **this process**: does its signature carry a team? Settings
 ///   → Connections picks where the Google token is stored from it.
 public enum SigningIdentity {
     /// The self-signed certificate `scripts/make-dev-cert.sh` creates. There is no Apple
     /// Developer account behind Daytrace and no notarised build; this is the whole scheme.
-    public static let development = "Worklens Dev"
+    public static let development = "Daytrace Dev"
+
+    /// The certificate's name before the rename. A Mac that has it keeps signing with it, because
+    /// its grants are tied to it (`scripts/sign.sh`).
+    public static let legacyDevelopment = "Worklens Dev"
 
     /// The Apple Developer Team ID in the signature of the binary that is running right now, or
     /// nil when it carries none (#139).
@@ -48,10 +52,10 @@ public enum SigningIdentity {
     /// `sign.sh`'s own test, in Swift: only an identity `codesign` will accept counts, which is
     /// what `find-identity -v` lists. An untrusted certificate is not listed and so does not
     /// count — creating one and trusting it are separate steps.
-    public static func hasIdentity(named name: String = development) -> Bool {
+    public static func hasIdentity(named names: [String] = [development, legacyDevelopment]) -> Bool {
         guard let output = run("/usr/bin/security", ["find-identity", "-v", "-p", "codesigning"])
         else { return false }
-        return output.contains("\"\(name)\"")
+        return names.contains { output.contains("\"\($0)\"") }
     }
 
     /// One short-lived tool run, stdout and stderr together, nil unless it exited 0.

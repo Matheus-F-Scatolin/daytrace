@@ -246,7 +246,7 @@ the timeline keeps the app name.
 
 TCC binds Screen Recording, Accessibility and Automation to the **code signature**, and an
 ad-hoc build gets a new identity every time, so every build is a new app as far as macOS is
-concerned. `make dev-cert` creates the "Worklens Dev" certificate once per Mac; builds signed
+concerned. `make dev-cert` creates the "Daytrace Dev" certificate once per Mac; builds signed
 with it keep their grants. The first build signed with the new certificate still needs one more
 grant and one relaunch — after that they stick.
 

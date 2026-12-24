@@ -27,7 +27,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/home" "$WORK/data" "$WORK/media" "$WORK/frames"
 
-echo "==> Building the worklens command (release)"
+echo "==> Building the daytrace command (release)"
 # A failed build stops here: rendering with the binary an older build left would write
 # pictures of code that is no longer there.
 if ! swift build -c release --product Worklens >"$WORK/build.log" 2>&1; then

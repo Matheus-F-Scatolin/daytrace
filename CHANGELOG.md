@@ -1,11 +1,11 @@
 # Changelog
 
-All notable changes to Daytrace (called Worklens until December 2026) are recorded here.
+All notable changes to Daytrace are recorded here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version a build
 reports is derived from the newest `v*` tag (#130), so a section heading here and a tag are the
-same fact written twice; `worklens version` and Settings → General → Updates (#136, #286) say which build
+same fact written twice; `daytrace version` and Settings → General → Updates (#136, #286) say which build
 you are on, with the pull request and commit behind the version. Entries below the first release
 are grouped by the milestone that produced them rather than by a release date.
 
@@ -81,6 +81,9 @@ and opening a fresh empty one above it.
   last two are refused while time is filed under the project.
 
 ### Changed
+- **A new install's keychain dialogs say Daytrace.** The signing certificate it makes is now
+  called "Daytrace Dev". A Mac that already has the older one keeps using it, so an update
+  asks for no permission again.
 - **Settings → Projects is a short list of groups.** Each group is one row with its count; click it
   to open its projects, one group at a time. A project's aliases and its ••• menu show under the
   pointer, and only an unusual status is written out. Dormant and archived projects wait behind a
@@ -205,7 +208,7 @@ and opening a fresh empty one above it.
   make, and no sign-in that expires every 7 days. With the grant, Calendar reads this Mac instead
   of the Calendar API; the Google Cloud steps stay underneath for an account whose admin blocks
   Internet Accounts.
-- **The install rehearsal.** `make rehearse` installs a second app, Worklens Rehearsal, with its
+- **The install rehearsal.** `make rehearse` installs a second app, Daytrace Rehearsal, with its
   own bundle identifier, folder, keychain item, `worklens-rehearsal` command and MCP entry, and
   walks you through a new person's first install with it: the real welcome window, Screen
   Recording, Connect for your Claude or ChatGPT plan, real screenshots and summaries. The
@@ -214,15 +217,15 @@ and opening a fresh empty one above it.
   touches the real app, and every script refuses a path that is the real app's. See
   `docs/rehearsal.md`.
 - **Summaries through your Claude or ChatGPT plan.** With `SUMMARY_PROVIDERS` set to any of
-  `claude`, `codex` and `gemini`, in the order to try them, Worklens summarizes screenshots
+  `claude`, `codex` and `gemini`, in the order to try them, Daytrace summarizes screenshots
   through your own signed-in `claude` or `codex` command instead of, or before, a Gemini key.
   Each call has no tools, no MCP servers, none of your settings or memory, and an empty folder;
-  the prompt goes on stdin. Worklens never signs either command in and never reads their
-  credentials: you run `claude auth login` or `codex login` yourself. `worklens summaries check`
+  the prompt goes on stdin. Daytrace never signs either command in and never reads their
+  credentials: you run `claude auth login` or `codex login` yourself. `daytrace summaries check`
   says which are ready, and `describe-pending --provider claude --dry-run` prints exactly what
   would be sent. Empty, the default, is Gemini alone, as before.
 - **Connect a Claude or ChatGPT plan from the welcome window or Settings.** The welcome window's
-  key page is now **How Worklens summarizes**, with three cards (Claude subscription, ChatGPT
+  key page is now **How Daytrace summarizes**, with three cards (Claude subscription, ChatGPT
   subscription, Gemini API key); each says whether the command is installed and signed in, and
   shows the sign-in command with **Copy** and **Open Terminal** for you to run. Settings →
   Connections → **Summaries** has the same three as rows, with the plan, when the sign-in runs
@@ -244,7 +247,7 @@ and opening a fresh empty one above it.
 - **Notifications about a plan.** Three days and one day before your Claude sign-in ends, when a
   Claude or ChatGPT sign-in ran out (naming who summarizes meanwhile), and when 100 screenshots
   have been waiting past their turn. Each is sent once per occurrence, only if you allowed
-  notifications, and is also a notice in the app. Worklens reads `claude auth status` at launch
+  notifications, and is also a notice in the app. Daytrace reads `claude auth status` at launch
   and every six hours.
 - **Usage shows summaries per way.** Settings → Usage → **Summaries today** lists the calls and
   screenshots each way summarized today; dollars only for Gemini.
@@ -252,12 +255,12 @@ and opening a fresh empty one above it.
   or Codex that sets up the Google Cloud project, API, consent screen and OAuth client in your
   browser, stops for every sign-in or confirmation, and ends by telling you the two values to
   paste into the sheet. The manual steps are under **Or do it yourself**.
-- **One line removes Worklens.** `scripts/uninstall.sh`, also `make uninstall` and the same
+- **One line removes Daytrace.** `scripts/uninstall.sh`, also `make uninstall` and the same
   `curl` line as the install, undoes what setup put on the Mac: it quits the app, takes only the
-  `worklens` server out of Claude Desktop's, Claude Code's and Codex's MCP settings (keeping a
+  `daytrace` server out of Claude Desktop's, Claude Code's and Codex's MCP settings (keeping a
   copy of each file), resets the Screen Recording, Accessibility and Automation answers, and
-  removes the Google token, the "Worklens Dev" certificate with its trust setting, the app with
-  its preferences, the `worklens` command and the source checkout. It lists all of it first and
+  removes the Google token, the "Daytrace Dev" certificate with its trust setting, the app with
+  its preferences, the `daytrace` command and the source checkout. It lists all of it first and
   asks once; `--dry-run` changes nothing. Your data stays unless you type `delete` or pass
   `--delete-data`, and `--yes` alone never deletes it. No sudo. See
   [docs/user/setup.md](docs/user/setup.md#uninstall).
@@ -313,7 +316,7 @@ and opening a fresh empty one above it.
   limit) are set aside after 72 hours instead of 24, with the reason `unavailable`, and are
   summarized as soon as a way works again while the screenshot file is still on disk.
 - The first-summary notification is no longer lost when your first summaries arrived while
-  Worklens was closed, and summaries from the offline fake no longer count as your first day.
+  Daytrace was closed, and summaries from the offline fake no longer count as your first day.
 - **Connecting Google survives a stray request.** A browser asking for the page's icon could end
   the wait with an error before the real answer came.
 - **One app that does not answer no longer holds up a screenshot**, waking the Mac twice in a row
@@ -336,7 +339,7 @@ and opening a fresh empty one above it.
 - **Connecting Google no longer asks where to keep the sign-in.** It uses the store that works
   on your build; Settings → Advanced → **Keep the Google sign-in in** still changes it.
 - Settings → Log is now Settings → Projects, named for what it holds: the projects your time is
-  grouped under and **Learn from recent days**. `worklens settings --tab projects` opens it, and
+  grouped under and **Learn from recent days**. `daytrace settings --tab projects` opens it, and
   `--tab log` still does.
 - Settings → General → Updates says whether a new version is available in plain words, with no
   branch or commit, and shows **Update and restart…** only when there is one. The confirmation is
@@ -354,7 +357,7 @@ and opening a fresh empty one above it.
 - Redaction now catches YAML multi-line values, camelCase credential names (`awsSecretAccessKey`,
   `clientSecret`), quoted values with escaped quotes, and short values after a credential name.
   Plain prose such as "Password: troubleshooting guide" is left alone.
-- `worklens capture-once --out` writes its screenshot readable only by you.
+- `daytrace capture-once --out` writes its screenshot readable only by you.
 - **What you delete is gone from the file.** Deleting a stretch left its words in the unused parts
   of the database file until something overwrote them. They are now wiped, and the search index
   and the log are cleaned right after.
@@ -368,13 +371,13 @@ and opening a fresh empty one above it.
 ### Added
 
 - **Open source onboarding: a sample week, a tour of it, and an install you can hand to Claude
-  Code (#349–#353).** Until your first screenshot is summarized, the Worklens window opens on
+  Code (#349–#353).** Until your first screenshot is summarized, the Daytrace window opens on
   all of last week and this week up to today, invented, drawn by the real Today and Weeks pages
   under a ribbon that
   says they are invented, says what happens next, and has a **Leave sample week** button. It lives
   in its own database under `sample-week/`, which Claude, the CLI, search, spend, retention,
   deletes and exports never read. Your first real summary fades the window over to your own Today
-  and posts "Your day has started." once ever, even when it was written while Worklens was closed.
+  and posts "Your day has started." once ever, even when it was written while Daytrace was closed.
   The welcome window now opens on **Light**, **Dark** and **System** as three cards with Light
   ringed in terracotta: a new install starts in light, a click switches at once and goes on, and
   an install that never chose keeps following your Mac. Its third page has a small drawing of
@@ -391,7 +394,7 @@ and opening a fresh empty one above it.
   has **Show sample week** and **Take the tour again**, which can be skipped. Setup shows the build as one progress
   line, keeps the whole log in the data folder's `logs/build.log`, and on a failure says what went
   wrong and which troubleshooting section to read; it ends on the welcome window and says what is
-  left for you. You can also install Worklens by pasting its link into Claude Code: `CLAUDE.md`
+  left for you. You can also install Daytrace by pasting its link into Claude Code: `CLAUDE.md`
   says what an agent runs, what it never does, and which steps are yours.
 - **Ask Claude what you shipped and where your time went, by project (#323).** `span` takes
   `by: "project"` and answers with a timesheet over up to 92 days: every project's screen, meeting
@@ -399,9 +402,9 @@ and opening a fresh empty one above it.
   claimed with its reasons, and the minutes nothing was recorded. `project` narrows it to one row,
   and agent minutes sit beside your own, never added in. The new "What did I ship, and where did
   my time go?" prompt in Claude Desktop's "+" menu pairs it with `shipped`.
-- **Tell Worklens which project a repo, a link or a stretch belongs to (#324).**
-  `worklens projects rule add` puts a domain, a repo or a URL prefix on a project, and
-  `worklens projects assign` claims a stretch of time for one. Your rules outrank every other kind
+- **Tell Daytrace which project a repo, a link or a stretch belongs to (#324).**
+  `daytrace projects rule add` puts a domain, a repo or a URL prefix on a project, and
+  `daytrace projects assign` claims a stretch of time for one. Your rules outrank every other kind
   of evidence, and an assignment outranks everything, the newest winning. `--dry-run` shows the
   minutes and days that would move before anything is written, `rule list` and `rule remove`
   undo it, and `vocabulary` shows each project's rules to Claude.
@@ -412,16 +415,16 @@ and opening a fresh empty one above it.
   last the describer's hint. One stray frame between two stretches of a
   project, or a short gap, stays with that project. A one-day `stats` call returns these spans,
   `byProject` counts your meeting minutes in each project's share on a day, a week and a range,
-  and the timeline names the same project for each block. `worklens projects coverage` shows how
+  and the timeline names the same project for each block. `daytrace projects coverage` shows how
   much of a day found a project, and by which rule.
-- **Ask Claude what your agents did (#321).** Worklens now reads the session logs Claude Code
+- **Ask Claude what your agents did (#321).** Daytrace now reads the session logs Claude Code
   (in the terminal and in the Claude app's Code tab) and Codex keep on this Mac: when each session
   ran, its folder, branch and the PRs it linked, and the moments you typed a prompt. Never a
   prompt's text, a command, a tool's output or a session title, and nothing is sent anywhere. Ask
   Claude "what did my agents work on this week?" and the new `agent_sessions(from, to, repo?)` tool
   answers per repo and per session with your prompts, your minutes and the agents' minutes, side by
   side and never added together. `shipped` lists the sessions under each PR they linked, and
-  `worklens agents` (with `agents sync` and `agents forget`) reads the same rows in a terminal.
+  `daytrace agents` (with `agents sync` and `agents forget`) reads the same rows in a terminal.
   `AGENT_SESSIONS=false` turns it off and deletes what was read.
 - **Company memos count as shipped (#317).** Set `MEMO_REPOS` to the repos where you keep company
   memos (`owner/name`, comma-separated) and a merged PR of yours that adds or changes
@@ -433,7 +436,7 @@ and opening a fresh empty one above it.
   toward, from its attendees' email domains or a project its title names, and `context_events`
   says which company and which rule, with a `company` filter (a key, a name, a domain, or `none`).
   In `stats`
-  and `span`, a project row's `meetingMinutes` are kept apart from its screen minutes. `worklens
+  and `span`, a project row's `meetingMinutes` are kept apart from its screen minutes. `daytrace
   projects learn` suggests the companies your meetings name, `projects merge company:<domain>
   <key>` folds a domain into a project you already have, and `projects forget company:<domain>`
   stops a domain counting toward anything. A Granola note and a calendar event are now treated as
@@ -447,13 +450,13 @@ and opening a fresh empty one above it.
   idle, paused, permission missing, not running, or unexplained), once over the whole day and once
   over the window from your first to your last recorded moment. A one-day `stats` call also lists
   the day's spans, so "why is this afternoon empty?" has an answer.
-- **Ask Claude what you shipped (#314).** Worklens now keeps a ledger of what came out of the day
+- **Ask Claude what you shipped (#314).** Daytrace now keeps a ledger of what came out of the day
   on GitHub: the PRs you merged or closed, the issues you opened or closed and the reviews you
   left on other people's PRs, PRs an agent wrote under your account included. It asks the GitHub
   CLI (`gh`) on every context sync, so `gh` must be installed and logged in; `GITHUB_SHIPPED=false`
   turns it off. Ask Claude "what did I ship this week?" and the new `shipped(from, to, project?)`
   tool answers with a count per kind and each item's time, repo#number, title and link, over up to
-  31 days. The timeline gains a `## Shipped` section before `## Context`, and `worklens shipped`
+  31 days. The timeline gains a `## Shipped` section before `## Context`, and `daytrace shipped`
   (with `shipped sync` and `shipped forget`) reads the same ledger in a terminal.
 - **Ask Claude what came out of a meeting (#316).** Granola meetings now keep their next steps and
   decisions, read from the full summary when the meeting syncs, so Claude sees them even when the
@@ -461,15 +464,15 @@ and opening a fresh empty one above it.
   `outcomes_only` for just the meetings that have some ("what did I promise to do this week?").
   The timeline's Context section nests up to five of them under each meeting. Transcripts are
   still never read.
-- **Projects have a kind, and screenshots name them by key (#315).** `worklens projects kind <key>
+- **Projects have a kind, and screenshots name them by key (#315).** `daytrace projects kind <key>
   house|company|side|none` marks the one house project, the companies and your side projects.
   The describer now picks a project from that list by its key instead of guessing a name, so a
   company's time stops landing under the house. `vocabulary` tells Claude each project's kind, a
-  project filter in `search` matches its aliases and merged keys too, and `worklens projects check
+  project filter in `search` matches its aliases and merged keys too, and `daytrace projects check
   [--dry-run]` re-asks a sample of recent house screenshots, as text only, and says where the
   answers went and what it cost.
 - **Choose light or dark.** Settings → General → Appearance has a Theme control: System follows
-  your Mac, Light and Dark keep Worklens that way whatever the Mac does. It applies at once, to
+  your Mac, Light and Dark keep Daytrace that way whatever the Mac does. It applies at once, to
   every window, and is remembered across launches.
 
 ### Changed
@@ -489,14 +492,14 @@ and opening a fresh empty one above it.
   describer and search, now drops a web address's `?query` the way the stored address already did,
   including the addresses a browser's address bar shows without `https://`. Outlines already
   stored, and their search rows, are rewritten on the first launch of this build.
-- **The timeline no longer says Worklens was not running while it was capturing (#313).** A second
+- **The timeline no longer says Daytrace was not running while it was capturing (#313).** A second
   copy of the app quitting at launch could write a "stopped" row that ended the running copy's
   coverage until its next restart; from 28 September to 5 October that hid a week of captures.
   A copy that never started now writes nothing, and a screenshot taken inside a "not running"
   span ends it, so past days read right as soon as you update. Sleep is recorded as asleep, not locked.
-- **Codex, cmux and Worklens get their own app labels on existing installs (#312).** Codex desktop
-  time was filed under ChatGPT, and cmux and Worklens under borrowed labels, because new seed apps
-  only reached fresh installs. An update now adds the apps Worklens ships to your `taxonomy.json`
+- **Codex, cmux and Daytrace get their own app labels on existing installs (#312).** Codex desktop
+  time was filed under ChatGPT, and cmux and Daytrace under borrowed labels, because new seed apps
+  only reached fresh installs. An update now adds the apps Daytrace ships to your `taxonomy.json`
   without touching your edits, and relabels the past screenshots of those apps once.
 - **A page's address in the window outline is stored without its query or fragment (#311).** The
   tab address the outline kept now follows the rule the browser URL always had: no `?query` or
@@ -512,7 +515,7 @@ and opening a fresh empty one above it.
   the same.
 - **The Weeks tab title is just the dates**: `21–27 September`, not `Week 39 · 21–27 September`.
 - **Settings moved into the app.** The separate Settings window is gone: the gear at the foot of
-  the reader's rail (or ⌘, from anywhere, the menu's "Settings…", `worklens settings --tab
+  the reader's rail (or ⌘, from anywhere, the menu's "Settings…", `daytrace settings --tab
   <section>`) opens six sections — General, Capture, Privacy, Reports, Connections, Usage — and
   Advanced, beside the rail. Esc goes back to where you were. Every change saves as you make it,
   with a "Saved" note at the foot. General's status line says what needs you and lights a dot on
@@ -531,35 +534,35 @@ and opening a fresh empty one above it.
   hover. **Weeks** is a 08:00–20:00 calendar of the week, each half hour coloured by the app that
   filled most of it and your meetings drawn on top; click a day to open it, or switch to the
   weekly report. The daily report and the day list are on **Days**, the budget line is at the top
-  of **Stats**, and the toolbar says whether Worklens is recording, with Stop and Resume beside it.
+  of **Stats**, and the toolbar says whether Daytrace is recording, with Stop and Resume beside it.
   Ivory and warm dark themes follow your Mac's appearance.
 - **A welcome in four pages, and Claude is genuinely optional (#232).** A new install now meets
-  what Worklens does, Screen Recording, your keys and a last page that hands you over — four
+  what Daytrace does, Screen Recording, your keys and a last page that hands you over — four
   pages in a fixed window, one primary button each, no settings forms. The Gemini key is the one
-  Worklens asks for: paste it, verify it, continue. Claude is a toggle you can leave off, and the
-  sentence under it says what that costs — "Without it, Worklens writes no reports and finds no
+  Daytrace asks for: paste it, verify it, continue. Claude is a toggle you can leave off, and the
+  sentence under it says what that costs — "Without it, Daytrace writes no reports and finds no
   frictions. You can still read and search your days here and in Claude Desktop." Leave it off
   and setup is *complete*: the menu counts three steps, never four, and stops asking about a
   decision you have made. The last page offers the one-click Claude Desktop connection — the way
-  to read your days without a Claude key — and **Open Worklens**, and says in one line that
+  to read your days without a Claude key — and **Open Daytrace**, and says in one line that
   Accessibility and browser access are optional and live in Settings → Permissions. Notifications
   are no longer asked for before you have seen a single day. **Done** is what starts capture.
 
-- **The reader is the home window (#233).** "Open Worklens ⌘O" opens the one place your work is
+- **The reader is the home window (#233).** "Open Daytrace ⌘O" opens the one place your work is
   shown, and it now opens on **Today**: a card above your days with the time you have been on
   screen, the screenshots taken, what the day has cost against your budget and the last report
   written. Click it to open today's timeline, or click the last report to read it. The days under
   it answer the pointer, the tabs (Report · Timeline · Stats · Friction) moved into the toolbar
   beside "write today's report" and the search field, and a report is drawn at a document's
-  measure instead of the full width of the pane. A day Worklens recorded but has nothing written
+  measure instead of the full width of the pane. A day Daytrace recorded but has nothing written
   about says why in one sentence — "Reports are off — add a Claude key in Settings." — instead of
   offering a button that could do nothing. The window still makes no model call of its own unless
   you ask it to write a report. Recent screenshots stay their own window (#217).
 - **The menu bar is a menu again, and a short one (#231).** The popover is gone; clicking the
   icon opens a native macOS menu — keyboard-navigable, VoiceOver-native, and dismissed like every
-  other menu. It says what Worklens is doing, one line of today (time on screen, time in
+  other menu. It says what Daytrace is doing, one line of today (time on screen, time in
   meetings, today's spend), and at most one row asking to be fixed, then Pause ▸, Capture now,
-  Open Worklens ⌘O, today's report, Delete ▸, Settings… ⌘,, Help ▸ and Quit ⌘Q. A configuration
+  Open Daytrace ⌘O, today's report, Delete ▸, Settings… ⌘,, Help ▸ and Quit ⌘Q. A configuration
   or data-folder fault becomes a submenu carrying the same remedies Settings offers. Everything
   the popover also drew is where it belongs: the day's card and the recent days in the reader,
   the screenshot counts and the notices in Settings → Activity, the Recent screenshots window
@@ -575,7 +578,7 @@ and opening a fresh empty one above it.
 
 ### Removed
 
-The core cut (#303). The owner decided on 2026-10-05 that Worklens is a ledger of where the day went, read on
+The core cut (#303). The owner decided on 2026-10-05 that Daytrace is a ledger of where the day went, read on
   Today and Weeks and by Claude over MCP; it does not coach. Everything below
 follows from that, and nothing is deleted on upgrade: no table is dropped (`reports` and
 `friction_items` stay) and no data file is removed.
@@ -584,17 +587,17 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   Friction place, the in-app Search page and ⌘F, Go to date, Export / Share / Print, the sample
   day and the toolbar Recording control are gone. Search and the day's timeline are the MCP
   `search` and `timeline` tools; pause and resume stay in the menu.
-- **The daily and weekly reports (#298).** Worklens makes one kind of model call now, Gemini
+- **The daily and weekly reports (#298).** Daytrace makes one kind of model call now, Gemini
   describing a frame, so it needs no Anthropic key, and most of the daily bill went with them.
-  `worklens report`, the MCP `report` tool, the report notifications, menu row and Weeks segment
+  `daytrace report`, the MCP `report` tool, the report notifications, menu row and Weeks segment
   went with them. An old `.env` that sets `ANTHROPIC_API_KEY`, `REPORT_MODEL`, `REPORT_EFFORT`,
   `REPORT_TIME` or `REPORT_WEEKLY_DAY` loads with a warning naming them; `REPORT_LANGUAGE` now
   only sets the summaries' language. Settings → Reports is Settings → Log.
-- **The friction ledger, the timeline files and the Recent screenshots window (#299).** Worklens
-  no longer looks for friction in your timeline, and `worklens friction`, the MCP `friction` tool
-  and the "What am I repeating" prompt are gone, so `worklens mcp` offers eight tools and four
+- **The friction ledger, the timeline files and the Recent screenshots window (#299).** Daytrace
+  no longer looks for friction in your timeline, and `daytrace friction`, the MCP `friction` tool
+  and the "What am I repeating" prompt are gone, so `daytrace mcp` offers eight tools and four
   prompts. The day's timeline is no longer written to `data/timeline/<day>.md`; the MCP
-  `timeline` tool renders it from the blocks, and `worklens timeline --date <day> --rebuild`
+  `timeline` tool renders it from the blocks, and `daytrace timeline --date <day> --rebuild`
   rebuilds a past day's blocks (`--path` is gone). The Recent screenshots window, the menu-bar tooltip and the menu rows
   that nothing drew any more went too. Nothing is deleted on upgrade: the `friction_items` rows and
   any timeline files an older build wrote stay until you erase that day or a retention pass with
@@ -602,7 +605,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
 - **The eval harness, the demo and the duplicate CLI commands (#300).** A command that repeated a
   Settings page or a menu item went (`stats`, `costs`, `block`, `taxonomy`, `google`, `context`,
   `schedule`, `run --headless`, `demo`, `seed-fixtures` and the one-stage probes), so
-  `worklens --help` lists what a script still drives. Exit code 2 is no longer used. An old
+  `daytrace --help` lists what a script still drives. Exit code 2 is no longer used. An old
   `DATA_DIR/evals` folder stays until you remove it.
 - **The distribution-era support kit (#301).** `doctor`, `diagnostics`, `db-stats`, `export`,
   `data move` and `uninstall`, the About window, Help → Report a problem and Settings → Advanced →
@@ -614,11 +617,11 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
 - **The Slack and Gmail sources (#285).** Granola and Google Calendar stay; Slack and Gmail as
   apps you use are recorded exactly as before. The first launch of this build deletes the Slack
   messages and sent-mail headers they had stored, the timeline lines built from them and Slack's
-  cached identity, and revokes and removes the Slack token Worklens saved. Existing Google
+  cached identity, and revokes and removes the Slack token Daytrace saved. Existing Google
   sign-ins keep working for Calendar with no reconnect; new ones ask for `calendar.readonly`
   alone. A `.env` that still sets `SLACK_USER_TOKEN` loads with a warning instead of an error (and,
-  until #300 removed it, `worklens context forget slack` said what happened). Two things are yours to do: remove the
-  Worklens app at api.slack.com/apps, and, if you like, the Gmail access at
+  until #300 removed it, `daytrace context forget slack` said what happened). Two things are yours to do: remove the
+  app you made at api.slack.com/apps, and, if you like, the Gmail access at
   myaccount.google.com/permissions.
 
 ### Fixed
@@ -631,9 +634,9 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   `setup.sh` creates a checkout's `.env` as 0600 and makes an existing one 0600, and
   `install-env.sh` does the same to the `.env` it reads from.
 - **A huge number no longer stops the MCP server.** A tool call such as `days` with
-  `{"limit":1e100}` used to end `worklens mcp`; it now answers "limit must be a whole number"
+  `{"limit":1e100}` used to end `daytrace mcp`; it now answers "limit must be a whole number"
   like any other bad argument, and the server keeps running.
-- **A screenshot is of the approved window and nothing else.** Worklens photographed the whole
+- **A screenshot is of the approved window and nothing else.** Daytrace photographed the whole
   display once the window in front had passed the blocklists, so a blocked app open beside it (a
   password manager, a bank) was in the picture and went to Gemini. It now photographs only the
   focused window of the app it just approved, on whichever display that window is; with no such
@@ -666,23 +669,23 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   points an installed app at a checkout's `.env`, so the first launch writes the app's own
   configuration, no "Dev override" line appears, and Settings changes are not hidden behind the
   clone's defaults. Setup now ends by saying how to put `~/.local/bin` on your `PATH` when the
-  `worklens` command landed there.
+  `daytrace` command landed there.
 
-- **An update no longer cuts Claude off from Worklens.** The update and `make install` quit the
-  app by matching its binary's path, which also matched `Worklens mcp`, the server Claude
+- **An update no longer cuts Claude off from Daytrace.** The update and `make install` quit the
+  app by matching its binary's path, which also matched the MCP server Claude
   Desktop, Claude Code and Codex start from the same binary. Claude Desktop kept the tool list and
-  answered every Worklens call with a bare "Tool execution failed" until it was restarted. Only
+  answered every Daytrace call with a bare "Tool execution failed" until it was restarted. Only
   the menu bar is quit now; a running server carries on, and picks up the new build the next time
   its client starts it.
-- **"An assistant on this Mac can no longer reach Worklens" no longer comes back after
+- **"An assistant on this Mac can no longer reach Daytrace" no longer comes back after
   Reconnect.** Claude Desktop writes its settings file back while it is open, so a Reconnect made
   then was undone within minutes. Connect and Reconnect now ask you to quit Claude Desktop first
-  and write nothing while it is open, in Settings and in `worklens mcp install` alike. The notice
+  and write nothing while it is open, in Settings and in `daytrace mcp install` alike. The notice
   is also kept for a link that is actually gone: an entry that still launches another copy of
-  Worklens, such as the checkout's `build/Worklens.app` beside the installed one, shows on its
+  Daytrace, such as the checkout's `build/Daytrace.app` beside the installed one, shows on its
   Settings row and raises nothing.
-- **The server says what it did with each request.** `worklens mcp` writes one line per request
-  to stderr, which Claude Desktop keeps as `~/Library/Logs/Claude/mcp-server-worklens.log`: the
+- **The server says what it did with each request.** `daytrace mcp` writes one line per request
+  to stderr, which Claude Desktop keeps as `~/Library/Logs/Claude/mcp-server-daytrace.log`: the
   method, the tool's name, how it ended and how long it took. Never the arguments or the answer.
 
 ### Added
@@ -696,7 +699,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   instant) and Reduce Transparency (the fills become opaque).
 
 - **Recent screenshots, with a Delete button on every row (#217).** The menu and Settings →
-  Privacy open a window listing every screenshot Worklens wrote, newest first: the minute, the
+  Privacy open a window listing every screenshot Daytrace wrote, newest first: the minute, the
   app, what became of it — summarized, blocked, waiting, flagged sensitive — and the sentence the
   model wrote. Deleting a row removes that screenshot, its image file and its summary, and
   rewrites the day's timeline without it. Under the list, a legend for any `[CARD_1]`-style
@@ -704,7 +707,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
 
 - **The history can age out (#144).** `RETENTION_DAYS` deletes the screenshots, their summaries,
   the stored window text and the app-by-app sessions older than that many days, today included.
-  It ships as `0` — keep everything, which is what Worklens did before — and any number you set
+  It ships as `0` — keep everything, which is what Daytrace did before — and any number you set
   is enforced by the quarter-hourly housekeeping pass, which never touches today or yesterday.
   Your timelines and reports survive it: they are what the screenshots were taken for, and a pass
   never rebuilds a day's markdown from frames it just deleted. `RETENTION_KEEP_REPORTS=false`
@@ -733,10 +736,10 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   `HH:mm` everywhere. Reports, the stats markdown, the cost CSV, the ledger log and the CLI's
   own output deliberately keep their fixed format — those are files and pipes, not sentences.
 
-- **One command removes Worklens (#155).** `worklens uninstall` — and `make uninstall` — undoes
-  what installing it did: the login item, the Google grant, the `worklens` entry in Claude
+- **One command removes Daytrace (#155).** `daytrace uninstall` — and `make uninstall` — undoes
+  what installing it did: the login item, the Google grant, the `daytrace` entry in Claude
   Desktop's configuration, your `DATA_DIR`, the `~/Library/Application Support/Worklens` `.env`
-  holding both API keys, the app bundles, the `worklens` symlink and the self-signed "Worklens
+  holding both API keys, the app bundles, the `daytrace` symlink and the self-signed "Daytrace
   Dev" certificate. It prints the whole list first — with the file count and size of your data —
   and asks; `--dry-run` prints and stops, and so does a run with no terminal to ask in. What
   macOS and Google reserve for you (the Privacy & Security panes, the account permissions page,
@@ -745,21 +748,21 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
 
 - **A Help menu, an About window, and the privacy document inside the app (#153).** The menu's
   trailing group now carries **Help**: Getting started, Privacy, Troubleshooting, **Report a
-  problem…**, **Open log folder** and **About Worklens**. `scripts/bundle.sh` copies `PRIVACY.md`,
+  problem…**, **Open log folder** and **About Daytrace**. `scripts/bundle.sh` copies `PRIVACY.md`,
   `README.md` and `docs/user/` into the bundle, so every one of those documents opens from inside
   the app itself — with no checkout and no network — instead of a GitHub URL on a repository that
   is private. "Report a problem…" opens the bug form with the build, the macOS version and how
   this copy is signed already filled in, and nothing else: no log lines, no window titles, no
-  paths. About Worklens says which build is running and how it is signed. Every Settings pane
+  paths. About Daytrace says which build is running and how it is signed. Every Settings pane
   gained a **Learn more** link into the page that explains it, and Settings → General → Updates
   gained **Check now**, which asks what `main` points at and says so without installing anything.
 
-- **Worklens tells you when a run ended badly, and hands you a bundle to attach (#156).** The app
+- **Daytrace tells you when a run ended badly, and hands you a bundle to attach (#156).** The app
   writes a clean-exit marker when it shuts down and clears it at launch, so a crash, a `kill -9`
   or a machine that lost power is no longer indistinguishable from a clean quit: the next launch
   says so once, in one sentence, with an **Open the log…** button. A planned restart is not a
-  crash — `scripts/update.sh` records one with the new `worklens expect-restart` before it stops
-  the app, so the unattended auto-update path stays quiet. `worklens diagnostics --out <path>`,
+  crash — `scripts/update.sh` records one with the new `daytrace expect-restart` before it stops
+  the app, so the unattended auto-update path stays quiet. `daytrace diagnostics --out <path>`,
   and Settings → General → **Save diagnostics…**, write one zip you can attach to a bug report:
   the version, the machine checks, the masked configuration, the database row counts, the app's
   own permission grants and the last week of redacted logs, with a MANIFEST listing everything in
@@ -767,7 +770,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   body or accessibility snapshot is reachable from it, `DEBUG` log lines are dropped unless you
   pass `--include-debug`, and every file is scanned for secrets again before the zip closes.
 
-- **The report notification opens the report (#149).** Clicking the one banner Worklens posts a
+- **The report notification opens the report (#149).** Clicking the one banner Daytrace posts a
   day used to do nothing at all, and its body told you to go and find the menu yourself. The
   report category is registered with an **Open report** action, the banner carries the kind and
   the period it was posted for, and either the click or the button opens the reader on that
@@ -791,7 +794,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   log. Settings → Privacy says who decides what "sensitive" means, quoting the same category list
   the describe prompt is built from, so the pane and the instruction cannot drift apart.
 
-- **Worklens says what it is doing while it does it, and says when it is done (#150).** A report,
+- **Daytrace says what it is doing while it does it, and says when it is done (#150).** A report,
   an integration sync, a configuration reload and an erase each put a row on the menu while they
   run — *"Writing today's report · 42 s · usually about 40 s"*, with the expected time drawn from
   the last three calls of that kind and left off entirely when there have been fewer than three.
@@ -800,8 +803,8 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   stops the waiting and says so honestly, since what the model already generated is still on the
   bill. Two more things now confirm themselves: a reload reports the cadence it came back with, and
   a sync that half worked shows the warnings it used to drop. *"Update and restart…"* makes the
-  icon vanish for a minute or two, so Worklens now remembers which build quit and says
-  *"Worklens is back — now on 9f3c1aa"* on the next launch — and says nothing when the update
+  icon vanish for a minute or two, so Daytrace now remembers which build quit and says
+  *"Daytrace is back — now on 9f3c1aa"* on the next launch — and says nothing when the update
   failed and the same build came back. An unattended auto-update also stands down while any of
   this is running, rather than only while a report is.
 
@@ -818,11 +821,11 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   one notification, once ever, explains when your first report arrives. The daily prompt is `r7`:
   a report written while the day is still running is told so, instead of being told it is
   "writing on the morning after" and calling today "yesterday".
-- **Worklens says when it was not watching (#146).** A pause, a quit and a revoked Screen
+- **Daytrace says when it was not watching (#146).** A pause, a quit and a revoked Screen
   Recording grant used to look exactly like an afternoon away from the machine: no rows either
   way. Every transition is now a row in a new content-free `coverage_events` table, and the day
   reads it back. The menu's counts line gains *"1 h 20 m not watched"* when the gap is worth a
-  word; the day's timeline ends with *"Worklens was not running until 09:12, paused 14:00–15:20"*;
+  word; the day's timeline ends with *"Daytrace was not running until 09:12, paused 14:00–15:20"*;
   and both reports are told where the day's gaps are, so a stretch with no record is never
   written up as a quiet afternoon (daily prompt `r6`, weekly `w4`).
 - **The reader answers "how did that go" and "when did I last see that" (#138).** The Stats tab is
@@ -832,12 +835,12 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   A new **Friction** tab shows the fortnight's ledger the daily reports have been writing all
   along, marks anything seen on three days or more, and turns each cited clock time into a jump
   into that day's timeline. And the reader's toolbar gained a search field (⌘F in the window,
-  **Search your days…** in the menu): it queries the text Worklens already recorded, groups hits by
+  **Search your days…** in the menu): it queries the text Daytrace already recorded, groups hits by
   day with the typed phrase in bold and a thumbnail where the screenshot survived retention, and
   clicking one opens that moment in the timeline. Nothing here calls a model, costs anything or
   leaves the machine, and the query is never logged.
 
-- **Worklens eases off on battery, and says what it costs the Mac (#145).** `CAPTURE_ON_BATTERY`
+- **Daytrace eases off on battery, and says what it costs the Mac (#145).** `CAPTURE_ON_BATTERY`
   (`normal|slow|describe-later`, shipped as `slow`) stretches the capture interval five-fold while
   the Mac is on battery — or in Low Power Mode on the charger, because that is you asking for less
   of everything — and `describe-later` also holds the vision calls until mains, leaving frames
@@ -849,10 +852,10 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   measurement with a method: [docs/footprint.md](docs/footprint.md).
 - **Three ways back into the window when the menu-bar icon cannot be found (#147).** A full menu
   bar, a notch or Bartender can leave a menu-bar-only app with no door left, so there are three
-  now. Re-opening Worklens — from Spotlight, the Dock or `open -a Worklens` — opens Settings on
-  the pane you were last on instead of doing nothing. **Settings → General → Show Worklens in
-  the Dock** adds a Dock icon that opens that window and puts Worklens in ⌘-Tab; it is off by
-  default and remembered across launches. And `worklens settings` (with `--tab general`,
+  now. Re-opening Daytrace — from Spotlight, the Dock or `open -a Daytrace` — opens Settings on
+  the pane you were last on instead of doing nothing. **Settings → General → Show Daytrace in
+  the Dock** adds a Dock icon that opens that window and puts Daytrace in ⌘-Tab; it is off by
+  default and remembered across launches. And `daytrace settings` (with `--tab general`,
   `permissions`, and the rest) asks the copy that is already running to show Settings — it never
   starts a second one. `docs/user/troubleshooting.md` lists all three under "I cannot find the
   menu-bar icon".
@@ -870,9 +873,9 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   as you connect — *Data folder* (`DATA_DIR/google-token.json`, 0600, no password dialogs) or
   *Login Keychain* — pre-selected to the store an existing sign-in is already in, and otherwise to
   the data folder when the running binary carries no Apple Developer Team ID, which is every build
-  of Worklens today; changing your mind later disconnects and reconnects in one click. The page the browser lands on is themed, named and dark-mode
-  aware instead of one unstyled line, and a finished connect brings Worklens back to the front on
-  Settings → Integrations. No surface a menu-bar user reads says `worklens google connect` any
+  of Daytrace today; changing your mind later disconnects and reconnects in one click. The page the browser lands on is themed, named and dark-mode
+  aware instead of one unstyled line, and a finished connect brings Daytrace back to the front on
+  Settings → Integrations. No surface a menu-bar user reads says `daytrace google connect` any
   more.
 
 - **A troubleshooting page you can be sent to, and `HelpLink` to send you there (#142).**
@@ -883,7 +886,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   **Update and restart…** item, and an update that failed. `HelpLink` in `WorklensCore` names
   each of those anchors once, resolving to the Markdown file in the checkout when the build came
   from one and to GitHub otherwise; the menu's **Troubleshooting…** item opens the page and
-  `worklens capture-once`'s exit-3 message prints one of its anchors. `docs/user/` also gains an index, a configuration page, one page per integration with
+  `daytrace capture-once`'s exit-3 message prints one of its anchors. `docs/user/` also gains an index, a configuration page, one page per integration with
   what each stores and sends, and the six setup steps that only you can do.
 
 - **A welcome window, and nothing is captured before it is finished (#131).** A first launch used
@@ -896,7 +899,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   press **Start capturing** on the last page, and not before. The notifications dialog is on the
   optional page rather than being the app's first act.
 - **The menu says how far setup got (#131).** While the welcome is unfinished the menu carries
-  `Finish setting up Worklens (2 of 4)`, which re-opens the window from its first page, and the
+  `Finish setting up Daytrace (2 of 4)`, which re-opens the window from its first page, and the
   offers about Accessibility and browser tab URLs are held back until setup is done or a day has
   passed — a first launch is not the moment for three optional-permission lines. Settings →
   General → **Show welcome again** re-opens the window at any time.
@@ -904,7 +907,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   frame, or that has ever been told whether to start capturing on launch, is recorded as set up
   without being shown anything and keeps capturing exactly as before.
 - **A reader window (#134).** `Reports & days…` (⌘R) in the menu opens a window with your days
-  down the left, grouped under the week they belong to, and what Worklens wrote about them on the
+  down the left, grouped under the week they belong to, and what Daytrace wrote about them on the
   right: Report, Timeline and Stats, all rendered in place. Reports used to be handed to whatever
   owns `.md`, so the first one you ever got opened in TextEdit complete with its `---` block and
   its pipe tables; that block is now a header card (when it was written, by which model, what it
@@ -925,7 +928,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   timeline, and a **What is stored** disclosure naming what is sent and what is kept. **Set up…**
   opens a sheet with numbered steps and the pages they link to, a masked field that checks the
   shape as you type, a **Test** button that asks the provider now (Slack's `auth.test`, one
-  Granola note — neither writes anything), and a **Save** that writes the key to Worklens's own
+  Granola note — neither writes anything), and a **Save** that writes the key to Daytrace's own
   settings file. Slack's sheet carries a copyable app manifest declaring `search:read` and
   `users:read` with token rotation off, and refuses a bot (`xoxb-`) or rotating (`xoxe.`) token
   on paste instead of letting a sync discover it a quarter of an hour later; Granola's states the
@@ -951,9 +954,9 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   itself (with its icon and its real name on every row), a field for sites, and a field for
   window-title patterns that refuses a regex it cannot compile. Every row says where it came
   from — built in, your `.env`, or you — and every row can be removed, including the two apps
-  Worklens has always blocked by default. The menu adds **Never capture <app>…** and
+  Daytrace has always blocked by default. The menu adds **Never capture <app>…** and
   **Never capture <site>…** for whatever was captured last, next to the two Delete items, so the
-  reflex that deletes the last ten minutes can also stop the next frame. `worklens block
+  reflex that deletes the last ten minutes can also stop the next frame. `daytrace block
   --app/--host/--title` (and `--unblock`) does the same from a terminal. Your `.env` is never
   written: what you change lives in `~/Library/Application Support/Worklens/blocklists.json` as
   additions and removals over whatever the files said.
@@ -965,11 +968,11 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   health line next to the time of the last summary. A scheduled report that fails now also posts a
   notification, carrying the reason and the retry time it already composed.
 - **Your API keys have a home in Settings** (#124). Settings → Models & cost opens on an
-  **Accounts** section with a row for each of the two keys Worklens cannot run without: what it
+  **Accounts** section with a row for each of the two keys Daytrace cannot run without: what it
   is for, whether it is set, and the same masked prefix `config-dump` prints — there is no reveal
   toggle, because this app takes screenshots for a living. **Set…** takes a paste into a secure
   field, trims it, warns (without refusing) when the prefix is not the provider's usual one, and
-  saves it to Worklens's own settings file at mode 0600; **Remove** gives the layer below it back;
+  saves it to Daytrace's own settings file at mode 0600; **Remove** gives the layer below it back;
   **Verify** asks the provider's free models-list endpoint whether it recognises the key and
   answers "OK" or the HTTP status. A verify costs nothing, bills no tokens, and writes one $0 row
   in the cost ledger so a call that carried your key off this Mac is auditable like every other.
@@ -980,14 +983,14 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
 - Settings → General now says where your data lives and which configuration file won (#129). A
   **Storage** section shows the full `DATA_DIR` path with a **Show in Finder** button, what the
   screenshots weigh against their budget, and the size of the database. Under **Advanced**, the
-  same per-key provenance `worklens config-dump` prints is now a grid — key, value (secrets still
+  same per-key provenance `daytrace config-dump` prints is now a grid — key, value (secrets still
   masked), and the layer that supplied it — over a list of every file that was consulted, each
   marked *winning*, *read* or *missing*, each with its own **Open** button, and an amber line
   naming the keys the App Support `.env` is quietly taking from a checkout's.
 - A "Dev override: reading <path>" line in the menu and in Settings whenever `WORKLENS_ENV_FILE`
   pointed this app at a checkout (#129) — two installs that look identical can be reading
   different files, and this is where you find out. It names the path and nothing in it.
-- `worklens install-env` (#129) — the Swift command `scripts/install-env.sh` and
+- `daytrace install-env` (#129) — the Swift command `scripts/install-env.sh` and
   `make install-env` now run. It **merges** rather than copying: keys only the installed file
   sets are kept, keys only this checkout sets are added, and a key the two disagree about is
   printed as a three-column diff (key · this checkout · installed) and left at the installed
@@ -997,14 +1000,14 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   `DATA_DIR` is still pinned to an absolute path, `--data-dir`
   and `--no-pin` still work, the file is still written 0600, and it never prompts — an
   unattended `make setup` cannot hang on it.
-- `make demo` — the whole pipeline with no API keys (#121). `worklens demo` seeds an invented day
+- `make demo` — the whole pipeline with no API keys (#121). `daytrace demo` seeds an invented day
   of undescribed frames, describes them with an offline fake provider, rebuilds the timeline and
   writes the daily report, into a scratch directory it refuses to let be your `DATA_DIR`. Nothing
   is captured, nothing is sent, and it costs $0.00. `describe-pending --fake` and `report --fake`
   run one stage at a time. Every sentence the fake writes says `sample — not a real summary`, the
   writing provider is recorded on the report row and in its front matter, and a fake run will not
   overwrite a report a real model wrote.
-- `worklens doctor` (#118) — one command that answers "is this set up?". It checks the `.env`
+- `daytrace doctor` (#118) — one command that answers "is this set up?". It checks the `.env`
   layers and which one is quietly winning, retired keys, the data directory and its database,
   both API keys (masked, and with `--online` confirmed against each provider's free models-list
   endpoint — no tokens, no ledger row), whether the models are priced, whether `REPORT_TIME`
@@ -1012,29 +1015,29 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   own signature, and the `claude_desktop_config.json` MCP entry. One fix line per problem,
   `--json`, and a non-zero exit when anything failed. `make doctor` builds and runs it;
   **Run diagnostics** and **Copy diagnostics** in Settings → General render the same checks, and
-  are the only place the permission rows can answer for `Worklens.app` rather than for whatever
+  are the only place the permission rows can answer for `Daytrace.app` rather than for whatever
   terminal asked.
 - `scripts/doctor.sh` (`make doctor-toolchain`), run at the top of `make build`: the Swift
   version against the floor in `Package.swift`, `xcode-select -p`, the SDK-versus-Swift mismatch,
   and the trap that bare `swift test` on a Command Line Tools machine runs nothing and still
   exits 0. It warns; it never fails a build.
 - A first launch that works without a terminal (#116): installed from the bundle rather than the
-  checkout, Worklens now keeps its data in `~/Library/Application Support/Worklens/data`, writes
+  checkout, Daytrace now keeps its data in `~/Library/Application Support/Worklens/data`, writes
   itself a commented `.env` beside it at mode 600 when it finds no configuration anywhere, and
   answers with **Add your API keys to get started** over **Open .env…** instead of the
   "Configuration error" menu a Finder, Spotlight or login-item launch used to get. A checkout is
   unchanged: `./data`, and `make install-env` still pins the data directory here — now with
-  `--data-dir <path>` and `--no-pin`, and printing the path it replaces. `worklens config-dump`
+  `--data-dir <path>` and `--no-pin`, and printing the path it replaces. `daytrace config-dump`
   says "no configuration file found; defaults in use" when that is the case.
 - An install path (#119): `make setup` takes a clean clone to an installed, running app one
   consented step at a time — toolchain check, `.env`, the signing certificate, build, sign,
   install, and what is left for you to click — and `SETUP_ARGS=--dry-run` prints the whole thing
-  without changing anything. `make install` copies the app to `/Applications` and puts a `worklens` command on
-  your `PATH`, so Spotlight can find Worklens and MCP clients have a path that exists. Typing
-  `worklens` with no arguments at a prompt now prints help instead of starting a second menu-bar
+  without changing anything. `make install` copies the app to `/Applications` and puts a `daytrace` command on
+  your `PATH`, so Spotlight can find Daytrace and MCP clients have a path that exists. Typing
+  `daytrace` with no arguments at a prompt now prints help instead of starting a second menu-bar
   app, and the development binary says once, on stderr, that its permissions are not the app's.
 - Continuous integration (#123): `.github/workflows/ci.yml` builds, tests, bundles, ad-hoc signs
-  and verifies the app on every pull request, uploads `build/Worklens.app` so a reviewer can run
+  and verifies the app on every pull request, uploads `build/Daytrace.app` so a reviewer can run
   it, and scans the full git history for secrets. New contributor targets to match —
   `make test FILTER=…`, `make evals-test`, `make format`, `make format-check`, `make check` — with
   a committed `.swift-format`, and Dependabot for SwiftPM, Actions and `evals/`.
@@ -1045,7 +1048,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
 - A refusal to capture into a cloud-synced or remote `DATA_DIR` (#122). iCloud Drive, Dropbox,
   Google Drive, OneDrive, `~/Library/CloudStorage` and network volumes are all detected: the menu
   names the folder and the risk, the writing CLI subcommands exit 3, and `config-dump` and
-  `worklens doctor` both say so. Reading what is already there still works.
+  `daytrace doctor` both say so. Reading what is already there still works.
   `ALLOW_NONLOCAL_DATA_DIR=true` overrides it, and the doctor still warns that you did.
 - The machine's name in `app_state` and in every report's front matter (#122), so two Macs' data
   directories can never be silently mistaken for one history — the menu says so when a folder was
@@ -1054,11 +1057,11 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   second-Mac question — one install per Mac, histories do not merge, moving is a folder copy with
   both apps quit.
 - A way to *ask* for Screen Recording (#117), in the menu and in Settings → Permissions. Asking
-  is what puts Worklens in the System Settings list at all, so the old "open the pane" button
+  is what puts Daytrace in the System Settings list at all, so the old "open the pane" button
   sent you to a list you were not in yet. Opening the pane is now the fallback for an answer that
   is still no.
-- **Relaunch Worklens**, in the menu and in Settings → Permissions (#117): the first Screen
-  Recording grant only reaches a copy of Worklens that starts after it.
+- **Relaunch Daytrace**, in the menu and in Settings → Permissions (#117): the first Screen
+  Recording grant only reaches a copy of Daytrace that starts after it.
 - An "Ask…" line for a browser whose tab URLs have never been asked about (#117), and an
   **Open System Settings** button on the Notifications row.
 - A pause that outlives the process (#113): pausing is written to `app_state`, so quitting, a
@@ -1073,9 +1076,9 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   today and a colour you have learnt goes on meaning something. It used to be decided per day —
   the categories present were numbered in name order, which guaranteed no two of them ever drew
   alike but meant a single Finder detour repainted the rest of the day. The sixteen categories
-  Worklens ships with are spread evenly over the eight-colour palette, two apiece, so two kinds
+  Daytrace ships with are spread evenly over the eight-colour palette, two apiece, so two kinds
   of work sharing a colour on one day is rare rather than routine.
-- **`worklens run --headless` says it is now `worklens schedule` at most once a day (#158).** The
+- **`daytrace run --headless` says it is now `daytrace schedule` at most once a day (#158).** The
   note is on stderr and was printed on every start, which meant a launch agent wrote it to its
   log on every login, forever. You still see it the first time you run the old spelling on any
   given day.
@@ -1133,7 +1136,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   optional stay apart in greyscale and read as one line to VoiceOver; the optional Accessibility
   grant says "Not granted (optional)" instead of the same words the required one used. And the
   30-day spend table is a real table with a header that stays put and a "Copy as CSV" button,
-  whose columns are the ones `worklens costs` prints.
+  whose columns are the ones `daytrace costs` prints.
 
 - **The menu uses typed symbols instead of emoji, and the menu-bar icon says what it is doing**
   (#132). Status rows used to be strings with a colour emoji glued on the front, so the menu mixed
@@ -1146,7 +1149,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
 - **The menu-bar icon is named for speech, and has a fuller tooltip** (#132). It has carried an
   accessibility label since #114, but the label was the menu row's own abbreviated text, which
   opened with an emoji VoiceOver announces as a picture — "black circle, Capturing · every 60 s".
-  It now says "Worklens, capturing every 60 seconds" (or "paused until 15:30", or "Screen
+  It now says "Daytrace, capturing every 60 seconds" (or "paused until 15:30", or "Screen
   Recording permission needed") with today's counts as its value, and the hover text is the
   status line, today's counts and whatever is currently wrong before the build stamp instead of
   the build stamp alone.
@@ -1158,7 +1161,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   holding a constant; the constant is now only what an unbundled `swift run` reports.
 - The version comes first wherever the build is named (#130): the menu's version row and the
   menu-bar icon's hover text now read `0.1.0 · #105 · 0ae882e · updated 3 hours ago`, and
-  `worklens version` still prints a bare version number on its first line with the build detail
+  `daytrace version` still prints a bare version number on its first line with the build detail
   underneath. The pull request and commit stay — saying which build is running is the whole point
   of that line — but the version is what a bug report needs first.
 - `make install-env` never flattens an installed API key (#124). The merge that arrived with
@@ -1180,7 +1183,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   table stays a **warning**, never a refusal — a new Gemini or Claude id must still launch — and
   now says out loud that its calls are being costed at $0.
 - Settings shows a banner on every tab while the configuration is broken (#126): the sentences,
-  the file path, Open file, Reload, and the fact that the tabs below are showing Worklens's
+  the file path, Open file, Reload, and the fact that the tabs below are showing Daytrace's
   built-in defaults rather than your values.
 - `.env` parsing got two fixes (#126). A trailing `# comment` is stripped from an unquoted value
   when the `#` has a space in front of it, so `CAPTURE_INTERVAL_SECONDS=60  # a minute` works;
@@ -1188,18 +1191,18 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   `BLOCKED_BUNDLE_IDS` and `BLOCKED_URL_HOSTS` now accept `,` or `;`, while the two regex keys
   stay semicolon-only — a comma is legal inside a quantifier such as `{2,3}` — and warn when a
   value looks comma-separated.
-- A key nothing reads is named rather than silently ignored (#126). `worklens config-dump` and
+- A key nothing reads is named rather than silently ignored (#126). `daytrace config-dump` and
   the menu list unknown keys from your `.env` files with the nearest real key
   (`CAPTURE_INTERVAL_SECS` → `CAPTURE_INTERVAL_SECONDS`). Unknown keys stay non-fatal, exactly as
   retired keys do; key names only are ever printed, never values.
 - "Update and restart…" relaunches into the configuration the app was actually reading (#129).
-  Worklens records the file `WORKLENS_ENV_FILE` named at `~/Library/Application
+  Daytrace records the file `WORKLENS_ENV_FILE` named at `~/Library/Application
   Support/Worklens/.launch-env`, and `scripts/launch.sh --restore` — which `scripts/update.sh`
   calls — passes exactly that file back. A missing record, or one naming a file that is gone,
   falls back to the installed configuration as before. `make run` is unchanged on purpose: it is
   a launch from a checkout, not a restart, and it now prints one line saying that a Finder or
   login-item launch will not read this checkout's `.env`.
-- The README is written for someone who wants to *use* Worklens (#127): about 1 600 words with
+- The README is written for someone who wants to *use* Daytrace (#127): about 1 600 words with
   what you get, what leaves your Mac, install, the first run, **what it costs** (≈ $0.40 a day,
   ≈ $9 a month, with `DAILY_BUDGET_USD` as a hard stop), the privacy controls, how it works and
   where the two API keys come from — including the billing-enabled-Gemini-project warning, which
@@ -1228,7 +1231,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   notices when an update changes `AppIcon.icns`, re-registers the bundle with Launch Services
   and restarts Notification Center, so the next banner has the new icon. On a Mac that already
   shows the old one, `killall NotificationCenter usernoted` clears it.
-- **A day on battery no longer falls apart into one-minute blocks.** On battery Worklens takes a
+- **A day on battery no longer falls apart into one-minute blocks.** On battery Daytrace takes a
   screenshot every five minutes instead of every minute, but the timeline still joined frames as
   if they were a minute apart, so a morning of work became a row of one-minute blocks and the
   Weeks calendar had nothing long enough to draw. Each screenshot now records the interval it was
@@ -1245,14 +1248,14 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   while notifications have **never been asked for** — not only when they were denied — is
   mirrored onto the menu, and the "your first report is on its way" notice is mirrored with the
   rest. Four banners that wrote their own copy now say it in the same voice as the others, and
-  About Worklens reads how this copy is signed without spawning `codesign`. `worklens uninstall`
+  About Daytrace reads how this copy is signed without spawning `codesign`. `daytrace uninstall`
   clears the certificate's Code Signing trust setting for real — it exports the certificate first,
   because the command it runs takes a file rather than a name — and points at Keychain Access
   whether the step succeeded or not.
 
 - **The pause hotkey can be set from the keyboard, and reads right on any layout (#154).** The
   recorder in Settings → Privacy was a bare view that only a mouse click could start: VoiceOver
-  skipped it and Full Keyboard Access could not reach it, on the one control that stops Worklens
+  skipped it and Full Keyboard Access could not reach it, on the one control that stops Daytrace
   looking. It is now a button with a role, a label and a value — Tab reaches it, Space or Return
   starts it, Escape cancels, and the new combination is announced. The letter it shows comes from
   the *active keyboard layout* rather than the US-ANSI table, so an AZERTY or German keyboard is
@@ -1316,7 +1319,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
   seconds" summary, a short copy of it sits in the README under the hero, the Privacy tab and
   `.env.example` say where the update check goes, and a test fails the build if a new host
   appears in `Sources/` without a row.
-- A first run no longer claims Worklens "lost Screen Recording permission" it was never given
+- A first run no longer claims Daytrace "lost Screen Recording permission" it was never given
   (#117). The notification, the menu line and the problem row now say *not on yet* until the
   grant has existed once, and the outage is remembered in `app_state`, so relaunching to make a
   fresh grant take effect does not post the same banner again.
@@ -1325,7 +1328,7 @@ follows from that, and nothing is deleted on upgrade: no table is dropped (`repo
 - A capture tick can no longer raise the macOS Automation dialog (#117). The browser URL probe
   runs for an allowed browser and skips every other one, so the consent dialog appears only when
   you ask for it — and it no longer times out unanswered.
-- An installed Worklens keeps its update item (#119). `scripts/bundle.sh` stamps the checkout's
+- An installed Daytrace keeps its update item (#119). `scripts/bundle.sh` stamps the checkout's
   path into the bundle, so a copy in `/Applications` still knows where it came from — before
   this, installing the app silently turned off "Update and restart…" and every automatic update
   with it. `make update` now also quits, re-installs and relaunches the installed copy; it used

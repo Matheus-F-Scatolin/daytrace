@@ -45,7 +45,7 @@ signature, and the permissions macOS ties to it, survive updates.
 It opens on a sample week you can look around before connecting anything.
 
 It names every step and asks once, then builds and installs Daytrace into
-`~/Library/Application Support/Worklens/src`¹ and opens it. Safe to re-run. Leave that folder
+`~/Library/Application Support/Worklens/src` and opens it. Safe to re-run. Leave that folder
 where it is, or the app can no longer update itself.
 
 To remove it, open Settings → Advanced → **Uninstall Daytrace…**: it shows what goes before
@@ -68,10 +68,6 @@ git clone https://github.com/Matheus-F-Scatolin/daytrace.git
 cd daytrace
 make setup
 ```
-
-<sub>¹ Daytrace was called Worklens until December 2026; its data folder keeps that name,
-`worklens` still runs the `daytrace` command, and an update replaces an installed `Worklens.app`
-with `Daytrace.app`.</sub>
 
 ## First run
 

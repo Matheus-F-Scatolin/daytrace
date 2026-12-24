@@ -5,7 +5,7 @@ import WorklensCore
 /// item runs — pull, build, sign, relaunch.
 ///
 /// This is not CI: a GitHub runner cannot reach this Mac, and the interesting half of the round
-/// trip (the release build, the `Worklens Dev` signature, the relaunch) only means anything here.
+/// trip (the release build, the `Daytrace Dev` signature, the relaunch) only means anything here.
 /// So the app that is already running does the polling, and `scripts/update.sh` does the work it
 /// has always done.
 ///

@@ -8,7 +8,7 @@ import Foundation
 /// Two things about this permission that the Screen Recording one does not have:
 ///
 /// - **It is bound to the code signature.** An ad-hoc rebuild is a different binary as far as TCC
-///   is concerned, so the grant is lost; the "Worklens Dev" certificate is what makes it stick.
+///   is concerned, so the grant is lost; the "Daytrace Dev" certificate is what makes it stick.
 /// - **From a terminal, TCC attributes the request to the terminal.** `swift run Worklens
 ///   capture-once` needs Accessibility granted to Terminal or iTerm, not to Daytrace; the bundled
 ///   app needs its own grant.

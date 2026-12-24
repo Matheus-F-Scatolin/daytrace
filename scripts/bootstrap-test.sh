@@ -94,7 +94,7 @@ EOF
 # Neither writes to calls unless it is asked to make something, so the runs above stay silent.
 cat > "$BIN/security" <<'EOF'
 #!/bin/bash
-[[ "$1" == find-identity && -e "$STUB_STATE/cert" ]] && echo '  1) 3F9A0C1E "Worklens Dev"'
+[[ "$1" == find-identity && -e "$STUB_STATE/cert" ]] && echo '  1) 3F9A0C1E "Daytrace Dev"'
 exit 0
 EOF
 cat > "$TMP/make-dev-cert.sh" <<'EOF'

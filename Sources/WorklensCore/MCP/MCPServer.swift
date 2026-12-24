@@ -198,14 +198,14 @@ public struct MCPServer: Sendable {
         let milliseconds = Int((elapsed * 1000).rounded())
         guard let request = try? JSONRPCRequest.decode(line.trimmingCharacters(in: .whitespacesAndNewlines))
         else {
-            return "worklens mcp: unreadable request -> \(outcome(of: response)) in \(milliseconds) ms"
+            return "daytrace mcp: unreadable request -> \(outcome(of: response)) in \(milliseconds) ms"
         }
         guard request.id != nil else { return nil }
         var what = request.method
         if request.method == "tools/call", let name = request.arguments["name"]?.stringValue {
             what += " " + name.prefix(64)
         }
-        return "worklens mcp: \(what) -> \(outcome(of: response)) in \(milliseconds) ms"
+        return "daytrace mcp: \(what) -> \(outcome(of: response)) in \(milliseconds) ms"
     }
 
     /// `ok`, `tool error` (a result with `isError`), `error <code>`, or `no response`.

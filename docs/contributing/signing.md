@@ -16,7 +16,7 @@ Keychain dialog — see [below](#the-keychain-dialog-after-every-rebuild).
 make dev-cert     # once per Mac
 ```
 
-It creates a `Worklens Dev` certificate, imports it into your login keychain, sets the key's
+It creates a `Daytrace Dev` certificate, imports it into your login keychain, sets the key's
 partition list and marks it trusted for code signing — the last two being the steps Certificate
 Assistant does not do, and without which `codesign` either refuses the identity outright or
 raises a keychain dialog on every build. Expect **two** prompts: your login password, typed in
@@ -34,7 +34,7 @@ macOS sees a signature it has not seen before, so it asks for Screen Recording a
 one final time. Settings → Permissions says which signature the running build carries, so you
 can tell "this Mac has no certificate" from "this build was made before the certificate existed".
 
-This certificate is for **building from source**, which today is the only way to run Worklens. A
+This certificate is for **building from source**, which today is the only way to run Daytrace. A
 release build would be signed with an Apple Developer ID and notarized; this project has no
 Apple Developer account, so that path does not exist yet.
 
@@ -44,11 +44,11 @@ Apple Developer account, so that path does not exist yet.
 1. Open Keychain Access — it lives in `/System/Library/CoreServices/Applications/`, not in
    Applications → Utilities, so Spotlight or `open` is the quickest way there.
 2. Keychain Access menu (the app menu, in the menu bar) → Certificate Assistant → Create a
-   Certificate… → Name `Worklens Dev`, Identity Type `Self Signed Root`, Certificate Type
+   Certificate… → Name `Daytrace Dev`, Identity Type `Self Signed Root`, Certificate Type
    `Code Signing`.
 3. **Trust it for code signing.** The wizard does not, and `codesign` refuses an untrusted
    identity — `find-identity` reports it as `CSSMERR_TP_NOT_TRUSTED` and finds 0 *valid*
-   identities. Search the login keychain for `Worklens`, double-click the certificate, expand
+   identities. Search the login keychain for `Daytrace`, double-click the certificate, expand
    ▸ Trust, set **Code Signing** to **Always Trust** (that row only, not the blanket "When
    using this certificate"), close the window and authenticate.
 4. The first `make sign` will raise "codesign wants to access key …" — click **Always Allow**.

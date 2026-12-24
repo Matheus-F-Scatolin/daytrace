@@ -655,7 +655,7 @@ private extension Config {
                 can rewrite must not be able to take that away (#34).
                 Keep it on this Mac's own disk. Point it at iCloud Drive, Dropbox, Google Drive, OneDrive or a
                 network share and Daytrace refuses to capture: a file provider syncs the SQLite write-ahead log
-                out from under an open database, and the lock that keeps two Worklenses off one history is a
+                out from under an open database, and the lock that keeps two copies of Daytrace off one history is a
                 kernel lock this Mac cannot enforce on another one. Two Macs means two installs with two data
                 directories; the histories do not merge.
                 """,
@@ -847,7 +847,7 @@ private extension Config {
                 Poll origin/main and, when it moves, run the same pull -> build -> sign -> relaunch round
                 trip as Settings → General → Updates' "Update and restart…". Only ever touches the
                 checkout the running app was built from, and only when that checkout is clean, on main,
-                and this Mac has the "Worklens Dev" signing certificate (`make dev-cert`): an ad-hoc
+                and this Mac has the "Daytrace Dev" signing certificate (`make dev-cert`): an ad-hoc
                 signature would cost you Screen Recording and Accessibility.
                 Daytrace quits and comes back about a minute later; nothing is captured in between.
                 Off by default, so a new commit on main never rebuilds your app until you ask: "Check

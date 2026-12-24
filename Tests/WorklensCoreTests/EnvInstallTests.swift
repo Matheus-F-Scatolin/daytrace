@@ -58,7 +58,7 @@ struct EnvInstallTests {
         #expect(values["GEMINI_API_KEY"] == "g")
         #expect(result.text.contains("# my own notes"))
         #expect(result.added == ["GEMINI_API_KEY"])
-        #expect(result.text.contains("# Added by `worklens install-env` from /Users/dev/worklens."))
+        #expect(result.text.contains("# Added by `daytrace install-env` from /Users/dev/worklens."))
     }
 
     @Test("a disagreement is listed and the installed value stays")
@@ -121,7 +121,7 @@ struct EnvInstallTests {
 
         #expect(result.dataDir == "/Users/dev/worklens/data")
         #expect(result.text.contains("DATA_DIR=/Users/dev/worklens/data"))
-        #expect(result.text.contains("# Pinned by `worklens install-env`"))
+        #expect(result.text.contains("# Pinned by `daytrace install-env`"))
     }
 
     @Test("--no-pin leaves DATA_DIR exactly as written and reports where it will point")

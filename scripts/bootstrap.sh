@@ -37,7 +37,8 @@ REPO_URL="https://github.com/Matheus-F-Scatolin/daytrace.git"
 SRC="$HOME/Library/Application Support/Worklens/src"
 # The certificate script, for a run with no checkout yet: the same place this script came from.
 CERT_URL="https://raw.githubusercontent.com/Matheus-F-Scatolin/daytrace/main/scripts/make-dev-cert.sh"
-CERT_NAME="Worklens Dev"
+CERT_NAME="Daytrace Dev"
+LEGACY_CERT_NAME="Worklens Dev"  # before the rename; a Mac that has it keeps using it
 
 DRY_RUN=0
 ASSUME_YES=0
@@ -240,7 +241,10 @@ EOF
 # made here instead, right after the one yes and before anything slow: security, codesign and
 # /usr/bin/openssl come with macOS, so it needs no developer tools. setup.sh's own certificate
 # step then finds it there and does nothing.
-cert_ready() { security find-identity -v -p codesigning 2>/dev/null | grep -Fq "\"$CERT_NAME\""; }
+cert_ready() {
+  security find-identity -v -p codesigning 2>/dev/null \
+    | grep -Fq -e "\"$CERT_NAME\"" -e "\"$LEGACY_CERT_NAME\""
+}
 
 needs_cert=0
 if (( ! CLONE_ONLY )) && ! cert_ready; then needs_cert=1; fi
