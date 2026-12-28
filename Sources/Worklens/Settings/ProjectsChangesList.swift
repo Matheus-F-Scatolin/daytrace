@@ -178,17 +178,17 @@ private struct ChangeRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 14) {
-                HStack(spacing: 14) {
+                ControlsRow(spacing: 14) {
                     Text(line.sentence)
                         .font(ReaderTheme.Size.rowTitle)
                         .foregroundStyle(line.undone ? ReaderTheme.muted : ReaderTheme.text)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                } controls: {
+                    // It names whichever client made the change, so it can be long.
                     Text(CatalogChangeLines.byline(line))
                         .font(ReaderTheme.Size.small)
                         .foregroundStyle(ReaderTheme.muted)
                         .monospacedDigit()
-                        .fixedSize()
                 }
                 .accessibilityElement(children: .combine)
                 .settingsShake(shakes, reduceMotion: reduceMotion)

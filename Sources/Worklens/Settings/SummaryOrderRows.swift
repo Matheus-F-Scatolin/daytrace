@@ -38,7 +38,7 @@ struct SummaryOrderRowLayout<Trailing: View, Tail: View>: View {
         let quiet = !inUse && (place?.movable ?? false)
         let shownNote = note ?? (fallback != nil && !isConnected ? SettingsRowNote(text: fact, tone: .attention) : nil)
         ConnectionRowStack {
-            HStack(alignment: .center, spacing: 20) {
+            ControlsRow {
                 HStack(alignment: .center, spacing: 12) {
                     SummaryOrderGrip(provider: provider, rowHovered: hovered)
                     HStack(alignment: .center, spacing: 12) {
@@ -77,6 +77,7 @@ struct SummaryOrderRowLayout<Trailing: View, Tail: View>: View {
                             }
                         }
                         .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: shownNote)
+                        .controlsRowText()
                     }
                     .accessibilityElement(children: .combine)
                     .summaryOrderActions(provider, place: place, move: move)
@@ -86,9 +87,8 @@ struct SummaryOrderRowLayout<Trailing: View, Tail: View>: View {
                         }
                     }
                 }
-                Spacer(minLength: 0)
-                HStack(spacing: 10) { trailing(hovered || (place?.held ?? false)) }
-                    .fixedSize()
+            } controls: {
+                trailing(hovered || (place?.held ?? false))
             }
             .padding(.vertical, 12)
             .frame(minHeight: 56)

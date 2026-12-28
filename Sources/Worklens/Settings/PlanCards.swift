@@ -142,14 +142,15 @@ private struct PlanStatusStrip: View {
             Image(systemName: strip.kind == .limit ? "exclamationmark.triangle" : "info.circle")
                 .font(ReaderTheme.Size.rowDetail)
                 .accessibilityHidden(true)
-            Text(strip.text)
-                .font(ReaderTheme.Size.rowDetail)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button(String(localized: "Learn more\u{2026}", comment: "Button"), action: learnMore)
-                .buttonStyle(.settingsLink)
-                .font(ReaderTheme.Size.rowDetail)
-                .fixedSize()
+            ControlsRow(alignment: .firstTextBaseline, spacing: 8, minimumText: 180) {
+                Text(strip.text)
+                    .font(ReaderTheme.Size.rowDetail)
+                    .fixedSize(horizontal: false, vertical: true)
+            } controls: {
+                Button(String(localized: "Learn more\u{2026}", comment: "Button"), action: learnMore)
+                    .buttonStyle(.settingsLink)
+                    .font(ReaderTheme.Size.rowDetail)
+            }
         }
         .foregroundStyle(strip.kind == .limit ? ReaderTheme.warn : ReaderTheme.accentInk)
         .padding(.horizontal, 10)

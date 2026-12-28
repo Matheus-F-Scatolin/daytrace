@@ -21,12 +21,17 @@ struct GettingStartedTile<Art: View>: View {
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 0) {
-                art(hovered)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 108)
-                    .background(ReaderTheme.rail)
-                    .clipped()
-                    .overlay(alignment: .bottom) { SettingsHairline() }
+                // The drawing shrinks on a card narrower than it is. At its fixed size it held the
+                // three cards, and with them all of General, wider than a small window.
+                GeometryReader { card in
+                    art(hovered)
+                        .scaleEffect(min(1, card.size.width / 180))
+                        .frame(width: card.size.width, height: card.size.height)
+                }
+                .frame(height: 108)
+                .background(ReaderTheme.rail)
+                .clipped()
+                .overlay(alignment: .bottom) { SettingsHairline() }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(title)

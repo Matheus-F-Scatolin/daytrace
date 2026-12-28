@@ -134,7 +134,7 @@ struct SettingsRow<Control: View, Leading: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 20) {
+        ControlsRow {
             HStack(alignment: .center, spacing: 12) {
                 leading
                 VStack(alignment: .leading, spacing: 1) {
@@ -164,11 +164,11 @@ struct SettingsRow<Control: View, Leading: View>: View {
                 }
                 // A note arriving, changing or leaving fades instead of snapping (D4).
                 .animation(Theme.Motion.status(reduceMotion: reduceMotion), value: note)
+                .controlsRowText()
             }
             .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
-            HStack(spacing: 10) { control }
-                .fixedSize()
+        } controls: {
+            ControlsFlow { control }
                 // D7: the check that says this row's control was saved, just left of it, taking
                 // no room of its own.
                 .overlay(alignment: .leading) {
@@ -938,11 +938,11 @@ struct SettingsConfirm: View {
     let confirm: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
+        ControlsRow {
             Text(question)
                 .font(ReaderTheme.Size.rowTitle)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+        } controls: {
             Button(String(localized: "Cancel", comment: "Button"), action: cancel)
                 .buttonStyle(.settings)
                 .keyboardShortcut(.cancelAction)

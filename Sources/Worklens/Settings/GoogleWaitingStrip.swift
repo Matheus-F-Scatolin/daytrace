@@ -17,11 +17,12 @@ struct GoogleWaitingStrip: View {
                 .controlSize(.small)
                 .tint(ReaderTheme.accent)
                 .accessibilityHidden(true)
-            HStack(spacing: 10) {
+            ControlsRow {
                 Text(CalendarRow.waitingLine)
                     .font(ReaderTheme.Size.rowDetail)
                     .foregroundStyle(ReaderTheme.text)
-                Spacer(minLength: 8)
+                    .fixedSize(horizontal: false, vertical: true)
+            } controls: {
                 Button(String(localized: "Open it again", comment: "Button"), action: reopen)
                     .buttonStyle(.settingsLink)
                 Button(String(localized: "Cancel", comment: "Button"), action: cancel)

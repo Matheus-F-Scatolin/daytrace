@@ -351,15 +351,17 @@ struct SettingsStatusLine: View {
                     .fill(dot(status.kind))
                     .frame(width: 8, height: 8)
                     .accessibilityHidden(true)
-                (Text(status.headline).fontWeight(.semibold)
-                    + Text(" · " + status.detail).foregroundColor(ReaderTheme.muted))
-                    .font(ReaderTheme.Size.rowTitle)
-                    .foregroundStyle(ReaderTheme.text)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                if let label = status.remedyLabel, let remedy = status.remedy {
-                    Button(label) { model.performSettingsRemedy(remedy) }
-                        .buttonStyle(.settingsLink)
+                ControlsRow {
+                    (Text(status.headline).fontWeight(.semibold)
+                        + Text(" · " + status.detail).foregroundColor(ReaderTheme.muted))
+                        .font(ReaderTheme.Size.rowTitle)
+                        .foregroundStyle(ReaderTheme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                } controls: {
+                    if let label = status.remedyLabel, let remedy = status.remedy {
+                        Button(label) { model.performSettingsRemedy(remedy) }
+                            .buttonStyle(.settingsLink)
+                    }
                 }
             }
             .padding(.horizontal, 14)
