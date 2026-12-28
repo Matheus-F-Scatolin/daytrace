@@ -135,14 +135,57 @@ public enum FocusedWindowSelector {
     /// anyone is looking at.
     public static let minimumSide: CGFloat = 40
 
-    /// The first normal (layer 0), visible, window-sized entry owned by `pid`. The window list is
-    /// front-to-back, so that is the focused window. Nil when the app has none on screen.
-    public static func select(_ windows: [WindowCandidate], pid: pid_t) -> WindowCandidate? {
-        windows.first {
+    /// How far the window list and Accessibility may disagree about one window's edges, in points.
+    static let frameTolerance: CGFloat = 2
+
+    /// No toolbar or tab strip is taller than this; see `behindStrip`.
+    static let maximumStripHeight: CGFloat = 160
+
+    /// The app's focused window: a normal (layer 0), visible, window-sized entry owned by `pid`.
+    ///
+    /// Being in front is not enough to be it. In full screen an app's toolbar is a window of its
+    /// own in front of the content (Chrome's tab strip, Finder's and Safari's toolbar), and a tab's
+    /// hover card is one too. So when Accessibility says where the focused window is
+    /// (`focusedFrame`), the answer is the front entry in that place. Failing that it is the front
+    /// entry around it, because After Effects calls a panel inside its window the focused one, and
+    /// nil when there is neither: a picture of some other window would be the wrong one. Without
+    /// that frame (the grant is optional) it is the front entry, or the content under it when the
+    /// front one is a strip.
+    public static func select(
+        _ windows: [WindowCandidate], pid: pid_t, focusedFrame: CGRect? = nil
+    ) -> WindowCandidate? {
+        let eligible = windows.filter {
             $0.ownerPID == pid && $0.layer == 0 && $0.alpha > 0
                 && $0.bounds.width >= minimumSide && $0.bounds.height >= minimumSide
         }
+        guard let focusedFrame else {
+            return eligible.first.map { behindStrip($0, in: eligible) }
+        }
+        let inPlace = eligible.first {
+            near($0.bounds.minX, focusedFrame.minX) && near($0.bounds.minY, focusedFrame.minY)
+                && near($0.bounds.width, focusedFrame.width)
+                && near($0.bounds.height, focusedFrame.height)
+        }
+        return inPlace ?? eligible.first {
+            $0.bounds.insetBy(dx: -frameTolerance, dy: -frameTolerance).contains(focusedFrame)
+        }
     }
+
+    /// The tallest window with the same left and right edges as `front`, when `front` is short
+    /// enough to be a toolbar; otherwise `front` itself.
+    private static func behindStrip(
+        _ front: WindowCandidate, in eligible: [WindowCandidate]
+    ) -> WindowCandidate {
+        guard front.bounds.height <= maximumStripHeight else { return front }
+        return eligible
+            .filter {
+                near($0.bounds.minX, front.bounds.minX) && near($0.bounds.width, front.bounds.width)
+                    && $0.bounds.height > maximumStripHeight
+            }
+            .max { $0.bounds.height < $1.bounds.height } ?? front
+    }
+
+    private static func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) <= frameTolerance }
 
     /// Parses `CGWindowListCopyWindowInfo`'s dictionaries, keeping the order. An entry missing a
     /// field it needs is dropped rather than guessed at.
@@ -284,7 +327,11 @@ public actor ScreenCaptureService: ScreenCapturing {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         guard let raw = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]]
         else { return nil }
-        return FocusedWindowSelector.select(FocusedWindowSelector.candidates(fromWindowList: raw), pid: pid)
+        return FocusedWindowSelector.select(
+            FocusedWindowSelector.candidates(fromWindowList: raw),
+            pid: pid,
+            focusedFrame: AccessibilitySnapshotter.focusedWindowFrame(pid: pid)
+        )
     }
 
     public func captureFocusedWindow(pid: pid_t) async throws -> CapturedFrame {
@@ -309,6 +356,9 @@ public actor ScreenCaptureService: ScreenCapturing {
             config.showsCursor = false
             config.capturesAudio = false
             config.ignoreShadowsSingleWindow = true
+            // By default ScreenCaptureKit draws the window's whole family (its parent, toolbar and
+            // popovers) and shrinks it to fit this window's size, which leaves black bars.
+            if #available(macOS 14.2, *) { config.includeChildWindows = false }
 
             let image = try await SCScreenshotManager.captureImage(
                 contentFilter: filter, configuration: config
