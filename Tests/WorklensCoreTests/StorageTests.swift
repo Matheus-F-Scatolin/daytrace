@@ -66,6 +66,7 @@ struct DatabaseTests {
         #expect(columns == [
             "capture_id", "coverage", "node_count", "text_chars", "elapsed_ms",
             "text_hash", "document_url", "text", "redactions_json", "created_at",
+            "is_cut", "is_sensitive_on_screen",
         ])
         // Nullable, because nothing is known about how a pre-#53 frame was captured.
         let old = try queue.read { try Capture.fetchOne($0, key: "before-v4") }

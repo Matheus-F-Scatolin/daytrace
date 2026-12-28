@@ -180,12 +180,15 @@ private struct Harness {
     func addAXSnapshot(
         _ capture: Capture,
         text: String = "[AXStaticText] worklens — README.md",
-        coverage: AXSnapshot.Coverage = .full
+        coverage: AXSnapshot.Coverage = .full,
+        isCut: Bool = false,
+        isSensitiveOnScreen: Bool = false
     ) throws -> AXSnapshotRecord {
         let record = AXSnapshotRecord(
             captureId: capture.id, coverage: coverage, nodeCount: 40, textChars: text.count,
             elapsedMs: 51, textHash: AXOutline.hash(text), text: text,
-            redactionsJson: nil, createdAt: capture.capturedAt
+            redactionsJson: nil, isCut: isCut, isSensitiveOnScreen: isSensitiveOnScreen,
+            createdAt: capture.capturedAt
         )
         try axSnapshots.insert(record)
         return record
@@ -608,6 +611,49 @@ struct DescribeWorkerTextTests {
         #expect(request.imageJPEG != nil)
         #expect(request.userPrompt.contains("partial coverage"))
         #expect(request.userPrompt.contains("from the window text and the screenshot"))
+    }
+
+    @Test("a covered window whose text was cut sends the picture too")
+    func cutTextSendsBoth() async throws {
+        let harness = try Harness(describer: StubDescriber(json: goodJSON()))
+        defer { harness.cleanUp() }
+        let capture = try harness.addCapture()
+        try harness.addAXSnapshot(capture, coverage: .full, isCut: true)
+
+        _ = try await harness.worker.processOne(captureId: capture.id)
+        let request = try #require(harness.describer.requests.first)
+        #expect(request.imageJPEG != nil)
+        #expect(request.userPrompt.contains("partial coverage"))
+    }
+
+    @Test("something sensitive on screen keeps the picture here, however little the text covers",
+          arguments: [AXSnapshot.Coverage.full, .partial])
+    func sensitiveOnScreenHoldsThePicture(coverage: AXSnapshot.Coverage) async throws {
+        let harness = try Harness(describer: StubDescriber(json: goodJSON()))
+        defer { harness.cleanUp() }
+        let capture = try harness.addCapture()
+        try harness.addAXSnapshot(capture, coverage: coverage, isCut: true, isSensitiveOnScreen: true)
+
+        _ = try await harness.worker.processOne(captureId: capture.id)
+        let request = try #require(harness.describer.requests.first)
+        #expect(request.imageJPEG == nil)
+        #expect(request.userPrompt.contains("from the window text above"))
+    }
+
+    @Test("a held picture is not sent when its text is gone either")
+    func heldPictureWithoutText() async throws {
+        let harness = try Harness(describer: StubDescriber(json: goodJSON()))
+        defer { harness.cleanUp() }
+        let capture = try harness.addCapture()
+        try harness.addAXSnapshot(capture, text: "", isSensitiveOnScreen: true)
+
+        let outcome = try await harness.worker.processOne(captureId: capture.id)
+        guard case let .failed(message) = outcome else {
+            Issue.record("expected .failed, got \(outcome)")
+            return
+        }
+        #expect(message.contains("sensitive"))
+        #expect(harness.describer.callCount == 0)
     }
 
     @Test("a frame with a picture and no outline is d1's image-only call")

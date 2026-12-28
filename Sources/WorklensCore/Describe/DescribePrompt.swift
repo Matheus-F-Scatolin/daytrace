@@ -57,9 +57,11 @@ public enum DescribePrompt {
     /// the last moment, because the prompt's wording and the request's parts have to agree: one
     /// value decides both.
     public enum Mode: String, Sendable, Equatable, CaseIterable, Codable {
-        /// A fully covered window: the outline and no picture at all.
+        /// A fully covered window whose outline is whole, or one with something sensitive on
+        /// screen: the outline and no picture at all.
         case text
-        /// A partly covered one: the outline plus the screenshot that has the rest.
+        /// A partly covered one, or an outline that was cut: the text plus the screenshot that
+        /// has the rest.
         case textAndImage = "text+image"
         /// No usable text — a game, a VM, a canvas, or a frame whose outline was dropped.
         case image
@@ -68,14 +70,18 @@ public enum DescribePrompt {
         public var sendsText: Bool { self != .image }
 
         /// The one place the three renderings are chosen (#50: text-only for `.full`, text plus
-        /// image for `.partial`, image-only otherwise). A frame with text but no picture is
+        /// image for `.partial` or a cut outline, image-only otherwise). Text can be redacted and
+        /// a picture cannot, so a frame with something sensitive on screen sends its text alone.
+        /// A frame with text but no picture is
         /// text-only whatever its grade — there is nothing else to send.
         public static func forFrame(
-            hasText: Bool, coverage: AXSnapshot.Coverage?, hasImage: Bool
+            hasText: Bool, coverage: AXSnapshot.Coverage?, hasImage: Bool,
+            isCut: Bool = false, isSensitiveOnScreen: Bool = false
         ) -> Mode {
             guard hasText else { return .image }
+            if isSensitiveOnScreen { return .text }
             switch coverage {
-            case .some(.full): return .text
+            case .some(.full): return isCut && hasImage ? .textAndImage : .text
             case .some(.partial): return hasImage ? .textAndImage : .text
             default: return hasImage ? .image : .text
             }
@@ -500,7 +506,9 @@ public enum DescribePrompt {
     /// "the walk did not reach it".
     static func windowTextBlock(_ input: Input) -> String? {
         guard input.mode.sendsText, let text = input.windowText?.nonEmpty else { return nil }
-        let grade = (input.coverage ?? .partial).rawValue
+        // An outline that needs its picture is not the whole window, whatever the walk reached.
+        let coverage = input.mode == .textAndImage ? .partial : input.coverage ?? .partial
+        let grade = coverage.rawValue
         return "Focused window text (accessibility outline, \(grade) coverage):\n\(text)"
     }
 

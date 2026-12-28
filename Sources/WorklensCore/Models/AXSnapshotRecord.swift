@@ -31,6 +31,12 @@ public struct AXSnapshotRecord: Codable, FetchableRecord, PersistableRecord, Sen
     public var text: String?
     /// `TextRedactor` counts, as `{"card": 1}`. Nil when nothing was replaced.
     public var redactionsJson: String?
+    /// Whether `text` leaves out something the walk read, which is what sends the screenshot
+    /// along. False on rows from before the column.
+    public var isCut: Bool
+    /// Whether a redaction rule matched something visible in the window, in the text as it was
+    /// before the cut. It keeps the screenshot on this Mac. False on rows from before the column.
+    public var isSensitiveOnScreen: Bool
     public var createdAt: Date
 
     public init(
@@ -43,6 +49,8 @@ public struct AXSnapshotRecord: Codable, FetchableRecord, PersistableRecord, Sen
         documentUrl: String? = nil,
         text: String? = nil,
         redactionsJson: String? = nil,
+        isCut: Bool = false,
+        isSensitiveOnScreen: Bool = false,
         createdAt: Date = Date()
     ) {
         self.captureId = captureId
@@ -54,6 +62,8 @@ public struct AXSnapshotRecord: Codable, FetchableRecord, PersistableRecord, Sen
         self.documentUrl = documentUrl
         self.text = text
         self.redactionsJson = redactionsJson
+        self.isCut = isCut
+        self.isSensitiveOnScreen = isSensitiveOnScreen
         self.createdAt = createdAt
     }
 

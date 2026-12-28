@@ -38,6 +38,11 @@ public struct AXSnapshot: Sendable, Equatable {
     /// The rendered outline. Redacted before it is stored or sent — never by this type (#49, #53).
     public var text: String
     public var textHash: String
+    /// Whether `text` leaves out something the walk read.
+    public var isCut: Bool
+    /// What is visible in the window, uncut and **unredacted**. It exists to be checked for
+    /// sensitive text before a screenshot may be sent, and is dropped with this value.
+    public var onScreenText: String
     public var coverage: Coverage
     public var elapsedMs: Int
     /// Set on Electron apps before walking; side-effect-free, no reset needed.
@@ -57,6 +62,8 @@ public struct AXSnapshot: Sendable, Equatable {
         nodes: [AXNode] = [],
         text: String = "",
         textHash: String = AXOutline.hash(""),
+        isCut: Bool = false,
+        onScreenText: String = "",
         coverage: Coverage = .none,
         elapsedMs: Int = 0,
         didSetManualAccessibility: Bool = false,
@@ -69,6 +76,8 @@ public struct AXSnapshot: Sendable, Equatable {
         self.nodes = nodes
         self.text = text
         self.textHash = textHash
+        self.isCut = isCut
+        self.onScreenText = onScreenText
         self.coverage = coverage
         self.elapsedMs = elapsedMs
         self.didSetManualAccessibility = didSetManualAccessibility
@@ -345,8 +354,9 @@ public struct AccessibilitySnapshotter: AccessibilitySnapshotting {
             focused: focusedSource
         )
 
-        let text = AXOutline.render(
-            nodes: result.nodes, focused: result.focused, maxChars: limits.maxTextChars
+        let (text, isCut) = AXOutline.outline(
+            nodes: result.nodes, focused: result.focused, windowFrame: result.windowFrame,
+            maxChars: limits.maxTextChars
         )
         let snapshot = AXSnapshot(
             // From the window's own memoised read rather than a second `AXTitle` round-trip, so
@@ -358,6 +368,8 @@ public struct AccessibilitySnapshotter: AccessibilitySnapshotting {
             nodes: result.nodes,
             text: text,
             textHash: AXOutline.hash(text),
+            isCut: isCut,
+            onScreenText: AXOutline.onScreenText(nodes: result.nodes, windowFrame: result.windowFrame),
             coverage: AXSnapshot.Coverage.classify(
                 nodes: result.nodes.count,
                 textChars: text.count,
@@ -469,7 +481,8 @@ final class AXLiveElement: AXElementSource {
             frame: AXLiveElement.rect(values[6]),
             children: AXLiveElement.elements(values[7], timeout: timeout),
             parent: AXLiveElement.elements(values[8], timeout: timeout).first,
-            value: { AXLiveElement.stringify(secureSlot) }
+            value: { AXLiveElement.stringify(secureSlot) },
+            visibleValue: { [element] in AXLiveElement.visibleText(of: element, in: secureSlot) }
         )
         cached = read
         return read
@@ -487,6 +500,22 @@ final class AXLiveElement: AXElementSource {
         if let attributed = raw as? NSAttributedString { return attributed.string }
         if let number = raw as? NSNumber { return number.stringValue }
         return nil
+    }
+
+    /// The part of `slot`'s string inside `AXVisibleCharacterRange`: a terminal's or an editor's
+    /// value is the whole buffer, and only this much of it is in the picture. One extra
+    /// round-trip, made only for a value long enough to be cut.
+    private static func visibleText(of element: AXUIElement, in slot: CFTypeRef) -> String? {
+        guard let text = stringify(slot) else { return nil }
+        var raw: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXVisibleCharacterRangeAttribute as CFString, &raw) == .success,
+              let raw, CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
+        var range = CFRange()
+        // swiftlint:disable:next force_cast
+        guard AXValueGetValue(raw as! AXValue, .cfRange, &range), range.length > 0 else { return nil }
+        let ns = text as NSString
+        guard range.location >= 0, range.location + range.length <= ns.length else { return nil }
+        return ns.substring(with: NSRange(location: range.location, length: range.length))
     }
 
     static func rect(_ raw: CFTypeRef?) -> CGRect? {

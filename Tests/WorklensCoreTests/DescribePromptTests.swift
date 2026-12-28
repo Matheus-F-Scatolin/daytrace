@@ -213,6 +213,21 @@ struct DescribePromptModeChoiceTests {
         #expect(DescribePrompt.Mode.forFrame(hasText: false, coverage: nil, hasImage: true) == .image)
     }
 
+    @Test("cut text takes the picture with it, unless something sensitive is on screen")
+    func cutText() {
+        #expect(DescribePrompt.Mode.forFrame(
+            hasText: true, coverage: .full, hasImage: true, isCut: true
+        ) == .textAndImage)
+        #expect(DescribePrompt.Mode.forFrame(
+            hasText: true, coverage: .full, hasImage: false, isCut: true
+        ) == .text)
+        for coverage in [AXSnapshot.Coverage.full, .partial, .none] {
+            #expect(DescribePrompt.Mode.forFrame(
+                hasText: true, coverage: coverage, hasImage: true, isCut: true, isSensitiveOnScreen: true
+            ) == .text)
+        }
+    }
+
     @Test("a frame with text and no picture is text-only whatever its grade")
     func noPicture() {
         #expect(DescribePrompt.Mode.forFrame(hasText: true, coverage: .full, hasImage: false) == .text)

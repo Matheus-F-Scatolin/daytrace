@@ -393,7 +393,7 @@ private extension Config {
             help: "What one tick collects. Needs the Accessibility grant for anything but `screenshot`.",
             docs: """
                 What one tick collects. Needs the Accessibility grant for anything but `screenshot`.
-                  auto          - read the focused window's text, and screenshot only what it did not cover
+                  auto          - read the focused window's text, and screenshot what it did not cover or had to cut
                   accessibility - text only; a window that exposes nothing is recorded and left undescribed
                   screenshot    - pixels only, no accessibility read at all
                   both          - text and a screenshot every tick

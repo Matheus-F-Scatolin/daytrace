@@ -1022,6 +1022,28 @@ is in `AppIdentity.appSupportDir(home:)`, `scripts/app-identity.sh`, `scripts/bo
 `scripts/uninstall.sh` (the last two run with no checkout beside them), and each has a test. A link
 under the old name counts even while its disk is away. The rehearsal's folder keeps its name.
 
+## 2026-12-28: What is on screen goes first, and cut text takes its picture along
+
+Measured on 13,268 captures with window text: 85% were cut at 3,000 characters, 44% of what was
+sent was role names and indentation, and the Claude app's conversation, 36 to 39 levels down, was
+never reached by a walk that stopped at 24 and still called itself `full`.
+
+- **The walk goes to 60 levels**, picks the largest web area, and is not `full` when it left
+  children behind. The node budget and the deadline are unchanged and still bound the cost.
+- **The outline is bare text, on screen first and controls last.** The minimum for `full` went from
+  80 characters to 35, because lines no longer carry their role: on 493 short stored outlines that
+  changes the grade of 7.
+- **The 3,000-character limit stays.** When it cuts something, the screenshot is sent too. On past
+  Gemini calls a text-and-image frame averaged $0.00087 against $0.00072 for text alone.
+- **Unless a redaction rule matches something on screen.** Text can be redacted and a picture
+  cannot. The check runs on the text before the cut and only on what is visible, so a card number
+  scrolled out of view does not hold the picture back. A node with no usable frame counts as
+  visible, and a text too long to check counts as sensitive. What the walk never read is not
+  checked: that is the limit of this rule.
+
+The outline follows the scroll position, so scrolling changes its hash and can ask for a new
+description where the old one would have been inherited.
+
 ## Things only the user can do
 
 Settings → Connections checks the keys and the `claude_desktop_config.json` entry, and

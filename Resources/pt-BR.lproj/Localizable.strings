@@ -178,7 +178,7 @@
 "What it never records" = "O que ele nunca registra";
 "What leaves your Mac" = "O que sai do seu Mac";
 "What stops it" = "O que o interrompe";
-"A screenshot, only when the focused window's own text did not already cover it" = "Uma captura de tela, apenas quando o texto da própria janela em foco já não bastava";
+"A screenshot of the focused window, when its own text does not cover it or is too long to send whole" = "Uma captura de tela da janela em foco, quando o texto dela não a cobre ou é longo demais para ir inteiro";
 "Metadata about the moment: the timestamp, which display, the frontmost app's bundle id and name, the window title" = "Metadados do momento: o horário, qual monitor, o bundle id e o nome do app em primeiro plano, o título da janela";
 "The focused window's text, but only if you grant Accessibility" = "O texto da janela em foco, mas só se você conceder Acessibilidade";
 "A short text description of each frame: one or two sentences, an app label and a task label from your own taxonomy." = "Uma breve descrição em texto de cada quadro: uma ou duas frases, um rótulo de app e um rótulo de tarefa da sua própria taxonomia.";

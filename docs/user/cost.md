@@ -83,7 +83,8 @@ yesterday's — and the summaries and timeline for those days stay.
   price of a coarser timeline.
 - **Send smaller images.** `MEDIA_RESOLUTION_LOW` halves the image tokens of the frames that do
   carry a picture. With `CAPTURE_SOURCE=auto` and Accessibility granted, a window whose own text
-  already covers it is described from that text and never photographed at all.
+  covers it and fits whole is described from that text and never photographed. Text that had to be
+  cut takes its picture along, which costs about 20% more for that frame.
 - **Use a cheaper describer.** `DESCRIBE_MODEL=gemini-2.5-flash-lite` ($0.10 / $0.40 per M) takes
   the describe line to a few cents a day.
 
