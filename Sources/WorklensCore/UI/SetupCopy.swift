@@ -97,7 +97,7 @@ public enum SetupCopy {
 
         /// `PRIVACY.md` \u{00A7} "What it records".
         public static let records = [
-            L10n.string("A screenshot, only when the focused window's own text did not already cover it"),
+            L10n.string("A screenshot of the focused window, when its own text does not cover it or is too long to send whole"),
             L10n.string("Metadata about the moment: the timestamp, which display, the frontmost app's bundle id and name, the window title"),
             L10n.string("The focused window's text, but only if you grant Accessibility"),
             L10n.string("A short text description of each frame: one or two sentences, an app label and a task label from your own taxonomy."),

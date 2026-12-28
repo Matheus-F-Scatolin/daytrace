@@ -483,6 +483,15 @@ public enum Migrations {
                 """)
         }
 
+        // Whether a frame's window text was cut, and whether something sensitive was on screen:
+        // together they decide if its screenshot is sent. Old rows keep the old answer.
+        migrator.registerMigration("ax-snapshots-cut-and-sensitive") { db in
+            let columns = try db.columns(in: "ax_snapshots").map(\.name)
+            for column in ["is_cut", "is_sensitive_on_screen"] where !columns.contains(column) {
+                try db.execute(sql: "ALTER TABLE ax_snapshots ADD COLUMN \(column) BOOLEAN NOT NULL DEFAULT 0")
+            }
+        }
+
         return migrator
     }
 }

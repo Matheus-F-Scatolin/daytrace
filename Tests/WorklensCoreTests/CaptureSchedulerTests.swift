@@ -1491,6 +1491,48 @@ struct CaptureSchedulerAXTests {
         #expect(try harness.storedAXHash() == ax?.textHash)
     }
 
+    @Test("Cut text and what is sensitive on screen are stored, and auto photographs only the safe one",
+          arguments: [
+              ("nothing private here", false),
+              ("senha=hunter2", true),
+              (String(repeating: "a", count: CaptureScheduler.maxSensitiveScanChars + 1), true),
+          ])
+    func cutTextAsksForThePicture(onScreen: String, sensitive: Bool) async throws {
+        var snapshot = FakeSnapshotter.snapshot(coverage: .full, text: fullOutline)
+        snapshot.isCut = true
+        snapshot.onScreenText = onScreen
+        let harness = try Harness(
+            configure: { $0.captureSource = .auto }, snapshotter: FakeSnapshotter(snapshot)
+        )
+        defer { harness.cleanUp() }
+
+        let result = await harness.scheduler.tick()
+        let ax = try harness.axRow(try harness.rows()[0].id)
+        #expect(ax?.isCut == true)
+        #expect(ax?.isSensitiveOnScreen == sensitive)
+        #expect(result.savedImage == !sensitive)
+        // Only the answer is stored, never the text it was read from.
+        #expect(ax?.text == fullOutline)
+    }
+
+    @Test("A card scrolled out of view is redacted from the text and does not hold the picture back")
+    func offScreenSensitiveText() async throws {
+        var snapshot = FakeSnapshotter.snapshot(
+            coverage: .full, text: fullOutline + "\n--- offscreen ---\nsenha=hunter2"
+        )
+        snapshot.isCut = true
+        snapshot.onScreenText = fullOutline
+        let harness = try Harness(
+            configure: { $0.captureSource = .both }, snapshotter: FakeSnapshotter(snapshot)
+        )
+        defer { harness.cleanUp() }
+
+        _ = await harness.scheduler.tick()
+        let ax = try harness.axRow(try harness.rows()[0].id)
+        #expect(ax?.redactionsJson == #"{"password":1}"#)
+        #expect(ax?.isSensitiveOnScreen == false)
+    }
+
     @Test("A full frame whose text did not move is not described, however much the pixels moved")
     func fullUnchangedTextSkipsDescribe() async throws {
         let snapshotter = FakeSnapshotter(FakeSnapshotter.snapshot(coverage: .full, text: fullOutline))

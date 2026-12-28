@@ -39,8 +39,8 @@ this software.
 
 | Destination | What is sent | When | How to turn it off |
 |---|---|---|---|
-| **Google (Gemini)** — `generativelanguage.googleapis.com` | the redacted text of the focused window, plus a JPEG only when that text was incomplete, plus the app name, window title, URL and timestamp around it, plus one-line summaries of the previous few frames | once per frame worth describing, or once per batch of them while `SUMMARY_BATCH` is `every` or `app_switch` | pause capture, or leave `GEMINI_API_KEY` unset — nothing is described without it (`LLM/GeminiClient.swift`) |
-| **Anthropic, through your `claude` command** — whatever Claude Code connects to | the same as the Gemini row: the redacted window text, the screenshot as a JPEG, the app name, window title, URL and timestamp, and the previous few summaries. They go to the command on stdin, never in its arguments, and the command sends them under the Claude plan it is signed in to. Daytrace never sees, stores or asks for that sign-in, and passes the command no API key | once per frame worth summarizing, or once per batch of them (several screenshots in one request, each labelled with its time) while `SUMMARY_BATCH` is `every` or `app_switch`, only while `claude` is in `SUMMARY_PROVIDERS` (empty by default). Also `claude -p /usage`, which sends nothing of yours and only asks the command how full your plan is, at most every ten minutes while no summary has brought that in (`LLM/ClaudeUsageProbe.swift`) | take `claude` out of `SUMMARY_PROVIDERS` (`LLM/ClaudeDescriber.swift`) |
+| **Google (Gemini)** — `generativelanguage.googleapis.com` | the redacted text of the focused window, plus a JPEG of it when that text was incomplete or too long to send whole and nothing the redaction rules match was found on screen, plus the app name, window title, URL and timestamp around it, plus one-line summaries of the previous few frames | once per frame worth describing, or once per batch of them while `SUMMARY_BATCH` is `every` or `app_switch` | pause capture, or leave `GEMINI_API_KEY` unset — nothing is described without it (`LLM/GeminiClient.swift`) |
+| **Anthropic, through your `claude` command** — whatever Claude Code connects to | the same as the Gemini row: the redacted window text, the screenshot as a JPEG under the same rule, the app name, window title, URL and timestamp, and the previous few summaries. They go to the command on stdin, never in its arguments, and the command sends them under the Claude plan it is signed in to. Daytrace never sees, stores or asks for that sign-in, and passes the command no API key | once per frame worth summarizing, or once per batch of them (several screenshots in one request, each labelled with its time) while `SUMMARY_BATCH` is `every` or `app_switch`, only while `claude` is in `SUMMARY_PROVIDERS` (empty by default). Also `claude -p /usage`, which sends nothing of yours and only asks the command how full your plan is, at most every ten minutes while no summary has brought that in (`LLM/ClaudeUsageProbe.swift`) | take `claude` out of `SUMMARY_PROVIDERS` (`LLM/ClaudeDescriber.swift`) |
 | **OpenAI, through your `codex` command** — whatever Codex connects to | the same, under the ChatGPT plan `codex` is signed in to. The screenshot is passed as a file path, the rest on stdin | once per frame worth summarizing, or once per batch of them (several screenshots in one request, each labelled with its time) while `SUMMARY_BATCH` is `every` or `app_switch`, only while `codex` is in `SUMMARY_PROVIDERS` | take `codex` out of `SUMMARY_PROVIDERS` (`LLM/CodexDescriber.swift`) |
 | **GitHub** — `github.com` | one `git ls-remote origin refs/heads/main` — the question "what does `main` point at?". No screen content, no account, no identifier: it is the same request `git` would make from your shell, over whatever credentials your checkout already uses | when you press Check now, or, with `AUTO_UPDATE_ENABLED=true` (off by default), every `AUTO_UPDATE_POLL_MINUTES` (15 by default), starting a minute after launch; either way **only when the app is running from the checkout it was built from** — a bundle copied anywhere else never polls at all (`AppModel.repoRoot`) | leave `AUTO_UPDATE_ENABLED=false`, the default (`App/AutoUpdater.swift`, `App/AppModel.swift`) |
 | **Granola** — `public-api.granola.ai` | your Granola API key and a request for your own recent notes and their transcripts | once per context sync, only while `GRANOLA_API_KEY` is set — plus one request for a single note each time you press Test in Granola's setup sheet under Settings → Connections, which stores nothing | leave `GRANOLA_API_KEY` unset (`Context/Sources/GranolaSource.swift`) |
@@ -92,7 +92,13 @@ IP addresses, postal addresses, dates, prices and version numbers. None of those
 and a timeline that cannot name the person you were emailing is not worth reading; the blocklists
 below are the tool for a window that should not be looked at at all. `REDACT_EXTRA_PATTERNS` adds
 your own shapes (`[CUSTOM_1]`). The screenshot itself cannot be redacted — a picture of a card number
-is still a card number, which is why `DELETE_SENSITIVE_SCREENSHOTS` defaults to on.
+is still a card number, which is why `DELETE_SENSITIVE_SCREENSHOTS` defaults to on. It is also why a
+screenshot is not sent when the same rules match anything Daytrace read as visible in that window,
+including the part of the text that was cut before sending: that frame is described from its
+redacted text alone. A match that is only scrolled out of view does not hold the picture back,
+since the picture does not show it. The check can only see text the window exposes: a card number
+inside an image, in an app that exposes no text, or past the point where the read stopped is not
+caught, and without Accessibility there is no text to check.
 
 **Checking a key in the app asks Google one extra question.** It sends the API key and nothing
 else, to `GET /v1beta/models` at Google — "do you recognise this key?". The key travels in a
@@ -140,10 +146,12 @@ build if a new host appears in `Sources/` without a row here
 
 ## What it records
 
-- **A screenshot**, only when the focused window's own text did not already cover it — with
-  `CAPTURE_SOURCE=auto` and Accessibility granted, a fully covered window is described from its
-  text and never photographed at all — and then only when the screen actually changed since the
-  last one, or when `CAPTURE_HEARTBEAT_SECONDS` has passed without a change. Downscaled to
+- **A screenshot** of the focused window, when its own text does not cover it or is too long to
+  send whole. With `CAPTURE_SOURCE=auto` and Accessibility granted, a window whose text was
+  read completely and fits whole is described from that text and never photographed; one whose
+  text was incomplete, or was cut with nothing sensitive on screen, is photographed. A picture is
+  taken only when the screen actually changed since the last one, or when
+  `CAPTURE_HEARTBEAT_SECONDS` has passed without a change. Downscaled to
   `CAPTURE_MAX_EDGE_PX` on its longest edge and JPEG-encoded at `CAPTURE_JPEG_QUALITY`
   before it is written — the full-resolution frame never touches the disk. `CAPTURE_SOURCE`
   decides the rest: `accessibility` never takes one, `screenshot` always does, `both` takes
@@ -173,9 +181,11 @@ build if a new host appears in `Sources/` without a row here
 - **The focused window's text**, but only if you grant Accessibility (Settings → Capture → Access;
   Daytrace never asks for it on launch, and never asks at all unless you press that button).
   With it, Daytrace reads what the window already exposes to assistive technology — the roles,
-  titles and values a screen reader would read — as a plain indented outline of the *focused*
-  window only, capped at `AX_MAX_TEXT_CHARS`. It is redacted before it is written, and the
-  redacted text — never the raw walk — is what goes to the describer in place of a picture. It
+  titles and values a screen reader would read — as a plain outline of the *focused*
+  window only, what is on screen first, capped at 3,000 characters. It is redacted before it is written, and the
+  redacted text — never the raw walk — is what goes to the describer, alone or beside the
+  picture. Two yes-or-no notes are kept with it: whether it was cut, and whether anything
+  sensitive was on screen. It
   is also what lets the app stop paying for a fresh look at a screen that has not really changed.
   Without the grant nothing about this happens. Daytrace's own windows are never read this way:
   when one is in front, only the screenshot is kept.

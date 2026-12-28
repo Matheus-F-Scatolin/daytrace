@@ -674,7 +674,11 @@ public final class CaptureScheduler: ObservableObject {
         case .accessibility: takesScreenshot = false
         // No grant, no snapshotter, a frozen app or a canvas all land here as "not `.full`", so
         // `auto` degrades into today's pipeline rather than into a blind one.
-        case .auto: takesScreenshot = axCoverage != AXSnapshot.Coverage.full
+        // A covered window whose text had to be cut is photographed too, unless something
+        // sensitive is on screen: then the picture would never be sent.
+        case .auto:
+            takesScreenshot = axCoverage != AXSnapshot.Coverage.full
+                || (ax.map { $0.isCut && !$0.isSensitiveOnScreen } ?? false)
         }
 
         let signatureChanged = ctx.signature != lastContextSignature
@@ -854,6 +858,9 @@ public final class CaptureScheduler: ObservableObject {
         let text: String
         let textHash: String
         let redactions: [TextRedactor.Kind: Int]
+        let isCut: Bool
+        /// Whether a redaction rule matches anything visible in the window, cut text included.
+        let isSensitiveOnScreen: Bool
         let didSetEnhancedUserInterface: Bool
     }
 
@@ -878,8 +885,20 @@ public final class CaptureScheduler: ObservableObject {
             text: redacted.text,
             textHash: AXOutline.hash(redacted.text),
             redactions: redacted.counts,
+            isCut: snapshot.isCut,
+            isSensitiveOnScreen: isSensitive(
+                [snapshot.windowTitle, snapshot.onScreenText].compactMap { $0 }.joined(separator: "\n"),
+                redactor: redactor
+            ),
             didSetEnhancedUserInterface: snapshot.didSetEnhancedUserInterface
         )
+    }
+
+    /// More than this is not checked, and what was not checked is not called safe.
+    nonisolated static let maxSensitiveScanChars = 50_000
+
+    private nonisolated static func isSensitive(_ text: String, redactor: TextRedactor) -> Bool {
+        text.count > maxSensitiveScanChars || !redactor.redact(text).counts.isEmpty
     }
 
     /// Forgets the text hash, and turns `AXEnhancedUserInterface` back off on the app it belonged
@@ -1000,6 +1019,8 @@ public final class CaptureScheduler: ObservableObject {
                 ),
                 text: ax.text.isEmpty ? nil : ax.text,
                 redactionsJson: AXSnapshotRecord.encodeRedactions(ax.redactions),
+                isCut: ax.isCut,
+                isSensitiveOnScreen: ax.isSensitiveOnScreen,
                 createdAt: row.capturedAt
             ))
         }

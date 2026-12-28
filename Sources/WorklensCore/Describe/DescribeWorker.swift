@@ -74,11 +74,15 @@ public actor DescribeWorker {
         /// No image *and* no stored window text — nothing to describe the frame from (#54). A
         /// frame with either one is describable, so this is now only the empty case.
         case imageMissing(String)
+        /// Something sensitive was on screen and the text that could go instead is gone.
+        case imageHeld
 
         public var description: String {
             switch self {
             case let .unknownCapture(id): return "no capture with id \(id)"
             case let .notPending(id, status): return "capture \(id) is \(status.rawValue), not pending"
+            case .imageHeld:
+                return "no window text, and the image stays on this Mac: something sensitive was on screen"
             case let .imageMissing(path): return "no window text, and the image file is missing: \(path)"
             }
         }
@@ -738,22 +742,25 @@ public actor DescribeWorker {
     /// both. Only a frame with neither is refused, and it is refused with the same message a
     /// missing file used to get, because that is still the usual cause.
     private func prepare(_ capture: Capture, withContext: Bool = true) throws -> Prepared {
-        let jpeg = capture.imagePath.flatMap { relative in
+        let snapshot = try? axSnapshots.fetch(captureId: capture.id)
+        // Held here, not only by the mode, so a frame whose text retention dropped cannot fall
+        // back to the picture.
+        let isHeld = snapshot?.isSensitiveOnScreen == true
+        let jpeg = isHeld ? nil : capture.imagePath.flatMap { relative in
             try? Data(contentsOf: config.dataDir.appendingPathComponent(relative))
         }
         // Already redacted: #53 put the outline through `TextRedactor` before it was written and
         // the raw string never survived that tick, so what is stored is what may be sent.
-        let snapshot = try? axSnapshots.fetch(captureId: capture.id)
         let windowText = snapshot?.text?.nonEmpty
         guard jpeg != nil || windowText != nil else {
-            throw WorkerError.imageMissing(capture.imagePath ?? "(none)")
+            throw isHeld ? WorkerError.imageHeld : WorkerError.imageMissing(capture.imagePath ?? "(none)")
         }
 
         let resolved = taxonomy.resolve(bundleID: capture.appBundleId, url: capture.browserUrl)
         let prompt = input(
             for: capture,
             windowText: windowText,
-            coverage: snapshot?.coverage,
+            snapshot: snapshot,
             hasImage: jpeg != nil,
             repairNote: nil,
             withContext: withContext
@@ -821,7 +828,7 @@ public actor DescribeWorker {
 
         let resolved = taxonomy.resolve(bundleID: capture.appBundleId, url: capture.browserUrl)
         let prompt = input(
-            for: capture, windowText: windowText, coverage: snapshot?.coverage, hasImage: false,
+            for: capture, windowText: windowText, snapshot: snapshot, hasImage: false,
             repairNote: nil
         )
         let request = DescribePrompt.request(
@@ -873,7 +880,7 @@ public actor DescribeWorker {
     private func input(
         for capture: Capture,
         windowText: String?,
-        coverage: AXSnapshot.Coverage?,
+        snapshot: AXSnapshotRecord?,
         hasImage: Bool,
         repairNote: String?,
         withContext: Bool = true
@@ -899,9 +906,11 @@ public actor DescribeWorker {
             context: context,
             repairNote: repairNote,
             windowText: windowText,
-            coverage: coverage,
+            coverage: snapshot?.coverage,
             mode: DescribePrompt.Mode.forFrame(
-                hasText: windowText != nil, coverage: coverage, hasImage: hasImage
+                hasText: windowText != nil, coverage: snapshot?.coverage, hasImage: hasImage,
+                isCut: snapshot?.isCut ?? false,
+                isSensitiveOnScreen: snapshot?.isSensitiveOnScreen ?? false
             )
         )
         return (input, TextRedactor.merge(TextRedactor.merge(title.counts, url.counts), meeting.counts))

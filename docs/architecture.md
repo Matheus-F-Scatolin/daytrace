@@ -998,8 +998,10 @@ breadth-first walk from the window root spends its whole node budget on tab stri
 and never reaches a message body, so `AXWalker` runs four stages under **one** shared node budget
 (`AXWalkLimits.maxNodes`), **one** depth limit per stage (`maxDepth`) and **one** deadline
 (`timeoutMs`): the focused element's titled ancestry (breadcrumbs) → the focused
-element's subtree → the main content container (`AXWebArea`, else the largest
-`AXScrollArea`/`AXGroup` by frame) → the rest of the window. Emission and expansion are tracked
+element's subtree → the main content container (the largest `AXWebArea`, else the largest
+`AXScrollArea`/`AXGroup` by frame) → the rest of the window. The largest, because the Claude app's
+title bar is a web area too. A walk that left children behind at `maxDepth`, and that no later stage
+read, is not finished, so it grades `.partial`. Emission and expansion are tracked
 separately, so an ancestor emitted as a breadcrumb can still be descended through later and no
 node is emitted twice.
 
@@ -1037,8 +1039,12 @@ timeline or prompt reads them. `collectWithHeader()` hands the header's window a
 memoised, so one tick creates one application element and looks the focused window up once, and
 the header costs the walk nothing.
 
-`AXOutline.render` is the deterministic text form (`[role] title — value`, indented by depth,
-focused subtree first, duplicate lines dropped, head + tail to `AXWalkLimits.maxTextChars`) and
+`AXOutline.render` is the deterministic text form: the focused element's line, then the text on
+screen, then `--- offscreen ---`, then `--- uicontrols ---`. A line is its bare text, with `# ` for a
+heading and `[TextField]`-style tags for inputs only; a repeated text keeps its earliest section.
+Past `AXWalkLimits.maxTextChars` the later sections give way first. A control with a long label
+counts as content, since a calendar event is a button. `AXOutline.outline` also says whether
+anything was cut, `AXOutline.onScreenText` is the uncut visible text the sensitive check reads, and
 `AXOutline.hash` is its SHA-256 — the hash #53 compares between ticks. Nothing here is stored,
 nothing is redacted (that is #49, applied by the caller) and nothing about window text is logged
 at all. Since #53 the capture tick is its caller; the `ax-snapshot` command that printed it went
@@ -1135,7 +1141,9 @@ through `AutomationPermission.request`. Both lines and the Accessibility one dro
 **Describing from the window's text (#54).** `DescribePrompt.version = "d2"`. `Input` gained
 `windowText`, `coverage` and a `mode`, and `Mode.forFrame(hasText:coverage:hasImage:)` is the one
 place the three renderings are chosen: text-only for `.full`, text plus the picture for
-`.partial`, image-only for `.none` or no snapshot — and text-only for any frame that has text but
+`.partial` or for an outline that was cut (`ax_snapshots.is_cut`), image-only for `.none` or no
+snapshot. `ax_snapshots.is_sensitive_on_screen` overrides them all: the picture stays on the Mac
+and the text goes alone, or nothing does if the text is gone. It is text-only for any frame that has text but
 no picture, because there is nothing else to send. The mode is stored on the `Input` rather than
 derived at the last moment, so the prompt's wording and the request's parts cannot disagree:
 `DescribePrompt.request` attaches the JPEG only when `mode.sendsImage`, and `Prepared` keeps the
@@ -1225,7 +1233,7 @@ produces — so nothing downstream knows a battery was involved. The menu says i
 the queue until mains. What Daytrace weighs on the Mac is in `docs/footprint.md`.
 
 **Config keys added in #52 and retired in #87:** the five `AX_*` knobs are now `AXWalkLimits`'s
-defaults — 400 nodes, depth 24, 250 ms, 3000 characters, a 80-character floor. Only tests pass
+defaults — 400 nodes, depth 60, 250 ms, 3000 characters, a 35-character floor. Only tests pass
 anything else.
 
 **Config key for where the Google grant lives:** `GOOGLE_TOKEN_STORE` — `keychain` (default) or

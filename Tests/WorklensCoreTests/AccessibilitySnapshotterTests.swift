@@ -20,6 +20,8 @@ final class FakeElement: AXElementSource, @unchecked Sendable {
     private(set) var children: [FakeElement]
     weak var parentElement: FakeElement?
 
+    /// What `AXVisibleCharacterRange` would leave of the value.
+    private let visibleValue: String?
     /// What `AXValue` would return. Reading it is recorded in `valueReads`.
     private let rawValue: String?
     private(set) var valueReads = 0
@@ -41,6 +43,7 @@ final class FakeElement: AXElementSource, @unchecked Sendable {
         subrole: String? = nil,
         title: String? = nil,
         value: String? = nil,
+        visibleValue: String? = nil,
         label: String? = nil,
         url: String? = nil,
         frame: CGRect? = nil,
@@ -51,6 +54,7 @@ final class FakeElement: AXElementSource, @unchecked Sendable {
         self.subrole = subrole
         self.title = title
         self.rawValue = value
+        self.visibleValue = visibleValue
         self.label = label
         self.url = url
         self.frame = frame
@@ -77,6 +81,10 @@ final class FakeElement: AXElementSource, @unchecked Sendable {
             value: { [self] in
                 valueReads += 1
                 return rawValue
+            },
+            visibleValue: { [self] in
+                valueReads += 1
+                return visibleValue
             }
         )
         cached = read
@@ -236,6 +244,38 @@ struct AXWalkOrderTests {
         let text = AXOutline.render(nodes: result.nodes, focused: nil, maxChars: 3_000)
         #expect(text.contains("the actual document"))
     }
+
+    @Test("the largest web area is the content, not the first: the Claude app's title bar is one too")
+    func largestWebArea() {
+        let titleBar = FakeElement(
+            "AXWebArea", title: "bar", url: "https://example.com/bar",
+            frame: CGRect(x: 0, y: 0, width: 352, height: 68)
+        )
+        let page = FakeElement(
+            "AXWebArea", title: "chat", url: "https://example.com/chat",
+            frame: CGRect(x: 0, y: 0, width: 1_400, height: 900),
+            children: [FakeElement("AXStaticText", value: "the conversation")]
+        )
+        let window = FakeElement(
+            "AXWindow", frame: CGRect(x: 0, y: 0, width: 1_400, height: 900),
+            children: [titleBar, FakeElement("AXGroup", children: [page])]
+        )
+        let result = walk(window, focused: nil)
+        #expect(result.webURL == "https://example.com/chat")
+        #expect(result.nodes.first?.title == "chat")
+        #expect(result.finished)
+    }
+
+    @Test("text inside a button is marked as the button's")
+    func insideControl() {
+        let window = FakeElement("AXWindow", children: [
+            FakeElement("AXButton", children: [FakeElement("AXStaticText", value: "Save")]),
+            FakeElement("AXStaticText", value: "Hello"),
+        ])
+        let nodes = walk(window, focused: nil).nodes
+        #expect(nodes.first { $0.value == "Save" }?.isInsideControl == true)
+        #expect(nodes.first { $0.value == "Hello" }?.isInsideControl == false)
+    }
 }
 
 // MARK: - Budget, depth, deadline
@@ -275,10 +315,35 @@ struct AXWalkLimitTests {
         let shallow = AXWalker(limits: AXWalkLimits(maxDepth: 4), deadline: .distantFuture)
             .walk(window: window, focused: nil)
         #expect(!shallow.nodes.contains { $0.value == "bottom of the world" })
+        // Text was left behind, so the window was not covered.
+        #expect(shallow.finished == false)
 
         let deep = AXWalker(limits: AXWalkLimits(maxDepth: 24), deadline: .distantFuture)
             .walk(window: window, focused: nil)
         #expect(deep.nodes.contains { $0.value == "bottom of the world" })
+        #expect(deep.finished)
+    }
+
+    @Test("a conversation forty levels down is reached with the shipped limits")
+    func shippedDepth() {
+        var leaf = FakeElement("AXStaticText", value: "the newest message")
+        for _ in 0..<40 { leaf = FakeElement("AXGroup", children: [leaf]) }
+        let result = AXWalker(limits: AXWalkLimits(), deadline: .distantFuture)
+            .walk(window: FakeElement("AXWindow", title: "chat", children: [leaf]), focused: nil)
+        #expect(result.nodes.contains { $0.value == "the newest message" })
+        #expect(result.finished)
+    }
+
+    @Test("what one stage dropped for depth and another read does not count as missed")
+    func depthCoveredByAnotherStage() {
+        var leaf = FakeElement("AXStaticText", value: "deep")
+        let focused = FakeElement("AXGroup", title: "editor", children: [leaf])
+        leaf = focused
+        for _ in 0..<4 { leaf = FakeElement("AXGroup", children: [leaf]) }
+        let result = AXWalker(limits: AXWalkLimits(maxDepth: 4), deadline: .distantFuture)
+            .walk(window: FakeElement("AXWindow", title: "w", children: [leaf]), focused: focused)
+        #expect(result.nodes.contains { $0.value == "deep" })
+        #expect(result.finished)
     }
 }
 
@@ -299,7 +364,7 @@ struct AXSecureFieldTests {
         #expect(ordinary.valueReads >= 1)
 
         let text = AXOutline.render(nodes: result.nodes, focused: result.focused, maxChars: 3_000)
-        #expect(text.contains("AXSecureTextField"))
+        #expect(text.contains("[SecureTextField]"))
         #expect(!text.contains("hunter2"))
         // The role is still worth printing: that a password field has focus is the useful fact.
         #expect(text.contains("Password"))
@@ -326,6 +391,17 @@ struct AXSecureFieldTests {
             .walk(window: window, focused: nil)
         let node = try! #require(result.nodes.first { $0.title == "Notes" && $0.value != nil })
         #expect(node.value?.count == 200)
+        #expect(node.uncutValue == long)
+    }
+
+    @Test("a cut value keeps only its visible part for the sensitive check, when the app says")
+    func visiblePart() {
+        let field = FakeElement(
+            "AXTextArea", value: String(repeating: "x", count: 900), visibleValue: "on screen"
+        )
+        let result = AXWalker(limits: AXWalkLimits(), deadline: .distantFuture)
+            .walk(window: FakeElement("AXWindow", children: [field]), focused: nil)
+        #expect(AXOutline.onScreenText(nodes: result.nodes, windowFrame: nil) == "on screen")
     }
 }
 
@@ -339,13 +415,82 @@ struct AXOutlineTests {
         AXNode(role: "AXStaticText", value: "Thanks for the update", depth: 2),
     ]
 
-    @Test("the format is [role] title — value, indented by depth")
+    private let screen = CGRect(x: 0, y: 0, width: 1_000, height: 800)
+    private let visible = CGRect(x: 10, y: 10, width: 100, height: 20)
+    private let scrolledOff = CGRect(x: 10, y: 2_000, width: 100, height: 20)
+
+    @Test("text on screen comes first, then what is scrolled off, then the controls")
+    func sections() {
+        let nodes = [
+            AXNode(role: "AXButton", title: "Share", frame: visible),
+            AXNode(role: "AXStaticText", value: "older message", frame: scrolledOff),
+            AXNode(role: "AXStaticText", value: "newest message", frame: visible),
+            AXNode(role: "AXStaticText", value: "no frame"),
+            AXNode(role: "AXStaticText", value: "New chat", frame: visible, isInsideControl: true),
+        ]
+        let text = AXOutline.render(nodes: nodes, focused: nil, windowFrame: screen, maxChars: 3_000)
+        #expect(text == """
+            newest message
+            no frame
+            --- offscreen ---
+            older message
+            --- uicontrols ---
+            Share
+            New chat
+            """)
+    }
+
+    @Test("a control with a long label is content: a calendar event is a button")
+    func longControl() {
+        let event = AXNode(
+            role: "AXButton", title: "10am to 11am, Roadmap review, Room 4, accepted", frame: visible
+        )
+        let text = AXOutline.render(nodes: [event], focused: nil, windowFrame: screen, maxChars: 3_000)
+        #expect(!text.contains("uicontrols"))
+    }
+
+    @Test("a text on the page and on a button is printed once, on the page")
+    func repeatedAcrossSections() {
+        let nodes = [
+            AXNode(role: "AXButton", title: "general"), AXNode(role: "AXHeading", title: "general"),
+        ]
+        #expect(AXOutline.render(nodes: nodes, focused: nil, maxChars: 3_000) == "# general")
+    }
+
+    @Test("controls give way before the page does, and a cut is reported")
+    func controlsGoFirst() {
+        let page = (0..<40).map { AXNode(role: "AXStaticText", value: "line \($0)", frame: visible) }
+        let buttons = (0..<200).map { AXNode(role: "AXButton", title: "button \($0)", frame: visible) }
+        let cut = AXOutline.outline(nodes: buttons + page, focused: nil, windowFrame: screen, maxChars: 600)
+        #expect(cut.isCut)
+        #expect(cut.text.count <= 600)
+        #expect((0..<40).allSatisfy { cut.text.contains("line \($0)") })
+
+        let whole = AXOutline.outline(nodes: page, focused: nil, windowFrame: screen, maxChars: 600)
+        #expect(!whole.isCut)
+        let longValue = AXNode(role: "AXTextArea", value: "start", uncutValue: "start and the rest")
+        #expect(AXOutline.outline(nodes: [longValue], focused: nil, maxChars: 600).isCut)
+    }
+
+    @Test("the sensitive check sees what is on screen, uncut, and nothing scrolled off")
+    func onScreenText() {
+        let nodes = [
+            AXNode(role: "AXStaticText", value: "off", frame: scrolledOff),
+            AXNode(role: "AXButton", title: "button", frame: visible),
+            AXNode(role: "AXTextArea", value: "cut", frame: visible, uncutValue: "cut and more"),
+            AXNode(role: "AXStaticText", value: "empty frame", frame: .zero),
+        ]
+        #expect(AXOutline.onScreenText(nodes: nodes, windowFrame: screen)
+            == "button\ncut and more\nempty frame")
+    }
+
+    @Test("a line is its bare text, with a mark for headings and fields")
     func format() {
         let text = AXOutline.render(nodes: nodes, focused: nil, maxChars: 3_000)
         #expect(text == """
-            [AXWebArea] Inbox (12)
-              [AXHeading] Revised deck
-                [AXStaticText] Thanks for the update
+            Inbox (12)
+            # Revised deck
+            Thanks for the update
             """)
     }
 
@@ -353,7 +498,7 @@ struct AXOutlineTests {
     func focusedHeader() {
         let focused = AXNode(role: "AXTextArea", title: "Message body")
         let text = AXOutline.render(nodes: nodes, focused: focused, maxChars: 3_000)
-        #expect(text.hasPrefix("focused: [AXTextArea] Message body\n"))
+        #expect(text.hasPrefix("focused: [TextArea] Message body\n"))
     }
 
     @Test("rendering is deterministic and duplicate lines are dropped")
@@ -374,7 +519,7 @@ struct AXOutlineTests {
         #expect(text.contains("line 399"))
         #expect(text.contains("\n…\n"))
         // Whole lines only: no half-printed node.
-        #expect(text.split(separator: "\n").allSatisfy { $0 == "…" || $0.hasPrefix("[AXStaticText]") })
+        #expect(text.split(separator: "\n").allSatisfy { $0 == "…" || $0.hasPrefix("line ") })
     }
 
     @Test("the hash is stable for the same outline and moves for a different one")
@@ -432,10 +577,10 @@ struct AXLimitsTests {
     func defaults() {
         let limits = AXWalkLimits()
         #expect(limits.maxNodes == 400)
-        #expect(limits.maxDepth == 24)
+        #expect(limits.maxDepth == 60)
         #expect(limits.timeoutMs == 250)
         #expect(limits.maxTextChars == 3_000)
-        #expect(limits.minTextChars == 80)
+        #expect(limits.minTextChars == 35)
     }
 }
 

@@ -81,6 +81,10 @@ and opening a fresh empty one above it.
   last two are refused while time is filed under the project.
 
 ### Changed
+- **Descriptions read what is on your screen first.** The window's text now starts with what you
+  can see, then what is scrolled away, then buttons and menus, and it reaches the conversation in
+  the Claude app. When a window's text is too long to send whole, its screenshot goes along, unless
+  a password, card number or anything else the redaction rules match is visible in it.
 - **A new install keeps its data in a folder named Daytrace.** That is
   `~/Library/Application Support/Daytrace`. If you already have the older `Worklens` folder,
   Daytrace keeps using it where it is and moves nothing.
