@@ -30,6 +30,47 @@ struct FocusedWindowSelectorTests {
         #expect(FocusedWindowSelector.select([], pid: 5) == nil)
     }
 
+    /// Chrome in full screen on a 1710×1107 display, front to back, as measured on 2026-12-28.
+    private let fullScreenChrome = [(1, 34, 41), (2, 75, 47), (3, 34, 124), (4, 122, 985)].map {
+        WindowCandidate(
+            windowID: $0.0, ownerPID: 5, bounds: CGRect(x: 0, y: $0.1, width: 1710, height: $0.2)
+        )
+    }
+
+    @Test("In full screen the page is photographed, not the tab strip in front of it")
+    func fullScreenPicksThePage() {
+        let page = CGRect(x: 0, y: 122, width: 1710, height: 985)
+        #expect(FocusedWindowSelector.select(fullScreenChrome, pid: 5, focusedFrame: page)?.windowID == 4)
+        // Accessibility is optional; without it the shape of the strip gives it away.
+        #expect(FocusedWindowSelector.select(fullScreenChrome, pid: 5)?.windowID == 4)
+    }
+
+    @Test("A focused window that is not in the list is not swapped for another one")
+    func noWindowAtFocusedFrame() {
+        let elsewhere = CGRect(x: 2000, y: 300, width: 500, height: 400)
+        #expect(FocusedWindowSelector.select(fullScreenChrome, pid: 5, focusedFrame: elsewhere) == nil)
+    }
+
+    @Test("A focused panel the window list does not know is photographed with the window around it")
+    func panelInsideItsWindow() {
+        // After Effects, measured on 2026-12-28.
+        let main = WindowCandidate(
+            windowID: 1, ownerPID: 5, bounds: CGRect(x: 0, y: 34, width: 1710, height: 977)
+        )
+        let panel = CGRect(x: 0, y: 66, width: 1710, height: 945)
+        #expect(FocusedWindowSelector.select([main], pid: 5, focusedFrame: panel)?.windowID == 1)
+    }
+
+    @Test("A small window in front of a wider one is still the front window")
+    func smallWindowIsNotAStrip() {
+        let windows = [
+            WindowCandidate(windowID: 1, ownerPID: 5, bounds: CGRect(x: 200, y: 200, width: 420, height: 120)),
+            WindowCandidate(windowID: 2, ownerPID: 5, bounds: rect),
+        ]
+        #expect(FocusedWindowSelector.select(windows, pid: 5)?.windowID == 1)
+        #expect(FocusedWindowSelector.select(windows, pid: 5, focusedFrame: rect)?.windowID == 2)
+    }
+
     @Test("The window list's dictionaries parse in order, and an incomplete entry is dropped")
     func parsesWindowList() {
         let bounds = CGRect(x: 10, y: 20, width: 300, height: 200).dictionaryRepresentation

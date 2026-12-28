@@ -262,6 +262,17 @@ public struct AccessibilitySnapshotter: AccessibilitySnapshotting {
         pid != own
     }
 
+    /// Where the focused window is, in the window list's coordinates, for picking which window to
+    /// photograph. Nil without the grant, when the app does not answer, and for Daytrace itself:
+    /// this runs off the main actor, where asking our own pid is unsafe (see `walks`).
+    static func focusedWindowFrame(pid: pid_t, timeout: Float = 0.25) -> CGRect? {
+        guard walks(pid: pid), AccessibilityPermission.isTrusted else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, timeout)
+        guard let window = window(of: app) else { return nil }
+        return AXLiveElement(window, timeout: timeout).read().frame
+    }
+
     public func resetEnhancedUserInterface(pid: pid_t) async {
         guard AccessibilitySnapshotter.walks(pid: pid), AccessibilityPermission.isTrusted else { return }
         _ = await Task.detached(priority: .utility) {

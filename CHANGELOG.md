@@ -274,6 +274,10 @@ and opening a fresh empty one above it.
   never for the sample week or an install that was already running.
 
 ### Fixed
+- **Screenshots of full-screen apps show the app again.** In full screen, Chrome, Safari, Finder,
+  Preview and other apps keep their toolbar in a window of its own, and Daytrace photographed that
+  strip: a tiny thumbnail on black. It now takes the window you are in, without the hover cards and
+  toolbars attached to it, at its full size.
 - **Daytrace works your Mac less.** The small breathing dots are drawn by macOS rather than by the
   app, the quarter-hourly look at your screenshots no longer holds up the window, and the month
   under the date and the window behind a bar follow the pointer without a pause.
