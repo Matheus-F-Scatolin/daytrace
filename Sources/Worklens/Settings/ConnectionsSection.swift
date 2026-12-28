@@ -378,10 +378,12 @@ private struct SourcesGroup: View {
             .animation(Theme.Motion.crossfade, value: card.isConfigured)
         } tail: {
             if showsDisconnectFailed(card) {
-                HStack(spacing: 10) {
+                ControlsRow {
                     Text(IntegrationRemoval.failedLine(card.source))
                         .font(ReaderTheme.Size.rowDetail)
                         .foregroundStyle(ReaderTheme.warn)
+                        .fixedSize(horizontal: false, vertical: true)
+                } controls: {
                     Button(String(localized: "Try again", comment: "Button")) { Task { await disconnect(card) } }
                         .buttonStyle(.settingsLink)
                 }

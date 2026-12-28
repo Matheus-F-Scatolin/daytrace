@@ -144,31 +144,33 @@ struct AccountRowView: View {
                     }
                 }
             } else {
-                HStack(alignment: .firstTextBaseline) {
-                    if onSetupPage, verdict?.verdict == .accepted {
-                        // G3: the key works: a check that settles in beside it.
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Theme.Colors.status(.ok))
-                            .transition(Theme.Motion.transition(
-                                .scale(scale: MotionToken.statusGlyphFrom).combined(with: .opacity),
-                                reduceMotion: reduceMotion))
-                            .accessibilityHidden(true)
-                    }
-                    Text(row.masked)
-                        .font(.system(.body, design: .monospaced))
-                        .foregroundStyle(row.isSet ? .primary : .secondary)
-                        // G3: on the welcome window a thin bar runs under the key while the
-                        // provider is asked, in place of the spinner beside it.
-                        .overlay(alignment: .bottom) {
-                            if onSetupPage, verifying {
-                                SetupIndeterminateBar().offset(y: 4)
-                            }
+                ControlsRow(alignment: .firstTextBaseline, controlSpacing: 8) {
+                    HStack(alignment: .firstTextBaseline) {
+                        if onSetupPage, verdict?.verdict == .accepted {
+                            // G3: the key works: a check that settles in beside it.
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(Theme.Colors.status(.ok))
+                                .transition(Theme.Motion.transition(
+                                    .scale(scale: MotionToken.statusGlyphFrom).combined(with: .opacity),
+                                    reduceMotion: reduceMotion))
+                                .accessibilityHidden(true)
                         }
-                    // #246: the spinner stands where the field was while the provider is being
-                    // asked, so the one action the user took is visibly still running.
-                    if verifying, !onSetupPage { ProgressView().controlSize(.small) }
-                    StatusBadge(level: badge, text: statusText, subject: row.label)
-                    Spacer(minLength: 0)
+                        Text(row.masked)
+                            .font(.system(.body, design: .monospaced))
+                            .foregroundStyle(row.isSet ? .primary : .secondary)
+                            // G3: on the welcome window a thin bar runs under the key while the
+                            // provider is asked, in place of the spinner beside it.
+                            .overlay(alignment: .bottom) {
+                                if onSetupPage, verifying {
+                                    SetupIndeterminateBar().offset(y: 4)
+                                }
+                            }
+                        // #246: the spinner stands where the field was while the provider is being
+                        // asked, so the one action the user took is visibly still running.
+                        if verifying, !onSetupPage { ProgressView().controlSize(.small) }
+                        StatusBadge(level: badge, text: statusText, subject: row.label)
+                    }
+                } controls: {
                     if row.isEditable {
                         Button(row.isSet ? "Change\u{2026}" : "Set\u{2026}") { beginEditing() }
                     }

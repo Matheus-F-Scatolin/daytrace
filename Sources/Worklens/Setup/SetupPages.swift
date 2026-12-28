@@ -325,18 +325,21 @@ struct SetupScreenRecordingPage: View {
                 .disabled(!flow.buttonEnabled)
                 .animation(Theme.Motion.animation(.number, reduceMotion: reduceMotion), value: title)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(flow.hint)
-                    .font(Theme.Text.metadata)
-                    .foregroundStyle(ReaderTheme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                // The way back to the list, where the hint has just asked you to go.
-                if flow.phase == .waiting {
-                    openSystemSettings
-                        .buttonStyle(.settingsLink)
+            ControlsRow(alignment: .firstTextBaseline, minimumText: 360) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(flow.hint)
                         .font(Theme.Text.metadata)
+                        .foregroundStyle(ReaderTheme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    // The way back to the list, where the hint has just asked you to go.
+                    if flow.phase == .waiting {
+                        openSystemSettings
+                            .buttonStyle(.settingsLink)
+                            .font(Theme.Text.metadata)
+                            .fixedSize()
+                    }
                 }
-                Spacer(minLength: Theme.Space.row)
+            } controls: {
                 if flow.offersNotYet {
                     Button(String(localized: "I haven't turned it on yet", comment: "Button")) {
                         move { flow.notYet() }

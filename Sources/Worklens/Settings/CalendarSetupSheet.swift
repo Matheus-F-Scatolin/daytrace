@@ -393,10 +393,15 @@ struct CalendarSetupSheet: View {
         case let .connected(email):
             HStack(spacing: 8) {
                 SettingsPill(integrations.googleNeedsReconnect ? .needsReconnecting : .connected, subject: "Google")
+                    .fixedSize()
                 if let email {
                     Text(email)
                         .font(ReaderTheme.Size.control)
                         .foregroundStyle(ReaderTheme.muted)
+                        // A long address is cut in the middle, never broken over lines.
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(email)
                         .textSelection(.enabled)
                         .transition(Theme.Motion.transition(
                             .move(edge: .leading).combined(with: .opacity), reduceMotion: reduceMotion
