@@ -51,6 +51,16 @@ public struct ClaudePlanReading: Codable, Sendable, Equatable {
     public var windows: [Window]
     public var observedAt: Date
 
+    /// The windows that bear on summaries made with `model` (`sonnet`): every one on the whole
+    /// plan, and a cap on one model only when it is that model.
+    public func windows(for model: String?) -> [Window] {
+        windows.filter { window in
+            guard Self.isModelWindow(window.name) else { return true }
+            guard let model else { return false }
+            return window.name.split(separator: "_").contains { $0 == model.lowercased() }
+        }
+    }
+
     public init(windows: [Window], observedAt: Date) {
         self.windows = windows
         self.observedAt = observedAt

@@ -41,16 +41,21 @@ public struct PlanMeter: Equatable, Sendable {
     /// `Counts all your Claude use, not only Daytrace's. As of 14:02.`
     public var footnote: String
 
+    /// - Parameter model: the Claude model that summarizes (`sonnet`). A cap on any other model says
+    ///   nothing about your summaries, so it is left out.
     /// - Parameter next: the way to summarize that takes over at a stop; nil when there is none
     ///   and the screenshots wait.
     /// - Parameter sayWhy: says what is happening on a window at its stop. Off when a status
     ///   strip on the card already says it (C6).
     public static func claude(
-        _ reading: ClaudePlanReading?, stops: PlanStops, next: SummaryProvider? = nil, sayWhy: Bool = true, now: Date,
+        _ reading: ClaudePlanReading?, model: String? = nil, stops: PlanStops, next: SummaryProvider? = nil,
+        sayWhy: Bool = true, now: Date,
         timeZone: TimeZone = .current, locale: Locale = Format.fixed
     ) -> PlanMeter? {
-        guard let reading, !reading.windows.isEmpty else { return nil }
-        let windows = reading.windows.map { window -> Window in
+        guard let reading else { return nil }
+        let shown = reading.windows(for: model)
+        guard !shown.isEmpty else { return nil }
+        let windows = shown.map { window -> Window in
             let label = label(window.name)
             let stop = stops.stop(for: window.name)
             let stale = window.resetsAt.map { $0 <= now } ?? false

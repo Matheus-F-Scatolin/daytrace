@@ -25,7 +25,7 @@ struct TallyEndingTests {
     ) -> TallyEnding {
         TallyEnding.make(
             order: order, summaries: summaries, spendUSD: spend, budgetUSD: 1.5, reading: reading,
-            stops: stops, skips: skips, now: now, timeZone: utc)
+            model: "sonnet", stops: stops, skips: skips, now: now, timeZone: utc)
     }
 
     @Test("with no plan in the order the money clause stays as it was")
@@ -48,6 +48,10 @@ struct TallyEndingTests {
         let tally = ending([.claude], reading: reading(fiveHour: 0.34, week: 0.61))
         #expect(tally.clauses == ["Claude plan · 61% of this week's window"])
         #expect(tally.meter == 0.61)
+        // However full, a cap on a model that does not summarize is never the one named.
+        var withFable = reading(fiveHour: 0.34, week: 0.61)
+        withFable.windows.append(.init(name: "seven_day_fable", utilization: 0.95, resetsAt: nil))
+        #expect(ending([.claude], reading: withFable) == tally)
     }
 
     @Test("within ten points of the threshold it says where Daytrace leaves the plan")

@@ -36,6 +36,7 @@ public struct TallyEnding: Equatable, Sendable {
         spendUSD: Double,
         budgetUSD: Double,
         reading: ClaudePlanReading?,
+        model: String? = nil,
         stops: PlanStops,
         skips: [SummaryNotices.Skip] = [],
         now: Date,
@@ -47,7 +48,7 @@ public struct TallyEnding: Equatable, Sendable {
         var ending = TallyEnding(clauses: [])
         for provider in order {
             if provider == .claude, let claude = claude(
-                order: order, reading: reading, stops: stops, skips: skips,
+                order: order, reading: reading, model: model, stops: stops, skips: skips,
                 now: now, timeZone: timeZone, locale: locale
             ) {
                 ending = claude
@@ -65,13 +66,13 @@ public struct TallyEnding: Equatable, Sendable {
     }
 
     /// The Claude clause: the window Daytrace is stopped by, else the fullest one the reading
-    /// still speaks for; nil without one.
+    /// still speaks for; nil without one. A cap on a model that does not summarize is not one.
     static func claude(
-        order: [SummaryProvider], reading: ClaudePlanReading?, stops: PlanStops,
+        order: [SummaryProvider], reading: ClaudePlanReading?, model: String?, stops: PlanStops,
         skips: [SummaryNotices.Skip], now: Date, timeZone: TimeZone, locale: Locale
     ) -> TallyEnding? {
         guard let reading else { return nil }
-        let fresh = reading.windows.filter { window in window.resetsAt.map { $0 > now } ?? true }
+        let fresh = reading.windows(for: model).filter { window in window.resetsAt.map { $0 > now } ?? true }
         let hold = PlanHeadroom.hold(reading.rateLimits, observedAt: reading.observedAt, stops: stops, now: now)
         guard let window = fresh.first(where: { $0.name == hold?.window })
             ?? fresh.max(by: { $0.utilization < $1.utilization }) else { return nil }

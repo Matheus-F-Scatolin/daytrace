@@ -67,6 +67,24 @@ struct PlanMeterTests {
         #expect(window.resetLine == "Reset at 14:01; the next summary brings a new reading")
     }
 
+    @Test("a cap on a model that does not summarize is left out")
+    func otherModel() throws {
+        let stored = reading([
+            .init(name: "five_hour", utilization: 0.3, resetsAt: nil),
+            .init(name: "seven_day", utilization: 0.2, resetsAt: nil),
+            .init(name: "seven_day_fable", utilization: 0.33, resetsAt: nil),
+        ])
+        func names(_ model: String?) -> [String]? {
+            PlanMeter.claude(stored, model: model, stops: PlanStops(), now: now, timeZone: utc)?.windows.map(\.id)
+        }
+        #expect(names("sonnet") == ["five_hour", "seven_day"])
+        #expect(names(nil) == ["five_hour", "seven_day"])
+        #expect(names("fable") == ["five_hour", "seven_day", "seven_day_fable"])
+        // Nothing left to draw: the card says a reading is still to come.
+        let only = reading([.init(name: "seven_day_fable", utilization: 0.33, resetsAt: nil)])
+        #expect(PlanMeter.claude(only, model: "sonnet", stops: PlanStops(), now: now) == nil)
+    }
+
     @Test("other windows are labelled, not dropped, and sort after the known two")
     func unknownWindow() throws {
         let limits = ClaudeRateLimits(status: "allowed", windows: [
@@ -77,7 +95,8 @@ struct PlanMeterTests {
         ])
         let stored = ClaudePlanReading(limits, observedAt: now)
         #expect(stored.windows.map(\.name) == ["five_hour", "seven_day", "monthly", "seven_day_opus"])
-        let meter = try #require(PlanMeter.claude(stored, stops: PlanStops(), now: now, timeZone: utc))
+        let meter = try #require(PlanMeter.claude(
+            stored, model: "opus", stops: PlanStops(), now: now, timeZone: utc))
         #expect(meter.windows.map(\.label).suffix(2) == ["Another limit", "This week, Opus"])
         #expect(meter.windows.last?.line == "")
         #expect(meter.windows.map(\.setting) == [.fiveHour, .week, nil, nil])
