@@ -116,6 +116,23 @@ struct WeekCalendarTests {
         #expect(blocks[1].apps.map(\.minutes) == [20, 10])
     }
 
+    /// Several small apps used to win a slot by their sum, and paint an hour of work as Others.
+    @Test func othersNeverWinsBySummingSmallApps() {
+        func category(_ minutes: [(String, Double)]) -> [WeekCalendar.Category] {
+            var at = h(10)
+            let spans = minutes.map { app, length -> WeekCalendar.Span in
+                defer { at += length }
+                return WeekCalendar.Span(app: app, start: at, end: at + length)
+            }
+            return WeekCalendar.blocks(spans: spans, meetings: [], top: top).map(\.category)
+        }
+        #expect(category([("Gmail", 11), ("Terminal", 9), ("Notes", 6), ("Finder", 4)]) == [.app("Gmail")])
+        // One app outside the top that led the slot is still Others.
+        #expect(category([("Gmail", 6), ("Notion", 24)]) == [.others])
+        #expect(category([("Gmail", 15), ("Notion", 15)]) == [.app("Gmail")])
+        #expect(category([("Notion", 15), ("Notes", 10)]) == [.others])
+    }
+
     @Test func thinSlotsAndMeetingSlotsAreSkipped() {
         let spans = [
             WeekCalendar.Span(app: "Gmail", start: h(9), end: h(9, 7)),

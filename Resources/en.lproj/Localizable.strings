@@ -9,6 +9,7 @@
 "%1$@ or %2$@" = "%1$@ or %2$@";
 "%1$@ refused this key (%2$@). Check you pasted the whole thing, and that its project has billing enabled." = "%1$@ refused this key (%2$@). Check you pasted the whole thing, and that its project has billing enabled.";
 "%1$@ to %2$@" = "%1$@ to %2$@";
+"%1$@ to %2$@." = "%1$@ to %2$@.";
 "%1$@ · %2$@" = "%1$@ · %2$@";
 "%@ %@ plan" = "%@ %@ plan";
 "%@ (%lld %% of today's budget)" = "%@ (%lld %% of today's budget)";
@@ -48,6 +49,7 @@
 "%@ isn't allowed to share page addresses" = "%@ isn't allowed to share page addresses";
 "%@ key" = "%@ key";
 "%@ key saved and verified" = "%@ key saved and verified";
+"%@ limit reached" = "%@ limit reached";
 "%@ min" = "%@ min";
 "%@ more need you…" = "%@ more need you…";
 "%@ need attention" = "%@ need attention";
@@ -66,6 +68,9 @@
 "%@ on screen" = "%@ on screen";
 "%@ plan" = "%@ plan";
 "%@ plan at its limit" = "%@ plan at its limit";
+"%@ plan at its limit. Daytrace keeps recording, and summaries return %@." = "%@ plan at its limit. Daytrace keeps recording, and summaries return %@.";
+"%@ plan at its limit. Daytrace keeps recording, and summaries return at %@." = "%@ plan at its limit. Daytrace keeps recording, and summaries return at %@.";
+"%@ plan at its limit. Daytrace keeps recording, and summaries return when it resets." = "%@ plan at its limit. Daytrace keeps recording, and summaries return when it resets.";
 "%@ plan left for your own work" = "%@ plan left for your own work";
 "%@ px on the longest edge, set by hand." = "%@ px on the longest edge, set by hand.";
 "%@ px on the longest edge; crisp on large displays." = "%@ px on the longest edge; crisp on large displays.";
@@ -92,6 +97,7 @@
 "%@ sign-in stopped" = "%@ sign-in stopped";
 "%@ spent" = "%@ spent";
 "%@ stretches" = "%@ stretches";
+"%@ summaries paused" = "%@ summaries paused";
 "%@ takes over until %@" = "%@ takes over until %@";
 "%@ things need you" = "%@ things need you";
 "%@ times today" = "%@ times today";
@@ -390,6 +396,7 @@
 "Daytrace has not finished starting up." = "Daytrace has not finished starting up.";
 "Daytrace is capturing again." = "Daytrace is capturing again.";
 "Daytrace is capturing. Finishing this window keeps it running." = "Daytrace is capturing. Finishing this window keeps it running.";
+"Daytrace is leaving the rest of your %@ plan for your own work. It keeps recording, and summaries catch up on their own after %@." = "Daytrace is leaving the rest of your %@ plan for your own work. It keeps recording, and summaries catch up on their own after %@.";
 "Daytrace is leaving the rest of your %@ plan for your own work; %@ is summarizing until %@." = "Daytrace is leaving the rest of your %@ plan for your own work; %@ is summarizing until %@.";
 "Daytrace is leaving the rest of your %@ plan for your own work; nothing is summarized until %@." = "Daytrace is leaving the rest of your %@ plan for your own work; nothing is summarized until %@.";
 "Daytrace is leaving the rest to you" = "Daytrace is leaving the rest to you";
@@ -397,11 +404,16 @@
 "Daytrace is still paused" = "Daytrace is still paused";
 "Daytrace is still running %@, and capture carries on." = "Daytrace is still running %@, and capture carries on.";
 "Daytrace is updating" = "Daytrace is updating";
+"Daytrace keeps recording. Summaries catch up on their own after %@." = "Daytrace keeps recording. Summaries catch up on their own after %@.";
+"Daytrace keeps recording. Summaries catch up on their own when the limit resets." = "Daytrace keeps recording. Summaries catch up on their own when the limit resets.";
 "Daytrace looks %@ times less often on battery or in Low Power Mode." = "Daytrace looks %@ times less often on battery or in Low Power Mode.";
 "Daytrace now keeps your days in %@." = "Daytrace now keeps your days in %@.";
 "Daytrace offers notifications the first time one would be worth reading." = "Daytrace offers notifications the first time one would be worth reading.";
 "Daytrace opens in the menu bar when you log in." = "Daytrace opens in the menu bar when you log in.";
 "Daytrace paused" = "Daytrace paused";
+"Daytrace recorded this time and has not summarized it yet. It moves into your apps when summaries return %@." = "Daytrace recorded this time and has not summarized it yet. It moves into your apps when summaries return %@.";
+"Daytrace recorded this time and has not summarized it yet. It moves into your apps when summaries return at %@." = "Daytrace recorded this time and has not summarized it yet. It moves into your apps when summaries return at %@.";
+"Daytrace recorded this time and has not summarized it yet. It moves into your apps when summaries return." = "Daytrace recorded this time and has not summarized it yet. It moves into your apps when summaries return.";
 "Daytrace records on its own from now on. Your first summary shows up here in about a minute." = "Daytrace records on its own from now on. Your first summary shows up here in about a minute.";
 "Daytrace restarts tonight, the next time your Mac is idle or locked." = "Daytrace restarts tonight, the next time your Mac is idle or locked.";
 "Daytrace stopped unexpectedly" = "Daytrace stopped unexpectedly";
@@ -866,6 +878,8 @@
 "Reconnect Google…" = "Reconnect Google…";
 "Reconnect in Settings…" = "Reconnect in Settings…";
 "Reconnect…" = "Reconnect…";
+"Recorded, and waiting for a summary until %@." = "Recorded, and waiting for a summary until %@.";
+"Recorded, and waiting for a summary." = "Recorded, and waiting for a summary.";
 "Relaunch Daytrace" = "Relaunch Daytrace";
 "Relaunch to finish" = "Relaunch to finish";
 "Relaunching in %lld…" = "Relaunching in %lld…";
@@ -1002,9 +1016,10 @@
 "Summaries" = "Summaries";
 "Summaries for the last 30 days" = "Summaries for the last 30 days";
 "Summaries have stopped" = "Summaries have stopped";
+"Summaries return %@" = "Summaries return %@";
+"Summaries return at %@" = "Summaries return at %@";
+"Summaries return when it resets" = "Summaries return when it resets";
 "Summaries stopped" = "Summaries stopped";
-"Summaries wait until %@" = "Summaries wait until %@";
-"Summaries wait until it resets" = "Summaries wait until it resets";
 "Summarizing" = "Summarizing";
 "Summarizing is not working right now." = "Summarizing is not working right now.";
 "Summarizing is on hold for today" = "Summarizing is on hold for today";
@@ -1176,6 +1191,7 @@
 "Value" = "Value";
 "Verified just now" = "Verified just now";
 "Wait for the charger" = "Wait for the charger";
+"Waiting" = "Waiting";
 "Waiting for macOS…" = "Waiting for macOS…";
 "Waiting for you in System Settings…" = "Waiting for you in System Settings…";
 "Waiting for you in Terminal…" = "Waiting for you in Terminal…";
@@ -1229,8 +1245,6 @@
 "Your %@ key is also set outside Daytrace. Remove it there too, or it reconnects at next launch." = "Your %@ key is also set outside Daytrace. Remove it there too, or it reconnects at next launch.";
 "Your %@ plan hit its limit; %@ is summarizing for now." = "Your %@ plan hit its limit; %@ is summarizing for now.";
 "Your %@ plan hit its limit; %@ is summarizing until %@." = "Your %@ plan hit its limit; %@ is summarizing until %@.";
-"Your %@ plan hit its limit; nothing is summarized until %@." = "Your %@ plan hit its limit; nothing is summarized until %@.";
-"Your %@ plan hit its limit; nothing is summarized until it resets." = "Your %@ plan hit its limit; nothing is summarized until it resets.";
 "Your %@ sign-in ends on %@: run %@ before then to keep your screenshots summarized." = "Your %@ sign-in ends on %@: run %@ before then to keep your screenshots summarized.";
 "Your %@ sign-in ends today: run %@ before then to keep your screenshots summarized." = "Your %@ sign-in ends today: run %@ before then to keep your screenshots summarized.";
 "Your %@ sign-in ends tomorrow: run %@ before then to keep your screenshots summarized." = "Your %@ sign-in ends tomorrow: run %@ before then to keep your screenshots summarized.";

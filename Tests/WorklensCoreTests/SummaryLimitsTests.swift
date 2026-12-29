@@ -440,6 +440,82 @@ struct SummaryAlertsTests {
         #expect(run(120) == [.screenshotsWaiting(120)])
     }
 
+    @Test("a limit that stops summaries notifies once, and again only for the next stop")
+    func limitOnce() {
+        var memory = SummaryAlerts.Memory()
+        let reset = t0.addingTimeInterval(3600)
+        let week = t0.addingTimeInterval(3 * 86_400)
+        func skip(_ until: Date, known: Bool = true) -> SummaryNotices.Skip {
+            .init(provider: .claude, until: until, kind: .usageLimit(resetsAt: known ? until : nil))
+        }
+        func run(_ skips: [SummaryNotices.Skip], at now: Date, order: [SummaryProvider] = [.claude]) -> [SummaryAlerts.Alert] {
+            let (alerts, next) = SummaryAlerts.due(
+                memory: memory, order: order, statuses: [:], signedOut: [], waiting: nil, skips: skips, now: now)
+            memory = next
+            return alerts
+        }
+        #expect(run([skip(reset)], at: t0, order: [.claude, .gemini]).isEmpty, "something else summarizes")
+        #expect(run([skip(reset)], at: t0) == [.limitReached(.init(tool: .claude, until: reset, isHeadroom: false))])
+        #expect(run([skip(reset)], at: t0.addingTimeInterval(60)).isEmpty)
+        // A relaunch forgets the skip before the reset: still the same stop.
+        #expect(run([], at: t0.addingTimeInterval(120)).isEmpty)
+        #expect(run([skip(reset)], at: t0.addingTimeInterval(180)).isEmpty)
+        // Past the reset, the week's limit is another stop with another time to tell.
+        #expect(run([skip(week)], at: reset.addingTimeInterval(5))
+            == [.limitReached(.init(tool: .claude, until: week, isHeadroom: false))])
+        #expect(run([], at: week.addingTimeInterval(5)).isEmpty)
+        #expect(memory.limitUntil == nil)
+    }
+
+    @Test("a limit with no reset time is one stop however often the plan is tried again")
+    func limitWithoutReset() {
+        var memory = SummaryAlerts.Memory()
+        var sent = 0
+        for quarter in 0..<8 {
+            let now = t0.addingTimeInterval(Double(quarter) * 900)
+            let skip = SummaryNotices.Skip(
+                provider: .claude, until: now.addingTimeInterval(quarter % 2 == 0 ? 900 : -1), kind: .usageLimit(resetsAt: nil))
+            let (alerts, next) = SummaryAlerts.due(
+                memory: memory, order: [.claude], statuses: [:], signedOut: [], waiting: nil, skips: [skip], now: now)
+            memory = next
+            sent += alerts.count
+        }
+        #expect(sent == 1)
+    }
+
+    @Test("two plans stopped return when the first of them does, and a signed-out one never does")
+    func firstToReturn() {
+        let soon = t0.addingTimeInterval(3600), late = t0.addingTimeInterval(86_400)
+        let skips: [SummaryNotices.Skip] = [
+            .init(provider: .claude, until: late, kind: .headroom(resetsAt: late)),
+            .init(provider: .codex, until: soon, kind: .usageLimit(resetsAt: soon)),
+        ]
+        #expect(SummaryNotices.stopped(order: [.claude, .codex], skips: skips, now: t0)
+            == .init(tool: .codex, until: soon, isHeadroom: false))
+        #expect(SummaryNotices.stopped(order: [.claude, .codex], skips: skips, signedOut: [.codex], now: t0)
+            == .init(tool: .claude, until: late, isHeadroom: true))
+        #expect(SummaryNotices.stopped(order: [.claude, .codex, .gemini], skips: skips, now: t0) == nil)
+    }
+
+    @Test("the limit's banner says recording goes on and when summaries return")
+    func limitBanner() {
+        let stop = SummaryNotices.Stop(tool: .claude, until: t0.addingTimeInterval(60), isHeadroom: false)
+        let clock = Format.clock(t0.addingTimeInterval(60), timeZone: utc, locale: Format.fixed)
+        #expect(NotificationCopy.limitReachedTitle(stop) == "Claude limit reached")
+        #expect(NotificationCopy.limitReachedBody(stop, now: t0, timeZone: utc)
+            == "Daytrace keeps recording. Summaries catch up on their own after \(clock).")
+        let own = SummaryNotices.Stop(tool: .claude, until: t0.addingTimeInterval(60), isHeadroom: true)
+        #expect(NotificationCopy.limitReachedTitle(own) == "Claude summaries paused")
+        #expect(NotificationCopy.limitReachedBody(own, now: t0, timeZone: utc).contains("for your own work"))
+    }
+
+    @Test("a memory written before the limit's banner still decodes")
+    func oldMemory() {
+        let old = #"{"backlog":true,"expiry":{},"signedOut":["codex"]}"#
+        #expect(SummaryAlerts.Memory.decode(old).backlog)
+        #expect(SummaryAlerts.Memory.decode(old).signedOut == ["codex"])
+    }
+
     @Test("a plan not in the order says nothing, and its memory is dropped")
     func notInOrder() {
         var memory = SummaryAlerts.Memory()

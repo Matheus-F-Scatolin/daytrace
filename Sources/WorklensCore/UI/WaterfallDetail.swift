@@ -93,6 +93,8 @@ public struct WaterfallDetail: Sendable, Equatable {
 
     /// The key the Meetings bar's stretches and moments carry: it is not an app.
     public static let meetingsKey = "meetings"
+    /// The Waiting bar's, which is not one either.
+    public static let waitingKey = "waiting"
 
     /// Nil for an index the chart has no bar at.
     public init?(chart: Waterfall, index: Int) {
@@ -146,6 +148,16 @@ public struct WaterfallDetail: Sendable, Equatable {
                 ))
             }
         }
+        if step.kind == .waiting || step.kind == .total {
+            for stretch in chart.waiting {
+                segments.append(Segment(start: stretch.start, end: stretch.end, key: Self.waitingKey))
+                guard let text = stretch.text else { continue }
+                moments.append(Moment(
+                    id: Self.id(Self.waitingKey, stretch.start), start: stretch.start, end: stretch.end,
+                    text: text, key: Self.waitingKey, app: chart.names[Self.waitingKey] ?? ReaderShellCopy.waiting
+                ))
+            }
+        }
         self.segments = segments.sorted { $0.start < $1.start }
         var seen: [String: Int] = [:]
         self.moments = moments
@@ -190,7 +202,10 @@ public struct WaterfallDetail: Sendable, Equatable {
             if left != right { return right }
             return $0.minutes == $1.minutes ? $0.name < $1.name : $0.minutes > $1.minutes
         }
-        return LegendEntry.labelled(entries)
+        let waiting = step.kind == .total ? chart.steps.first { $0.kind == .waiting } : nil
+        return LegendEntry.labelled(entries) + (waiting.map {
+            [LegendEntry(key: Self.waitingKey, name: $0.name, minutes: $0.minutes)]
+        } ?? [])
     }
 
     /// The moment whose start is nearest a time, among one app's when `key` is given: what the
@@ -227,7 +242,7 @@ public struct WaterfallDetail: Sendable, Equatable {
         switch step.kind {
         case .app: return step.key.map { [$0] } ?? []
         case .total: return all
-        case .meetings: return []
+        case .meetings, .waiting: return []
         case .others:
             let named = Set(chart.steps.compactMap { $0.kind == .app ? $0.key : nil })
             return all.filter { !named.contains($0) }
@@ -280,7 +295,7 @@ public struct DayStrip: Sendable, Equatable {
     /// The whole day's stretches, every app, so each bar's strip is drawn to the same scale.
     /// Nil with none.
     public init?(chart: Waterfall, timeZone: TimeZone) {
-        let all = chart.stretches.values.flatMap { $0 } + chart.offScreen
+        let all = chart.stretches.values.flatMap { $0 } + chart.offScreen + chart.waiting
         guard let first = all.map(\.start).min(), let last = all.map(\.end).max() else { return nil }
         self.init(from: first, to: last, timeZone: timeZone)
     }

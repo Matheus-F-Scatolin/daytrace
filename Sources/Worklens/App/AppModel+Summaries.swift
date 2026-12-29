@@ -206,8 +206,11 @@ extension AppModel {
         let statuses = subscriptionStatuses
         let signedOut = SummaryAlerts.signedOutTools(order: order, skips: skips, statuses: statuses, now: now)
         let summarizing = SummaryAlerts.summarizing(order: order, skips: skips, signedOut: signedOut, now: now)
+        // Counted only while a plan's limit has stopped them: the menu says how many wait.
+        let stopped = SummaryNotices.stopped(order: order, skips: skips, signedOut: signedOut, now: now)
+        let held = stopped == nil ? 0 : (try? queries.waitingCount(capturedBefore: now)) ?? 0
         var open = SummaryNotices.deriveWords(
-            order: order, skips: skips, now: now,
+            order: order, skips: skips, signedOut: signedOut, waiting: held, now: now,
             timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent
         )
         // A sign-in whose end date passed, or that a status check found signed out, is the same
@@ -250,7 +253,7 @@ extension AppModel {
 
         postSummaryAlerts(
             db: db, order: order, statuses: statuses, signedOut: signedOut,
-            summarizing: summarizing, waiting: waiting, now: now)
+            summarizing: summarizing, waiting: waiting, skips: skips, now: now)
         settleUnavailable(db: db, order: order, skips: skips, signedOut: signedOut, summarizing: summarizing, now: now)
 
         // A sign-in that stopped working is asked about again every five minutes, so signing
@@ -276,12 +279,14 @@ extension AppModel {
     /// banner is not mirrored, and `.other` never raises the macOS question on its own.
     private func postSummaryAlerts(
         db: Database, order: [SummaryProvider], statuses: [SubscriptionTool: SubscriptionStatus],
-        signedOut: Set<SubscriptionTool>, summarizing: SummaryProvider?, waiting: Int?, now: Date
+        signedOut: Set<SubscriptionTool>, summarizing: SummaryProvider?, waiting: Int?,
+        skips: [SummaryNotices.Skip], now: Date
     ) {
         let store = AppStateStore(db)
         let before = SummaryAlerts.Memory.decode((try? store.get(SummaryAlerts.memoryKey)) ?? nil)
         let (alerts, after) = SummaryAlerts.due(
-            memory: before, order: order, statuses: statuses, signedOut: signedOut, waiting: waiting, now: now)
+            memory: before, order: order, statuses: statuses, signedOut: signedOut, waiting: waiting,
+            skips: skips, now: now)
         if after != before { try? store.set(SummaryAlerts.memoryKey, after.encoded) }
         for alert in alerts {
             switch alert {
@@ -304,6 +309,14 @@ extension AppModel {
                     title: NotificationCopy.screenshotsWaitingTitle,
                     body: NotificationCopy.screenshotsWaitingBody(count, locale: .autoupdatingCurrent),
                     identifier: "summary-screenshots-waiting", route: .connections,
+                    mirrorAsNotice: false, moment: .other)
+            case .limitReached(let stop):
+                // Nothing to fix, so it opens Today, where the waiting time is drawn.
+                postBanner(
+                    title: NotificationCopy.limitReachedTitle(stop),
+                    body: NotificationCopy.limitReachedBody(
+                        stop, now: now, timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent),
+                    identifier: "summary-limit-reached", route: .today,
                     mirrorAsNotice: false, moment: .other)
             }
         }

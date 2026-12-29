@@ -6,9 +6,10 @@ import Foundation
 ///
 /// The grouping is the mock's, and it lives here rather than in the view so a test can hold it:
 ///
-/// 1. cut the day into 30-minute slots and colour each by the category — one of the week's top
-///    `topAppCount` apps, or Others — that filled most of it, counting only the minutes no
-///    meeting covers (the meeting's chip already stands for those);
+/// 1. cut the day into 30-minute slots and colour each by the app that filled most of it: one of
+///    the week's top `topAppCount` apps, or Others when that app is not one of them. Others never
+///    wins by adding up many small apps. Only the minutes no meeting covers count (the meeting's
+///    chip already stands for those);
 /// 2. skip a slot at least half covered by a meeting, and a slot with under 8 active minutes;
 /// 3. merge adjacent slots of the same category;
 /// 4. clip blocks at meeting edges, then drop any block under 15 minutes.
@@ -122,7 +123,6 @@ public enum WeekCalendar {
             guard slot < end else { continue }
             let covered = meetings.reduce(0.0) { $0 + overlap(slot, slotEnd, $1.start, $1.end) }
             if covered >= slotMinutes / 2 { continue }
-            var perCategory: [Category: Double] = [:]
             var perApp: [String: Double] = [:]
             var sum = 0.0
             for span in spans {
@@ -131,16 +131,16 @@ public enum WeekCalendar {
                 let inside = overlap(slot, slotEnd, span.start, span.end)
                     - meetingCover(max(slot, span.start), min(slotEnd, span.end), meetings)
                 guard inside > 0.001 else { continue }
-                perCategory[categoryOf(span.app), default: 0] += inside
                 perApp[span.app, default: 0] += inside
                 sum += inside
             }
             if sum < minimumSlotMinutes { continue }
             // Ties go to the top app over Others, then by name, so a slot never flickers.
-            let winner = perCategory.max { lhs, rhs in
+            let leader = perApp.max { lhs, rhs in
                 if lhs.value != rhs.value { return lhs.value < rhs.value }
-                return rank(lhs.key) > rank(rhs.key)
+                return rank(categoryOf(lhs.key)) > rank(categoryOf(rhs.key))
             }!.key
+            let winner = categoryOf(leader)
             if var last = open.last, last.category == winner, last.end == slot {
                 last.end = slotEnd
                 for (app, minutes) in perApp { last.apps[app, default: 0] += minutes }

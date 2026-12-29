@@ -566,7 +566,7 @@ public struct Config: Sendable, Equatable {
             describeModel: "gemini-3.5-flash-lite",
             captureIntervalSeconds: 60,
             meetingCaptureIntervalSeconds: 300,
-            captureIdleSeconds: 120,
+            captureIdleSeconds: 300,
             captureHeartbeatSeconds: 300,
             changeThreshold: 0.03,
             captureMaxEdgePx: 1024,

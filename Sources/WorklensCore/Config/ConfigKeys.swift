@@ -339,7 +339,7 @@ private extension Config {
             name: "CAPTURE_IDLE_SECONDS",
             section: .capture,
             kind: .int,
-            default: "120",
+            default: "300",
             help: "No input for this many seconds counts as idle; captures pause. 5 to 1800.",
             minimum: 5,
             maximum: 1800,

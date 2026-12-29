@@ -50,6 +50,16 @@ extension AppModel {
         )
     }
 
+    /// When the plan that stopped summaries opens again, nil when nothing stopped or nobody knows.
+    private var summariesReturn: Date? {
+        let now = Date()
+        let order = SummaryProviders.effective(config)
+        let skips = summaryChain?.skipped() ?? []
+        let signedOut = SummaryAlerts.signedOutTools(
+            order: order, skips: skips, statuses: subscriptionStatuses, now: now)
+        return SummaryNotices.stopped(order: order, skips: skips, signedOut: signedOut, now: now)?.until
+    }
+
     /// A step's page is still being built: the page on screen is the one being left, and is
     /// drawn faded so the click is seen to have landed.
     var readerIsTurning: Bool {
@@ -667,6 +677,11 @@ extension AppModel {
     private func dayViews(day: String, db: Database) async -> (chart: Waterfall?, failed: Bool) {
         let labels = readerLabels
         let service = statsService(db)
+        // Only while summaries have stopped: a screenshot in the ordinary queue is a minute from
+        // its app, and a bar for it would come and go all day.
+        let stopped = readerWaiting(for: day)?.cause?.isProblem == true
+        let back = stopped ? summariesReturn : nil
+        let interval = config.captureIntervalSeconds
         return await Task.detached(priority: .userInitiated) { () -> (chart: Waterfall?, failed: Bool) in
             do {
                 let stats = try service.daily(day: day)
@@ -681,7 +696,13 @@ extension AppModel {
                     for other in week.days { byDay[other] = other == day ? blocks : try store.fetch(day: other) }
                     colors = WeekCalendar.colors(week: week, blocksByDay: byDay, labels: labels)
                 }
-                return (Waterfall.of(stats, labels: labels, blocks: blocks, week: colors, now: Date()), false)
+                let now = Date()
+                let chart = Waterfall.of(stats, labels: labels, blocks: blocks, week: colors, now: now)
+                guard stopped, let chart else { return (chart, false) }
+                let frames = try DescribeQueries(db).waitingFrames(day: day, fallback: interval)
+                return (chart.adding(
+                    waiting: frames, back: back, now: now,
+                    timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent), false)
             } catch {
                 return (nil, true)
             }

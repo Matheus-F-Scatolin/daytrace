@@ -443,6 +443,22 @@
 			<string>%lld things need you</string>
 		</dict>
 	</dict>
+	<key>%lld screenshots waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld screenshot waiting</string>
+			<key>other</key>
+			<string>%lld screenshots waiting</string>
+		</dict>
+	</dict>
 	<key>%lld screenshots waiting for a summary</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

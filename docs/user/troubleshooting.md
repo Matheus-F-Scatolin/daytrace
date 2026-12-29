@@ -88,7 +88,8 @@ date under the Claude row.
 Summaries count against your Claude or ChatGPT plan's usage limits, the same limits your own use
 of Claude or ChatGPT does. When the command says the limit is reached, Daytrace stops asking it
 until the reset time the command gave (or for a quarter of an hour, when it gave none). Another
-connected way summarizes meanwhile; with none, screenshots wait and are summarized after the
+connected way summarizes meanwhile; with none, Daytrace keeps recording, tells you once in a
+notification (when notifications are allowed), and summarizes the waiting screenshots after the
 reset. Nothing is lost. To have a fallback, connect a second way in Settings → Connections.
 
 ## Daytrace is leaving your plan for your own work

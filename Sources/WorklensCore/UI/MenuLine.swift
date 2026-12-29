@@ -19,10 +19,13 @@ public struct MenuLine: Codable, Sendable, Equatable {
     public static let titleLimit = 40
     /// The widest a title built from an unwritten sentence gets.
     public static let fallbackLimit = 56
+    /// The widest a subtitle gets: room for a day, a clock and a count
+    /// (`Summaries return Wednesday 07:00 (138 screenshots waiting)`).
+    public static let subtitleLimit = 72
 
     public init(title: String, subtitle: String? = nil) {
         self.title = MenuRow.trimmed(title, to: MenuLine.fallbackLimit)
-        self.subtitle = subtitle.map { MenuRow.trimmed($0, to: MenuLine.fallbackLimit) }
+        self.subtitle = subtitle.map { MenuRow.trimmed($0, to: MenuLine.subtitleLimit) }
     }
 
     /// A menu line for a sentence nobody wrote one for: the part before the first colon is the

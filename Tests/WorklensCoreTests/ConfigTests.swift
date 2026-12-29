@@ -28,7 +28,7 @@ struct ConfigTests {
         #expect(c.describeModel == "gemini-3.5-flash-lite")
         #expect(c.captureIntervalSeconds == 60)
         #expect(c.meetingCaptureIntervalSeconds == 300)
-        #expect(c.captureIdleSeconds == 120)
+        #expect(c.captureIdleSeconds == 300)
         #expect(c.captureHeartbeatSeconds == 300)
         #expect(c.changeThreshold == 0.03)
         #expect(c.captureMaxEdgePx == 1024)

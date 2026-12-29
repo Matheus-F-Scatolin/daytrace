@@ -927,6 +927,9 @@ became **Summaries**, with the same three as rows. Both are built from one list
 - **A Gemini key joins the list.** Saving one while `SUMMARY_PROVIDERS` names a plan adds
   `gemini`; disconnecting Gemini forgets the key, as before, and takes it out. With nothing
   listed, a key alone works exactly as it did.
+- **A plan at its limit with nothing to take over is also one notification** (2026-12-29), once per
+  stop, because the first person to use Daytrace read the hole it leaves as lost time. For the same
+  reason the menu says that recording goes on, and Today draws the time as Waiting.
 - **Notices come from the chain, re-derived every refresh.** Signed out (one each for Claude and
   ChatGPT), a plan at its limit (with the reset time and who summarizes meanwhile) and more than
   a hundred screenshots older than an hour. A screenshot younger than an hour is waiting for its
