@@ -929,7 +929,8 @@ window is at its stop, the plan is left alone until that window's `resetsAt` (a 
 named none; capped at `DescriberChain.longestSkip`), and the next link answers. The chain records a
 skip with `SubscriptionError.headroom`, or `.usageLimit` when the window is full, and `forgetSkip`
 keeps it while the hold lasts. At 100 Daytrace stops as the window fills, so it stays out of paid
-extra usage; with `none` it goes on until Claude refuses. A cap on one model has no stop. Codex windows are not read (see `docs/decisions.md`), so `CodexDescriber` uses the
+extra usage; with `none` it goes on until Claude refuses. A cap on one model has no stop,
+and the card and the menu show it only for the model that summarizes (`ClaudePlanReading.windows(for:)`). Codex windows are not read (see `docs/decisions.md`), so `CodexDescriber` uses the
 protocol default, nil.
 
 **Budget only gates what costs money (2026-11-27).** `VisionDescriber.costsMoney` (default true;

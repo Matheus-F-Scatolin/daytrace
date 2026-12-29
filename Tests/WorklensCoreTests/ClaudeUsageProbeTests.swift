@@ -81,7 +81,8 @@ struct ClaudeUsageProbeTests {
             observedAt: now
         )
         #expect(PlanHeadroom.hold(full.rateLimits, observedAt: now, stops: PlanStops(), now: now) == nil)
-        let meter = try #require(PlanMeter.claude(full, stops: PlanStops(), now: now, timeZone: .gmt))
+        let meter = try #require(PlanMeter.claude(
+            full, model: "fable", stops: PlanStops(), now: now, timeZone: .gmt))
         #expect(meter.windows[0].label == "This week, Fable")
         #expect(!meter.windows[0].atStop)
         #expect(meter.windows[0].stop == nil && meter.windows[0].stopLine == nil)

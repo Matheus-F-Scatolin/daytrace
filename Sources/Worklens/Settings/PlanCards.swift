@@ -46,7 +46,7 @@ struct ClaudePlanCard: View {
                             .move(edge: .top).combined(with: .opacity), reduceMotion: reduceMotion))
                 }
                 if let meter = PlanMeter.claude(
-                    model.claudePlan, stops: stops,
+                    model.claudePlan, model: model.config.claudeSummaryModel, stops: stops,
                     next: SummaryNotices.next(
                         after: .claude, order: SummaryProviders.effective(model.config),
                         skips: model.summarySkips, now: context.date),
