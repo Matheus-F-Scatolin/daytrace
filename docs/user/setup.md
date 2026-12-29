@@ -186,7 +186,7 @@ working on Daytrace rather than only running it.
 ## The first launch
 
 The first time Daytrace starts it opens a welcome window and captures nothing until you finish
-it. Four pages:
+it. Five pages:
 
 1. **Welcome to Daytrace.** A small drawing of the sample week, a **Light**, **Dark** and
    **System** control (System follows your Mac; a new install starts in Light, and a pick
@@ -209,9 +209,15 @@ it. Four pages:
    you copied connects by itself, which starts sending it your screenshots. Gemini opens
    straight to its key field, so pasting the key is the whole step. **I'll pick one later** skips
    the page.
-4. **Ready.** Its first line says what is still off ("You're set", or one or two things still
+4. **Your calendar**, which is optional and puts your meetings beside what you worked on. It is
+   two steps: **Allow calendar access…**, which macOS asks about once, then the accounts Daytrace
+   found on this Mac. If your Google account is not among them, **Open Internet Accounts** is where
+   you add it, and it shows up on the page by itself. **Not now** skips the page; Settings →
+   Connections → Calendar has the same steps, and [Google Calendar](integrations/google.md) has the
+   whole story.
+5. **Ready.** Its first line says what is still off ("You're set", or one or two things still
    off), and a checklist shows which: **Screen Recording**, **Summaries** (with the way Daytrace
-   tries first) and, optionally, **Claude Desktop**, which **Connect** adds Daytrace to in one
+   tries first) and, optionally, **Calendar** (with the accounts it reads) and **Claude Desktop**, which **Connect** adds Daytrace to in one
    click (while Claude Desktop is open, it waits until you quit it). **Show me around** closes the window and runs the tour over a week of made-up days;
    **Skip tour** opens your own Today instead. Either one is what starts capture: until you press one, nothing
    is recorded. Accessibility and browser access are optional and live in

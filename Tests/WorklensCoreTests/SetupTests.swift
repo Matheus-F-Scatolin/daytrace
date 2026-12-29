@@ -261,27 +261,27 @@ struct SetupProgressTests {
 
 @Suite("Setup pages (#131)")
 struct SetupPageTests {
-    @Test("four pages, in the order the first five minutes happen in")
+    @Test("five pages, in the order the first five minutes happen in")
     func order() {
-        #expect(SetupPage.allCases == [.privacy, .screenRecording, .keys, .ready])
-        #expect(SetupPage.count == 4)
+        #expect(SetupPage.allCases == [.privacy, .screenRecording, .keys, .calendar, .ready])
+        #expect(SetupPage.count == 5)
         #expect(SetupPage.privacy.index == 1)
         #expect(SetupPage.screenRecording.index == 2)
-        #expect(SetupPage.ready.index == 4)
+        #expect(SetupPage.ready.index == 5)
     }
 
     @Test("stepping stops at both ends")
     func stepping() {
         #expect(SetupPage.privacy.previous == nil)
         #expect(SetupPage.privacy.next == .screenRecording)
-        #expect(SetupPage.keys.next == .ready)
+        #expect(SetupPage.keys.next == .calendar)
         #expect(SetupPage.ready.next == nil)
-        #expect(SetupPage.ready.previous == .keys)
+        #expect(SetupPage.ready.previous == .calendar)
     }
 
     @Test("every page says where it is and what it is for")
     func lines() {
-        #expect(SetupPage.screenRecording.stepLine == "Step 2 of 4: Screen Recording")
+        #expect(SetupPage.screenRecording.stepLine == "Step 2 of 5: Screen Recording")
         for page in SetupPage.allCases {
             #expect(!page.title.isEmpty)
             #expect(!page.summary.isEmpty)

@@ -144,8 +144,8 @@
 "A project needs a name." = "A project needs a name.";
 "A project's key is lowercase words, with no colon or slash. Pick another key." = "A project's key is lowercase words, with no colon or slash. Pick another key.";
 "A screenshot each time Daytrace looks, and no text." = "A screenshot each time Daytrace looks, and no text.";
-"A screenshot that barely changed is skipped." = "A screenshot that barely changed is skipped.";
 "A screenshot of the focused window, when its own text does not cover it or is too long to send whole" = "A screenshot of the focused window, when its own text does not cover it or is too long to send whole";
+"A screenshot that barely changed is skipped." = "A screenshot that barely changed is skipped.";
 "A short text description of each frame: one or two sentences, an app label and a task label from your own taxonomy." = "A short text description of each frame: one or two sentences, an app label and a task label from your own taxonomy.";
 "A timeline and a spend ledger built from those descriptions." = "A timeline and a spend ledger built from those descriptions.";
 "A way to summarize" = "A way to summarize";
@@ -163,7 +163,7 @@
 "Add a project" = "Add a project";
 "Add an alias…" = "Add an alias…";
 "Add an app, a site or a window title" = "Add an app, a site or a window title";
-"Add your Google account in Internet Accounts with Calendars on; no Google Cloud project and no weekly sign-in." = "Add your Google account in Internet Accounts with Calendars on; no Google Cloud project and no weekly sign-in.";
+"Add your Google account to this Mac" = "Add your Google account to this Mac";
 "Add ⌃, ⌥, ⇧ or ⌘ to the key, so it does not take that key from every app." = "Add ⌃, ⌥, ⇧ or ⌘ to the key, so it does not take that key from every app.";
 "Added %@" = "Added %@";
 "Added a rule for %@: %@" = "Added a rule for %@: %@";
@@ -180,7 +180,9 @@
 "Alias added" = "Alias added";
 "All set" = "All set";
 "Allow Screen Recording" = "Allow Screen Recording";
+"Allow calendar access…" = "Allow calendar access…";
 "Allowed" = "Allowed";
+"Allowed. There are no calendars of yours on this Mac yet." = "Allowed. There are no calendars of yours on this Mac yet.";
 "Allow…" = "Allow…";
 "Already set. Paste a new one to replace it." = "Already set. Paste a new one to replace it.";
 "Also %@" = "Also %@";
@@ -194,7 +196,6 @@
 "Another app already uses this combination. Pick another." = "Another app already uses this combination. Pick another.";
 "Another limit" = "Another limit";
 "Another name for %@" = "Another name for %@";
-"Any Google account in Internet Accounts with Calendars on shows up here." = "Any Google account in Internet Accounts with Calendars on shows up here.";
 "Any one way is enough. Each screenshot goes to one service only." = "Any one way is enough. Each screenshot goes to one service only.";
 "Anything at all while paused, locked, asleep, idle, or in front of a blocked app." = "Anything at all while paused, locked, asleep, idle, or in front of a blocked app.";
 "App" = "App";
@@ -208,7 +209,6 @@
 "Ask about your day. They read your Daytrace data on this Mac and never change it." = "Ask about your day. They read your Daytrace data on this Mac and never change it.";
 "Ask macOS for %@…" = "Ask macOS for %@…";
 "Ask macOS for Screen Recording…" = "Ask macOS for Screen Recording…";
-"Ask macOS for calendar access…" = "Ask macOS for calendar access…";
 "Ask macOS for notifications…" = "Ask macOS for notifications…";
 "Asleep" = "Asleep";
 "At its limit; Daytrace tries again at %@." = "At its limit; Daytrace tries again at %@.";
@@ -229,7 +229,6 @@
 "Calendar" = "Calendar";
 "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here." = "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here.";
 "Calendar is paused until you reconnect." = "Calendar is paused until you reconnect.";
-"Can't use Internet Accounts?" = "Can't use Internet Accounts?";
 "Cancel" = "Cancel";
 "Capture" = "Capture";
 "Capture interval" = "Capture interval";
@@ -303,6 +302,7 @@
 "Connect your Google account" = "Connect your Google account";
 "Connected" = "Connected";
 "Connected just now" = "Connected just now";
+"Connected through Google Cloud" = "Connected through Google Cloud";
 "Connected to another build" = "Connected to another build";
 "Connected, with other settings" = "Connected, with other settings";
 "Connected. Daytrace summarizes with your %@ %@ plan." = "Connected. Daytrace summarizes with your %@ %@ plan.";
@@ -527,6 +527,7 @@
 "Getting started" = "Getting started";
 "Getting started…" = "Getting started…";
 "GitHub is asked for the newest version while automatic updates are on. Nothing about you goes with it." = "GitHub is asked for the newest version while automatic updates are on. Nothing about you goes with it.";
+"Google Calendar connects through Google Cloud here." = "Google Calendar connects through Google Cloud here.";
 "Google Cloud · %@" = "Google Cloud · %@";
 "Google Cloud · not signed in" = "Google Cloud · not signed in";
 "Google Cloud · paused until you reconnect" = "Google Cloud · paused until you reconnect";
@@ -559,6 +560,7 @@
 "If %@ and %@ can't answer" = "If %@ and %@ can't answer";
 "If %@ can't answer" = "If %@ can't answer";
 "If you cannot find the menu-bar icon…" = "If you cannot find the menu-bar icon…";
+"If your Google account is not in that list, open Internet Accounts, choose Google, sign in and leave Calendars on. It shows up here by itself." = "If your Google account is not in that list, open Internet Accounts, choose Google, sign in and leave Calendars on. It shows up here by itself.";
 "In Application Support" = "In Application Support";
 "In Granola, open Settings → API keys and create a personal key." = "In Granola, open Settings → API keys and create a personal key.";
 "In a meeting, every" = "In a meeting, every";
@@ -607,6 +609,7 @@
 "Learn more…" = "Learn more…";
 "Leave sample week" = "Leave sample week";
 "Left and right arrows move between bars; Return opens one in its own window." = "Left and right arrows move between bars; Return opens one in its own window.";
+"Let Daytrace read this Mac's calendars" = "Let Daytrace read this Mac's calendars";
 "Lets Daytrace read window text instead of a picture." = "Lets Daytrace read window text instead of a picture.";
 "Light" = "Light";
 "Live" = "Live";
@@ -630,6 +633,7 @@
 "Meetings" = "Meetings";
 "Meetings %@" = "Meetings %@";
 "Meetings and notes that make your timeline more specific." = "Meetings and notes that make your timeline more specific.";
+"Meetings from %@" = "Meetings from %@";
 "Merge" = "Merge";
 "Merge %@ into %@? %@ becomes another name for %@." = "Merge %@ into %@? %@ becomes another name for %@.";
 "Merge %@ into %@? Its %@ and %@ move to %@." = "Merge %@ into %@? Its %@ and %@ move to %@.";
@@ -693,6 +697,7 @@
 "Not capturing" = "Not capturing";
 "Not capturing yet" = "Not capturing yet";
 "Not connected" = "Not connected";
+"Not connected. Settings → Connections has it." = "Not connected. Settings → Connections has it.";
 "Not in a group" = "Not in a group";
 "Not installed" = "Not installed";
 "Not now" = "Not now";
@@ -754,6 +759,7 @@
 "One thing is still off. Daytrace keeps offering it in the menu." = "One thing is still off. Daytrace keeps offering it in the menu.";
 "One thing needs you" = "One thing needs you";
 "Only %@ summarizes your screenshots. If it can't answer, they wait until it can." = "Only %@ summarizes your screenshots. If it can't answer, they wait until it can.";
+"Only if your Google events don't already show in Apple's Calendar app." = "Only if your Google events don't already show in Apple's Calendar app.";
 "Only meeting time with no app on screen. The list shows whole meetings." = "Only meeting time with no app on screen. The list shows whole meetings.";
 "Only the one-sentence summary stays on your Mac." = "Only the one-sentence summary stays on your Mac.";
 "Open" = "Open";
@@ -776,6 +782,7 @@
 "Open log folder" = "Open log folder";
 "Open settings file" = "Open settings file";
 "Open the log…" = "Open the log…";
+"Open the steps…" = "Open the steps…";
 "Open your week" = "Open your week";
 "Opening the sample week…" = "Opening the sample week…";
 "Opening the welcome window…" = "Opening the welcome window…";
@@ -786,6 +793,7 @@
 "Optional. No browser Daytrace can read an address from is installed." = "Optional. No browser Daytrace can read an address from is installed.";
 "Optional. Not now: the menu and the gear stop pointing at it." = "Optional. Not now: the menu and the gear stop pointing at it.";
 "Optional. Open a browser to see whether it shares page addresses." = "Optional. Open a browser to see whether it shares page addresses.";
+"Optional. Your meetings show up beside what you worked on." = "Optional. Your meetings show up beside what you worked on.";
 "Or do it yourself" = "Or do it yourself";
 "Other" = "Other";
 "Other people's screens or accounts. Only the frontmost window of your own session." = "Other people's screens or accounts. Only the frontmost window of your own session.";
@@ -852,7 +860,6 @@
 "Reading text needs Accessibility, which is off, so Daytrace takes pictures only. Allow it under Access." = "Reading text needs Accessibility, which is off, so Daytrace takes pictures only. Allow it under Access.";
 "Reading text needs Accessibility, which is off, so nothing is being collected. Allow it under Access." = "Reading text needs Accessibility, which is off, so nothing is being collected. Allow it under Access.";
 "Reading the last %@ days…" = "Reading the last %@ days…";
-"Reading this Mac's calendars" = "Reading this Mac's calendars";
 "Ready" = "Ready";
 "Reconnect" = "Reconnect";
 "Reconnect Claude…" = "Reconnect Claude…";
@@ -1204,6 +1211,8 @@
 "Window title" = "Window title";
 "With a Claude or ChatGPT plan, that company's own terms for your plan apply, and whether it may train on your screenshots depends on your own setting with it. Google's paid Gemini API does not train on them." = "With a Claude or ChatGPT plan, that company's own terms for your plan apply, and whether it may train on your screenshots depends on your own setting with it. Google's paid Gemini API does not train on them.";
 "Word" = "Word";
+"Work account blocked from this Mac?" = "Work account blocked from this Mac?";
+"Work account blocked there? Turn off Calendar access first, then use Google Cloud." = "Work account blocked there? Turn off Calendar access first, then use Google Cloud.";
 "Working" = "Working";
 "Working." = "Working.";
 "Works from any app." = "Works from any app.";
@@ -1238,8 +1247,10 @@
 "Your Claude sign-in ends soon: run claude auth login before then to keep your screenshots summarized." = "Your Claude sign-in ends soon: run claude auth login before then to keep your screenshots summarized.";
 "Your Gemini API key" = "Your Gemini API key";
 "Your Gemini key" = "Your Gemini key";
+"Your Google calendar is here. Nothing else to do." = "Your Google calendar is here. Nothing else to do.";
 "Your Google sign-in expired, so Calendar is paused." = "Your Google sign-in expired, so Calendar is paused.";
 "Your Google sign-in expired: Calendar is paused until you reconnect." = "Your Google sign-in expired: Calendar is paused until you reconnect.";
+"Your calendar" = "Your calendar";
 "Your day" = "Your day";
 "Your day fills in here as each one is summarized." = "Your day fills in here as each one is summarized.";
 "Your day has started." = "Your day has started.";
@@ -1248,6 +1259,7 @@
 "Your key is saved, not in use" = "Your key is saved, not in use";
 "Your key was rejected" = "Your key was rejected";
 "Your longest focus block, %@." = "Your longest focus block, %@.";
+"Your meetings show up in your day." = "Your meetings show up in your day.";
 "Your other servers stay." = "Your other servers stay.";
 "Your own day is on the Today page." = "Your own day is on the Today page.";
 "Your pause has ended" = "Your pause has ended";
@@ -1272,6 +1284,7 @@
 "its group" = "its group";
 "just now" = "just now";
 "macOS asks you next, then Daytrace relaunches once to pick it up." = "macOS asks you next, then Daytrace relaunches once to pick it up.";
+"macOS asks you once. Daytrace reads your events and never changes them." = "macOS asks you once. Daytrace reads your events and never changes them.";
 "macOS has to allow this before Daytrace can see your screen." = "macOS has to allow this before Daytrace can see your screen.";
 "macOS lists Daytrace under Login Items, switched off, because it does not come from the App Store. Switch it on there and Daytrace opens each time you log in." = "macOS lists Daytrace under Login Items, switched off, because it does not come from the App Store. Switch it on there and Daytrace opens each time you log in.";
 "macOS refused access to the folder" = "macOS refused access to the folder";

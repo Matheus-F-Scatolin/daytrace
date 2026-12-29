@@ -194,7 +194,12 @@ public enum SetupCopy {
     /// → Connections, and the menu says so until one is.
     public static let keysLater = L10n.string("I\u{2019}ll pick one later")
 
-    // MARK: - Page 4: ready
+    // MARK: - Page 4: your calendar
+
+    /// The plain button beside Continue. Settings → Connections has the same steps.
+    public static let calendarLater = L10n.string("Not now")
+
+    // MARK: - Page 5: ready
 
     /// The last page's primary button (G1): the tour over the sample week, run over the reader
     /// once this window is finished. Optional since G1, so Esc and Skip end it like any other.

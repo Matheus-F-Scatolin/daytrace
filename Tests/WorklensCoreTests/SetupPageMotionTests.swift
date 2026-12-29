@@ -27,7 +27,7 @@ struct SetupPageMotionTests {
     @Test("pages behind are done, the one on screen is current, the rest are ahead")
     func dots() {
         let dots = SetupPage.allCases.map { SetupPageMotion.dot($0, current: .keys) }
-        #expect(dots == [.done, .done, .current, .ahead])
+        #expect(dots == [.done, .done, .current, .ahead, .ahead])
         #expect(SetupPageMotion.dot(.privacy, current: .privacy) == .current)
         let done = SetupPage.allCases.filter { SetupPageMotion.dot($0, current: .ready) == .done }
         #expect(done.count == SetupPage.count - 1)

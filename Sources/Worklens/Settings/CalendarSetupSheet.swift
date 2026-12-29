@@ -2,11 +2,11 @@ import AppKit
 import SwiftUI
 import WorklensCore
 
-/// The Calendar setup sheet (B2): only the path that applies. This Mac's calendars granted is a
-/// short card and Done; not asked yet is one button that asks macOS; Google Cloud is a three-step
-/// stepper that folds each step as it is finished. The content crossfades between them and the
-/// sheet takes the height of what it shows; AppKit animates the window's own resize, so the
-/// motion is on the content, not on the window.
+/// The Calendar setup sheet (B2): only the path that applies. This Mac's calendars are two steps
+/// (`MacCalendarStepsView`, shared with the welcome window); Google Cloud is a three-step stepper
+/// that folds each step as it is finished. The content crossfades between them and the sheet takes
+/// the height of what it shows; AppKit animates the window's own resize, so the motion is on the
+/// content, not on the window.
 struct CalendarSetupSheet: View {
     @ObservedObject var model: AppModel
     @ObservedObject var integrations: IntegrationsModel
@@ -20,7 +20,6 @@ struct CalendarSetupSheet: View {
     /// The saved client open again under Change.
     @State private var editingClient = false
     @State private var showsSteps = false
-    @State private var asking = false
     /// What has been typed, per key. Cleared the moment it is written, so nothing holds a
     /// credential in memory for longer than the save takes.
     @State private var typed: [String: String] = [:]
@@ -28,6 +27,14 @@ struct CalendarSetupSheet: View {
     @State private var captionLevel: StatusLevel = .muted
 
     private let source = ContextSource.calendar
+
+    /// - Parameter choice: the way in to open on; nil lets what is saved decide.
+    init(model: AppModel, integrations: IntegrationsModel, choice: CalendarSetupPath.Choice? = nil) {
+        self.model = model
+        self.integrations = integrations
+        _choice = State(initialValue: choice)
+    }
+
     private var fields: [IntegrationField] { IntegrationSetup.fields(for: source) }
 
     // MARK: Where things stand
@@ -42,9 +49,7 @@ struct CalendarSetupSheet: View {
     private var signedIn: Bool { hasGrant && !integrations.googleNeedsReconnect }
 
     private var path: CalendarSetupPath {
-        CalendarSetupPath.make(
-            mac: integrations.macCalendar, clientSaved: clientSaved, hasGrant: hasGrant, choice: choice
-        )
+        integrations.calendarPath(choice: choice)
     }
 
     private var steps: CalendarCloudSteps {
@@ -53,13 +58,12 @@ struct CalendarSetupSheet: View {
         )
     }
 
-    /// Which of the three pages is up, for the crossfade: a change inside a page is not a new page.
-    private enum Page: Hashable { case granted, ask, cloud }
+    /// Which of the two pages is up, for the crossfade: a change inside a page is not a new page.
+    private enum Page: Hashable { case mac, cloud }
 
     private var page: Page {
         switch path {
-        case .granted: return .granted
-        case .askMac: return .ask
+        case .granted, .askMac: return .mac
         case .googleCloud: return .cloud
         }
     }
@@ -107,8 +111,8 @@ struct CalendarSetupSheet: View {
     @ViewBuilder
     private func content(_ path: CalendarSetupPath) -> some View {
         switch path {
-        case let .granted(staleGrant): granted(staleGrant: staleGrant)
-        case let .askMac(denied): askMac(denied: denied)
+        case let .granted(staleGrant): thisMac(staleGrant: staleGrant)
+        case .askMac: thisMac(staleGrant: false)
         case let .googleCloud(restricted): googleCloud(macRestricted: restricted)
         }
     }
@@ -134,34 +138,13 @@ struct CalendarSetupSheet: View {
         }
     }
 
-    // MARK: A — this Mac's calendars are read
+    // MARK: A — this Mac's calendars
 
-    private func granted(staleGrant: Bool) -> some View {
+    private func thisMac(staleGrant: Bool) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(ReaderTheme.Size.rowTitle)
-                    .imageScale(.large)
-                    .foregroundStyle(ReaderTheme.ok)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(String(localized: "Reading this Mac's calendars", comment: "Status"))
-                        .font(ReaderTheme.Size.rowTitle)
-                        .foregroundStyle(ReaderTheme.text)
-                    Text(String(localized: "Any Google account in Internet Accounts with Calendars on shows up here.", comment: "Label"))
-                        .font(ReaderTheme.Size.rowDetail)
-                        .foregroundStyle(ReaderTheme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: ReaderTheme.Radius.panel).fill(ReaderTheme.okSoft))
-            .accessibilityElement(children: .combine)
-            Button(String(localized: "Open Internet Accounts", comment: "Button")) {
-                MacCalendarAccess.openInternetAccounts()
-            }
-            .buttonStyle(.settings)
+            MacCalendarStepsView(integrations: integrations) { choice = .googleCloud }
+            Button(String(localized: "Learn more\u{2026}", comment: "Button")) { model.openHelp(.integrations) }
+                .buttonStyle(.settingsLink)
             if staleGrant {
                 // The Settings row no longer carries a second "Google account" row for this (B5):
                 // a sign-in Calendar no longer reads is tidied here.
@@ -189,65 +172,7 @@ struct CalendarSetupSheet: View {
         }
     }
 
-    // MARK: B — not asked yet, or turned off
-
-    private func askMac(denied: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(String(localized: "Add your Google account in Internet Accounts with Calendars on; no Google Cloud project and no weekly sign-in.", comment: "Label"))
-                    .font(ReaderTheme.Size.control)
-                    .foregroundStyle(ReaderTheme.text)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button(String(localized: "Learn more\u{2026}", comment: "Button")) { model.openHelp(.integrations) }
-                    .buttonStyle(.settingsLink)
-            }
-            if denied {
-                SetupSheetLine(
-                    text: String(localized: "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here.", comment: "Label"),
-                    level: .attention
-                )
-            }
-            HStack(spacing: 10) {
-                Button(String(localized: "Open Internet Accounts", comment: "Button")) {
-                    MacCalendarAccess.openInternetAccounts()
-                }
-                .buttonStyle(.settings)
-                if denied {
-                    Button(String(localized: "Open Calendar privacy settings", comment: "Button")) {
-                        MacCalendarAccess.openPrivacySettings()
-                    }
-                    .buttonStyle(.settingsPrimary)
-                } else {
-                    Button(action: askMacOS) {
-                        BusyButtonLabel(
-                            title: String(localized: "Ask macOS for calendar access\u{2026}", comment: "Button"),
-                            busy: asking
-                        )
-                    }
-                    .buttonStyle(.settingsPrimary)
-                    .disabled(asking)
-                }
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(String(localized: "Can't use Internet Accounts?", comment: "Label"))
-                    .font(ReaderTheme.Size.small)
-                    .foregroundStyle(ReaderTheme.muted)
-                Button(String(localized: "Connect through Google Cloud", comment: "Button")) { choice = .googleCloud }
-                    .buttonStyle(.settingsLink)
-            }
-            .padding(.top, 4)
-        }
-    }
-
-    private func askMacOS() {
-        asking = true
-        Task {
-            await integrations.allowMacCalendar()
-            asking = false
-        }
-    }
-
-    // MARK: C — the Google Cloud stepper
+    // MARK: B — the Google Cloud stepper
 
     private func googleCloud(macRestricted: Bool) -> some View {
         let steps = steps
@@ -259,21 +184,21 @@ struct CalendarSetupSheet: View {
                 )
                 .padding(.bottom, 16)
             }
-            CloudStep(
+            CalendarStepRow(
                 number: 1, state: steps.create,
                 title: String(localized: "Create a Google Cloud client", comment: "Label"),
                 railFilled: steps.railFilled(below: 0)
             ) {
                 if !clientSaved { createClient }
             }
-            CloudStep(
+            CalendarStepRow(
                 number: 2, state: steps.paste,
                 title: String(localized: "Paste the client", comment: "Label"),
                 railFilled: steps.railFilled(below: 1)
             ) {
                 pasteClient(folded: steps.paste == .done)
             }
-            CloudStep(
+            CalendarStepRow(
                 number: 3, state: steps.connect,
                 title: String(localized: "Connect your Google account", comment: "Label"),
                 railFilled: nil
@@ -512,7 +437,7 @@ struct CalendarSetupSheet: View {
 
 /// A numbered dot, the step's title and what it needs, and the rail down to the next step, which
 /// fills in the accent once this step is done.
-private struct CloudStep<Content: View>: View {
+struct CalendarStepRow<Content: View>: View {
     let number: Int
     let state: CalendarCloudSteps.Step
     let title: String

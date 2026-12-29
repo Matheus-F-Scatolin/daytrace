@@ -1,9 +1,9 @@
 import Foundation
 
-/// The four steps of the welcome window, in order (#131, #232, #352, #357, G1).
+/// The five steps of the welcome window, in order (#131, #232, #352, #357, G1).
 ///
 /// It lives in `WorklensCore` for the same reason `SettingsPane` does: the order, the titles and
-/// the "2 of 4" counter are one list, and this is the only target with tests. The `Worklens`
+/// the "2 of 5" counter are one list, and this is the only target with tests. The `Worklens`
 /// target draws a view per case and nothing else decides what comes next.
 ///
 /// #232 cut five pages to four. The optional grants — Notifications, Accessibility, browser tab
@@ -26,6 +26,9 @@ public enum SetupPage: String, Sendable, CaseIterable, Equatable, Hashable, Iden
     /// How Daytrace summarizes: a Claude or ChatGPT plan, or a Gemini key. One is enough. The
     /// raw value stays `keys`, so a window left on this page before it was renamed resumes here.
     case keys
+    /// Your calendar: optional, and the only one of the optional grants asked for here, because
+    /// nothing else ever said that Daytrace can read Google Calendar or how.
+    case calendar
     /// Where your days show up, and the tour offered over them.
     case ready
 
@@ -37,6 +40,7 @@ public enum SetupPage: String, Sendable, CaseIterable, Equatable, Hashable, Iden
         case .privacy: return L10n.string("Welcome to Daytrace")
         case .screenRecording: return L10n.string("Screen Recording")
         case .keys: return L10n.string("How Daytrace summarizes")
+        case .calendar: return L10n.string("Your calendar")
         case .ready: return L10n.string("Ready")
         }
     }
@@ -50,6 +54,8 @@ public enum SetupPage: String, Sendable, CaseIterable, Equatable, Hashable, Iden
             return L10n.string("macOS has to allow this before Daytrace can see your screen.")
         case .keys:
             return L10n.string("Connect one. You can add others later in Settings.")
+        case .calendar:
+            return L10n.string("Optional. Your meetings show up beside what you worked on.")
         case .ready:
             // The line when nothing is still off; the window draws `summary(for:)`, which
             // counts what was skipped (G6).
@@ -57,7 +63,7 @@ public enum SetupPage: String, Sendable, CaseIterable, Equatable, Hashable, Iden
         }
     }
 
-    /// 1-based position, for "Step 2 of 4".
+    /// 1-based position, for "Step 2 of 5".
     public var index: Int { (Self.allCases.firstIndex(of: self) ?? 0) + 1 }
 
     public static var count: Int { allCases.count }
@@ -76,7 +82,7 @@ public enum SetupPage: String, Sendable, CaseIterable, Equatable, Hashable, Iden
         return all[here - 1]
     }
 
-    /// `Step 2 of 4: Screen Recording`. The step dots are drawn, so this is what
+    /// `Step 2 of 5: Screen Recording`. The step dots are drawn, so this is what
     /// VoiceOver reads in their place.
     public var stepLine: String { "Step \(index) of \(Self.count): \(title)" }
 

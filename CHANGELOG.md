@@ -15,6 +15,10 @@ and opening a fresh empty one above it.
 ## [Unreleased]
 
 ### Added
+- **Your calendar has a page in the welcome window.** Two steps: allow access, then add your Google
+  account to this Mac if it is not there yet. Daytrace lists the accounts it found, so you can see
+  whether Google is one of them, and Settings → Connections → Calendar shows the same steps. The
+  page is optional.
 - **The window behind a Today bar follows your day.** It fills in as you work, keeps your place,
   and its bar stays softly marked on Today. What you delete leaves it, and the page you are on,
   at once. ‹ › sit side by side and never move, so you can click through the day.

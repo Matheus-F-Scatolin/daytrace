@@ -67,7 +67,7 @@ public struct SetupChecklistRow: Equatable, Sendable, Identifiable {
     }
 
     public enum Item: String, Equatable, Sendable {
-        case screenRecording, summaries, claudeDesktop
+        case screenRecording, summaries, calendar, claudeDesktop
     }
 
     public let item: Item
@@ -96,17 +96,21 @@ extension SetupProgress {
         }
     }
 
-    /// The last page's checklist: the two steps, and Claude Desktop as the optional third.
+    /// The last page's checklist: the two steps, then the two optional ones, your calendar and
+    /// Claude Desktop.
     ///
     /// - Parameter order: the ways to summarize that are connected, first first
     ///   (`SummaryProviders.effective`). Empty when none is.
+    /// - Parameter calendarConnected: Daytrace reads your calendar, through this Mac or Google Cloud.
+    /// - Parameter calendarAccounts: the accounts read on this Mac, named so a missing one shows.
     /// - Parameter claudeDesktopConnected: Claude Desktop's configuration already points at this
     ///   app. The row then reads as done, a check, rather than as an optional extra beside a
     ///   Connected pill.
     /// - Parameter claudeDesktopLine: what that row says for now instead of its own line, while it
     ///   waits for Claude Desktop to quit or has just connected (UX 41).
     public func readyChecklist(
-        order: [SummaryProvider], claudeDesktopConnected: Bool = false, claudeDesktopLine: String? = nil
+        order: [SummaryProvider], calendarConnected: Bool = false, calendarAccounts: [String] = [],
+        claudeDesktopConnected: Bool = false, claudeDesktopLine: String? = nil
     ) -> [SetupChecklistRow] {
         [
             SetupChecklistRow(
@@ -122,6 +126,15 @@ extension SetupProgress {
                 detail: summaries
                     ? SetupCopy.summariesDetail(order)
                     : L10n.string("None yet. Settings \u{2192} Connections has them.")),
+            SetupChecklistRow(
+                item: .calendar,
+                kind: calendarConnected ? .on : .optional,
+                title: CalendarRow.title,
+                detail: calendarConnected
+                    ? calendarAccounts.isEmpty
+                        ? L10n.string("Your meetings show up in your day.")
+                        : L10n.format("Meetings from %@", calendarAccounts.joined(separator: ", "))
+                    : L10n.string("Not connected. Settings \u{2192} Connections has it.")),
             SetupChecklistRow(
                 item: .claudeDesktop,
                 kind: claudeDesktopConnected ? .on : .optional,

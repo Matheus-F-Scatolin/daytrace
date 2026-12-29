@@ -587,5 +587,21 @@
 			<string>%lld projects</string>
 		</dict>
 	</dict>
+	<key>%lld calendars</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld calendar</string>
+			<key>other</key>
+			<string>%lld calendars</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

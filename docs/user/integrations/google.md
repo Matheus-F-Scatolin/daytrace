@@ -1,13 +1,14 @@
 # Google Calendar
 
 There are two ways in. **Settings → Connections → Google Calendar → Connect…** offers both, the
-easy one first.
+easy one first. The welcome window has a page for it too.
 
 ## Use this Mac's calendars (the easy way)
 
-1. Open System Settings → **Internet Accounts**, add your Google account, and leave only
-   **Calendars** on.
-2. In the Calendar setup sheet, press **Allow Calendar access…** and allow it in the macOS prompt.
+1. Press **Allow calendar access…** and allow it in the macOS prompt. Daytrace then lists the
+   accounts it found on this Mac.
+2. If your Google account is not in that list, press **Open Internet Accounts**, add it there and
+   leave **Calendars** on. It shows up in the list by itself; the first copy can take a minute.
 
 That is all. macOS keeps a copy of your Google calendars on this Mac, signed in through Apple's
 own client, and Daytrace reads that copy. There is no Google Cloud project, no OAuth client and no

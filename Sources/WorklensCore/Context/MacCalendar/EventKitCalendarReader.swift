@@ -31,6 +31,23 @@ public struct EventKitCalendarReader: MacCalendarReader {
         return events.compactMap { Self.copy($0, yourAddresses: yours) }
     }
 
+    /// The accounts whose calendars are read, for the setup steps. Empty without the grant.
+    public static func readableAccounts() -> [MacCalendarAccount] {
+        guard MacCalendarAccess.isGranted else { return [] }
+        let calendars = EKEventStore().calendars(for: .event).filter(isYours)
+        return Dictionary(grouping: calendars) { $0.source?.sourceIdentifier ?? "" }
+            .map { id, calendars in
+                let source = calendars.first?.source
+                let title = source?.title ?? ""
+                return MacCalendarAccount(
+                    id: id, title: title, calendars: calendars.count,
+                    isGoogle: MacCalendarAccount.looksLikeGoogle(
+                        title: title, calendarTitles: calendars.map(\.title),
+                        isCalDAV: source?.sourceType == .calDAV))
+            }
+            .sorted { ($0.title, $0.id) < ($1.title, $1.id) }
+    }
+
     /// Each account the read calendars belong to, with what it says about who you are.
     static func accounts(_ calendars: [EKCalendar], events: [EKEvent]) -> [MacCalendarSync.AccountNames] {
         var byAccount: [String: MacCalendarSync.AccountNames] = [:]
