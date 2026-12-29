@@ -35,7 +35,7 @@ extension AppModel {
         let ending = TallyEnding.make(
             order: SummaryProviders.effective(config), summaries: today.summaries,
             spendUSD: today.spendUSD, budgetUSD: today.budgetUSD, reading: claudePlan,
-            thresholdPercent: config.subscriptionHeadroomPercent, skips: summarySkips,
+            stops: config.planStops, skips: summarySkips,
             now: Date(), timeZone: .autoupdatingCurrent, locale: .autoupdatingCurrent
         )
         let line = today.tallyLine(ending: ending.clauses)

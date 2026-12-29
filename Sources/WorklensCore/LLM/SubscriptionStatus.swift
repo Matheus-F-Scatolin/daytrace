@@ -12,7 +12,7 @@ public enum SubscriptionError: Error, Equatable, Sendable, CustomStringConvertib
     case notSubscription(SubscriptionTool)
     /// The plan's usage limit is reached. `resetsAt` when the command said when it lifts.
     case usageLimit(SubscriptionTool, resetsAt: Date?)
-    /// Not a failure of the command: a plan window is fuller than `SUBSCRIPTION_HEADROOM_PERCENT`,
+    /// Not a failure of the command: a plan window is at its stop (`PlanStops`) with some of it left,
     /// so Daytrace leaves the rest of it to the person until `resetsAt` (`PlanHeadroom`).
     case headroom(SubscriptionTool, resetsAt: Date)
     /// No answer twice in a row within the timeout.

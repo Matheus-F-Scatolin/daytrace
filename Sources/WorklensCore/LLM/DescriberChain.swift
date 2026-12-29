@@ -7,8 +7,8 @@ import Foundation
 /// hour rather than one per screenshot: until the plan's reset time when the command named one,
 /// otherwise `skipFor`.
 ///
-/// Two more reasons to pass a link over without calling it (Part 4): a Claude plan fuller than
-/// `SUBSCRIPTION_HEADROOM_PERCENT` is left to the person until its window resets, and a link that
+/// Two more reasons to pass a link over without calling it (Part 4): a Claude plan with a
+/// window at its stop (`PlanStops`) is left alone until that window resets, and a link that
 /// costs money (Gemini) is not called once `DAILY_BUDGET_USD` is spent. A plan link is never held
 /// by the budget.
 ///
@@ -85,11 +85,11 @@ public final class DescriberChain: VisionDescriber {
                 if first == nil { first = Failed(provider: name, model: link.model, underlying: skip.error) }
                 continue
             }
-            if let until = link.describer.headroomUntil(now: instant),
+            if let hold = link.describer.planHold(now: instant),
                let tool = SummaryProvider(rawValue: name)?.tool {
-                let error = SubscriptionError.headroom(tool, resetsAt: until)
-                skips.withLock { $0[name] = (until, error) }
-                Log.describe.info("\(name) left for your own work until \(Self.stamp(until))")
+                let error = hold.error(tool)
+                skips.withLock { $0[name] = (hold.until, error) }
+                Log.describe.info("\(name) left alone until \(Self.stamp(hold.until))")
                 if first == nil { first = Failed(provider: name, model: link.model, underlying: error) }
                 continue
             }
@@ -164,12 +164,14 @@ public final class DescriberChain: VisionDescriber {
     /// a status check finds the command signed in with a plan, so signing back in moves the
     /// summaries back without waiting out the quarter hour.
     ///
-    /// Room left in a plan is not about the sign-in, so it is kept until its window resets.
+    /// A plan held at its stop is not about the sign-in, so that is kept until its window resets.
     public func forgetSkip(_ provider: SummaryProvider) {
         let instant = now()
         skips.withLock { skips in
-            if let entry = skips[provider.rawValue], case .headroom? = entry.error as? SubscriptionError,
-               entry.until > instant {
+            if let entry = skips[provider.rawValue], entry.until > instant,
+               links.contains(where: {
+                   $0.describer.provider == provider.rawValue && $0.describer.planHold(now: instant) != nil
+               }) {
                 return
             }
             skips[provider.rawValue] = nil

@@ -88,7 +88,7 @@ public enum SummaryProviders {
             case .claude:
                 describer = ClaudeDescriber(
                     cli: cli, model: config.claudeSummaryModel, workspace: workspace,
-                    headroomPercent: config.subscriptionHeadroomPercent, now: now,
+                    stops: config.planStops, now: now,
                     onReading: claudePlanReading, seed: claudePlanSeed
                 )
             case .codex:

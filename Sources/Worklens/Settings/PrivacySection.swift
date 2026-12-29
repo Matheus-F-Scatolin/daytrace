@@ -316,12 +316,12 @@ struct PrivacySection: View {
     /// Connections edits it.
     private var leaves: some View {
         let order = SummaryProviders.effective(model.config)
-        let headroom = model.config.subscriptionHeadroomPercent
+        let stops = model.config.planStops
         return SettingsGroup(String(localized: "What leaves this Mac", comment: "Settings group")) {
             VStack(alignment: .leading, spacing: 0) {
                 SettingsRow(
                     LeavesThisMac.headline(order: order),
-                    detail: LeavesThisMac.subline(order: order, headroomPercent: headroom)
+                    detail: LeavesThisMac.subline(order: order, stops: stops)
                 ) {
                     leavesGlyph(order.first)
                 } control: {
@@ -333,7 +333,7 @@ struct PrivacySection: View {
                 }
                 if leavesOpen {
                     // The row's own hairline sits over the first fact; one more closes the list.
-                    leavesFacts(order: order, headroom: headroom)
+                    leavesFacts(order: order, stops: stops)
                         .padding(.leading, 42)
                         .padding(.bottom, 14)
                         .overlay(alignment: .bottom) { SettingsHairline() }
@@ -355,10 +355,10 @@ struct PrivacySection: View {
     }
 
     /// Everything that leaves, one fact a line, then where to read more and where to change it.
-    private func leavesFacts(order: [SummaryProvider], headroom: Int) -> some View {
+    private func leavesFacts(order: [SummaryProvider], stops: PlanStops) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             fact(String(localized: "Summaries", comment: "Privacy fact label"),
-                 LeavesThisMac.sentence(order: order, headroomPercent: headroom), line: false)
+                 LeavesThisMac.sentence(order: order, stops: stops), line: false)
             fact(String(localized: "Update check", comment: "Privacy fact label"),
                  String(localized: "GitHub is asked for the newest version while automatic updates are on. Nothing about you goes with it.", comment: "Privacy fact"))
             fact(String(localized: "Sources you connect", comment: "Privacy fact label"),

@@ -918,13 +918,18 @@ frame's description carries an even share of the call's tokens and cost; the cal
 `llm_calls` row whose `frames` says how many screenshots it covered. `describe-pending` flushes,
 and its `--limit` counts calls in a batch mode.
 
-**`SUBSCRIPTION_HEADROOM_PERCENT` (2026-11-27).** Default 80, 10 to 100; Settings → Advanced →
-Summaries. `PlanHeadroom.until` (pure, `LLM/PlanHeadroom.swift`) reads the `unifiedWindows` the
-last `claude -p` call reported (`ClaudeDescriber.headroomUntil(now:)`): once any window is at the
-share or above it, the plan is left alone until that window's `resetsAt` (a quarter hour when it
-named none; capped at `DescriberChain.longestSkip`). The chain records it as a skip with
-`SubscriptionError.headroom`, which `forgetSkip` keeps, and the next link answers. 100 never
-holds back. Codex windows are not read (see `docs/decisions.md`), so `CodexDescriber` uses the
+**A stop for each Claude window (2026-11-27, one each since 2026-12-29).**
+`SUBSCRIPTION_HEADROOM_PERCENT` (default 80) is the 5-hour window's and
+`SUBSCRIPTION_WEEK_HEADROOM_PERCENT` the week's: 10 to 100, or `none`. An unset week follows the
+first, and `PlanStops.writes` pins it before the first one moves from the app. They are the handles
+on the bars in Settings → Usage (`PlanStopBar`, its press in `PlanHandlePress`) and two menus in
+Settings → Advanced → Summaries. `PlanHeadroom.hold` (pure, `LLM/PlanHeadroom.swift`) reads the
+`unifiedWindows` the last `claude -p` call reported (`ClaudeDescriber.planHold(now:)`): once a
+window is at its stop, the plan is left alone until that window's `resetsAt` (a quarter hour when it
+named none; capped at `DescriberChain.longestSkip`), and the next link answers. The chain records a
+skip with `SubscriptionError.headroom`, or `.usageLimit` when the window is full, and `forgetSkip`
+keeps it while the hold lasts. At 100 Daytrace stops as the window fills, so it stays out of paid
+extra usage; with `none` it goes on until Claude refuses. A cap on one model has no stop. Codex windows are not read (see `docs/decisions.md`), so `CodexDescriber` uses the
 protocol default, nil.
 
 **Budget only gates what costs money (2026-11-27).** `VisionDescriber.costsMoney` (default true;

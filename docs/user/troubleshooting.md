@@ -94,11 +94,15 @@ reset. Nothing is lost. To have a fallback, connect a second way in Settings →
 
 ## Daytrace is leaving your plan for your own work
 
-Claude reports how full each of your plan's usage windows is. Once one is fuller than the
-headroom setting (80% unless you change it in Settings → Advanced → **Summaries**, or
-`SUBSCRIPTION_HEADROOM_PERCENT`), Daytrace stops summarizing through that plan until the window
-resets, so the rest of it stays yours. Another connected way summarizes meanwhile; with none,
-screenshots wait and are summarized after the reset. Set it to 100 to use the whole window.
+Claude reports how full each of your plan's usage windows is. The 5-hour window and the week each
+have a stop, 80% unless you change it: drag the handle on its bar in Settings → **Usage**, or use
+Settings → Advanced → **Summaries** (`SUBSCRIPTION_HEADROOM_PERCENT` and
+`SUBSCRIPTION_WEEK_HEADROOM_PERCENT`). Once a window reaches its stop, Daytrace stops summarizing
+through that plan until the window resets, so the rest of it stays yours. Another connected way
+summarizes meanwhile; with none, screenshots wait and are summarized after the reset.
+
+At 100% Daytrace stops when the window is full, so it never spends extra usage you pay for. Click
+the handle there to switch to **No stop** (`none`): Daytrace then goes on until Claude refuses.
 ChatGPT does not report its windows to Daytrace, so a ChatGPT plan is skipped only once it
 actually hits its limit.
 

@@ -14,15 +14,14 @@ public protocol VisionDescriber: Sendable {
     /// the person's own Claude or ChatGPT plan records `$0` and is never held by the budget.
     var costsMoney: Bool { get }
 
-    /// Until when this describer would rather not be called although it could answer: a Claude
-    /// plan whose window is fuller than `SUBSCRIPTION_HEADROOM_PERCENT` (`PlanHeadroom`). Nil
-    /// to call it.
-    func headroomUntil(now: Date) -> Date?
+    /// Why and until when this describer would rather not be called: a Claude plan with a window
+    /// at its stop (`PlanStops`). Nil to call it.
+    func planHold(now: Date) -> PlanHeadroom.Hold?
 }
 
 public extension VisionDescriber {
     var costsMoney: Bool { true }
-    func headroomUntil(now: Date) -> Date? { nil }
+    func planHold(now: Date) -> PlanHeadroom.Hold? { nil }
 }
 
 /// One screenshot in a request. A single-screenshot request carries one with no label, the way

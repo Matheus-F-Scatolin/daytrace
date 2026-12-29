@@ -58,8 +58,11 @@ Gemini: past it, Gemini is passed over and the plan keeps summarizing. With Gemi
 hard stop above is unchanged.
 
 What a plan spends is its own usage window. Daytrace leaves the last part of it for your own work:
-once Claude says a five-hour or weekly window is 80% used (`SUBSCRIPTION_HEADROOM_PERCENT`,
-Settings → Advanced → **Summaries**), it stops summarizing through Claude until that window resets.
+once Claude says a five-hour or weekly window is 80% used, it stops summarizing through Claude until
+that window resets. Each window has its own stop, the handle on its bar in Settings → **Usage**
+(`SUBSCRIPTION_HEADROOM_PERCENT` and `SUBSCRIPTION_WEEK_HEADROOM_PERCENT`). At 100% Daytrace stops
+when the window is full; with **No stop** it goes on until Claude refuses, which can spend extra
+usage if you pay for it.
 ChatGPT does not report its windows, so it is used until it hits its limit. Settings → Usage →
 **Services** has one card per way to summarize, with what it handled today or this week, and dollars
 only for Gemini. Batching (`SUMMARY_BATCH`) is what makes a plan's window last: several screenshots go

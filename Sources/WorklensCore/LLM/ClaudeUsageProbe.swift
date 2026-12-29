@@ -3,7 +3,7 @@ import Foundation
 /// Reads how full the Claude plan is without summarizing anything: `claude -p /usage`.
 ///
 /// Every summary through the plan brings a reading (`rate_limit_event`), but once a window is at
-/// the threshold Daytrace stops summarizing through it (`PlanHeadroom`), so the card would freeze
+/// its stop Daytrace stops summarizing through it (`PlanHeadroom`), so the card would freeze
 /// at its last number until that window resets, and say "No reading" after a reset while you are
 /// away. `/usage` is answered by the CLI itself, with no model call and no tokens (verified on
 /// `claude` 2.1.326 on 2026-12-19: the answer's model is `<synthetic>`, its cost 0, about two

@@ -97,26 +97,16 @@ struct AdvancedSection: View {
                 }
                 .disabled(model.isSettingLocked("CODEX_SUMMARY_MODEL"))
             }
-            SettingsRow(
-                String(localized: "Use a Claude plan up to", comment: "Setting"),
+            planStopRow(
+                .fiveHour, String(localized: "Use a 5-hour window up to", comment: "Setting"),
                 detail: String(
-                    localized: "Past this share of a usage window, Daytrace leaves the rest for your own work until it resets.",
-                    comment: "Setting detail"),
-                note: model.settingNote("SUBSCRIPTION_HEADROOM_PERCENT")
-            ) {
-                SettingsMenu(
-                    label: String(localized: "Use a Claude plan up to", comment: "Setting"),
-                    options: PlanHeadroom.choices(current: model.config.subscriptionHeadroomPercent).map {
-                        ($0, Format.percent($0, locale: .autoupdatingCurrent))
-                    },
-                    selection: model.config.subscriptionHeadroomPercent
-                ) {
-                    model.saveSetting(
-                        "SUBSCRIPTION_HEADROOM_PERCENT", String($0),
-                        as: String(localized: "Use a Claude plan up to", comment: "Setting"))
-                }
-                .disabled(model.isSettingLocked("SUBSCRIPTION_HEADROOM_PERCENT"))
-            }
+                    localized: "Past this share, summaries wait for the reset, 5 hours at most.",
+                    comment: "Setting detail"))
+            planStopRow(
+                .week, String(localized: "Use the week up to", comment: "Setting"),
+                detail: String(
+                    localized: "Past this share, summaries wait for the weekly reset, which can take days.",
+                    comment: "Setting detail"))
             SettingsRow(
                 String(localized: "Screenshots per request", comment: "Setting"),
                 detail: batchHelp,
@@ -196,6 +186,24 @@ struct AdvancedSection: View {
         let offered = [2, 5, 10, 15, 20]
         let current = SummaryBatching.maxSize(model.config)
         return offered.contains(current) ? offered : (offered + [current]).sorted()
+    }
+
+    /// Where Daytrace stops in one window of a Claude plan, the setting on that window's bar in Usage.
+    private func planStopRow(_ window: PlanWindow, _ title: String, detail: String) -> some View {
+        let current = model.config.planStops[window]
+        return SettingsRow(title, detail: detail, note: model.settingNote(window.key)) {
+            SettingsMenu(
+                label: title,
+                options: PlanStop.choices(current: current).map { stop in
+                    (stop, stop == .never
+                        ? PlanThreshold.label(stop) : Format.percent(stop.percent, locale: .autoupdatingCurrent))
+                },
+                selection: current
+            ) {
+                model.saveSettings(PlanStops.writes(window, to: $0, in: model.config), as: title)
+            }
+            .disabled(model.isSettingLocked(window.key))
+        }
     }
 
     /// The one line under the batch menu: what the mode does with the numbers below it.

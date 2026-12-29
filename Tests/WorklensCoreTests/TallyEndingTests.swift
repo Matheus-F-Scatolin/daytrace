@@ -20,12 +20,12 @@ struct TallyEndingTests {
     }
 
     private func ending(
-        _ order: [SummaryProvider], reading: ClaudePlanReading? = nil, threshold: Int = 80,
+        _ order: [SummaryProvider], reading: ClaudePlanReading? = nil, stops: PlanStops = PlanStops(),
         spend: Double = 0, summaries: [String: ProviderUsage] = [:], skips: [SummaryNotices.Skip] = []
     ) -> TallyEnding {
         TallyEnding.make(
             order: order, summaries: summaries, spendUSD: spend, budgetUSD: 1.5, reading: reading,
-            thresholdPercent: threshold, skips: skips, now: now, timeZone: utc)
+            stops: stops, skips: skips, now: now, timeZone: utc)
     }
 
     @Test("with no plan in the order the money clause stays as it was")
@@ -54,7 +54,7 @@ struct TallyEndingTests {
     func nearThreshold() {
         #expect(ending([.claude], reading: reading(fiveHour: 0.74)).clauses == ["Claude plan · 74% · Daytrace leaves it at 80%"])
         #expect(ending([.claude], reading: reading(fiveHour: 0.69)).clauses == ["Claude plan · 69% of the 5-hour window"])
-        #expect(ending([.claude], reading: reading(fiveHour: 0.64), threshold: 70).clauses == ["Claude plan · 64% · Daytrace leaves it at 70%"])
+        #expect(ending([.claude], reading: reading(fiveHour: 0.64), stops: PlanStops(fiveHour: .at(70))).clauses == ["Claude plan · 64% · Daytrace leaves it at 70%"])
     }
 
     @Test("at the threshold it says who summarizes, and until when")
@@ -68,10 +68,23 @@ struct TallyEndingTests {
             == ["Claude plan · 82% · Gemini summarizes until 15:40"])
     }
 
-    @Test("at 100% nothing is held back, so the window is all it says")
+    @Test("at 100% nothing is left out, so the window is all it says until the plan is full")
     func noHeadroom() {
-        #expect(ending([.claude, .codex], reading: reading(fiveHour: 0.95), threshold: 100).clauses
+        #expect(ending([.claude, .codex], reading: reading(fiveHour: 0.95), stops: PlanStops(fiveHour: .at(100))).clauses
             == ["Claude plan · 95% of the 5-hour window"])
+        #expect(ending([.claude], reading: reading(fiveHour: 1), stops: PlanStops(fiveHour: .at(100))).clauses
+            == ["Claude plan · 100% · nothing is summarized until 15:40"])
+        #expect(ending([.claude], reading: reading(fiveHour: 1), stops: PlanStops(fiveHour: .never)).clauses
+            == ["Claude plan · 100% of the 5-hour window"])
+    }
+
+    @Test("the window that stops Daytrace is the one named, even when the other is fuller")
+    func heldWindow() {
+        let tally = ending(
+            [.claude], reading: reading(fiveHour: 0.7, week: 0.55, weekReset: now.addingTimeInterval(86_400)),
+            stops: PlanStops(fiveHour: .at(90), week: .at(50)))
+        #expect(tally.clauses == ["Claude plan · 55% · nothing is summarized until Friday 14:02"])
+        #expect(tally.meter == 0.55)
     }
 
     @Test("a reading past its reset says nothing, and ChatGPT counts today's summaries")

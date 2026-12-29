@@ -853,14 +853,14 @@ struct ClaudePlanReadingCallTests {
         let make = { (seed: ClaudePlanReading?, percent: Int) in
             ClaudeDescriber(
                 cli: FakeSubscriptionCLI { _ in output(claudeSuccess) }, model: "sonnet",
-                workspace: SubscriptionWorkspace(dataDir: dir), headroomPercent: percent,
+                workspace: SubscriptionWorkspace(dataDir: dir), stops: PlanStops(fiveHour: .at(percent)),
                 now: { instant }, seed: seed)
         }
-        #expect(make(kept, 80).headroomUntil(now: instant) == reset)
+        #expect(make(kept, 80).planHold(now: instant)?.until == reset)
         #expect(make(kept, 80).lastReading == kept)
-        #expect(make(kept, 90).headroomUntil(now: instant) == nil)
-        #expect(make(nil, 80).headroomUntil(now: instant) == nil)
+        #expect(make(kept, 90).planHold(now: instant)?.until == nil)
+        #expect(make(nil, 80).planHold(now: instant)?.until == nil)
         // A kept reading past its reset says nothing.
-        #expect(make(kept, 80).headroomUntil(now: reset.addingTimeInterval(1)) == nil)
+        #expect(make(kept, 80).planHold(now: reset.addingTimeInterval(1))?.until == nil)
     }
 }

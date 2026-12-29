@@ -21,7 +21,7 @@ public final class ClaudeDescriber: VisionDescriber {
     private let model: String
     private let workspace: SubscriptionWorkspace
     private let timeout: TimeInterval
-    private let headroomPercent: Int
+    private let stops: PlanStops
     private let now: @Sendable () -> Date
     private let onReading: (@Sendable (ClaudePlanReading) -> Void)?
     private let state = LockedBox(State())
@@ -37,7 +37,7 @@ public final class ClaudeDescriber: VisionDescriber {
     ///   it (`ClaudePlanReading`, C1).
     /// - Parameter seed: the reading kept in `app_state`, so a describer rebuilt by a Settings save
     ///   (C5's threshold handle) or a relaunch still leaves the plan alone until the window it saw
-    ///   at the threshold resets, rather than spending one more call to find out again.
+    ///   at its stop resets, rather than spending one more call to find out again.
     /// - Parameter model: an alias (`sonnet`, `haiku`), never a full id: the CLI resolves it to
     ///   the newest model of that family it knows, so a release needs no change here.
     public init(
@@ -45,7 +45,7 @@ public final class ClaudeDescriber: VisionDescriber {
         model: String,
         workspace: SubscriptionWorkspace,
         timeout: TimeInterval = SubscriptionCLIRunner.defaultTimeout,
-        headroomPercent: Int = PlanHeadroom.defaultPercent,
+        stops: PlanStops = PlanStops(),
         now: @escaping @Sendable () -> Date = { Date() },
         onReading: (@Sendable (ClaudePlanReading) -> Void)? = nil,
         seed: ClaudePlanReading? = nil
@@ -54,7 +54,7 @@ public final class ClaudeDescriber: VisionDescriber {
         self.model = model
         self.workspace = workspace
         self.timeout = timeout
-        self.headroomPercent = headroomPercent
+        self.stops = stops
         self.now = now
         self.onReading = onReading
         if let seed, !seed.windows.isEmpty {
@@ -70,10 +70,10 @@ public final class ClaudeDescriber: VisionDescriber {
     /// A plan call is never billed per token, so the daily budget does not hold it.
     public var costsMoney: Bool { false }
 
-    /// Until when the plan is left to the person, from the windows the last call reported.
-    public func headroomUntil(now: Date) -> Date? {
+    /// Whether the plan is left alone and until when, from the windows the last call reported.
+    public func planHold(now: Date) -> PlanHeadroom.Hold? {
         let (limits, at) = state.withLock { ($0.rateLimits, $0.rateLimitsAt) }
-        return PlanHeadroom.until(limits, observedAt: at, percent: headroomPercent, now: now)
+        return PlanHeadroom.hold(limits, observedAt: at, stops: stops, now: now)
     }
 
     /// The plan windows the last call reported, for leaving room in the plan (Part 4).

@@ -432,6 +432,16 @@ public enum SummaryNotices {
         }
     }
 
+    /// The way to summarize that takes over while `provider` is left alone; nil when no other
+    /// can, and the screenshots wait.
+    public static func next(
+        after provider: SummaryProvider, order: [SummaryProvider], skips: [Skip], now: Date
+    ) -> SummaryProvider? {
+        order.first { other in
+            other != provider && !skips.contains { $0.provider == other && blocks($0, now: now) }
+        }
+    }
+
     /// One issue's words: the sentence Settings shows and the two lines the menu shows (A3).
     public struct Words: Sendable, Equatable {
         public let message: String
@@ -545,7 +555,7 @@ public enum SummaryNotices {
     }
 
     /// `Daytrace is leaving the rest of your Claude plan for your own work; ChatGPT is
-    /// summarizing until 15:40.` (`SUBSCRIPTION_HEADROOM_PERCENT`)
+    /// summarizing until 15:40.` (`PlanStops`)
     public static func headroomMessage(
         _ tool: SubscriptionTool, summarizing: SummaryProvider?, until: Date, now: Date = Date(),
         timeZone: TimeZone = .current, locale: Locale = Format.fixed
