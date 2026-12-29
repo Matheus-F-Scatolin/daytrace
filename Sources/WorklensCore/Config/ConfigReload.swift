@@ -107,6 +107,18 @@ public enum ConfigReload {
         return probe == old
     }
 
+    /// Whether a reload changed nothing but the stops in the Claude plan (`PlanStops`), which the
+    /// summarizers standing take as they are (`VisionDescriber.setPlanStops`). The handles in
+    /// Settings → Usage save on every click, so this must not cost a rebuild of the stack. Asked
+    /// the same way as `onlyContextChanged`, and safe in the same direction.
+    public static func onlyPlanStopsChanged(from old: Config, to new: Config) -> Bool {
+        guard old != new else { return false }
+        var probe = new
+        probe.subscriptionStop = old.subscriptionStop
+        probe.subscriptionWeekStop = old.subscriptionWeekStop
+        return probe == old
+    }
+
     /// What a context-only reload says. It names the thing the user is most likely to be
     /// wondering about — that capture was left alone.
     public static func contextReloadedMessage(_ config: Config) -> String {

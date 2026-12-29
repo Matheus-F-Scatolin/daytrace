@@ -73,6 +73,28 @@ struct ConfigReloadScopeTests {
         #expect(!ConfigReload.onlyContextChanged(from: Config.defaults(), to: Config.defaults()))
     }
 
+    @Test("only the two stops in the Claude plan are taken without a rebuild")
+    func planStopsScope() throws {
+        let base = Config.defaults()
+        let stops = Set(PlanWindow.allCases.map(\.key))
+        for key in Config.keys where key.section != nil && !key.retired {
+            let changed = try applying(key, to: base)
+            guard changed != base else { continue }
+            #expect(
+                ConfigReload.onlyPlanStopsChanged(from: base, to: changed) == stops.contains(key.name),
+                "\(key.name) is on the wrong side of the plan stops' reload"
+            )
+        }
+        #expect(!ConfigReload.onlyPlanStopsChanged(from: base, to: base))
+
+        var both = base
+        both.subscriptionStop = .at(60)
+        both.subscriptionWeekStop = .at(70)
+        #expect(ConfigReload.onlyPlanStopsChanged(from: base, to: both))
+        both.captureIntervalSeconds += 5
+        #expect(!ConfigReload.onlyPlanStopsChanged(from: base, to: both))
+    }
+
     @Test("the message says the interval and that capture was left alone")
     func message() {
         var config = Config.defaults()

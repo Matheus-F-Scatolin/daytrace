@@ -1519,4 +1519,33 @@ struct DescribeWorkerChainTests {
         #expect(calls.first?.model == "sonnet")
         #expect(calls.first?.costUsd == 0)
     }
+
+    @Test("a queue holding for a plan's limit goes on once the stop is moved; one signed out keeps its hold")
+    func newStopsLiftThePlanHold() async throws {
+        let claude = LimitStub("claude", costsMoney: false)
+        claude.hold(until: Date().addingTimeInterval(3600))
+        let harness = try Harness(
+            describer: StubDescriber(json: goodJSON()), chain: DescriberChain([.init(claude, model: "sonnet")]))
+        defer { harness.cleanUp() }
+        let capture = try harness.addCapture()
+        _ = try await harness.worker.processOne(captureId: capture.id)
+        let state = AppStateStore(harness.db)
+        #expect(try state.getDate(DescribeWorker.backoffKey) != nil)
+
+        claude.hold(until: nil)
+        await harness.worker.setPlanStops(PlanStops(fiveHour: .at(90)))
+        #expect(try state.getDate(DescribeWorker.backoffKey) == nil)
+        #expect(await harness.worker.health == .ok)
+
+        let signedOut = try Harness(
+            describer: StubDescriber(json: goodJSON()),
+            chain: DescriberChain([
+                .init(NamedStub("claude", [.failure(SubscriptionError.signedOut(.claude))]), model: "sonnet"),
+            ]))
+        defer { signedOut.cleanUp() }
+        let waiting = try signedOut.addCapture()
+        _ = try await signedOut.worker.processOne(captureId: waiting.id)
+        await signedOut.worker.setPlanStops(PlanStops(fiveHour: .at(90)))
+        #expect(try AppStateStore(signedOut.db).getDate(DescribeWorker.backoffKey) != nil)
+    }
 }

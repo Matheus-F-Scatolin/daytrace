@@ -972,8 +972,10 @@ are `editableInApp`, so they are written to `settings.json` through
 `SettingsStore` like every other setting the app owns (#108). A reload whose changes are confined
 to `ConfigReload.contextKeyNames` — the `ConfigSection.context` keys — rebuilds only
 `AppModel.contextSync` (`ConfigReload.onlyContextChanged`), so editing an integration never stops
-capture; `AppModel.configGeneration` is bumped by both reload paths and is what tells a Settings
-pane holding derived state to re-read it.
+capture. A stop in the Claude plan is narrower still (`ConfigReload.onlyPlanStopsChanged`): its
+handle saves on every click, so the running summarizers take the new stop
+(`VisionDescriber.setPlanStops`) and nothing is rebuilt. `AppModel.configGeneration` is bumped by
+the first two reload paths and is what tells a Settings pane holding derived state to re-read it.
 
 **Redaction is one pure function with a fixed list of kinds (#49).** `TextRedactor` is a
 stateless `Sendable` struct whose built-in regexes are compiled once into a static rule table, so

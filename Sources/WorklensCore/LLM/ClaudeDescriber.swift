@@ -21,12 +21,12 @@ public final class ClaudeDescriber: VisionDescriber {
     private let model: String
     private let workspace: SubscriptionWorkspace
     private let timeout: TimeInterval
-    private let stops: PlanStops
     private let now: @Sendable () -> Date
     private let onReading: (@Sendable (ClaudePlanReading) -> Void)?
     private let state = LockedBox(State())
 
     struct State {
+        var stops = PlanStops()
         var status: SubscriptionStatus?
         var statusAt: Date?
         var rateLimits: ClaudeRateLimits?
@@ -54,9 +54,9 @@ public final class ClaudeDescriber: VisionDescriber {
         self.model = model
         self.workspace = workspace
         self.timeout = timeout
-        self.stops = stops
         self.now = now
         self.onReading = onReading
+        state.withLock { $0.stops = stops }
         if let seed, !seed.windows.isEmpty {
             state.withLock {
                 $0.rateLimits = seed.rateLimits
@@ -72,9 +72,11 @@ public final class ClaudeDescriber: VisionDescriber {
 
     /// Whether the plan is left alone and until when, from the windows the last call reported.
     public func planHold(now: Date) -> PlanHeadroom.Hold? {
-        let (limits, at) = state.withLock { ($0.rateLimits, $0.rateLimitsAt) }
+        let (limits, at, stops) = state.withLock { ($0.rateLimits, $0.rateLimitsAt, $0.stops) }
         return PlanHeadroom.hold(limits, observedAt: at, stops: stops, now: now)
     }
+
+    public func setPlanStops(_ stops: PlanStops) { state.withLock { $0.stops = stops } }
 
     /// The plan windows the last call reported, for leaving room in the plan (Part 4).
     public var lastRateLimits: ClaudeRateLimits? { state.withLock { $0.rateLimits } }

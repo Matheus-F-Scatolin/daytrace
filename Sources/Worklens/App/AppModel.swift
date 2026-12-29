@@ -2255,14 +2255,24 @@ final class AppModel: ObservableObject {
             id: activityID, kind: .reload, label: "Reloading configuration"
         ))
         enqueueReload { [weak self] in
+            // Off the main actor: it reads several files, and the window may be animating the very
+            // change being loaded.
+            let outcome = await Task.detached(priority: .userInitiated) {
+                ConfigReload.outcome(of: { try Config.loadWithProvenance() })
+            }.value
             guard let self else { return }
             defer { self.endActivity(activityID) }
-            switch ConfigReload.outcome(of: { try Config.loadWithProvenance() }) {
+            switch outcome {
             case let .keepRunning(message, _):
                 // Nothing above this line touched a service, and nothing below it will.
                 self.note(error: message, action: .openEnvFile, origin: .configReload)
                 self.render()
             case let .rebuild(config, provenance):
+                if self.canReloadPlanStopsOnly(into: config) {
+                    await self.applyPlanStops((config, provenance))
+                    self.resolve(.configReload)
+                    return
+                }
                 // #135: a change confined to the context keys rebuilds only the context sync
                 // scheduler, so editing an integration never interrupts capture.
                 if self.canReloadContextOnly(into: config) {
@@ -2407,6 +2417,23 @@ final class AppModel: ObservableObject {
     private func canReloadContextOnly(into config: Config) -> Bool {
         guard db != nil, meetingDetector != nil, scheduler != nil else { return false }
         return ConfigReload.onlyContextChanged(from: self.config, to: config)
+    }
+
+    /// Whether a reload only moved a stop in the Claude plan, with a stack up to take it.
+    private func canReloadPlanStopsOnly(into config: Config) -> Bool {
+        guard db != nil, scheduler != nil else { return false }
+        return ConfigReload.onlyPlanStopsChanged(from: self.config, to: config)
+    }
+
+    /// Hands the new stops to the summarizers that are running and leaves everything else alone.
+    /// Says nothing: Settings already says "Saved" beside the bar, and no cadence changed.
+    private func applyPlanStops(_ loaded: (config: Config, provenance: ConfigProvenance)) async {
+        self.config = loaded.config
+        self.configProvenance = loaded.provenance
+        await describe?.setPlanStops(loaded.config.planStops)
+        if let db { refreshSummaryNotices(db: db) }
+        Log.ui.info("plan stops changed; nothing was rebuilt")
+        render()
     }
 
     /// Rebuilds *only* `contextSync` (#135). Capture, the describe worker, the timeline and every

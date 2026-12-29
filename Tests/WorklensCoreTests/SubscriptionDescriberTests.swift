@@ -862,5 +862,37 @@ struct ClaudePlanReadingCallTests {
         #expect(make(nil, 80).planHold(now: instant)?.until == nil)
         // A kept reading past its reset says nothing.
         #expect(make(kept, 80).planHold(now: reset.addingTimeInterval(1))?.until == nil)
+        // A handle moved in Settings → Usage counts from the next look, with no rebuild.
+        let running = make(kept, 80)
+        running.setPlanStops(PlanStops(fiveHour: .at(90)))
+        #expect(running.planHold(now: instant)?.until == nil)
+        running.setPlanStops(PlanStops(fiveHour: .at(70)))
+        #expect(running.planHold(now: instant)?.until == reset)
+    }
+
+    @Test("a chain takes new stops while it runs: a plan let go is tried next, a sign-in stays skipped")
+    func chainTakesNewStops() async throws {
+        let dir = try scratch()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let instant = Date(timeIntervalSince1970: 1_790_000_000)
+        let reset = instant.addingTimeInterval(3_600)
+        let kept = ClaudePlanReading(
+            windows: [.init(name: "five_hour", utilization: 0.85, resetsAt: reset)], observedAt: instant)
+        let chain = DescriberChain([
+            .init(ClaudeDescriber(
+                cli: FakeSubscriptionCLI { output($0.arguments.first == "auth" ? claudeSignedIn : claudeSuccess) },
+                model: "sonnet", workspace: SubscriptionWorkspace(dataDir: dir),
+                stops: PlanStops(fiveHour: .at(80)), now: { instant }, seed: kept), model: "sonnet"),
+        ], now: { instant })
+        await #expect(throws: DescriberChain.Failed.self) { try await chain.describe(request()) }
+        #expect(chain.skipped().map(\.until) == [reset])
+
+        // Still at its stop: still held.
+        chain.setPlanStops(PlanStops(fiveHour: .at(70)))
+        #expect(chain.skipped().map(\.kind) == [.headroom(resetsAt: reset)])
+        // Past its use: tried again at once.
+        chain.setPlanStops(PlanStops(fiveHour: .at(90)))
+        #expect(chain.skipped().isEmpty)
+        #expect(try await chain.describe(request()).provider == "claude")
     }
 }

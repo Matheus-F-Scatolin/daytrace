@@ -199,6 +199,14 @@ public enum DescribeHealth: Sendable, Equatable {
             self.isUnreachable = isUnreachable
             self.kind = kind
         }
+
+        /// The plan is at its limit or at the stop you gave it, so moving that stop can end it.
+        public var isPlanLimit: Bool {
+            switch kind {
+            case .usageLimit, .headroom: true
+            default: false
+            }
+        }
     }
 
     /// The command's name as the person knows it, for the subscription summarizers.
