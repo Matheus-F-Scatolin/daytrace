@@ -24,6 +24,8 @@ enum ReaderTheme {
     /// Text on an app-coloured block, in both appearances.
     static let ink = Color(hex: AppPalette.ink)
     static let others = Color(hex: AppPalette.others)
+    /// Time recorded and not summarized yet. `ReaderFill` stripes it.
+    static let waiting = bar.opacity(0.45)
 
     /// The date and week titles. New York, the system serif, is the bundled stand-in for the
     /// mock's Source Serif 4.
@@ -506,5 +508,37 @@ private struct ReaderNudgeModifier: ViewModifier {
                 SpringKeyframe(0, duration: 0.27, spring: Theme.Motion.spring(.press))
             }
         }
+    }
+}
+
+/// A bar, a stretch or a swatch in its colour. `ReaderTheme.waiting` is drawn with diagonal
+/// stripes, so time with no summary is never read as an app's grey.
+struct ReaderFill: View {
+    let color: Color
+    let radius: CGFloat
+
+    private static let stripe: CGFloat = 4
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius)
+            .fill(color)
+            .overlay {
+                if color == ReaderTheme.waiting {
+                    Canvas { context, size in
+                        // 4 points of stripe and 4 of gap, measured across them.
+                        let step = Self.stripe * 2 * 2.squareRoot()
+                        var path = Path()
+                        var x = -size.height
+                        while x < size.width + size.height {
+                            path.move(to: CGPoint(x: x, y: size.height))
+                            path.addLine(to: CGPoint(x: x + size.height, y: 0))
+                            x += step
+                        }
+                        context.stroke(path, with: .color(ReaderTheme.bar), lineWidth: Self.stripe)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: radius))
+                    .allowsHitTesting(false)
+                }
+            }
     }
 }

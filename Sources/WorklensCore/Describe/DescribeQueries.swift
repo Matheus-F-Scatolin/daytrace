@@ -173,6 +173,24 @@ public struct DescribeQueries: Sendable {
         }
     }
 
+    /// The day's screenshots still waiting for a summary, oldest first, for the Today chart's
+    /// Waiting bar. `fallback` is the seconds a row with no interval of its own stands for.
+    public func waitingFrames(day: String, fallback: Int, timeZone: TimeZone = .current) throws -> [Waterfall.WaitingFrame] {
+        guard let range = DayBoundaries.range(day: day, timeZone: timeZone) else { return [] }
+        return try db.writer.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT captured_at, interval_seconds FROM captures
+                WHERE describe_status = ? AND captured_at >= ? AND captured_at < ?
+                ORDER BY captured_at
+                """, arguments: [DescribeStatus.pending.rawValue, range.start, range.end])
+                .compactMap { row in
+                    guard let at: Date = row["captured_at"] else { return nil }
+                    let interval: Int? = row["interval_seconds"]
+                    return Waterfall.WaitingFrame(at: at, interval: TimeInterval(interval ?? fallback))
+                }
+        }
+    }
+
     /// Puts back the frames a rejected key threw away (#125).
     ///
     /// `describe_status = 'failed'` is terminal — nothing in Daytrace ever resets it — so before

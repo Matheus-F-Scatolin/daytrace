@@ -15,6 +15,17 @@ and opening a fresh empty one above it.
 ## [Unreleased]
 
 ### Added
+- **Daytrace says when a plan's limit stops your summaries.** One notification per stop, when
+  nothing else can summarize. The menu says that recording goes on, how many screenshots are waiting
+  and when summaries return, with the day when that is not today. Today draws the time still waiting
+  as a striped bar instead of leaving a hole.
+- **A stop for each window of your Claude plan.** Drag the handle on the 5-hour or the weekly bar in
+  Settings → Usage to say how much of it Daytrace may use. At 100% it stops when the window is full;
+  click the handle there for no stop. The week keeps the share you had until you move either one.
+- **Five minutes without mouse or keyboard count as away, instead of two.** Reading a long page no
+  longer leaves a gap. Change it in Settings, or with `CAPTURE_IDLE_SECONDS`.
+- **Weeks names the app you used most in each half hour.** Others no longer wins a slot by adding up
+  many small apps.
 - **Your calendar has a page in the welcome window.** Two steps: allow access, then add your Google
   account to this Mac if it is not there yet. Daytrace lists the accounts it found, so you can see
   whether Google is one of them, and Settings → Connections → Calendar shows the same steps. The

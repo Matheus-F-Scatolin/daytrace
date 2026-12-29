@@ -28,15 +28,15 @@ public protocol CuratorModel: Sendable {
     /// The model a failed call is recorded under, before any answer names the exact one.
     var model: String { get }
     func complete(_ request: CuratorRequest) async throws -> DescribeResponse
-    /// Until when the plan is left to the person (its headroom), or nil to call it now.
-    func headroomUntil(now: Date) -> Date?
+    /// Why and until when the plan is left alone (`PlanStops`), or nil to call it now.
+    func planHold(now: Date) -> PlanHeadroom.Hold?
     /// The calls that failed since the last time this was asked, for the ledger: a chain that
     /// moved past a signed-out plan reports that attempt here. Emptied by the call.
     func takeFailedAttempts() -> [CuratorModelFailure]
 }
 
 extension CuratorModel {
-    public func headroomUntil(now: Date) -> Date? { nil }
+    public func planHold(now: Date) -> PlanHeadroom.Hold? { nil }
     public func takeFailedAttempts() -> [CuratorModelFailure] { [] }
 }
 
@@ -71,7 +71,7 @@ public struct ClaudeCuratorModel: CuratorModel {
 
     public var provider: String { ClaudeDescriber.provider }
 
-    public func headroomUntil(now: Date) -> Date? { describer.headroomUntil(now: now) }
+    public func planHold(now: Date) -> PlanHeadroom.Hold? { describer.planHold(now: now) }
 
     public func complete(_ request: CuratorRequest) async throws -> DescribeResponse {
         try await describer.describe(DescribeRequest(
@@ -207,9 +207,9 @@ public final class CuratorModelChain: CuratorModel {
         var firstError: Error?
         for (index, link) in links.enumerated() {
             let instant = now()
-            if let until = link.headroomUntil(now: instant), until > instant,
+            if let hold = link.planHold(now: instant), hold.until > instant,
                let tool = SummaryProvider(rawValue: link.provider)?.tool {
-                if firstError == nil { firstError = SubscriptionError.headroom(tool, resetsAt: until) }
+                if firstError == nil { firstError = hold.error(tool) }
                 continue
             }
             do {
@@ -256,7 +256,7 @@ public enum CuratorModels {
             case .claude:
                 let describer = ClaudeDescriber(
                     cli: cli, model: config.claudeSummaryModel, workspace: workspace,
-                    headroomPercent: config.subscriptionHeadroomPercent, now: now
+                    stops: config.planStops, now: now
                 )
                 return ClaudeCuratorModel(describer: describer, model: config.claudeSummaryModel)
             case .codex:

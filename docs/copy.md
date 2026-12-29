@@ -75,7 +75,8 @@ sentence in the alert that confirms it, and the notice that says it is done.
 - **Status rows are one clause, about 40 characters.** They are read at a glance, beside an icon.
 - **A problem in the menu is two lines, written for the menu** (`MenuLine`): a fact of 40
   characters or fewer that stands alone (`Claude plan at its limit`), and in grey under it the
-  consequence or the fix (`ChatGPT takes over until 15:40`, `Reconnect…`). Settings keeps the
+  consequence or the fix (`ChatGPT takes over until 15:40`, `Reconnect…`, or `Summaries return
+  at 15:40 (38 screenshots waiting)` when nothing takes over). Settings keeps the
   whole sentence; the menu never trims one in half. A failure names the action as its subject
   and the cause in plain words (`Couldn't delete the last hour` / `The database was busy`,
   `ErrorSentence`), never the raw error, an HTTP code or a path.

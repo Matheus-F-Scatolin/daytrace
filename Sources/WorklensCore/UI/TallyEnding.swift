@@ -36,7 +36,7 @@ public struct TallyEnding: Equatable, Sendable {
         spendUSD: Double,
         budgetUSD: Double,
         reading: ClaudePlanReading?,
-        thresholdPercent: Int,
+        stops: PlanStops,
         skips: [SummaryNotices.Skip] = [],
         now: Date,
         timeZone: TimeZone = .current,
@@ -47,7 +47,7 @@ public struct TallyEnding: Equatable, Sendable {
         var ending = TallyEnding(clauses: [])
         for provider in order {
             if provider == .claude, let claude = claude(
-                order: order, reading: reading, thresholdPercent: thresholdPercent, skips: skips,
+                order: order, reading: reading, stops: stops, skips: skips,
                 now: now, timeZone: timeZone, locale: locale
             ) {
                 ending = claude
@@ -64,37 +64,31 @@ public struct TallyEnding: Equatable, Sendable {
         return ending
     }
 
-    /// The Claude clause, from the fullest window the reading still speaks for; nil without one.
+    /// The Claude clause: the window Daytrace is stopped by, else the fullest one the reading
+    /// still speaks for; nil without one.
     static func claude(
-        order: [SummaryProvider], reading: ClaudePlanReading?, thresholdPercent: Int,
+        order: [SummaryProvider], reading: ClaudePlanReading?, stops: PlanStops,
         skips: [SummaryNotices.Skip], now: Date, timeZone: TimeZone, locale: Locale
     ) -> TallyEnding? {
         guard let reading else { return nil }
         let fresh = reading.windows.filter { window in window.resetsAt.map { $0 > now } ?? true }
-        guard let window = fresh.max(by: { $0.utilization < $1.utilization }) else { return nil }
+        let hold = PlanHeadroom.hold(reading.rateLimits, observedAt: reading.observedAt, stops: stops, now: now)
+        guard let window = fresh.first(where: { $0.name == hold?.window })
+            ?? fresh.max(by: { $0.utilization < $1.utilization }) else { return nil }
         let fraction = min(max(window.utilization, 0), 1)
         let percent = Int((fraction * 100).rounded())
         let shown = Format.percent(percent, locale: locale)
-        let threshold = min(
-            max(thresholdPercent, PlanHeadroom.percentRange.lowerBound), PlanHeadroom.percentRange.upperBound)
 
         var text = windowClause(window.name, shown)
-        if threshold < 100 {
-            if window.utilization >= Double(threshold) / 100 - 1e-9,
-               let until = PlanHeadroom.until(
-                   reading.rateLimits, observedAt: reading.observedAt, percent: threshold, now: now) {
-                let when = Format.clockOrDay(until, now: now, timeZone: timeZone, locale: locale)
-                let next = order.first { provider in
-                    provider != .claude
-                        && !skips.contains { $0.provider == provider && SummaryNotices.blocks($0, now: now) }
-                }
-                text = next.map {
-                    L10n.format("Claude plan · %@ · %@ summarizes until %@", shown, SummaryConnection.name($0), when)
-                } ?? L10n.format("Claude plan · %@ · nothing is summarized until %@", shown, when)
-            } else if percent >= threshold - nearThreshold {
-                text = L10n.format(
-                    "Claude plan · %@ · Daytrace leaves it at %@", shown, Format.percent(threshold, locale: locale))
-            }
+        if let hold {
+            let when = Format.clockOrDay(hold.until, now: now, timeZone: timeZone, locale: locale)
+            let next = SummaryNotices.next(after: .claude, order: order, skips: skips, now: now)
+            text = next.map {
+                L10n.format("Claude plan · %@ · %@ summarizes until %@", shown, SummaryConnection.name($0), when)
+            } ?? L10n.format("Claude plan · %@ · nothing is summarized until %@", shown, when)
+        } else if case let .at(stop)? = stops.stop(for: window.name), stop < 100, percent >= stop - nearThreshold {
+            text = L10n.format(
+                "Claude plan · %@ · Daytrace leaves it at %@", shown, Format.percent(stop, locale: locale))
         }
 
         let whole = L10n.string("Your whole Claude plan, including your own chats, not only Daytrace.")

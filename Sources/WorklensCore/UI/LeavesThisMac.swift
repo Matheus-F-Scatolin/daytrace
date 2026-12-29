@@ -6,12 +6,12 @@ import Foundation
 /// It says what PRIVACY.md's "Privacy in 30 seconds" says: the service you connect summarizes
 /// each screenshot, and with more than one connected the first in your order that answers does,
 /// the others seeing nothing until it cannot. A Claude plan first also steps aside once a usage
-/// window passes the headroom (`PlanHeadroom`), which the sentence names.
+/// window passes its stop (`PlanStops`), which the sentence names.
 public enum LeavesThisMac {
     /// `order` is the providers in effect, in the order they are tried
-    /// (`SummaryProviders.effective`); `headroomPercent` is `SUBSCRIPTION_HEADROOM_PERCENT`.
+    /// (`SummaryProviders.effective`); `stops` is where Daytrace stops in each window of a Claude plan.
     public static func sentence(
-        order: [SummaryProvider], headroomPercent: Int, locale: Locale = .autoupdatingCurrent
+        order: [SummaryProvider], stops: PlanStops, locale: Locale = .autoupdatingCurrent
     ) -> String {
         guard let first = order.first else {
             return L10n.string("Nothing goes out for a summary until you connect a way to summarize on Connections.")
@@ -20,18 +20,16 @@ public enum LeavesThisMac {
         let rest = Array(order.dropFirst())
         guard !rest.isEmpty else { return lead }
         let others = join(rest.map(name), locale: locale)
-        let plan = Format.percent(headroomPercent, locale: locale)
-        // At 100% nothing is held back (`PlanHeadroom`): only the plan's own limit stops it.
-        let stepsAside = first == .claude && headroomPercent < 100
+        let plan = first == .claude ? share(stops, locale: locale) : nil
         let tail: String
-        switch (rest.count == 1, stepsAside) {
-        case (true, false):
+        switch (rest.count == 1, plan) {
+        case (true, nil):
             tail = L10n.format("%@ sees nothing unless %@ cannot answer.", others, name(first))
-        case (true, true):
+        case let (true, plan?):
             tail = L10n.format("%@ sees nothing unless %@ cannot answer or your plan passes %@.", others, name(first), plan)
-        case (false, false):
+        case (false, nil):
             tail = L10n.format("%@ see nothing unless %@ cannot answer, and then only the next in your order.", others, name(first))
-        case (false, true):
+        case let (false, plan?):
             tail = L10n.format(
                 "%@ see nothing unless %@ cannot answer or your plan passes %@, and then only the next in your order.",
                 others, name(first), plan)
@@ -47,7 +45,7 @@ public enum LeavesThisMac {
     }
 
     /// The line under `headline`: how often, and who else might see one and when.
-    public static func subline(order: [SummaryProvider], headroomPercent: Int, locale: Locale = .autoupdatingCurrent) -> String {
+    public static func subline(order: [SummaryProvider], stops: PlanStops, locale: Locale = .autoupdatingCurrent) -> String {
         guard let first = order.first else {
             return L10n.string("Until you connect a way to summarize on Connections, nothing is sent anywhere.")
         }
@@ -57,12 +55,26 @@ public enum LeavesThisMac {
         let others = rest.count == 1
             ? name(rest[0])
             : L10n.format("%1$@ or %2$@", name(rest[0]), rest.dropFirst().map(name).joined(separator: ", "))
-        let tail = first == .claude && headroomPercent < 100
-            ? L10n.format(
-                "%1$@ only if %2$@ cannot answer or your plan passes %3$@.",
-                others, name(first), Format.percent(headroomPercent, locale: locale))
-            : L10n.format("%1$@ only if %2$@ cannot answer.", others, name(first))
+        let plan = first == .claude ? share(stops, locale: locale) : nil
+        let tail = plan.map {
+            L10n.format("%1$@ only if %2$@ cannot answer or your plan passes %3$@.", others, name(first), $0)
+        } ?? L10n.format("%1$@ only if %2$@ cannot answer.", others, name(first))
         return lead + " " + tail
+    }
+
+    /// The share of the plan past which the next one sees screenshots: `80%`, or by window when the
+    /// two stops differ. Nil with no stop below 100%, where the plan itself can no longer answer.
+    static func share(_ stops: PlanStops, locale: Locale) -> String? {
+        func below(_ stop: PlanStop) -> String? {
+            stop.percent < 100 ? Format.percent(stop.percent, locale: locale) : nil
+        }
+        switch (below(stops.fiveHour), below(stops.week)) {
+        case (nil, nil): return nil
+        case let (five?, nil): return L10n.format("%@ of the 5-hour window", five)
+        case let (nil, week?): return L10n.format("%@ of the week", week)
+        case let (five?, week?):
+            return five == week ? five : L10n.format("%1$@ of the 5-hour window or %2$@ of the week", five, week)
+        }
     }
 
     /// The provider's own name: Claude, ChatGPT, Gemini. Names, the same in every language.

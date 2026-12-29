@@ -143,11 +143,16 @@ public enum Format {
     public static func clockOrDay(
         _ date: Date, now: Date, timeZone: TimeZone, locale: Locale = Format.fixed
     ) -> String {
+        let clock = clock(date, timeZone: timeZone, locale: locale)
+        if isSameDay(date, now, timeZone: timeZone) { return clock }
+        return "\(weekday(date, timeZone: timeZone, locale: locale)) \(clock)"
+    }
+
+    /// Whether `clockOrDay` writes the clock alone, for a sentence that says `at` before it.
+    static func isSameDay(_ date: Date, _ now: Date, timeZone: TimeZone) -> Bool {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        let clock = clock(date, timeZone: timeZone, locale: locale)
-        if calendar.isDate(date, inSameDayAs: now) { return clock }
-        return "\(weekday(date, timeZone: timeZone, locale: locale)) \(clock)"
+        return calendar.isDate(date, inSameDayAs: now)
     }
 
     /// A whole percent, `80%` (`80 %` where the locale spaces it).

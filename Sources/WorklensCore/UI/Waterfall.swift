@@ -8,10 +8,13 @@ import Foundation
 /// Mac, which the calendar still counts — a **Meetings** bar carries it, so the stack always lands
 /// on the total rather than stopping short of it for no stated reason.
 ///
+/// While nothing can summarize, a **Waiting** bar before Total carries the time recorded since
+/// (`adding(waiting:back:now:)`).
+///
 /// Measured facts only: minutes, a share of the day, three numbers. No bar is better than another.
 public struct Waterfall: Sendable, Equatable {
     public enum Kind: String, Sendable, Equatable {
-        case app, others, meetings, total
+        case app, others, meetings, waiting, total
     }
 
     /// One app, or one row inside Others, with its minutes.
@@ -71,6 +74,10 @@ public struct Waterfall: Sendable, Equatable {
     /// The detail window's Meetings bar: the stretches of meetings no screen block covers, which
     /// is the time the Meetings bar counts. Disjoint, oldest first.
     public var offScreen: [Stretch] = []
+    /// The Waiting bar's stretches, oldest first, and what its card says. Empty and nil without
+    /// the bar.
+    public var waiting: [Stretch] = []
+    public var waitingMeaning: String?
     /// The longest focus block itself, so the fact that names its length can also say when it
     /// was and in what. Nil on a day without one, or a chart drawn from bare numbers.
     public var focus: FocusBlock?
@@ -441,7 +448,7 @@ public struct Waterfall: Sendable, Equatable {
 
     /// The first start and the last end of the day's active time: `09:00 to 17:10`.
     public func dayRange(timeZone: TimeZone, locale: Locale = Format.fixed) -> String? {
-        let all = stretches.values.flatMap { $0 } + meetings
+        let all = stretches.values.flatMap { $0 } + meetings + waiting
         guard let start = all.map(\.start).min(), let end = all.map(\.end).max() else { return nil }
         return L10n.format(
             "%1$@ to %2$@",
@@ -513,7 +520,7 @@ public struct Waterfall: Sendable, Equatable {
     public func rows(for step: Step) -> [(label: String, value: String)] {
         switch step.kind {
         case .others: return others.map { ($0.name, Waterfall.duration($0.minutes)) }
-        case .app, .meetings, .total: return []
+        case .app, .meetings, .waiting, .total: return []
         }
     }
 
@@ -521,6 +528,7 @@ public struct Waterfall: Sendable, Equatable {
         switch step.kind {
         case .app: return ReaderShellCopy.share(percent(step))
         case .meetings: return ReaderShellCopy.share(percent(step)) + "\n" + ReaderShellCopy.meetingsMeaning
+        case .waiting: return waitingMeaning
         case .others, .total: return nil
         }
     }

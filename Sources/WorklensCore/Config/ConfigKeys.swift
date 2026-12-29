@@ -164,25 +164,36 @@ private extension Config {
             read: { String($0.summaryBatchMax) }
         ),
         ConfigKey(
-            name: "SUBSCRIPTION_HEADROOM_PERCENT",
+            name: PlanWindow.fiveHour.key,
             section: .describe,
-            kind: .int,
-            default: String(PlanHeadroom.defaultPercent),
-            help: "Stop summarizing through a Claude plan once a window is this full. 10 to 100.",
+            kind: .string,
+            default: PlanStop.standard.setting,
+            help: "Stop summarizing through a Claude plan once its 5-hour window is this full. 10 to 100, or none.",
             docs: """
-                Daytrace stops summarizing through your Claude plan once its five-hour or weekly
-                window is this many percent used, and leaves the rest for your own work until the
-                window resets; the next way of summarizing in SUMMARY_PROVIDERS takes over. 100
-                uses the whole plan. 10 to 100.
+                Daytrace stops summarizing through your Claude plan once its 5-hour window is this
+                many percent used, and leaves the rest for your own work until the window resets;
+                the next way of summarizing in SUMMARY_PROVIDERS takes over. 10 to 100, or `none`
+                to go on until Claude itself refuses.
                 """,
-            minimum: Double(PlanHeadroom.percentRange.lowerBound),
-            maximum: Double(PlanHeadroom.percentRange.upperBound),
-            apply: { c, v, _ in
-                c.subscriptionHeadroomPercent = try Config.int(
-                    "SUBSCRIPTION_HEADROOM_PERCENT", v, default: c.subscriptionHeadroomPercent
-                )
-            },
-            read: { String($0.subscriptionHeadroomPercent) }
+            minimum: Double(PlanStop.percentRange.lowerBound),
+            maximum: Double(PlanStop.percentRange.upperBound),
+            apply: { c, v, _ in c.subscriptionStop = try PlanStop.parse(PlanWindow.fiveHour.key, v) },
+            read: { $0.subscriptionStop.setting }
+        ),
+        ConfigKey(
+            name: PlanWindow.week.key,
+            section: .describe,
+            kind: .string,
+            default: "",
+            help: "The same for a Claude plan's weekly window. 10 to 100, or none.",
+            docs: """
+                The same for the plan's weekly window, whose reset can be days away. 10 to 100, or
+                `none`. Empty follows SUBSCRIPTION_HEADROOM_PERCENT.
+                """,
+            minimum: Double(PlanStop.percentRange.lowerBound),
+            maximum: Double(PlanStop.percentRange.upperBound),
+            apply: { c, v, _ in c.subscriptionWeekStop = try PlanStop.parse(PlanWindow.week.key, v) },
+            read: { $0.subscriptionWeekStop?.setting ?? "" }
         ),
         // #50: how projects warm up and go quiet. The active and cooling ones are the list the
         // screenshot model is offered, so these sit with the rest of the summarizing settings.
@@ -339,7 +350,7 @@ private extension Config {
             name: "CAPTURE_IDLE_SECONDS",
             section: .capture,
             kind: .int,
-            default: "120",
+            default: "300",
             help: "No input for this many seconds counts as idle; captures pause. 5 to 1800.",
             minimum: 5,
             maximum: 1800,

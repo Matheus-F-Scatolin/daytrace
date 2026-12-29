@@ -317,8 +317,7 @@ struct TodayDetailWindow: View {
         return HStack(alignment: .center, spacing: 0) {
             ZStack(alignment: .leading) {
                 HStack(alignment: .center, spacing: 10) {
-                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch + 1)
-                        .fill(barColor(detail.step))
+                    ReaderFill(color: barColor(detail.step), radius: ReaderTheme.Radius.swatch + 1)
                         .frame(width: 14, height: 14)
                         .accessibilityHidden(true)
                     Text(detail.step.name)
@@ -398,7 +397,7 @@ struct TodayDetailWindow: View {
         // One for the whole list: this runs again each time the pointer reaches another moment.
         let clocks = Format.clockFormatter(timeZone: .current, locale: .autoupdatingCurrent)
         let timeWidth = Self.timeWidth(detail.moments.map { clocks.string(from: $0.start) })
-        let files = detail.step.kind != .meetings && model.canFileMoments
+        let files = detail.step.kind != .meetings && detail.step.kind != .waiting && model.canFileMoments
         let filed = MomentProjects(moments: files ? detail.moments : [], spans: spans ?? [])
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -411,6 +410,8 @@ struct TodayDetailWindow: View {
                 }
                 ForEach(shown) { moment in
                     let project = refiled[moment.id] ?? filed.byMoment[moment.id]
+                    // Nothing is known about waiting time yet, so there is nothing to file.
+                    let files = files && moment.key != WaterfallDetail.waitingKey
                     MomentRow(
                         time: clocks.string(from: moment.start),
                         timeWidth: timeWidth,
@@ -538,13 +539,15 @@ struct TodayDetailWindow: View {
         case .app: return Color(hex: step.colorHex ?? AppPalette.hex(forApp: step.name))
         case .others: return ReaderTheme.others
         case .meetings: return ReaderTheme.faint
+        case .waiting: return ReaderTheme.waiting
         case .total: return ReaderTheme.totalBar
         }
     }
 
     /// An app's own colour, on the bars that gather several (UX 23).
     private func color(forKey key: String, in request: WaterfallDetailRequest) -> Color {
-        Color(hex: request.chart.colorHex(forKey: key))
+        key == WaterfallDetail.waitingKey
+            ? ReaderTheme.waiting : Color(hex: request.chart.colorHex(forKey: key))
     }
 }
 
@@ -648,8 +651,7 @@ private struct LegendButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if let color {
-                    RoundedRectangle(cornerRadius: ReaderTheme.Radius.swatch)
-                        .fill(color)
+                    ReaderFill(color: color, radius: ReaderTheme.Radius.swatch)
                         .frame(width: 10, height: 10)
                 }
                 Text(title)
@@ -765,8 +767,7 @@ private struct DetailStrip<Page: Hashable>: View {
             ForEach(segments, id: \.segment.id) { item in
                 let from = CGFloat(strip.fraction(item.segment.start))
                 let to = CGFloat(strip.fraction(item.segment.end))
-                RoundedRectangle(cornerRadius: ReaderTheme.Radius.stretch)
-                    .fill(item.color)
+                ReaderFill(color: item.color, radius: ReaderTheme.Radius.stretch)
                     .overlay {
                         if let focus, item.segment.start <= focus.start, item.segment.end >= focus.end {
                             RoundedRectangle(cornerRadius: ReaderTheme.Radius.stretch + 2)
@@ -842,8 +843,7 @@ private struct MomentRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 if let app {
                     HStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: ReaderTheme.Radius.bar)
-                            .fill(swatch)
+                        ReaderFill(color: swatch, radius: ReaderTheme.Radius.bar)
                             .frame(width: 8, height: 8)
                             .accessibilityHidden(true)
                         Text(app).font(ReaderTheme.Size.small.weight(.semibold)).lineLimit(1)

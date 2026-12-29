@@ -446,9 +446,15 @@ public struct Config: Sendable, Equatable {
     public var summaryBatchMinutes: Int = SummaryBatching.defaultMinutes
     /// `SUMMARY_BATCH_MAX`: at most this many screenshots in one call, 1 to 20.
     public var summaryBatchMax: Int = SummaryBatching.defaultMaxSize
-    /// `SUBSCRIPTION_HEADROOM_PERCENT`: how full a Claude plan window may get before Daytrace
-    /// leaves the rest to the person, 10 to 100 (`PlanHeadroom`).
-    public var subscriptionHeadroomPercent: Int = PlanHeadroom.defaultPercent
+    /// `SUBSCRIPTION_HEADROOM_PERCENT`: how full a Claude plan's 5-hour window may get before
+    /// Daytrace stops by itself (`PlanHeadroom`).
+    public var subscriptionStop: PlanStop = .standard
+    /// `SUBSCRIPTION_WEEK_HEADROOM_PERCENT`: the same for the week. Nil (unset) follows the
+    /// 5-hour setting, which was the one setting for both until 2026-12-29.
+    public var subscriptionWeekStop: PlanStop?
+    public var planStops: PlanStops {
+        PlanStops(fiveHour: subscriptionStop, week: subscriptionWeekStop ?? subscriptionStop)
+    }
     /// #50: `PROJECT_HEAT_HALF_LIFE_DAYS`, a project's heat halves every this many days.
     public var projectHeatHalfLifeDays: Double = LifecycleSettings.default.halfLifeDays
     /// #50: `PROJECT_ACTIVE_HEAT`, the heat at which a recently seen project is active.
@@ -566,7 +572,7 @@ public struct Config: Sendable, Equatable {
             describeModel: "gemini-3.5-flash-lite",
             captureIntervalSeconds: 60,
             meetingCaptureIntervalSeconds: 300,
-            captureIdleSeconds: 120,
+            captureIdleSeconds: 300,
             captureHeartbeatSeconds: 300,
             changeThreshold: 0.03,
             captureMaxEdgePx: 1024,

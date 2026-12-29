@@ -19,40 +19,51 @@ struct PlanMeterTests {
                 .init(name: "five_hour", utilization: 0.34, resetsAt: now.addingTimeInterval(98 * 60)),
                 .init(name: "seven_day", utilization: 0.61, resetsAt: now.addingTimeInterval(86_400 + 68 * 60)),
             ]),
-            thresholdPercent: 80, now: now, timeZone: utc))
+            stops: PlanStops(), now: now, timeZone: utc))
         #expect(meter.windows.map(\.label) == ["5-hour window", "This week"])
-        #expect(meter.windows.map(\.value) == ["34%", "61%"])
+        #expect(meter.windows.map(\.value) == ["34% used", "61% used"])
         #expect(meter.windows[0].resetLine == "Resets at 15:40")
         #expect(meter.windows[1].resetLine == "Resets Friday 15:10")
-        #expect(meter.windows.allSatisfy { !$0.atThreshold && $0.note == nil })
-        #expect(meter.threshold == 0.8)
+        #expect(meter.windows.allSatisfy { !$0.atStop && $0.threshold == 0.8 })
+        #expect(meter.windows.map(\.setting) == [.fiveHour, .week])
+        #expect(meter.windows[0].line == "Resets at 15:40. Past 80%, summaries wait until then.")
         #expect(meter.footnote == "Counts all your Claude use, not only Daytrace's. As of 14:02.")
     }
 
-    @Test("a window at the tick says Daytrace is leaving the rest to you, unless the strip says it")
-    func atThreshold() throws {
-        let windows = [ClaudePlanReading.Window(name: "five_hour", utilization: 0.82, resetsAt: now.addingTimeInterval(3600))]
-        let meter = try #require(PlanMeter.claude(reading(windows), thresholdPercent: 80, now: now, timeZone: utc))
-        #expect(meter.windows[0].atThreshold)
-        #expect(meter.windows[0].note == "Daytrace is leaving the rest to you")
-        let quiet = try #require(PlanMeter.claude(reading(windows), thresholdPercent: 80, sayWhy: false, now: now, timeZone: utc))
-        #expect(quiet.windows[0].atThreshold)
-        #expect(quiet.windows[0].note == nil)
-        let full = try #require(PlanMeter.claude(reading(windows), thresholdPercent: 100, now: now, timeZone: utc))
-        #expect(full.threshold == nil, "at 100% nothing is held back, so there is no tick")
-        #expect(!full.windows[0].atThreshold)
+    @Test("the line under a bar says what happens at its own stop, before it and at it")
+    func atStop() throws {
+        func window(_ used: Double, _ stop: PlanStop, next: SummaryProvider? = nil, sayWhy: Bool = true) throws -> PlanMeter.Window {
+            let windows = [ClaudePlanReading.Window(name: "five_hour", utilization: used, resetsAt: now.addingTimeInterval(3600))]
+            let meter = PlanMeter.claude(
+                reading(windows), stops: PlanStops(fiveHour: stop, week: .at(50)), next: next, sayWhy: sayWhy, now: now, timeZone: utc)
+            return try #require(meter?.windows.first)
+        }
+        #expect(try window(0.6, .at(80), next: .codex).line == "Resets at 15:02. Past 80%, ChatGPT summarizes until then.")
+        let at = try window(0.82, .at(80))
+        #expect(at.atStop)
+        #expect(at.line == "Resets at 15:02. Summaries wait until then.")
+        #expect(try window(0.82, .at(80), next: .gemini).line == "Resets at 15:02. Gemini summarizes until then.")
+        #expect(try window(0.82, .at(80), sayWhy: false).line == "Resets at 15:02")
+
+        let end = try window(0.82, .at(100))
+        #expect(!end.atStop && end.threshold == nil, "nothing is left out of the bar at 100%")
+        #expect(end.line == "Resets at 15:02. At 100%, summaries wait until then.")
+        #expect(try window(1, .at(100)).atStop)
+        let never = try window(1, .never)
+        #expect(!never.atStop && never.threshold == nil)
+        #expect(never.line == "Resets at 15:02. Daytrace never stops by itself.")
     }
 
     @Test("a window past its reset is a stale reading, never 0%")
     func stale() throws {
         let meter = try #require(PlanMeter.claude(
             reading([.init(name: "five_hour", utilization: 0.9, resetsAt: now.addingTimeInterval(-60))]),
-            thresholdPercent: 80, now: now, timeZone: utc))
+            stops: PlanStops(), now: now, timeZone: utc))
         let window = meter.windows[0]
         #expect(window.stale)
         #expect(window.value == "No reading")
         #expect(window.fraction == 0)
-        #expect(!window.atThreshold)
+        #expect(!window.atStop)
         #expect(window.resetLine == "Reset at 14:01; the next summary brings a new reading")
     }
 
@@ -66,15 +77,16 @@ struct PlanMeterTests {
         ])
         let stored = ClaudePlanReading(limits, observedAt: now)
         #expect(stored.windows.map(\.name) == ["five_hour", "seven_day", "monthly", "seven_day_opus"])
-        let meter = try #require(PlanMeter.claude(stored, thresholdPercent: 80, now: now, timeZone: utc))
+        let meter = try #require(PlanMeter.claude(stored, stops: PlanStops(), now: now, timeZone: utc))
         #expect(meter.windows.map(\.label).suffix(2) == ["Another limit", "This week, Opus"])
-        #expect(meter.windows.last?.resetLine == "")
+        #expect(meter.windows.last?.line == "")
+        #expect(meter.windows.map(\.setting) == [.fiveHour, .week, nil, nil])
     }
 
     @Test("no reading, no meter")
     func noReading() {
-        #expect(PlanMeter.claude(nil, thresholdPercent: 80, now: now) == nil)
-        #expect(PlanMeter.claude(reading([]), thresholdPercent: 80, now: now) == nil)
+        #expect(PlanMeter.claude(nil, stops: PlanStops(), now: now) == nil)
+        #expect(PlanMeter.claude(reading([]), stops: PlanStops(), now: now) == nil)
     }
 
     @Test("the reading survives a round trip through app_state")
@@ -185,81 +197,77 @@ struct CodexPlanCardTests {
     }
 }
 
-@Suite("Plan threshold handle (C5)")
+@Suite("Plan bar handle")
 struct PlanThresholdTests {
-    @Test("a click on the knob moves nothing, even between two stops; a drag keeps its offset (UX 60)")
-    func heldKnob() {
-        // 73 from the file, on a strip 600 wide: its knob is at 438, pressed 4 to the right.
-        #expect(PlanThreshold.held(x: 442, offset: 4, width: 600, moved: false) == nil)
-        #expect(PlanThreshold.held(x: 442, offset: 4, width: 600, moved: true) == 73)
-        #expect(PlanThreshold.held(x: 0, offset: 4, width: 600, moved: true) == 50)
-        #expect(PlanThreshold.held(x: 900, offset: 4, width: 600, moved: true) == 100)
-        #expect(PlanThreshold.held(x: 442, offset: 4, width: 0, moved: true) == nil)
+    /// A press on a bar 600 wide, moved through `path`, and let go.
+    private func release(_ stop: PlanStop, at x: Double, through path: [Double] = []) -> PlanStop {
+        var press = PlanHandlePress(x: x, width: 600, stop: stop)
+        for x in path { press.move(x: x, width: 600) }
+        return press.released
     }
 
-    @Test("a press holds the knob, picks a stop, or does nothing (UX 60)")
-    func press() {
-        // The strip as the card draws it: 600 wide, the knob's centre at 32, ticks from 24 down.
-        func press(_ x: Double, _ y: Double, value: Int = 80) -> PlanThreshold.Press {
-            PlanThreshold.press(x: x, y: y, width: 600, value: value, knobY: 32, stopsY: 24)
-        }
-        #expect(press(486, 34) == .grab(offset: 6))
-        #expect(press(470, 26) == .grab(offset: -10))
-        // On 60's number, and just inside its reach.
-        #expect(press(360, 48) == .go(60))
-        #expect(press(374, 24) == .go(60))
-        // Between stops, over the label, left of the first stop, and the stop it is on already.
-        #expect(press(390, 48) == .nothing)
-        #expect(press(360, 12) == .nothing)
-        #expect(press(20, 40) == .nothing)
-        #expect(press(480, 50) == .nothing)
-        #expect(PlanThreshold.press(x: 0, y: 32, width: 0, value: 80, knobY: 32, stopsY: 24) == .nothing)
+    @Test("a click on the handle changes nothing, except at 100%, where it switches no stop on and off")
+    func click() {
+        #expect(release(.at(80), at: 484) == .at(80))
+        #expect(release(.at(73), at: 438) == .at(73), "a value between stops stays")
+        #expect(release(.at(100), at: 592) == .never)
+        #expect(release(.never, at: 592) == .at(100))
+        #expect(release(.at(100), at: 592, through: [593, 591]) == .never, "a hand that shakes still clicks")
     }
 
-    @Test("the knob, its words and the 100 stay on the track, over one another (C12)")
-    func insideTheTrack() {
-        #expect(PlanThreshold.position(80, width: 600) == 480)
-        #expect(PlanThreshold.position(100, width: 600) == 592)
-        // Centred where there is room, against the end where there is not.
-        #expect(PlanThreshold.labelStart(center: 480, labelWidth: 80, width: 600) == 440)
-        #expect(PlanThreshold.labelStart(center: 592, labelWidth: 80, width: 600) == 520)
-        #expect(PlanThreshold.labelStart(center: 10, labelWidth: 80, width: 600) == 0)
-        // Taken hold of where it is drawn, and it stays under the pointer from there.
-        let press = PlanThreshold.press(x: 580, y: 32, width: 600, value: 100, knobY: 32, stopsY: 24)
-        #expect(press == .grab(offset: -12))
-        #expect(PlanThreshold.held(x: 568, offset: -12, width: 600, moved: true).map { PlanThreshold.position($0, width: 600) } == 580)
+    @Test("a click elsewhere on the bar brings the handle to the nearest stop, and 100% is a stop there")
+    func bar() {
+        #expect(release(.at(80), at: 365) == .at(60))
+        #expect(release(.at(80), at: 20) == .at(50))
+        #expect(release(.at(80), at: 598) == .at(100))
+        #expect(release(.never, at: 480) == .at(80))
     }
 
-    @Test("a position along the meter snaps to the nearest stop, never below 50 or above 100")
+    @Test("a drag goes through the stops from where the handle was taken, and can come back")
+    func drag() {
+        #expect(release(.at(80), at: 486, through: [430, 366]) == .at(60))
+        #expect(release(.at(80), at: 480, through: [540, 599]) == .at(100))
+        #expect(release(.at(80), at: 480, through: [420, 480]) == .at(80))
+        #expect(release(.never, at: 592, through: [580, 540]) == .at(90))
+        #expect(release(.never, at: 592, through: [586]) == .never, "a drag that stays at the end keeps it")
+        #expect(release(.at(100), at: 592, through: [540, 592]) == .at(100))
+        var press = PlanHandlePress(x: 480, width: 600, stop: .at(80))
+        press.move(x: 360, width: 600)
+        #expect(press.stop == .at(60) && press.start == .at(80))
+        press.move(x: 100, width: 0)
+        #expect(press.stop == .at(60))
+    }
+
+    @Test("a position along the bar snaps to the nearest stop, and the handle stays on the bar")
     func snaps() {
         #expect(PlanThreshold.snap(0) == 50)
         #expect(PlanThreshold.snap(54.9) == 50)
         #expect(PlanThreshold.snap(55.1) == 60)
-        #expect(PlanThreshold.snap(83) == 80)
-        #expect(PlanThreshold.snap(97) == 100)
         #expect(PlanThreshold.snap(140) == 100)
-        #expect(PlanThreshold.snap(.nan) == PlanHeadroom.defaultPercent)
-        #expect(PlanThreshold.stops == PlanHeadroom.choices(current: 80))
+        #expect(PlanThreshold.snap(.nan) == 80)
+        #expect(PlanThreshold.position(80, width: 600) == 480)
+        #expect(PlanThreshold.position(100, width: 600) == 592)
     }
 
-    @Test("a key moves one stop, stays put at either end, and leaves a value between stops for the next one")
+    @Test("a key moves one stop, with no stop after 100%, and stays put at either end")
     func steps() {
-        #expect(PlanThreshold.step(from: 80, by: 1) == 90)
-        #expect(PlanThreshold.step(from: 80, by: -1) == 70)
-        #expect(PlanThreshold.step(from: 100, by: 1) == 100)
-        #expect(PlanThreshold.step(from: 50, by: -1) == 50)
-        #expect(PlanThreshold.step(from: 75, by: 1) == 80)
-        #expect(PlanThreshold.step(from: 75, by: -1) == 70)
-        #expect(PlanThreshold.step(from: 30, by: -1) == 50)
-        #expect(PlanThreshold.step(from: 60, by: 2) == 80)
-        #expect(PlanThreshold.step(from: 60, by: 0) == 60)
+        #expect(PlanThreshold.step(from: .at(80), by: 1) == .at(90))
+        #expect(PlanThreshold.step(from: .at(80), by: -1) == .at(70))
+        #expect(PlanThreshold.step(from: .at(100), by: 1) == .never)
+        #expect(PlanThreshold.step(from: .never, by: 1) == .never)
+        #expect(PlanThreshold.step(from: .never, by: -1) == .at(100))
+        #expect(PlanThreshold.step(from: .at(50), by: -1) == .at(50))
+        #expect(PlanThreshold.step(from: .at(75), by: 1) == .at(80))
+        #expect(PlanThreshold.step(from: .at(75), by: -1) == .at(70))
+        #expect(PlanThreshold.step(from: .at(30), by: -1) == .at(50))
+        #expect(PlanThreshold.step(from: .at(60), by: 0) == .at(60))
     }
 
-    @Test("the handle and the sentence under the windows")
+    @Test("the words at the right of the bar's title")
     func words() {
-        #expect(PlanThreshold.handleLabel(80) == "Up to 80%")
-        #expect(PlanThreshold.caption(80) == "Daytrace uses the 5-hour window and this week's up to 80%; the other 20% of each is left for your own work.")
-        #expect(PlanThreshold.caption(100) == "Daytrace uses the 5-hour window and this week's until your plan says one is at its limit.")
+        #expect(PlanThreshold.label(.at(80)) == "Stops at 80%")
+        #expect(PlanThreshold.label(.at(100)) == "Stops at 100%")
+        #expect(PlanThreshold.label(.never) == "No stop")
     }
 
     @Test("a kept reading turns back into the windows the describer holds")

@@ -754,8 +754,7 @@ struct WaterfallChart: View {
     }
 
     private func bar(_ step: Waterfall.Step, index: Int) -> some View {
-        RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip)
-            .fill(fill(step))
+        ReaderFill(color: fill(step), radius: ReaderTheme.Radius.chip)
             .overlay {
                 if step.kind == .meetings {
                     RoundedRectangle(cornerRadius: ReaderTheme.Radius.chip).strokeBorder(ReaderTheme.faint, lineWidth: 1.5)
@@ -789,6 +788,7 @@ struct WaterfallChart: View {
         case .app: return Color(hex: step.colorHex ?? AppPalette.hex(forApp: step.name))
         case .others: return ReaderTheme.others
         case .meetings: return ReaderTheme.surface
+        case .waiting: return ReaderTheme.waiting
         case .total: return ReaderTheme.totalBar
         }
     }
@@ -818,16 +818,17 @@ struct WaterfallChart: View {
             title: step.name,
             value: Waterfall.duration(step.minutes),
             lead: lead,
-            detail: summary,
+            // Waiting explains itself in three sentences, so it wraps like an app's summary.
+            detail: step.kind == .waiting ? sentence(step) : summary,
             rows: chart.rows(for: step),
             // Total: when the day started and ended. The three facts are above the chart already.
-            sentences: sentence(step).map { [$0] } ?? [],
+            sentences: step.kind == .waiting ? [] : sentence(step).map { [$0] } ?? [],
             // I2: two or three of the app's summaries, in the order you did them.
             moments: chart.moments(for: step).filter { $0.text != lead?.text }.map {
                 (Format.clock($0.start, timeZone: .current, locale: .autoupdatingCurrent), $0.text)
             },
             highlightedRow: step.kind == .others ? highlight : nil,
-            showsWholeDetail: tourOpens,
+            showsWholeDetail: tourOpens || step.kind == .waiting,
             // The card around it is the morphing one, which crossfades this content between bars.
             chrome: false
         )

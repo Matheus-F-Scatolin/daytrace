@@ -918,13 +918,18 @@ frame's description carries an even share of the call's tokens and cost; the cal
 `llm_calls` row whose `frames` says how many screenshots it covered. `describe-pending` flushes,
 and its `--limit` counts calls in a batch mode.
 
-**`SUBSCRIPTION_HEADROOM_PERCENT` (2026-11-27).** Default 80, 10 to 100; Settings → Advanced →
-Summaries. `PlanHeadroom.until` (pure, `LLM/PlanHeadroom.swift`) reads the `unifiedWindows` the
-last `claude -p` call reported (`ClaudeDescriber.headroomUntil(now:)`): once any window is at the
-share or above it, the plan is left alone until that window's `resetsAt` (a quarter hour when it
-named none; capped at `DescriberChain.longestSkip`). The chain records it as a skip with
-`SubscriptionError.headroom`, which `forgetSkip` keeps, and the next link answers. 100 never
-holds back. Codex windows are not read (see `docs/decisions.md`), so `CodexDescriber` uses the
+**A stop for each Claude window (2026-11-27, one each since 2026-12-29).**
+`SUBSCRIPTION_HEADROOM_PERCENT` (default 80) is the 5-hour window's and
+`SUBSCRIPTION_WEEK_HEADROOM_PERCENT` the week's: 10 to 100, or `none`. An unset week follows the
+first, and `PlanStops.writes` pins it before the first one moves from the app. They are the handles
+on the bars in Settings → Usage (`PlanStopBar`, its press in `PlanHandlePress`) and two menus in
+Settings → Advanced → Summaries. `PlanHeadroom.hold` (pure, `LLM/PlanHeadroom.swift`) reads the
+`unifiedWindows` the last `claude -p` call reported (`ClaudeDescriber.planHold(now:)`): once a
+window is at its stop, the plan is left alone until that window's `resetsAt` (a quarter hour when it
+named none; capped at `DescriberChain.longestSkip`), and the next link answers. The chain records a
+skip with `SubscriptionError.headroom`, or `.usageLimit` when the window is full, and `forgetSkip`
+keeps it while the hold lasts. At 100 Daytrace stops as the window fills, so it stays out of paid
+extra usage; with `none` it goes on until Claude refuses. A cap on one model has no stop. Codex windows are not read (see `docs/decisions.md`), so `CodexDescriber` uses the
 protocol default, nil.
 
 **Budget only gates what costs money (2026-11-27).** `VisionDescriber.costsMoney` (default true;
@@ -950,7 +955,9 @@ pending the moment something can summarize again (`AppModel.settleUnavailable`).
 and keeps its memory as JSON in `app_state` under `summary_alerts`: the Claude sign-in ending
 in three days and in one (keyed on `loginExpiresAt`, so a new sign-in starts over), a sign-in
 that ran out (once per occurrence, re-armed by a status check that finds it working), and the
-past-due backlog reaching `SummaryNotices.backlogThreshold` (re-armed below it). The app posts
+past-due backlog reaching `SummaryNotices.backlogThreshold` (re-armed below it), and a plan's
+limit or the headroom setting stopping summaries with nothing else to take over
+(`SummaryNotices.stopped`, once per stop, re-armed by its reset; the click opens Today). The app posts
 them through `postBanner(…, mirrorAsNotice: false, moment: .other)`, so only an install that
 already allowed notifications sees a banner; every one is also a `SetupIssue` notice
 (`claudeSignInEnding` is new). `claude auth status` and `codex login status` are read at launch
@@ -1846,7 +1853,10 @@ page behind every section's **Learn more…** (one button in `SettingsPage`, not
 `AppModel.readerPlace`, with the Settings gear at its foot) beside one page. **Today**
 (`TodayPage`) is the date, three facts and the waterfall, drawn from `ReaderDocument.waterfall` —
 `WorklensCore/UI/Waterfall.swift`, built from the day's `DailyStats`, with a Meetings bar for
-meeting time with no app on screen; switches too short for a stretch are a row of Others. **Weeks** (`WeekPage`) is the 08:00–20:00 grid from
+meeting time with no app on screen; switches too short for a stretch are a row of Others. While
+summaries have stopped, a striped **Waiting** bar before Total carries the time recorded since
+(`UI/WaterfallWaiting.swift`, from `DescribeQueries.waitingFrames`): it is on the chart alone, never
+in `DailyStats`, so Weeks and the MCP server count described time only. **Weeks** (`WeekPage`) is the 08:00–20:00 grid from
 `ReaderDocument.calendar` — `WorklensCore/UI/WeekCalendar.swift`, which owns the 30-minute slot
 grouping and is tested in `ReaderShellTests`. Since #298 it is the calendar and nothing else.
 The Days list, the Timeline, Stats and Search pages, the toolbar's recording control and

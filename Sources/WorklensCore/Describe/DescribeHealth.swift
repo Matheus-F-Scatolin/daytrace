@@ -185,7 +185,7 @@ public enum DescribeHealth: Sendable, Equatable {
             case signedOut
             case notSubscription
             case usageLimit(resetsAt: Date?)
-            /// `SUBSCRIPTION_HEADROOM_PERCENT`: the plan is being left to you until then.
+            /// `PlanStops`: the plan is being left to you until then.
             case headroom(resetsAt: Date)
             case timedOut
         }

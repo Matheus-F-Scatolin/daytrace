@@ -35,6 +35,7 @@ final class LimitStub: VisionDescriber, @unchecked Sendable {
     private let lock = NSLock()
     private var calls = 0
     private var holdUntil: Date?
+    private var full = false
     private let result: Result<DescribeResponse, Error>
 
     init(_ provider: String, costsMoney: Bool, result: Result<DescribeResponse, Error>? = nil) {
@@ -44,8 +45,15 @@ final class LimitStub: VisionDescriber, @unchecked Sendable {
     }
 
     var callCount: Int { lock.withLock { calls } }
-    func hold(until date: Date?) { lock.withLock { holdUntil = date } }
-    func headroomUntil(now: Date) -> Date? { lock.withLock { holdUntil.flatMap { $0 > now ? $0 : nil } } }
+    func hold(until date: Date?, full: Bool = false) {
+        lock.withLock {
+            holdUntil = date
+            self.full = full
+        }
+    }
+    func planHold(now: Date) -> PlanHeadroom.Hold? {
+        lock.withLock { holdUntil.flatMap { $0 > now ? .init(until: $0, window: "five_hour", isFull: full) : nil } }
+    }
 
     func describe(_ request: DescribeRequest) async throws -> DescribeResponse {
         lock.withLock { calls += 1 }
@@ -59,45 +67,106 @@ private struct BrokeGate: CostGate {
 
 @Suite("Plan headroom")
 struct PlanHeadroomTests {
-    @Test("below the threshold the plan is used; at it, left alone until that window resets")
+    private func until(
+        _ limits: ClaudeRateLimits?, observedAt: Date? = t0, _ stops: PlanStops = PlanStops(), now: Date = t0
+    ) -> Date? {
+        PlanHeadroom.hold(limits, observedAt: observedAt, stops: stops, now: now)?.until
+    }
+
+    @Test("below the stop the plan is used; at it, left alone until that window resets")
     func threshold() {
-        let under = limits(["five_hour": window(0.79, resetsIn: 3600)])
-        #expect(PlanHeadroom.until(under, observedAt: t0, percent: 80, now: t0) == nil)
-        let at = limits(["five_hour": window(0.80, resetsIn: 3600)])
-        #expect(PlanHeadroom.until(at, observedAt: t0, percent: 80, now: t0) == t0.addingTimeInterval(3600))
+        #expect(until(limits(["five_hour": window(0.79, resetsIn: 3600)])) == nil)
+        #expect(until(limits(["five_hour": window(0.80, resetsIn: 3600)])) == t0.addingTimeInterval(3600))
+    }
+
+    @Test("each window goes by its own stop")
+    func ownStop() {
+        let both = limits(["five_hour": window(0.7, resetsIn: 3600), "seven_day": window(0.7, resetsIn: 86_400)])
+        #expect(until(both, PlanStops(fiveHour: .at(60), week: .at(90))) == t0.addingTimeInterval(3600))
+        #expect(until(both, PlanStops(fiveHour: .at(90), week: .at(60))) == t0.addingTimeInterval(86_400))
+        #expect(until(both, PlanStops(fiveHour: .at(80), week: .never)) == nil)
+        // A window not known when this was built goes by the week's; a cap on one model by none.
+        #expect(PlanStops(week: .at(60)).stop(for: "monthly") == .at(60))
+        #expect(PlanStops().stop(for: "seven_day_opus") == nil)
     }
 
     @Test("two full windows: the later reset wins; a reading past its reset says nothing")
     func latestWindow() {
         let both = limits(["five_hour": window(0.9, resetsIn: 3600), "seven_day": window(0.85, resetsIn: 86_400)])
-        #expect(PlanHeadroom.until(both, observedAt: t0, percent: 80, now: t0) == t0.addingTimeInterval(86_400))
-        let stale = limits(["five_hour": window(0.95, resetsIn: -60)])
-        #expect(PlanHeadroom.until(stale, observedAt: t0, percent: 80, now: t0) == nil)
+        #expect(until(both) == t0.addingTimeInterval(86_400))
+        #expect(until(limits(["five_hour": window(0.95, resetsIn: -60)])) == nil)
     }
 
-    @Test("100 never holds back, no reading never holds back, and no reset time holds a quarter hour")
+    @Test("100 stops as the plan runs out, and is told as its limit; no stop never holds back")
+    func atTheEnd() throws {
+        let end = PlanStops(fiveHour: .at(100), week: .at(100))
+        #expect(until(limits(["five_hour": window(0.99, resetsIn: 3600)]), end) == nil)
+        let full = limits(["five_hour": window(1, resetsIn: 3600)])
+        let hold = try #require(PlanHeadroom.hold(full, observedAt: t0, stops: end, now: t0))
+        #expect(hold == .init(until: t0.addingTimeInterval(3600), window: "five_hour", isFull: true))
+        #expect(hold.error(.claude) == .usageLimit(.claude, resetsAt: hold.until))
+        #expect(until(full, PlanStops(fiveHour: .never, week: .never)) == nil)
+        let early = try #require(PlanHeadroom.hold(
+            limits(["five_hour": window(0.85, resetsIn: 3600)]), observedAt: t0, stops: PlanStops(), now: t0))
+        #expect(early.error(.claude) == .headroom(.claude, resetsAt: early.until))
+    }
+
+    @Test("no reading never holds back, and no reset time holds a quarter hour")
     func edges() {
-        let full = limits(["five_hour": window(0.99, resetsIn: 3600)])
-        #expect(PlanHeadroom.until(full, observedAt: t0, percent: 100, now: t0) == nil)
-        #expect(PlanHeadroom.until(nil, observedAt: nil, percent: 80, now: t0) == nil)
+        #expect(until(nil, observedAt: nil) == nil)
         let unknown = limits(["five_hour": window(0.9, resetsIn: nil)])
-        #expect(PlanHeadroom.until(unknown, observedAt: t0, percent: 80, now: t0)
-            == t0.addingTimeInterval(PlanHeadroom.unknownResetHold))
-        #expect(PlanHeadroom.until(
-            unknown, observedAt: t0, percent: 80, now: t0.addingTimeInterval(PlanHeadroom.unknownResetHold + 1)) == nil)
+        #expect(until(unknown) == t0.addingTimeInterval(PlanHeadroom.unknownResetHold))
+        #expect(until(unknown, now: t0.addingTimeInterval(PlanHeadroom.unknownResetHold + 1)) == nil)
     }
 
     @Test("a far-off reset is capped at the chain's longest skip")
     func capped() {
-        let far = limits(["seven_day": window(0.9, resetsIn: 30 * 86_400)])
-        #expect(PlanHeadroom.until(far, observedAt: t0, percent: 80, now: t0)
+        #expect(until(limits(["seven_day": window(0.9, resetsIn: 30 * 86_400)]))
             == t0.addingTimeInterval(DescriberChain.longestSkip))
     }
 
-    @Test("Settings offers the usual shares, plus one the file set")
+    @Test("Settings offers the usual shares and no stop, plus a share the file set")
     func choices() {
-        #expect(PlanHeadroom.choices(current: 80) == [50, 60, 70, 80, 90, 100])
-        #expect(PlanHeadroom.choices(current: 75) == [50, 60, 70, 75, 80, 90, 100])
+        let usual = [50, 60, 70, 80, 90, 100].map(PlanStop.at)
+        #expect(PlanStop.choices(current: .at(80)) == usual + [.never])
+        #expect(PlanStop.choices(current: .never) == usual + [.never])
+        #expect(PlanStop.choices(current: .at(75)).map(\.setting) == ["50", "60", "70", "75", "80", "90", "100", "none"])
+    }
+}
+
+/// The two settings behind the stops, and how one moves without the other.
+@Suite("Plan stop settings")
+struct PlanStopSettingTests {
+    private func load(_ layer: [String: String]) throws -> Config {
+        try Config.load(layers: [layer], cwd: URL(fileURLWithPath: NSTemporaryDirectory()))
+    }
+
+    @Test("the week follows the 5-hour setting until it has one of its own")
+    func follows() throws {
+        #expect(try load([:]).planStops == PlanStops(fiveHour: .at(80), week: .at(80)))
+        #expect(try load(["SUBSCRIPTION_HEADROOM_PERCENT": "60"]).planStops == PlanStops(fiveHour: .at(60), week: .at(60)))
+        #expect(try load(["SUBSCRIPTION_HEADROOM_PERCENT": "None", "SUBSCRIPTION_WEEK_HEADROOM_PERCENT": "70"]).planStops
+            == PlanStops(fiveHour: .never, week: .at(70)))
+    }
+
+    @Test("a word that is not none, and a share out of range, are refused", arguments: ["never", "5", "101", "80%"])
+    func refused(_ value: String) {
+        #expect(throws: ConfigError.self) { try load(["SUBSCRIPTION_HEADROOM_PERCENT": value]) }
+        #expect(throws: ConfigError.self) { try load(["SUBSCRIPTION_WEEK_HEADROOM_PERCENT": value]) }
+    }
+
+    @Test("moving the 5-hour stop first pins the week where it was; after that each is its own")
+    func writes() throws {
+        func written(_ window: PlanWindow, _ stop: PlanStop, _ config: Config, weekWritten: Bool = false) -> [String] {
+            PlanStops.writes(window, to: stop, in: config, weekWritten: weekWritten).map { "\($0.key)=\($0.value)" }
+        }
+        let fresh = try load(["SUBSCRIPTION_HEADROOM_PERCENT": "70"])
+        #expect(written(.fiveHour, .never, fresh)
+            == ["SUBSCRIPTION_HEADROOM_PERCENT=none", "SUBSCRIPTION_WEEK_HEADROOM_PERCENT=70"])
+        #expect(written(.week, .at(90), fresh) == ["SUBSCRIPTION_WEEK_HEADROOM_PERCENT=90"])
+        #expect(written(.fiveHour, .at(60), fresh, weekWritten: true) == ["SUBSCRIPTION_HEADROOM_PERCENT=60"])
+        let own = try load(["SUBSCRIPTION_WEEK_HEADROOM_PERCENT": "90"])
+        #expect(written(.fiveHour, .at(60), own) == ["SUBSCRIPTION_HEADROOM_PERCENT=60"])
     }
 }
 
@@ -123,6 +192,18 @@ struct DescriberChainLimitTests {
         claude.hold(until: nil)
         let second = try await chain.describe(describeRequest())
         #expect(second.provider == "claude")
+    }
+
+    @Test("a plan with nothing left is told as its limit, and a sign-in check does not undo it")
+    func fullPlanSkip() async throws {
+        let until = t0.addingTimeInterval(3600)
+        let claude = LimitStub("claude", costsMoney: false)
+        claude.hold(until: until, full: true)
+        let chain = DescriberChain([.init(claude, model: "sonnet")], now: { t0 })
+        await #expect(throws: DescriberChain.Failed.self) { try await chain.describe(describeRequest()) }
+        #expect(claude.callCount == 0)
+        chain.forgetSkip(.claude)
+        #expect(chain.skipped().map(\.kind) == [.usageLimit(resetsAt: until)])
     }
 
     @Test("over budget, a paid link is passed over without a call and a plan still answers")
@@ -438,6 +519,82 @@ struct SummaryAlertsTests {
         #expect(run(nil).isEmpty)
         #expect(run(20).isEmpty)
         #expect(run(120) == [.screenshotsWaiting(120)])
+    }
+
+    @Test("a limit that stops summaries notifies once, and again only for the next stop")
+    func limitOnce() {
+        var memory = SummaryAlerts.Memory()
+        let reset = t0.addingTimeInterval(3600)
+        let week = t0.addingTimeInterval(3 * 86_400)
+        func skip(_ until: Date, known: Bool = true) -> SummaryNotices.Skip {
+            .init(provider: .claude, until: until, kind: .usageLimit(resetsAt: known ? until : nil))
+        }
+        func run(_ skips: [SummaryNotices.Skip], at now: Date, order: [SummaryProvider] = [.claude]) -> [SummaryAlerts.Alert] {
+            let (alerts, next) = SummaryAlerts.due(
+                memory: memory, order: order, statuses: [:], signedOut: [], waiting: nil, skips: skips, now: now)
+            memory = next
+            return alerts
+        }
+        #expect(run([skip(reset)], at: t0, order: [.claude, .gemini]).isEmpty, "something else summarizes")
+        #expect(run([skip(reset)], at: t0) == [.limitReached(.init(tool: .claude, until: reset, isHeadroom: false))])
+        #expect(run([skip(reset)], at: t0.addingTimeInterval(60)).isEmpty)
+        // A relaunch forgets the skip before the reset: still the same stop.
+        #expect(run([], at: t0.addingTimeInterval(120)).isEmpty)
+        #expect(run([skip(reset)], at: t0.addingTimeInterval(180)).isEmpty)
+        // Past the reset, the week's limit is another stop with another time to tell.
+        #expect(run([skip(week)], at: reset.addingTimeInterval(5))
+            == [.limitReached(.init(tool: .claude, until: week, isHeadroom: false))])
+        #expect(run([], at: week.addingTimeInterval(5)).isEmpty)
+        #expect(memory.limitUntil == nil)
+    }
+
+    @Test("a limit with no reset time is one stop however often the plan is tried again")
+    func limitWithoutReset() {
+        var memory = SummaryAlerts.Memory()
+        var sent = 0
+        for quarter in 0..<8 {
+            let now = t0.addingTimeInterval(Double(quarter) * 900)
+            let skip = SummaryNotices.Skip(
+                provider: .claude, until: now.addingTimeInterval(quarter % 2 == 0 ? 900 : -1), kind: .usageLimit(resetsAt: nil))
+            let (alerts, next) = SummaryAlerts.due(
+                memory: memory, order: [.claude], statuses: [:], signedOut: [], waiting: nil, skips: [skip], now: now)
+            memory = next
+            sent += alerts.count
+        }
+        #expect(sent == 1)
+    }
+
+    @Test("two plans stopped return when the first of them does, and a signed-out one never does")
+    func firstToReturn() {
+        let soon = t0.addingTimeInterval(3600), late = t0.addingTimeInterval(86_400)
+        let skips: [SummaryNotices.Skip] = [
+            .init(provider: .claude, until: late, kind: .headroom(resetsAt: late)),
+            .init(provider: .codex, until: soon, kind: .usageLimit(resetsAt: soon)),
+        ]
+        #expect(SummaryNotices.stopped(order: [.claude, .codex], skips: skips, now: t0)
+            == .init(tool: .codex, until: soon, isHeadroom: false))
+        #expect(SummaryNotices.stopped(order: [.claude, .codex], skips: skips, signedOut: [.codex], now: t0)
+            == .init(tool: .claude, until: late, isHeadroom: true))
+        #expect(SummaryNotices.stopped(order: [.claude, .codex, .gemini], skips: skips, now: t0) == nil)
+    }
+
+    @Test("the limit's banner says recording goes on and when summaries return")
+    func limitBanner() {
+        let stop = SummaryNotices.Stop(tool: .claude, until: t0.addingTimeInterval(60), isHeadroom: false)
+        let clock = Format.clock(t0.addingTimeInterval(60), timeZone: utc, locale: Format.fixed)
+        #expect(NotificationCopy.limitReachedTitle(stop) == "Claude limit reached")
+        #expect(NotificationCopy.limitReachedBody(stop, now: t0, timeZone: utc)
+            == "Daytrace keeps recording. Summaries catch up on their own after \(clock).")
+        let own = SummaryNotices.Stop(tool: .claude, until: t0.addingTimeInterval(60), isHeadroom: true)
+        #expect(NotificationCopy.limitReachedTitle(own) == "Claude summaries paused")
+        #expect(NotificationCopy.limitReachedBody(own, now: t0, timeZone: utc).contains("for your own work"))
+    }
+
+    @Test("a memory written before the limit's banner still decodes")
+    func oldMemory() {
+        let old = #"{"backlog":true,"expiry":{},"signedOut":["codex"]}"#
+        #expect(SummaryAlerts.Memory.decode(old).backlog)
+        #expect(SummaryAlerts.Memory.decode(old).signedOut == ["codex"])
     }
 
     @Test("a plan not in the order says nothing, and its memory is dropped")

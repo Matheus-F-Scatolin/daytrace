@@ -110,6 +110,7 @@ public enum ReaderShellCopy {
     public static let longestFocus = L10n.string("Longest focus block")
     public static let contextSwitches = L10n.string("Context switches")
     public static let meetings = L10n.string("Meetings")
+    public static let waiting = L10n.string("Waiting")
     public static let meeting = L10n.string("Meeting")
     public static let others = L10n.string("Others")
     public static let total = L10n.string("Total")
@@ -230,6 +231,23 @@ public enum ReaderShellCopy {
     /// The same, in the detail window, whose list has the meetings whole.
     public static let meetingsNote = L10n.string(
         "Only meeting time with no app on screen. The list shows whole meetings.")
+    /// What the Waiting bar is, on its card.
+    static func waitingMeaning(back: Date?, now: Date, timeZone: TimeZone, locale: Locale) -> String {
+        guard let back, back > now else {
+            return L10n.string("Daytrace recorded this time and has not summarized it yet. It moves into your apps when summaries return.")
+        }
+        let when = Format.clockOrDay(back, now: now, timeZone: timeZone, locale: locale)
+        return Format.isSameDay(back, now, timeZone: timeZone)
+            ? L10n.format("Daytrace recorded this time and has not summarized it yet. It moves into your apps when summaries return at %@.", when)
+            : L10n.format("Daytrace recorded this time and has not summarized it yet. It moves into your apps when summaries return %@.", when)
+    }
+    /// The same, as the one line of each stretch in the detail window.
+    static func waitingMoment(back: Date?, now: Date, timeZone: TimeZone, locale: Locale) -> String {
+        guard let back, back > now else { return L10n.string("Recorded, and waiting for a summary.") }
+        return L10n.format(
+            "Recorded, and waiting for a summary until %@.",
+            Format.clockOrDay(back, now: now, timeZone: timeZone, locale: locale))
+    }
     /// The detail window's line under the strip, opened from the fact.
     public static func focusMarked(_ range: String) -> String {
         L10n.format("Your longest focus block, %@.", range)

@@ -432,6 +432,16 @@ public enum SummaryNotices {
         }
     }
 
+    /// The way to summarize that takes over while `provider` is left alone; nil when no other
+    /// can, and the screenshots wait.
+    public static func next(
+        after provider: SummaryProvider, order: [SummaryProvider], skips: [Skip], now: Date
+    ) -> SummaryProvider? {
+        order.first { other in
+            other != provider && !skips.contains { $0.provider == other && blocks($0, now: now) }
+        }
+    }
+
     /// One issue's words: the sentence Settings shows and the two lines the menu shows (A3).
     public struct Words: Sendable, Equatable {
         public let message: String
@@ -457,14 +467,48 @@ public enum SummaryNotices {
             .mapValues(\.message)
     }
 
-    /// `derive`, with the menu's two lines beside each sentence.
+    /// A plan's limit, or the room left in it for your own work, that has stopped summarizing:
+    /// nothing else in the order can take over.
+    public struct Stop: Sendable, Equatable {
+        public let tool: SubscriptionTool
+        /// When summaries return, or nil when the command gave no reset time.
+        public let until: Date?
+        /// Daytrace stopped by itself at the headroom setting; the plan is not at its limit.
+        public let isHeadroom: Bool
+    }
+
+    /// What stopped summarizing, or nil while something still summarizes or when the reason is
+    /// not a plan's limit. With two plans stopped it is the one that comes back first, so the
+    /// time it carries is when summaries return.
+    public static func stopped(
+        order: [SummaryProvider], skips: [Skip], signedOut: Set<SubscriptionTool> = [], now: Date
+    ) -> Stop? {
+        guard SummaryAlerts.summarizing(order: order, skips: skips, signedOut: signedOut, now: now) == nil
+        else { return nil }
+        let stops = order.compactMap { provider -> Stop? in
+            guard let tool = provider.tool, !signedOut.contains(tool),
+                  let skip = skips.first(where: { $0.provider == provider }), skip.until > now
+            else { return nil }
+            switch skip.kind {
+            case let .usageLimit(resetsAt):
+                return Stop(tool: tool, until: resetsAt == nil ? nil : skip.until, isHeadroom: false)
+            case .headroom:
+                return Stop(tool: tool, until: skip.until, isHeadroom: true)
+            default:
+                return nil
+            }
+        }
+        return stops.min { ($0.until ?? .distantFuture) < ($1.until ?? .distantFuture) }
+    }
+
+    /// `derive`, with the menu's two lines beside each sentence. `waiting` is every screenshot
+    /// still waiting for a summary, which the menu counts while a plan's limit has stopped them.
     public static func deriveWords(
-        order: [SummaryProvider], skips: [Skip], now: Date = Date(),
-        timeZone: TimeZone = .current, locale: Locale = Format.fixed
+        order: [SummaryProvider], skips: [Skip], signedOut: Set<SubscriptionTool> = [], waiting: Int = 0,
+        now: Date = Date(), timeZone: TimeZone = .current, locale: Locale = Format.fixed
     ) -> [SetupIssue: Words] {
         let relevant = order.compactMap { provider in skips.first { $0.provider == provider } }
-        let blocked = Set(relevant.filter { blocks($0, now: now) }.map(\.provider))
-        let summarizing = order.first { !blocked.contains($0) }
+        let summarizing = SummaryAlerts.summarizing(order: order, skips: skips, signedOut: signedOut, now: now)
         var issues: [SetupIssue: Words] = [:]
 
         for skip in relevant {
@@ -476,32 +520,42 @@ public enum SummaryNotices {
                     message: signedOutMessage(tool, summarizing: summarizing),
                     menu: signedOutMenu(tool, summarizing: summarizing))
             case let .usageLimit(resetsAt):
-                guard skip.until > now, issues[.subscriptionLimit] == nil else { continue }
+                guard skip.until > now, let summarizing, issues[.subscriptionLimit] == nil else { continue }
                 let until = resetsAt == nil ? nil : skip.until
                 issues[.subscriptionLimit] = Words(
                     message: limitMessage(
-                        tool, summarizing: summarizing, until: until, timeZone: timeZone, locale: locale),
+                        tool, summarizing: summarizing, until: until, now: now, timeZone: timeZone, locale: locale),
                     menu: limitMenu(
-                        tool, summarizing: summarizing, until: until, timeZone: timeZone, locale: locale),
-                    covered: summarizing != nil)
-            case .headroom:
-                // Only a notice when nothing else is summarizing: the plan is being looked after,
-                // not failing, and the row in Settings says so either way.
-                guard skip.until > now, summarizing == nil, issues[.subscriptionLimit] == nil else { continue }
+                        tool, summarizing: summarizing, until: until, now: now, timeZone: timeZone, locale: locale),
+                    covered: true)
+            default:
+                // Headroom is only a notice when nothing else is summarizing (below): the plan is
+                // being looked after, not failing, and the row in Settings says so either way.
+                continue
+            }
+        }
+        if let stop = stopped(order: order, skips: skips, signedOut: signedOut, now: now) {
+            if stop.isHeadroom, let until = stop.until {
                 issues[.subscriptionLimit] = Words(
                     message: headroomMessage(
-                        tool, summarizing: nil, until: skip.until, now: now, timeZone: timeZone, locale: locale),
+                        stop.tool, summarizing: nil, until: until, now: now, timeZone: timeZone, locale: locale),
                     menu: headroomMenu(
-                        tool, summarizing: nil, until: skip.until, now: now, timeZone: timeZone, locale: locale))
-            default:
-                continue
+                        stop.tool, summarizing: nil, until: until, waiting: waiting, now: now,
+                        timeZone: timeZone, locale: locale))
+            } else {
+                issues[.subscriptionLimit] = Words(
+                    message: limitMessage(
+                        stop.tool, summarizing: nil, until: stop.until, now: now, timeZone: timeZone, locale: locale),
+                    menu: limitMenu(
+                        stop.tool, summarizing: nil, until: stop.until, waiting: waiting, now: now,
+                        timeZone: timeZone, locale: locale))
             }
         }
         return issues
     }
 
     /// `Daytrace is leaving the rest of your Claude plan for your own work; ChatGPT is
-    /// summarizing until 15:40.` (`SUBSCRIPTION_HEADROOM_PERCENT`)
+    /// summarizing until 15:40.` (`PlanStops`)
     public static func headroomMessage(
         _ tool: SubscriptionTool, summarizing: SummaryProvider?, until: Date, now: Date = Date(),
         timeZone: TimeZone = .current, locale: Locale = Format.fixed
@@ -532,9 +586,11 @@ public enum SummaryNotices {
             plan, tool.loginCommand)
     }
 
-    /// `Your Claude plan hit its limit; ChatGPT is summarizing until 15:40.`
+    /// `Your Claude plan hit its limit; ChatGPT is summarizing until 15:40.`, or with nothing to
+    /// take over `Claude plan at its limit. Daytrace keeps recording, and summaries return at
+    /// 15:40.` The weekday joins the clock when the reset is on another day.
     public static func limitMessage(
-        _ tool: SubscriptionTool, summarizing: SummaryProvider?, until: Date?,
+        _ tool: SubscriptionTool, summarizing: SummaryProvider?, until: Date?, now: Date = Date(),
         timeZone: TimeZone = .current, locale: Locale = Format.fixed
     ) -> String {
         let plan = DescribeHealth.planName(tool)
@@ -543,14 +599,36 @@ public enum SummaryNotices {
                 return L10n.format(
                     "Your %@ plan hit its limit; %@ is summarizing for now.", plan, SummaryConnection.name(summarizing))
             }
-            return L10n.format("Your %@ plan hit its limit; nothing is summarized until it resets.", plan)
+            return L10n.format(
+                "%@ plan at its limit. Daytrace keeps recording, and summaries return when it resets.", plan)
         }
-        let clock = Format.clock(until, timeZone: timeZone, locale: locale)
+        let when = Format.clockOrDay(until, now: now, timeZone: timeZone, locale: locale)
         if let summarizing {
             return L10n.format(
-                "Your %@ plan hit its limit; %@ is summarizing until %@.", plan, SummaryConnection.name(summarizing), clock)
+                "Your %@ plan hit its limit; %@ is summarizing until %@.", plan, SummaryConnection.name(summarizing), when)
         }
-        return L10n.format("Your %@ plan hit its limit; nothing is summarized until %@.", plan, clock)
+        return Format.isSameDay(until, now, timeZone: timeZone)
+            ? L10n.format("%@ plan at its limit. Daytrace keeps recording, and summaries return at %@.", plan, when)
+            : L10n.format("%@ plan at its limit. Daytrace keeps recording, and summaries return %@.", plan, when)
+    }
+
+    /// `Summaries return at 15:40 (38 screenshots waiting)`, `Summaries return Friday 07:00`.
+    static func returnLine(
+        until: Date?, waiting: Int, now: Date, timeZone: TimeZone, locale: Locale
+    ) -> String {
+        let back: String
+        if let until {
+            let when = Format.clockOrDay(until, now: now, timeZone: timeZone, locale: locale)
+            back = Format.isSameDay(until, now, timeZone: timeZone)
+                ? L10n.format("Summaries return at %@", when)
+                : L10n.format("Summaries return %@", when)
+        } else {
+            back = L10n.string("Summaries return when it resets")
+        }
+        guard waiting > 0 else { return back }
+        let count = L10n.plural(
+            count: waiting, one: "%lld screenshot waiting", other: "%lld screenshots waiting")
+        return "\(back) (\(count))"
     }
 
     // MARK: The menu's words (A3)
@@ -563,31 +641,28 @@ public enum SummaryNotices {
                 ?? L10n.string("Nothing is summarizing"))
     }
 
-    /// `Claude plan at its limit` / `ChatGPT takes over until 15:40`.
+    /// `Claude plan at its limit` / `ChatGPT takes over until 15:40`, or with nothing to take
+    /// over `Summaries return at 15:40 (38 screenshots waiting)`.
     public static func limitMenu(
-        _ tool: SubscriptionTool, summarizing: SummaryProvider?, until: Date?,
-        timeZone: TimeZone = .current, locale: Locale = Format.fixed
+        _ tool: SubscriptionTool, summarizing: SummaryProvider?, until: Date?, waiting: Int = 0,
+        now: Date = Date(), timeZone: TimeZone = .current, locale: Locale = Format.fixed
     ) -> MenuLine {
         let title = L10n.format("%@ plan at its limit", DescribeHealth.planName(tool))
-        let clock = until.map { Format.clock($0, timeZone: timeZone, locale: locale) }
-        switch (summarizing, clock) {
-        case let (summarizing?, clock?):
-            return MenuLine(
-                title: title,
-                subtitle: L10n.format("%@ takes over until %@", SummaryConnection.name(summarizing), clock))
-        case let (summarizing?, nil):
-            return MenuLine(
-                title: title, subtitle: L10n.format("%@ is summarizing for now", SummaryConnection.name(summarizing)))
-        case let (nil, clock?):
-            return MenuLine(title: title, subtitle: L10n.format("Summaries wait until %@", clock))
-        case (nil, nil):
-            return MenuLine(title: title, subtitle: L10n.string("Summaries wait until it resets"))
+        guard let summarizing else {
+            return MenuLine(title: title, subtitle: returnLine(
+                until: until, waiting: waiting, now: now, timeZone: timeZone, locale: locale))
         }
+        let name = SummaryConnection.name(summarizing)
+        guard let until else {
+            return MenuLine(title: title, subtitle: L10n.format("%@ is summarizing for now", name))
+        }
+        let when = Format.clockOrDay(until, now: now, timeZone: timeZone, locale: locale)
+        return MenuLine(title: title, subtitle: L10n.format("%@ takes over until %@", name, when))
     }
 
-    /// `Claude plan left for your own work` / `Summaries wait until 15:40`.
+    /// `Claude plan left for your own work` / `Summaries return at 15:40 (38 screenshots waiting)`.
     public static func headroomMenu(
-        _ tool: SubscriptionTool, summarizing: SummaryProvider?, until: Date, now: Date = Date(),
+        _ tool: SubscriptionTool, summarizing: SummaryProvider?, until: Date, waiting: Int = 0, now: Date = Date(),
         timeZone: TimeZone = .current, locale: Locale = Format.fixed
     ) -> MenuLine {
         let when = Format.clockOrDay(until, now: now, timeZone: timeZone, locale: locale)
@@ -595,7 +670,7 @@ public enum SummaryNotices {
             title: L10n.format("%@ plan left for your own work", DescribeHealth.planName(tool)),
             subtitle: summarizing.map {
                 L10n.format("%@ is summarizing until %@", SummaryConnection.name($0), when)
-            } ?? L10n.format("Summaries wait until %@", when))
+            } ?? returnLine(until: until, waiting: waiting, now: now, timeZone: timeZone, locale: locale))
     }
 
     /// `120 screenshots waiting` / `Open Connections…`, or nil below the threshold.
@@ -632,7 +707,7 @@ public enum SummaryNotices {
             return (
                 limitMessage(
                     tool, summarizing: summarizing, until: resetsAt == nil ? nil : skip.until,
-                    timeZone: timeZone, locale: locale),
+                    now: now, timeZone: timeZone, locale: locale),
                 .planLimit
             )
         case .headroom:

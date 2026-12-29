@@ -140,6 +140,32 @@ public enum NotificationCopy {
             ?? L10n.string("Screenshots are waiting to be summarized.")
     }
 
+    /// `Claude limit reached`, or `Claude summaries paused` when Daytrace stopped by itself to
+    /// leave the rest of the plan for your own work.
+    public static func limitReachedTitle(_ stop: SummaryNotices.Stop) -> String {
+        let plan = DescribeHealth.planName(stop.tool)
+        return stop.isHeadroom
+            ? L10n.format("%@ summaries paused", plan)
+            : L10n.format("%@ limit reached", plan)
+    }
+
+    /// `Daytrace keeps recording. Summaries catch up on their own after 15:40.`
+    public static func limitReachedBody(
+        _ stop: SummaryNotices.Stop, now: Date = Date(),
+        timeZone: TimeZone = .current, locale: Locale = Format.fixed
+    ) -> String {
+        guard let until = stop.until else {
+            return L10n.string("Daytrace keeps recording. Summaries catch up on their own when the limit resets.")
+        }
+        let when = Format.clockOrDay(until, now: now, timeZone: timeZone, locale: locale)
+        if stop.isHeadroom {
+            return L10n.format(
+                "Daytrace is leaving the rest of your %@ plan for your own work. It keeps recording, and summaries catch up on their own after %@.",
+                DescribeHealth.planName(stop.tool), when)
+        }
+        return L10n.format("Daytrace keeps recording. Summaries catch up on their own after %@.", when)
+    }
+
     // MARK: - Integrations
 
     /// `Granola needs attention`. The source names itself, so the app does not have to.

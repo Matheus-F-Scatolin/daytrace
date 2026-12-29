@@ -12,6 +12,8 @@ import Foundation
 ///   so a skip running out and being recorded again is not a second occurrence.
 /// - **Screenshots waiting**: once when the past-due backlog reaches
 ///   `SummaryNotices.backlogThreshold`, and again only after it dropped below it.
+/// - **Limit reached**: once when a plan's limit (or the headroom setting) stops summaries with
+///   nothing else to take over, and again only for a stop after that one's reset.
 public enum SummaryAlerts {
     /// `app_state` key holding `Memory` as JSON.
     public static let memoryKey = "summary_alerts"
@@ -22,6 +24,7 @@ public enum SummaryAlerts {
         case signInEnding(SubscriptionTool, expiresAt: Date)
         case signInEnded(SubscriptionTool)
         case screenshotsWaiting(Int)
+        case limitReached(SummaryNotices.Stop)
     }
 
     public struct Memory: Codable, Sendable, Equatable {
@@ -35,6 +38,8 @@ public enum SummaryAlerts {
         public var expiry: [String: Expiry] = [:]
         public var signedOut: Set<String> = []
         public var backlog = false
+        /// The stop already told, by when it was to end. Optional so an older memory decodes.
+        public var limitUntil: Date?
 
         public init() {}
 
@@ -58,9 +63,10 @@ public enum SummaryAlerts {
     ///   - statuses: the last `claude auth status` / `codex login status`.
     ///   - signedOut: the plans whose sign-in is not working right now, whichever noticed first.
     ///   - waiting: past-due screenshots, or nil when not counted this time.
+    ///   - skips: what the chain is passing over, for a plan's limit.
     public static func due(
         memory: Memory, order: [SummaryProvider], statuses: [SubscriptionTool: SubscriptionStatus],
-        signedOut: Set<SubscriptionTool>, waiting: Int?, now: Date
+        signedOut: Set<SubscriptionTool>, waiting: Int?, skips: [SummaryNotices.Skip] = [], now: Date
     ) -> (alerts: [Alert], memory: Memory) {
         var memory = memory
         var alerts: [Alert] = []
@@ -98,7 +104,38 @@ public enum SummaryAlerts {
                 memory.backlog = false
             }
         }
+        limitAlert(memory: &memory, alerts: &alerts, order: order, signedOut: signedOut, skips: skips, now: now)
         return (alerts, memory)
+    }
+
+    /// The banner for a plan's limit that stopped summaries, once per stop.
+    ///
+    /// A stop with a reset time is over at that time, so one still there afterwards is another
+    /// limit (the week's, after the five hours') with a later time to tell. A stop without one is
+    /// tried again every quarter hour, so it lasts for as long as the chain keeps the skip.
+    private static func limitAlert(
+        memory: inout Memory, alerts: inout [Alert], order: [SummaryProvider],
+        signedOut: Set<SubscriptionTool>, skips: [SummaryNotices.Skip], now: Date
+    ) {
+        guard let stop = SummaryNotices.stopped(order: order, skips: skips, signedOut: signedOut, now: now) else {
+            let lingers = skips.contains { skip in
+                guard order.contains(skip.provider) else { return false }
+                switch skip.kind {
+                case .usageLimit, .headroom: return true
+                default: return false
+                }
+            }
+            if !lingers, let told = memory.limitUntil, told <= now { memory.limitUntil = nil }
+            return
+        }
+        guard let until = stop.until else {
+            if memory.limitUntil == nil { alerts.append(.limitReached(stop)) }
+            memory.limitUntil = max(memory.limitUntil ?? now, now)
+            return
+        }
+        if let told = memory.limitUntil, now < told { return }
+        memory.limitUntil = until
+        alerts.append(.limitReached(stop))
     }
 
     /// When the plan's sign-in ends, if that is within the first warning and still ahead.

@@ -1640,6 +1640,15 @@ final class AppModel: ObservableObject {
             $0.issue == issue && $0.dismissedAt == nil && $0.message == text && $0.menu == menu
                 && $0.isCovered == covered
         }) { return }
+        // Only the menu's line moved (a count going up): the same notice, not a new one.
+        if let index = state.notices.firstIndex(where: {
+            $0.issue == issue && $0.dismissedAt == nil && $0.message == text && $0.isCovered == covered
+        }) {
+            state.notices[index] = state.notices[index].saying(menu)
+            persistNotices()
+            render()
+            return
+        }
         state.notices.removeAll { $0.issue == issue }
         add(Notice(issue, message: message, menu: menu, covered: covered))
         Log.ui.warn(text)

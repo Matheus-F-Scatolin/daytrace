@@ -6,6 +6,8 @@ import Testing
 private func changedValue(for key: ConfigKey) -> String {
     // A list of names Daytrace knows; any other word is refused.
     if key.name == "SUMMARY_PROVIDERS" { return "claude,gemini" }
+    // A share, or the word that means no stop.
+    if PlanWindow.allCases.contains(where: { $0.key == key.name }) { return "none" }
     switch key.kind {
     case .int:
         return String((Int(key.defaultLiteral) ?? 10) + 5)

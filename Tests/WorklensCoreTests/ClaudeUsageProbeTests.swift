@@ -80,10 +80,11 @@ struct ClaudeUsageProbeTests {
             windows: [.init(name: "seven_day_fable", utilization: 0.95, resetsAt: now.addingTimeInterval(86_400))],
             observedAt: now
         )
-        #expect(PlanHeadroom.until(full.rateLimits, observedAt: now, percent: 80, now: now) == nil)
-        let meter = try #require(PlanMeter.claude(full, thresholdPercent: 80, now: now, timeZone: .gmt))
+        #expect(PlanHeadroom.hold(full.rateLimits, observedAt: now, stops: PlanStops(), now: now) == nil)
+        let meter = try #require(PlanMeter.claude(full, stops: PlanStops(), now: now, timeZone: .gmt))
         #expect(meter.windows[0].label == "This week, Fable")
-        #expect(!meter.windows[0].atThreshold)
+        #expect(!meter.windows[0].atStop)
+        #expect(meter.windows[0].stop == nil && meter.windows[0].stopLine == nil)
     }
 
     @Test("a summary's reading keeps the model windows only /usage reports, until they reset")

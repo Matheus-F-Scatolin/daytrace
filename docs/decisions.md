@@ -927,6 +927,9 @@ became **Summaries**, with the same three as rows. Both are built from one list
 - **A Gemini key joins the list.** Saving one while `SUMMARY_PROVIDERS` names a plan adds
   `gemini`; disconnecting Gemini forgets the key, as before, and takes it out. With nothing
   listed, a key alone works exactly as it did.
+- **A plan at its limit with nothing to take over is also one notification** (2026-12-29), once per
+  stop, because the first person to use Daytrace read the hole it leaves as lost time. For the same
+  reason the menu says that recording goes on, and Today draws the time as Waiting.
 - **Notices come from the chain, re-derived every refresh.** Signed out (one each for Claude and
   ChatGPT), a plan at its limit (with the reset time and who summarizes meanwhile) and more than
   a hundred screenshots older than an hour. A screenshot younger than an hour is waiting for its
@@ -947,6 +950,11 @@ became **Summaries**, with the same three as rows. Both are built from one list
   is read as at-or-above; 100 never holds back; a full window with no reset time holds a quarter
   hour. The skip survives a status check (`forgetSkip`), since being signed in says nothing
   about the window.
+- **A stop for each window** (2026-12-29). One share for both was hard to set: a stop on the 5-hour
+  window costs hours, one on the week can cost days. `SUBSCRIPTION_WEEK_HEADROOM_PERCENT` is the
+  week's, unset it follows the first, so nobody's setting changed. The handle sits on the usage bar
+  itself. 100 now stops when the window is full, which keeps Daytrace out of paid extra usage, and
+  `none` is the old 100: a click on the handle at 100% switches between the two.
 - **Codex windows are deferred.** Codex reports rate-limit windows only over `codex app-server`,
   an experimental long-lived JSON-RPC session; `codex exec --json` does not carry them. Adding a
   second resident process to read a number that could not be verified (the Codex sign-in on the

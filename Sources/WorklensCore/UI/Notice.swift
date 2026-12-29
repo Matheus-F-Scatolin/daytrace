@@ -367,6 +367,13 @@ public struct Notice: Codable, Sendable, Equatable, Identifiable {
             repeats: count > 1 ? count : nil)
     }
 
+    /// This same notice with another menu line.
+    public func saying(_ menu: MenuLine?) -> Notice {
+        Notice(
+            id: id, kind: kind, message: message, at: at, action: action, issue: issue,
+            dismissedAt: dismissedAt, menu: menu, covered: covered, origin: origin, repeats: repeats)
+    }
+
     /// How many times it has happened today: `repeats`, or 1 once the day it last happened is
     /// over.
     public func timesToday(now: Date, timeZone: TimeZone = .current) -> Int {

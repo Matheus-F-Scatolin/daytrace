@@ -191,7 +191,7 @@ struct SummaryConnectionsTests {
         #expect(SummaryNotices.derive(order: [.codex, .gemini], skips: [skip], now: reset.addingTimeInterval(1)).isEmpty)
         let unknown = SummaryNotices.Skip(provider: .claude, until: reset, kind: .usageLimit(resetsAt: nil))
         #expect(SummaryNotices.derive(order: [.claude], skips: [unknown], now: now)[.subscriptionLimit]
-            == "Your Claude plan hit its limit; nothing is summarized until it resets.")
+            == "Claude plan at its limit. Daytrace keeps recording, and summaries return when it resets.")
     }
 
     @Test("a row says what went wrong and which section explains it")

@@ -28,7 +28,7 @@ struct ConfigTests {
         #expect(c.describeModel == "gemini-3.5-flash-lite")
         #expect(c.captureIntervalSeconds == 60)
         #expect(c.meetingCaptureIntervalSeconds == 300)
-        #expect(c.captureIdleSeconds == 120)
+        #expect(c.captureIdleSeconds == 300)
         #expect(c.captureHeartbeatSeconds == 300)
         #expect(c.changeThreshold == 0.03)
         #expect(c.captureMaxEdgePx == 1024)
@@ -167,6 +167,7 @@ struct ConfigTests {
             "AUTO_UPDATE_ENABLED", "AUTO_UPDATE_POLL_MINUTES", "PAUSE_REMINDER_HOURS",
             "SUMMARY_PROVIDERS", "CLAUDE_SUMMARY_MODEL", "CODEX_SUMMARY_MODEL",
             "SUMMARY_BATCH", "SUMMARY_BATCH_MINUTES", "SUMMARY_BATCH_MAX", "SUBSCRIPTION_HEADROOM_PERCENT",
+            "SUBSCRIPTION_WEEK_HEADROOM_PERCENT",
             "PROJECT_HEAT_HALF_LIFE_DAYS", "PROJECT_ACTIVE_HEAT", "PROJECT_ACTIVE_QUIET_DAYS",
             "PROJECT_COOLING_QUIET_DAYS", "PROJECT_DORMANT_QUIET_DAYS", "PROJECT_RECURRING_GAP_FACTOR",
         ]
@@ -254,8 +255,8 @@ struct ConfigTests {
         // The keys around them still work, and the walk still spends the shipped budget.
         #expect(config.captureIdleSeconds == 45)
         #expect(AXWalkLimits().maxNodes == 400)
-        // Nothing retired can be asked for any more: `config-dump` prints 49 keys, none of them.
-        #expect(Config.knownKeys.count == 49)
+        // Nothing retired can be asked for any more: `config-dump` prints 50 keys, none of them.
+        #expect(Config.knownKeys.count == 50)
         #expect(Set(Config.knownKeys).isDisjoint(with: Config.retiredKeys))
     }
 
