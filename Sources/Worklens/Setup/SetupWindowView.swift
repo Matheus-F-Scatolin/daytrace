@@ -1,7 +1,7 @@
 import SwiftUI
 import WorklensCore
 
-/// The welcome window: the four steps of a new install (#131, #232, #352, #357, G1).
+/// The welcome window: the five steps of a new install (#131, #232, #352, #357, G1).
 ///
 /// Before it, a new install's first act was a notifications dialog nobody had asked for, and
 /// capture started by default before anything had said what is recorded. Now Daytrace starts
@@ -29,6 +29,8 @@ struct SetupWindowView: View {
     @StateObject private var keysChoice = SetupKeysChoice()
     /// G4: the window this view is in, so finishing can fade it out over the reader.
     @State private var window: NSWindow?
+    /// The calendar page's, held here because the footer and the Ready page read it too.
+    @StateObject private var integrations: IntegrationsModel
     /// G5: which way the last move went, `1` for Continue and `-1` for Back, so the pages push
     /// the right way. Set a turn before the page changes (see `step(to:)`).
     @State private var direction = 1
@@ -36,6 +38,11 @@ struct SetupWindowView: View {
     /// item off, and the finish it holds back until the sheet is answered.
     @State private var askingLoginItems = false
     @State private var pendingFinish: (() -> Void)?
+
+    init(model: AppModel) {
+        self.model = model
+        _integrations = StateObject(wrappedValue: IntegrationsModel(app: model))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -59,7 +66,7 @@ struct SetupWindowView: View {
         .background(ReaderTheme.canvas)
         .foregroundStyle(ReaderTheme.text)
         .tint(ReaderTheme.accentInk)
-        // Fixed, not resizable: four pages of one column each, sized so page 1 needs no
+        // Fixed, not resizable: five pages of one column each, sized so page 1 needs no
         // scrolling on a laptop screen. `Theme.SetupWindow` owns both numbers.
         .frame(width: Theme.SetupWindow.minWidth, height: Theme.SetupWindow.idealHeight)
         .task {
@@ -67,6 +74,7 @@ struct SetupWindowView: View {
             // Every page reads a live permission state, and the window can have been open while
             // the user answered a dialog in System Settings.
             model.recheckPermissions()
+            await integrations.refresh()
         }
         .onDisappear { model.setupWindow(isVisible: false) }
         .background(SetupWindowFinder(window: $window))
@@ -172,7 +180,10 @@ struct SetupWindowView: View {
         case .privacy: SetupWelcomePage(model: model)
         case .screenRecording: SetupScreenRecordingPage(model: model)
         case .keys: SetupKeysPage(model: model, choice: keysChoice)
-        case .ready: SetupReadyPage(model: model)
+        case .calendar: SetupCalendarPage(model: model, integrations: integrations)
+        case .ready: SetupReadyPage(
+                model: model, calendarConnected: integrations.calendarConnected,
+                calendarAccounts: integrations.macAccounts.map(\.title))
         }
     }
 
@@ -187,7 +198,8 @@ struct SetupWindowView: View {
                         .buttonStyle(.settings)
                 }
                 Spacer()
-                if let skip = model.setupSkipLabel(for: model.setupPage),
+                if let skip = model.setupSkipLabel(
+                    for: model.setupPage, calendarConnected: integrations.calendarConnected),
                     let next = model.setupPage.next
                 {
                     Button(skip) { step(to: next) }
@@ -215,7 +227,8 @@ struct SetupWindowView: View {
                     Button(SetupCopy.continueLabel) { step(to: next) }
                         .keyboardShortcut(.defaultAction)
                         .buttonStyle(.setupPrimary)
-                        .disabled(!model.setupCanContinue(from: model.setupPage))
+                        .disabled(!model.setupCanContinue(
+                            from: model.setupPage, calendarConnected: integrations.calendarConnected))
                 }
             }
         }
@@ -280,7 +293,7 @@ struct SetupWindowView: View {
 
 /// Where you are, as one dot per page.
 ///
-/// Drawn rather than written: "Step 2 of 4: Screen Recording" is above every page as its own
+/// Drawn rather than written: "Step 2 of 5: Screen Recording" is above every page as its own
 /// heading already, and a second copy of it in words is chrome. The sentence survives as the
 /// accessibility label, so nothing is lost to VoiceOver. The dots scale with the user's text
 /// size — #237's rule against hand-set point sizes is about type, and a dot that ignores Larger

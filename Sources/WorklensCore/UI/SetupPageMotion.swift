@@ -1,6 +1,6 @@
 import Foundation
 
-/// How the welcome window moves between its four pages (G5), as numbers a test can hold.
+/// How the welcome window moves between its five pages (G5), as numbers a test can hold.
 ///
 /// Continue pushes the next page in from the right and the old one out to the left; Back
 /// mirrors it. The heading leads the body by `bodyLag`, so the eye lands on the new title first.

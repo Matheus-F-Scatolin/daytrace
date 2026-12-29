@@ -619,8 +619,6 @@
 
 /* Connections: per-source sync, inline Gemini key, copy (B8) */
 "%1$@ keys start with %2$@" = "Chaves do %1$@ começam com %2$@";
-"Add your Google account in Internet Accounts with Calendars on; no Google Cloud project and no weekly sign-in." = "Adicione sua conta Google em Contas de Internet com Calendários ativado; sem projeto no Google Cloud e sem login toda semana.";
-"Ask macOS for calendar access…" = "Pedir ao macOS acesso aos calendários…";
 "Gemini key" = "Chave do Gemini";
 "Granola gives personal API keys only on a Business plan." = "O Granola só dá chaves de API pessoais no plano Business.";
 "Keys from a billing-enabled %1$@ project start with %2$@." = "Chaves de um projeto do %1$@ com faturamento ativo começam com %2$@.";
@@ -649,9 +647,7 @@
 /* Connections: the Calendar sheet shows only the path that applies (B2) */
 "A Google Cloud sign-in is also saved and no longer used" = "Um login do Google Cloud também está salvo e não é mais usado";
 "Already set. Paste a new one to replace it." = "Já definido. Cole um novo para substituir.";
-"Any Google account in Internet Accounts with Calendars on shows up here." = "Qualquer conta Google em Contas de Internet com Calendários ativado aparece aqui.";
 "Calendar access is off for Daytrace. Turn it on in System Settings, then come back here." = "O acesso aos calendários está desligado para o Daytrace. Ligue-o nos Ajustes do Sistema e volte aqui.";
-"Can't use Internet Accounts?" = "Não dá para usar Contas de Internet?";
 "Client saved" = "Cliente salvo";
 "Connect through Google Cloud" = "Conectar pelo Google Cloud";
 "Connect your Google account" = "Conecte sua conta Google";
@@ -663,7 +659,6 @@
 "Open Internet Accounts" = "Abrir Contas de Internet";
 "Or do it yourself" = "Ou faça você mesmo";
 "Paste the client" = "Cole o cliente";
-"Reading this Mac's calendars" = "Lendo os calendários deste Mac";
 "Reconnect" = "Reconectar";
 "Set up %@" = "Configurar o %@";
 "This Mac does not allow apps to read calendars. Use Google Cloud below instead." = "Este Mac não deixa apps lerem calendários. Use o Google Cloud abaixo.";
@@ -1051,3 +1046,21 @@
 "Opens a month to pick from" = "Abre um mês para você escolher o dia";
 "Find a moment" = "Encontre um momento";
 "Nothing found for “%@”." = "Nada encontrado para “%@”.";
+"Your calendar" = "Seu calendário";
+"Optional. Your meetings show up beside what you worked on." = "Opcional. Suas reuniões aparecem ao lado do que você fez.";
+"Let Daytrace read this Mac's calendars" = "Deixe o Daytrace ler os calendários deste Mac";
+"macOS asks you once. Daytrace reads your events and never changes them." = "O macOS pergunta uma vez. O Daytrace lê seus eventos e nunca os altera.";
+"Allow calendar access…" = "Permitir acesso aos calendários…";
+"Allowed. There are no calendars of yours on this Mac yet." = "Permitido. Ainda não há calendários seus neste Mac.";
+"Add your Google account to this Mac" = "Adicione sua conta Google a este Mac";
+"Only if your Google events don't already show in Apple's Calendar app." = "Só se os eventos do Google ainda não aparecem no app Calendário da Apple.";
+"If your Google account is not in that list, open Internet Accounts, choose Google, sign in and leave Calendars on. It shows up here by itself." = "Se sua conta Google não está nessa lista, abra Contas de Internet, escolha Google, faça login e deixe Calendários ativado. Ela aparece aqui sozinha.";
+"Your Google calendar is here. Nothing else to do." = "Seu calendário do Google está aqui. Não falta mais nada.";
+"Work account blocked from this Mac?" = "Conta de trabalho bloqueada neste Mac?";
+"Work account blocked there? Turn off Calendar access first, then use Google Cloud." = "Conta de trabalho bloqueada ali? Desligue antes o acesso aos calendários e depois use o Google Cloud.";
+"Connected through Google Cloud" = "Conectado pelo Google Cloud";
+"Google Calendar connects through Google Cloud here." = "Aqui o Google Calendar se conecta pelo Google Cloud.";
+"Open the steps…" = "Abrir os passos…";
+"Meetings from %@" = "Reuniões de %@";
+"Not connected. Settings → Connections has it." = "Não conectado. Está em Ajustes → Conexões.";
+"Your meetings show up in your day." = "Suas reuniões aparecem no seu dia.";

@@ -18,8 +18,8 @@ brings its window to the front — and
 [troubleshooting.md](troubleshooting.md#i-cannot-find-the-menu-bar-icon) has the other two ways
 back in.
 
-The window is four pages in the order they happen: welcome, Screen Recording, how Daytrace
-summarizes, and where your days show up. The first page draws a small sample week, says what
+The window is five pages in the order they happen: welcome, Screen Recording, how Daytrace
+summarizes, your calendar (optional), and where your days show up. The first page draws a small sample week, says what
 Daytrace records and where it stays, and has a **Light**, **Dark** and **System** control (System
 follows your Mac). A new install starts in Light, and a pick applies at once; Settings → General →
 **Appearance** changes it any time. The last page offers [the tour](#the-tour): **Show me around**

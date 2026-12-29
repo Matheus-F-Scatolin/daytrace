@@ -45,16 +45,16 @@ struct GeminiOnlySetupTests {
 }
 
 /// The four steps, as the window steps through them.
-@Suite("The four welcome steps (G1)")
+@Suite("The five welcome steps (G1)")
 struct SetupPageOrderTests {
-    @Test("welcome, Screen Recording, how Daytrace summarizes, ready")
+    @Test("welcome, Screen Recording, how Daytrace summarizes, your calendar, ready")
     func order() {
-        #expect(SetupPage.allCases == [.privacy, .screenRecording, .keys, .ready])
-        #expect(SetupPage.count == 4)
+        #expect(SetupPage.allCases == [.privacy, .screenRecording, .keys, .calendar, .ready])
+        #expect(SetupPage.count == 5)
         for page in SetupPage.allCases {
             #expect(!page.title.isEmpty)
             #expect(!page.summary.isEmpty)
-            #expect(page.stepLine.contains("of 4"))
+            #expect(page.stepLine.contains("of 5"))
         }
     }
 
@@ -68,7 +68,7 @@ struct SetupPageOrderTests {
         #expect(SetupPage.privacy.next == .screenRecording)
         #expect(SetupPage.screenRecording.previous == .privacy)
         #expect(SetupStep.allCases == [.screenRecording, .summaries, .welcome])
-        for raw in ["privacy", "screenRecording", "keys", "ready"] {
+        for raw in ["privacy", "screenRecording", "keys", "calendar", "ready"] {
             #expect(SetupPage.stored(raw)?.rawValue == raw)
         }
         for gone in ["appearance", "tour", "optionalPermissions"] {

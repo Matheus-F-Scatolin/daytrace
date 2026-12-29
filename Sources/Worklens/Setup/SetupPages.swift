@@ -780,30 +780,93 @@ struct SetupSummaryTile: View {
     }
 }
 
-// MARK: - Page 4: ready
+// MARK: - Page 4: your calendar
+
+/// Optional: the same two steps the Settings sheet draws, on a page of their own. The Google Cloud
+/// way in stays in the sheet, one link away, because few people need it.
+struct SetupCalendarPage: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var integrations: IntegrationsModel
+    @State private var sheet: SheetWay?
+
+    /// The sheet, and which way in it opens on.
+    private struct SheetWay: Identifiable {
+        let choice: CalendarSetupPath.Choice?
+        var id: Int { choice == .googleCloud ? 1 : 0 }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.section) {
+                VStack(alignment: .leading, spacing: 0) {
+                    switch integrations.calendarPath(choice: nil) {
+                    case .granted, .askMac:
+                        MacCalendarStepsView(integrations: integrations) {
+                            sheet = SheetWay(choice: .googleCloud)
+                        }
+                    case .googleCloud: cloud
+                    }
+                }
+                .padding(.vertical, Theme.Space.row)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .setupCard()
+            }
+            .padding(Theme.Space.pane)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await integrations.refresh() }
+        }
+        .sheet(item: $sheet) { way in
+            CalendarSetupSheet(model: model, integrations: integrations, choice: way.choice)
+        }
+    }
+
+    /// Partway through Google Cloud, signed in through it, or on a Mac that lets no app read its
+    /// calendars: one line, and the sheet that has the steps.
+    private var cloud: some View {
+        HStack(spacing: Theme.Space.row) {
+            Text(integrations.calendarConnected
+                ? String(localized: "Connected through Google Cloud", comment: "Status")
+                : String(localized: "Google Calendar connects through Google Cloud here.", comment: "Label"))
+                .font(Theme.Text.statusTitle)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: Theme.Space.row)
+            Button(String(localized: "Open the steps…", comment: "Button")) { sheet = SheetWay(choice: nil) }
+                .buttonStyle(.settings)
+        }
+    }
+}
+
+// MARK: - Page 5: ready
 
 /// Where your days show up (#232), and what is still off (G6).
 ///
 /// The heading line counts what was skipped (`SetupProgress.readyLine`), and the checklist
-/// shows which: Screen Recording, a way to summarize, and Claude Desktop as the optional third,
-/// one click through the same `MCPClientConfig` path Settings → Connections uses. A skipped step
+/// shows which: Screen Recording, a way to summarize, and two optional ones: your calendar, and
+/// Claude Desktop, one click through the same `MCPClientConfig` path Settings → Connections uses. A skipped step
 /// is a dash, not a warning: the menu keeps offering it. Under it, one line about where the
 /// reader lives once this window is gone.
 struct SetupReadyPage: View {
     @ObservedObject var model: AppModel
     @ObservedObject private var claude: ClaudeDesktopModel
+    let calendarConnected: Bool
+    let calendarAccounts: [String]
     /// G4: how many rows have ticked in, one after another, when the page opens.
     @State private var revealed = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(model: AppModel) {
+    init(model: AppModel, calendarConnected: Bool, calendarAccounts: [String]) {
         self.model = model
+        self.calendarConnected = calendarConnected
+        self.calendarAccounts = calendarAccounts
         claude = model.claudeDesktop
     }
 
     private var rows: [SetupChecklistRow] {
         model.setupProgress.readyChecklist(
-            order: SummaryProviders.effective(model.config), claudeDesktopConnected: claudeConnected,
+            order: SummaryProviders.effective(model.config), calendarConnected: calendarConnected,
+            calendarAccounts: calendarAccounts,
+            claudeDesktopConnected: claudeConnected,
             claudeDesktopLine: claude.wish?.line(claude.client.title)
                 ?? (claude.justConnected ? String(localized: "Connected just now", comment: "Setting detail") : nil))
     }

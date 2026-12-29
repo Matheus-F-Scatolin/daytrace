@@ -302,6 +302,9 @@ final class IntegrationsModel: ObservableObject {
     /// of the Calendar API (`CalendarSource.backend`).
     @Published private(set) var macCalendar: MacCalendarAccess.State = .notDetermined
 
+    /// The accounts those calendars belong to, so the setup steps can say whether Google is there.
+    @Published private(set) var macAccounts: [MacCalendarAccount] = []
+
     /// The `GoogleAuth` of the flow that is running, so Cancel and "Open the consent page again"
     /// reach the receiver that is actually listening — a fresh `GoogleAuth(config:)` holds none.
     private var connectingAuth: GoogleAuth?
@@ -345,6 +348,7 @@ final class IntegrationsModel: ObservableObject {
 
     func refresh() async {
         macCalendar = MacCalendarAccess.state
+        await refreshMacAccounts()
         await refreshGoogle()
         var statuses: [SourceStatus] = []
         if let scheduler = app?.contextSync {
@@ -476,12 +480,39 @@ final class IntegrationsModel: ObservableObject {
 
     // MARK: This Mac's calendars
 
+    /// Off the main actor: EventKit answers from its database.
+    func refreshMacAccounts() async {
+        let accounts = await Task.detached { EventKitCalendarReader.readableAccounts() }.value
+        if accounts != macAccounts { macAccounts = accounts }
+    }
+
+    private var hasGoogleGrant: Bool {
+        if case .connected = google { return true }
+        return false
+    }
+
+    /// Daytrace reads your calendar, whichever way. Allowed on a Mac with no calendars of yours is
+    /// not that yet, and while this Mac is allowed the Google sign-in is not used.
+    var calendarConnected: Bool {
+        macCalendar == .granted ? !macAccounts.isEmpty : hasGoogleGrant && !googleNeedsReconnect
+    }
+
+    /// Which way in to show, for the sheet and the welcome window's page.
+    func calendarPath(choice: CalendarSetupPath.Choice?) -> CalendarSetupPath {
+        let clientSaved = IntegrationSetup.fields(for: .calendar)
+            .allSatisfy { !(IntegrationSetup.storedValue($0, in: config) ?? "").isEmpty }
+        return CalendarSetupPath.make(
+            mac: macCalendar, clientSaved: clientSaved, hasGrant: hasGoogleGrant, choice: choice)
+    }
+
     /// The macOS prompt, then a sync so the Calendar card fills in straight away. A menu-bar app
     /// is not frontmost on its own, and a prompt behind another app's window looks like nothing
     /// happened, so Worklens comes forward first.
     func allowMacCalendar() async {
         NSApp.activate(ignoringOtherApps: true)
         macCalendar = await MacCalendarAccess.request()
+        // Now, not after the sync: the steps list the accounts the moment macOS says yes.
+        await refreshMacAccounts()
         guard macCalendar == .granted else {
             await refresh()
             return

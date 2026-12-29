@@ -1923,12 +1923,12 @@ line — `Tests/Fixtures/timeline-golden.md` is the guard. `TimelineWriter.markd
 `daytrace timeline --rebuild` only rebuilds the blocks. The drawn Timeline tab, `TimelineLayout` and
 `Theme.Colors.timelineBlock` went with the core cut.
 
-**The welcome window is the second such scene (#131; four pages since G1: Welcome, Screen Recording, How Daytrace summarizes, Ready).**
+**The welcome window is the second such scene (#131; five pages: Welcome, Screen Recording, How Daytrace summarizes, Your calendar, Ready).**
 `Window(SetupCopy.windowTitle, id: AppModel.setupWindowID)` in `WorklensApp.body`, fixed at
 `Theme.SetupWindow`'s width and height (`.windowResizability(.contentSize)`), with
-`Sources/Worklens/Setup/` behind it: `SetupWindowView` (the header with the capture pill, the four-page switch, the
+`Sources/Worklens/Setup/` behind it: `SetupWindowView` (the header with the capture pill, the five-page switch, the
 step dots and the Back / skip / primary footer) and `SetupPages` (one view per `SetupPage` —
-welcome, Screen Recording (`ScreenRecordingFlow`, G2), how Daytrace summarizes, ready). `AppModel+Setup.swift` is everything
+welcome, Screen Recording (`ScreenRecordingFlow`, G2), how Daytrace summarizes, your calendar (`MacCalendarStepsView`, shared with `CalendarSetupSheet`; the steps are `MacCalendarSteps` in WorklensCore), ready). `AppModel+Setup.swift` is everything
 those pages ask the model, so `AppModel.swift` keeps one line of this.
 `AppModel.startSetupIfNeeded()` is the launch gate and `SetupGate.decide` (WorklensCore) is the
 whole rule, unchanged by #232: `onboarded_at` present means nothing happens; absent with either a

@@ -58,27 +58,36 @@ struct SetupReadyTests {
 
     // MARK: The checklist
 
-    @Test("the checklist shows which step is off, and Claude Desktop is optional until connected")
+    @Test("the checklist shows which step is off, and the calendar and Claude Desktop are optional until connected")
     func checklist() {
         let skipped = SetupProgress(screenRecording: false, summaries: false)
         let rows = skipped.readyChecklist(order: [])
-        #expect(rows.map(\.item) == [.screenRecording, .summaries, .claudeDesktop])
-        #expect(rows.map(\.kind) == [.off, .off, .optional])
+        #expect(rows.map(\.item) == [.screenRecording, .summaries, .calendar, .claudeDesktop])
+        #expect(rows.map(\.kind) == [.off, .off, .optional, .optional])
         #expect(rows[0].detail == "Off. The menu keeps offering it.")
         #expect(rows[1].detail == "None yet. Settings \u{2192} Connections has them.")
-        #expect(rows[2].detail == "Adds Daytrace to its settings, to ask about your days.")
+        #expect(rows[2].detail == "Not connected. Settings \u{2192} Connections has it.")
+        #expect(rows[3].detail == "Adds Daytrace to its settings, to ask about your days.")
 
         let set = SetupProgress(screenRecording: true, summaries: true)
         let on = set.readyChecklist(order: [.claude])
-        #expect(on.map(\.kind) == [.on, .on, .optional])
+        #expect(on.map(\.kind) == [.on, .on, .optional, .optional])
         #expect(on[0].detail == "On")
         #expect(on[1].detail == "Your Claude plan")
 
         // Ready: a Claude Desktop already pointed at this app is a check, not an optional plus
         // beside a Connected pill.
         let desktop = set.readyChecklist(order: [.claude], claudeDesktopConnected: true)
-        #expect(desktop.map(\.kind) == [.on, .on, .on])
-        #expect(desktop[2].detail == "Ask Claude about your days.")
+        #expect(desktop.map(\.kind) == [.on, .on, .optional, .on])
+        #expect(desktop[3].detail == "Ask Claude about your days.")
+
+        // Named, so a Google account that is not on this Mac shows as missing.
+        let calendar = set.readyChecklist(
+            order: [.claude], calendarConnected: true, calendarAccounts: ["iCloud", "Google"])[2]
+        #expect(calendar.kind == .on)
+        #expect(calendar.detail == "Meetings from iCloud, Google")
+        let cloud = set.readyChecklist(order: [.claude], calendarConnected: true)[2]
+        #expect(cloud.detail == "Your meetings show up in your day.")
     }
 
     @Test("Continue setting up opens the first step still off (I1)")

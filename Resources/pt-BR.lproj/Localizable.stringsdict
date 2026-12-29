@@ -439,5 +439,21 @@
 			<string>%lld dias de capturas, resumos e ajustes também vão. Isso não pode ser desfeito.</string>
 		</dict>
 	</dict>
+	<key>%lld calendars</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld calendário</string>
+			<key>other</key>
+			<string>%lld calendários</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

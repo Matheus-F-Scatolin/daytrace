@@ -4,7 +4,7 @@ import WorklensCore
 /// What the welcome window asks `AppModel`, and nothing else (#232).
 ///
 /// Split out of `AppModel.swift` for the same reason `AppModel+Reader.swift` was: that file is
-/// 195 k. Everything the four pages need beyond the members they already had is here.
+/// 195 k. Everything the five pages need beyond the members they already had is here.
 @MainActor
 extension AppModel {
     /// Whether the window's primary button may move off this page.
@@ -13,21 +13,26 @@ extension AppModel {
     /// Recording, and the Gemini key without which Daytrace captures screenshots it can never
     /// describe. Neither is a wall — both offer a plain button that says in its own words what
     /// leaving without it means, because a page nobody can leave is a page people force-quit.
-    func setupCanContinue(from page: SetupPage) -> Bool {
+    /// The calendar page holds it too, beside its **Not now**: `calendarConnected` is the window's,
+    /// which owns the `IntegrationsModel`.
+    func setupCanContinue(from page: SetupPage, calendarConnected: Bool) -> Bool {
         switch page {
         case .screenRecording: return screenRecording == .granted
         case .keys: return setupProgress.summaries
+        case .calendar: return calendarConnected
         case .privacy, .ready: return true
         }
     }
 
     /// The plain button beside Continue, or nil where the page has nothing to skip past.
-    func setupSkipLabel(for page: SetupPage) -> String? {
+    func setupSkipLabel(for page: SetupPage, calendarConnected: Bool) -> String? {
         switch page {
         case .screenRecording:
             return screenRecording == .granted ? nil : SetupCopy.screenRecordingSkip
         case .keys:
             return setupProgress.summaries ? nil : SetupCopy.keysLater
+        case .calendar:
+            return calendarConnected ? nil : SetupCopy.calendarLater
         case .privacy, .ready:
             // The last page's plain button is Skip tour, which the footer draws itself: it
             // finishes the window rather than moving to a next page (G1).
