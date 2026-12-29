@@ -98,8 +98,9 @@ struct ClaudePlanCard: View {
     /// or a drag back to the value already loaded).
     private static let draftHold: Duration = .seconds(5)
 
-    /// Saves a handle's stop, once, as it is let go: the save rebuilds the summarizers, which
-    /// is why nothing is written while it is still moving. Says "Saved" like every Settings change.
+    /// Saves a handle's stop, once, as it is let go. The reload hands the summarizers the new stop
+    /// and rebuilds nothing (`ConfigReload.onlyPlanStopsChanged`): the handle is still on its way
+    /// when it lands, and a rebuild held the window still for half a second. Says "Saved" like every Settings change.
     /// The stop stays drawn until the reload brings the saved value back.
     private func commit(_ window: PlanWindow, _ stop: PlanStop) {
         // What the file holds now: the last stop written if its reload has not landed yet.
@@ -439,8 +440,6 @@ private struct PlanMeterBar: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let cut = threshold ?? 1
-            let below = min(fraction, cut)
-            let over = max(0, fraction - cut)
             ZStack(alignment: .leading) {
                 if stale {
                     Capsule()
@@ -448,20 +447,20 @@ private struct PlanMeterBar: View {
                 } else {
                     Capsule().fill(ReaderTheme.line)
                     // C5: past the stop, faint stripes: the share left for your own work.
-                    if let threshold {
-                        ZoneHatch()
-                            .frame(width: width * (1 - threshold))
-                            .offset(x: width * threshold)
-                    }
+                    // Both hatches are drawn once, the length of the track, and uncovered from the
+                    // stop on: every edge at the stop is then the one moving value, so it keeps
+                    // up with the handle, and no stripe is redrawn on the way.
+                    ZoneHatch()
+                        .mask(alignment: .leading) { Rectangle().offset(x: width * cut) }
                     // One clipped strip, so the fill and the hatch read as one bar with round ends.
-                    HStack(spacing: 0) {
+                    ZStack(alignment: .leading) {
                         Rectangle().fill(ReaderTheme.accent)
-                            .frame(width: width * below)
+                            .frame(width: width * cut)
                         HatchFill()
-                            .frame(width: width * over)
+                            .mask(alignment: .leading) { Rectangle().offset(x: width * cut) }
                     }
-                    .frame(width: width * (below + over), alignment: .leading)
-                    .clipShape(Capsule())
+                    .frame(width: width, alignment: .leading)
+                    .mask(alignment: .leading) { Capsule().frame(width: width * fraction) }
                 }
             }
             .frame(width: width, height: Self.height, alignment: .leading)
@@ -569,8 +568,10 @@ private struct PlanStopBar: View {
                     .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
                     .frame(width: Self.knob, height: Self.knob)
                     .scaleEffect(knobScale)
-                    .offset(x: knobX - Self.knob / 2, y: (Self.height - Self.knob) / 2)
+                    // Before the offset, so it times the size alone. A click changes the size and
+                    // the place at once, and around both it sent the knob ahead of the stripes.
                     .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.press), value: knobScale)
+                    .offset(x: knobX - Self.knob / 2, y: (Self.height - Self.knob) / 2)
             }
             // The handle and the stripes go to the new stop together; at once under Reduce Motion.
             .animation(Theme.Motion.animation(reduceMotion: reduceMotion, Theme.Motion.select), value: stop)

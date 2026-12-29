@@ -294,6 +294,9 @@ and opening a fresh empty one above it.
   never for the sample week or an install that was already running.
 
 ### Fixed
+- **The handle on a plan bar moves without a hitch.** Letting it go restarted capture and the
+  summaries behind the window, which froze it for half a second just before the handle arrived. The
+  new stop is now handed over and nothing restarts.
 - **Screenshots of full-screen apps show the app again.** In full screen, Chrome, Safari, Finder,
   Preview and other apps keep their toolbar in a window of its own, and Daytrace photographed that
   strip: a tiny thumbnail on black. It now takes the window you are in, without the hover cards and

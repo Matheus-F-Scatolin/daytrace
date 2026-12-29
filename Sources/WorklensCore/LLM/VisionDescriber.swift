@@ -17,11 +17,15 @@ public protocol VisionDescriber: Sendable {
     /// Why and until when this describer would rather not be called: a Claude plan with a window
     /// at its stop (`PlanStops`). Nil to call it.
     func planHold(now: Date) -> PlanHeadroom.Hold?
+
+    /// Takes new stops in the Claude plan without being rebuilt. Only a plan has any.
+    func setPlanStops(_ stops: PlanStops)
 }
 
 public extension VisionDescriber {
     var costsMoney: Bool { true }
     func planHold(now: Date) -> PlanHeadroom.Hold? { nil }
+    func setPlanStops(_ stops: PlanStops) {}
 }
 
 /// One screenshot in a request. A single-screenshot request carries one with no label, the way

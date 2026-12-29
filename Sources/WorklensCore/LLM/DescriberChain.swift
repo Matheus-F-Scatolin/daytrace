@@ -178,6 +178,24 @@ public final class DescriberChain: VisionDescriber {
         }
     }
 
+    /// Hands every link the new stops, and looks again at a plan passed over for its limit: held
+    /// until the time its new stop gives, or tried on the next screenshot when nothing holds it any
+    /// more. A link skipped for any other reason, such as a sign-in, stays skipped.
+    public func setPlanStops(_ stops: PlanStops) {
+        let instant = now()
+        for link in links {
+            link.describer.setPlanStops(stops)
+            let name = link.describer.provider
+            guard let tool = SummaryProvider(rawValue: name)?.tool else { continue }
+            let hold = link.describer.planHold(now: instant)
+            skips.withLock { skips in
+                guard let entry = skips[name],
+                      DescribeHealth.classify(entry.error, provider: name).isPlanLimit else { return }
+                skips[name] = hold.map { ($0.until, $0.error(tool)) }
+            }
+        }
+    }
+
     /// Whether an error is the chain saying the budget is spent.
     public static func isBudgetSpent(_ error: Error) -> Bool {
         (error as? Failed)?.underlying is BudgetSpent

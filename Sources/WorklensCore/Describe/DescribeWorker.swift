@@ -258,6 +258,26 @@ public actor DescribeWorker {
         if !wasAllowed, describeAllowedNow { nudge() }
     }
 
+    /// The stops in the Claude plan changed (`PlanStops`). A queue holding because of the plan's
+    /// limit tries again now, as it did when a change of stop rebuilt this worker; one holding for
+    /// any other reason keeps its hold.
+    public func setPlanStops(_ stops: PlanStops) async {
+        describer.setPlanStops(stops)
+        guard lastFailure?.isPlanLimit == true else { return }
+        lastFailure = nil
+        lastError = nil
+        providerRefusals = 0
+        failedCycles = 0
+        holdUntil = nil
+        do {
+            try appState.delete(DescribeWorker.backoffKey)
+        } catch {
+            Log.describe.warn("could not lift the queue's hold after a change of stop")
+        }
+        await setHealth(.ok)
+        nudge()
+    }
+
     /// Whether `PowerPolicy` lets the queue make calls at this instant.
     private var describeAllowedNow: Bool {
         PowerPolicy.decide(
