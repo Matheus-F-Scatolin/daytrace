@@ -18,6 +18,8 @@ public enum SkipReason: String, Codable, Sendable, CaseIterable, DatabaseValueCo
     /// there was no telling whether the page was a blocked one. Recorded as blocked: the host
     /// blocklist fails closed rather than letting an unknown page through (security finding #4).
     case blockedHostUnknown = "blocked:host_unknown"
+    /// A browser's private window. Not a list match: no setting turns it off.
+    case blockedPrivateWindow = "blocked:private_window"
     /// `CAPTURE_SOURCE=accessibility` and the focused window exposed nothing to walk (#54).
     /// There is no picture to fall back to in that mode, so the frame is recorded and not
     /// described. The timeline treats it the way it treats an unchanged frame: it carries no
@@ -37,7 +39,8 @@ public enum SkipReason: String, Codable, Sendable, CaseIterable, DatabaseValueCo
     /// frame was blocked should ask, so a new list does not need a new comparison everywhere.
     public var isBlocked: Bool {
         switch self {
-        case .blocked, .blockedBundle, .blockedTitle, .blockedHost, .blockedHostUnknown: return true
+        case .blocked, .blockedBundle, .blockedTitle, .blockedHost, .blockedHostUnknown,
+             .blockedPrivateWindow: return true
         case .unchanged, .idle, .locked, .asleep, .budget, .noText, .unavailable: return false
         }
     }

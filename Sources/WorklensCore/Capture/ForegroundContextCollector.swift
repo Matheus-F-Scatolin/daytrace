@@ -43,6 +43,10 @@ public struct ForegroundContext: Codable, Sendable, Equatable {
     /// it. Nil for every app that is not a known browser. Never written to a row, never part of
     /// `signature`, and left out of `Codable` on purpose.
     public var policySite: PolicySite?
+    /// The browser says this window is private (`BrowserRegistry.isPrivateWindow`). For the
+    /// privacy policy alone, like `policySite`: `windowTitle` has lost the mark by then, and only
+    /// this yes or no is carried, never the title it was read from.
+    public var isPrivateWindow: Bool
 
     /// The frontmost tab as the host blocklist sees it.
     public enum PolicySite: Equatable, Sendable {
@@ -60,7 +64,8 @@ public struct ForegroundContext: Codable, Sendable, Equatable {
         }
     }
 
-    /// `policySite` is deliberately missing: it exists for the policy check alone.
+    /// `policySite` and `isPrivateWindow` are deliberately missing: they exist for the policy
+    /// check alone.
     private enum CodingKeys: String, CodingKey {
         case bundleID, appName, pid, windowTitle, browserURL, urlHost, titleSource, urlSource
         case collectedAt
@@ -76,7 +81,8 @@ public struct ForegroundContext: Codable, Sendable, Equatable {
         titleSource: Source = .none,
         urlSource: Source = .none,
         collectedAt: Date = Date(),
-        policySite: PolicySite? = nil
+        policySite: PolicySite? = nil,
+        isPrivateWindow: Bool = false
     ) {
         self.bundleID = bundleID
         self.appName = appName
@@ -88,6 +94,24 @@ public struct ForegroundContext: Codable, Sendable, Equatable {
         self.urlSource = urlSource
         self.collectedAt = collectedAt
         self.policySite = policySite
+        self.isPrivateWindow = isPrivateWindow
+    }
+
+    /// A context decoded from storage was allowed when it was written, so the two policy-only
+    /// fields read as "nothing known".
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            bundleID: try values.decodeIfPresent(String.self, forKey: .bundleID),
+            appName: try values.decodeIfPresent(String.self, forKey: .appName),
+            pid: try values.decode(Int32.self, forKey: .pid),
+            windowTitle: try values.decodeIfPresent(String.self, forKey: .windowTitle),
+            browserURL: try values.decodeIfPresent(String.self, forKey: .browserURL),
+            urlHost: try values.decodeIfPresent(String.self, forKey: .urlHost),
+            titleSource: try values.decode(Source.self, forKey: .titleSource),
+            urlSource: try values.decode(Source.self, forKey: .urlSource),
+            collectedAt: try values.decode(Date.self, forKey: .collectedAt)
+        )
     }
 
     /// Stable string behind "did the context change?": `bundleID|windowTitle|host+path`.
@@ -199,7 +223,8 @@ public final class ForegroundContextCollector: ForegroundContextProviding, @unch
                 titleSource: resolved.titleSource,
                 urlSource: resolved.urlSource,
                 collectedAt: now,
-                policySite: resolved.policySite
+                policySite: resolved.policySite,
+                isPrivateWindow: resolved.isPrivateWindow
             ),
             header: header
         )
@@ -214,6 +239,8 @@ public final class ForegroundContextCollector: ForegroundContextProviding, @unch
         var urlSource: ForegroundContext.Source = .none
         /// The site for the policy check alone; see `ForegroundContext.policySite`.
         var policySite: ForegroundContext.PolicySite?
+        /// For the policy check alone; see `ForegroundContext.isPrivateWindow`.
+        var isPrivateWindow = false
     }
 
     /// The precedence, as a pure function of the header and the two fallbacks, so it is tested
@@ -239,6 +266,10 @@ public final class ForegroundContextCollector: ForegroundContextProviding, @unch
             resolved.titleSource = .windowList
             resolved.windowTitle = title
         }
+        // Before the cut below, which takes the browser's private mark off with its name.
+        resolved.isPrivateWindow = BrowserRegistry.isPrivateWindow(
+            title: resolved.windowTitle, bundleID: bundleID
+        )
         // For Firefox, and for any browser whose AppleScript is unavailable, the page title is
         // the only thing left — so keep it clean rather than "Page — Mozilla Firefox".
         resolved.windowTitle = BrowserRegistry.strippedTitle(resolved.windowTitle, bundleID: bundleID)
@@ -248,6 +279,15 @@ public final class ForegroundContextCollector: ForegroundContextProviding, @unch
         // answers it, the answer is "unreadable", which the policy treats as blocked whenever
         // `BLOCKED_URL_HOSTS` is set (security finding #4).
         resolved.policySite = .unreadable
+
+        // Without an accessibility title there is only the page's own, which never carries the
+        // mark, so the browser is asked. Only one already allowed is, so this cannot prompt.
+        if !resolved.isPrivateWindow, resolved.titleSource != .ax,
+           let script = BrowserRegistry.privateWindowScript(for: browser) {
+            resolved.isPrivateWindow = scripting.frontWindowMode(
+                bundleID: browser.bundleID, script: script
+            ) == "incognito"
+        }
 
         // `COLLECT_BROWSER_URL` decides what is *kept*; `BLOCKED_URL_HOSTS` still needs to know
         // which site is in front. With the first off and the second set, the address is read
@@ -309,6 +349,12 @@ public final class ForegroundContextCollector: ForegroundContextProviding, @unch
 /// The one thing in the collector that can hang or prompt, behind a protocol so tests never do.
 protocol BrowserURLScripting: Sendable {
     func frontTabURL(bundleID: String, script: String) -> String?
+    /// `normal` or `incognito`, or nil when the browser is not allowed or has no such word.
+    func frontWindowMode(bundleID: String, script: String) -> String?
+}
+
+extension BrowserURLScripting {
+    func frontWindowMode(bundleID: String, script: String) -> String? { nil }
 }
 
 /// Runs a browser's URL AppleScript on a dedicated serial queue with a hard 1.5 s deadline.
@@ -384,7 +430,18 @@ final class AppleScriptBrowserURL: BrowserURLScripting, @unchecked Sendable {
         // actually end in a decision (#79).
         guard automationStatus(bundleID) == .allowed else { return nil }
         if isBackedOff(bundleID) { return nil }
+        return answer(bundleID: bundleID, script: script, backsOff: true)
+    }
 
+    /// Shares the address probe's grant check and its silence after a failure, but opens no
+    /// silence of its own unless the browser hung: one without the word (Arc) would lose its
+    /// address for ten minutes over a question it cannot answer.
+    func frontWindowMode(bundleID: String, script: String) -> String? {
+        guard automationStatus(bundleID) == .allowed, !isBackedOff(bundleID) else { return nil }
+        return answer(bundleID: bundleID, script: script, backsOff: false)
+    }
+
+    private func answer(bundleID: String, script: String, backsOff: Bool) -> String? {
         // `result` is only touched under `semaphore`'s happens-before edge: written before
         // signal(), read after a successful wait(). The timeout path returns without reading it.
         nonisolated(unsafe) var result: (url: String?, errorCode: Int?) = (nil, nil)
@@ -403,6 +460,7 @@ final class AppleScriptBrowserURL: BrowserURLScripting, @unchecked Sendable {
             return nil
         }
         guard let url = result.url, !url.isEmpty else {
+            guard backsOff else { return nil }
             recordFailure(
                 bundleID,
                 reason: result.errorCode.map { "AppleScript error \($0)" } ?? "empty answer"

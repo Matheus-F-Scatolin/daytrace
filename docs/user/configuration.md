@@ -52,7 +52,8 @@ takes effect on the next screenshot, with no relaunch.
   at all. The section says which of the two you are in.
 - **Look at your screen every** and **In a meeting, every** — how often Daytrace looks while you
   work, and while you are in a meeting. How long you have to be away before it stops is under
-  Settings → Advanced → Capture tuning.
+  Settings → Advanced → Capture tuning. The time away starts at your last key press or click, and
+  a call or a video in front counts as being there.
 - **On battery** — *Keep going*, *Slow down* (the default: five times less often, still
   summarizing), or *Wait for the charger*, which keeps taking screenshots and holds the
   summarizing until you plug in. Low Power Mode counts as battery, even on the charger.

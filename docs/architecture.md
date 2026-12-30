@@ -1295,6 +1295,15 @@ carried your API key off this Mac is as auditable as every other. `purpose` is a
 `CostPolicy` never stops it. `DailySpend.otherUSD` sums all four, so the Settings table's three
 columns still add up to the day's total on a day that predates the removals.
 
+**Private windows are blocked before the lists' titles are cut.** `BrowserRegistry.strippedTitle`
+drops everything after the browser's name, which is where Chrome writes `(Incognito)`, so
+`BrowserRegistry.isPrivateWindow` reads the whole title first and hands the policy a yes or no
+(`ForegroundContext.isPrivateWindow`, outside `CodingKeys` and `signature`, like `policySite`).
+Chrome's family is recognised by shape, brackets right after the name, so no language can be
+missing; Safari and Firefox by a word list. Without an accessibility title the browser is asked
+for `mode of front window`, only when Automation is already allowed. The row says
+`blocked:private_window`.
+
 **`skip_reason` refinements (#16, #54).** `SkipReason` gained `blocked:bundle`, `blocked:title`
 and `blocked:host` beside the bare `blocked` that rows written before #16 carry. Ask
 `skipReason.isBlocked` rather than comparing to a case. #54 added `no_text`, which is not a
@@ -1526,7 +1535,18 @@ promises. One interval is open at a time; it closes on the next activation, on l
 pause, on stop, and on idle — and idle is a *poll* (`ForegroundSessionRecorder.idlePollInterval`,
 30 s) rather than an event, so the interval is closed at `now − idleSeconds()`, the last input,
 not at the moment the poll noticed. Wake and unlock reopen it immediately rather than waiting out
-`CaptureScheduler.wakeTickDelay`. On launch a row left open by a crash is closed at the newest
+`CaptureScheduler.wakeTickDelay`. Lock and sleep close at the last input too, because a Mac that locks itself does it minutes
+after you left. `idleSeconds()` counts from the later of the last input and the last moment
+`PresenceSignals` saw a call or a video (`PresenceClock`, at most two hours past the input), and
+the scheduler and the recorder share that one clock.
+
+The scheduler goes on taking frames until `CAPTURE_IDLE_SECONDS` have passed, so
+`BlockBuilder.endingAtLastInput` takes that stretch back at build time: when every session had
+ended by the idle row, the frames after the last end are dropped and the idle block starts there.
+A meeting frame among them, an open session, or an end further back than the wait can last leaves
+the day as it was.
+
+On launch a row left open by a crash is closed at the newest
 `captures.captured_at`, or at launch if that is earlier — never past the last evidence. The bundle
 blocklist is the only one of the three that can apply (an activation carries no title and no URL):
 a blocked app **keeps its interval** with `is_blocked = 1` and no name, so the day still adds up.

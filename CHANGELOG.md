@@ -15,6 +15,9 @@ and opening a fresh empty one above it.
 ## [Unreleased]
 
 ### Added
+- **A call or a video counts as being there.** Watching or listening without touching the Mac no
+  longer turns into time away after five minutes. The time away starts when the call or the video
+  ends, and a video left running stops counting after two hours.
 - **Daytrace says when a plan's limit stops your summaries.** One notification per stop, when
   nothing else can summarize. The menu says that recording goes on, how many screenshots are waiting
   and when summaries return, with the day when that is not today. Today draws the time still waiting
@@ -294,6 +297,15 @@ and opening a fresh empty one above it.
   never for the sample week or an install that was already running.
 
 ### Fixed
+- **Private browser windows are skipped.** Chrome, Edge and Brave write "Incognito" after
+  their own name in the title, and Daytrace cut that part off before checking it, so most private
+  windows went through. They are now skipped in every language Chrome speaks, guest windows
+  included, even if you replaced the blocked titles with your own. This needs Accessibility, or
+  permission to control that browser; `PRIVACY.md` says what happens with neither.
+- **A block ends when you stopped, not when Daytrace noticed.** The minutes between your last key
+  press and the moment you count as away used to stay in the block: more than five on average, now
+  that the limit is five. They belong to the time away. A Mac that locks itself no longer adds the
+  wait before the lock either. Today and yesterday are corrected when you open the new version.
 - **The handle on a plan bar moves without a hitch.** Letting it go restarted capture and the
   summaries behind the window, which froze it for half a second just before the handle arrived. The
   new stop is now handed over and nothing restarts.

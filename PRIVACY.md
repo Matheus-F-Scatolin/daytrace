@@ -236,6 +236,21 @@ marked sensitive, is not quoted, and the quote is never written to the log.
 - **Keystrokes.** The only thing it asks the input system is *how long ago* you last touched the
   keyboard or mouse, so it can tell whether you are there. Not what you pressed.
   (`Capture/SystemStateMonitor.swift`)
+- **What you listen to or watch, or who you call.** Once you have not touched the Mac for 30
+  seconds, Daytrace reads the list macOS keeps of what is holding the Mac awake (the one
+  `pmset -g assertions` prints) to tell a call or a video from an empty chair. The list names
+  apps, not content. It is compared in memory and dropped: never stored, never logged, never sent.
+  (`Capture/PresenceClock.swift`)
+- **A private browser window.** Private, Incognito, InPrivate and guest windows are skipped like a
+  blocked app, whatever your blocked titles say, and no setting turns that off. Daytrace knows one
+  by the browser's own words in the window title, which needs Accessibility. Without it, Chrome and
+  its relatives are asked directly, but only if you already allowed Daytrace to control that
+  browser. **With neither permission, Daytrace cannot tell a private window from an ordinary one
+  and captures it**, and the same goes for Safari and Firefox without Accessibility, unless the
+  title macOS lists says so. Safari's and Firefox's words are known in some twenty languages, not
+  all. Arc, and any browser not named in `Capture/BrowserRegistry.swift`, is caught only when its
+  title carries one of your blocked titles. In those cases, block the browser or pause first.
+  (`Capture/BrowserRegistry.swift`, `Privacy/PrivacyPolicy.swift`)
 - **Other people's screens or accounts.** Only the frontmost window of your own session.
 - **Anything at all while paused, locked, asleep, idle, or in front of a blocked app.** Each of
   those writes a row that says only *that* — so the timeline has no unexplained hole — and no
