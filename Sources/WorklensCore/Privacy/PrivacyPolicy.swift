@@ -46,6 +46,9 @@ public struct PrivacyPolicy: Sendable {
     /// Not a list match: a browser whose host could not be read while host exclusions are set.
     public static let hostUnknownReason = SkipReason.blockedHostUnknown.rawValue
 
+    /// Not a list match either: the browser itself says the window is private.
+    public static let privateWindowReason = SkipReason.blockedPrivateWindow.rawValue
+
     public init(bundleIDs: [String], titlePatterns: [String], urlHosts: [String] = []) {
         self.bundleIDs = Set(bundleIDs)
 
@@ -73,7 +76,10 @@ public struct PrivacyPolicy: Sendable {
 
     // MARK: Deciding
 
-    /// The decision for one frame. On top of the three lists, a fourth rule: with
+    /// The decision for one frame. A browser's private window is blocked whatever the lists say,
+    /// so a `BLOCKED_TITLE_PATTERNS` of your own cannot let one through.
+    ///
+    /// On top of the three lists, a fourth rule: with
     /// `BLOCKED_URL_HOSTS` set, a browser whose address could not be read is blocked too, because
     /// "no host" there means "could not check", not "not a blocked site" (security finding #4).
     /// The string overload below has no such rule — it is what the app-switch recorder asks, and
@@ -86,6 +92,9 @@ public struct PrivacyPolicy: Sendable {
             // The stored host when there is one, else the one read for this check alone.
             urlHost: context.urlHost ?? context.policySite?.host
         )
+        if listed == .allow, context.isPrivateWindow {
+            return .redact(reason: PrivacyPolicy.privateWindowReason)
+        }
         if listed == .allow, !urlHosts.isEmpty, context.urlHost == nil,
            context.policySite == .unreadable {
             return .redact(reason: PrivacyPolicy.hostUnknownReason)

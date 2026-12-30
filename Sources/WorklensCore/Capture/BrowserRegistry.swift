@@ -87,6 +87,68 @@ public enum BrowserRegistry {
         return title
     }
 
+    // MARK: Private windows
+
+    /// What Safari and Firefox call a private window, in the languages they ship. Both put it at
+    /// the end of the title: `Page — Private Browsing`, `Page, Private Browsing`,
+    /// `Page (Private Browsing)`. Chrome's family needs no list; see `isPrivateWindow`.
+    static let privateWindowNames: [String] = [
+        "Private Browsing", "InPrivate", "Navegação privativa", "Navegação privada",
+        "Navegación privada", "Navigation privée", "Privater Modus", "Privates Surfen",
+        "Navigazione anonima", "Navigazione privata", "Privénavigatie", "Privémodus",
+        "Tryb prywatny", "Privat surfning", "Privat browsing", "Privat nettlesing",
+        "Yksityinen selaus", "Anonymní prohlížení", "Приватный просмотр", "Частный доступ",
+        "Приватний перегляд", "Gizli Gezinti", "Özel Dolaşma", "プライベートブラウジング",
+        "プライベートブラウズ", "사생활 보호 모드", "개인정보 보호 브라우징", "隐私浏览", "無痕瀏覽",
+        "隱私瀏覽模式", "私密浏览", "私密瀏覽", "التصفح الخاص", "גלישה פרטית",
+    ]
+
+    /// Whether a browser's own words around the page title say the window is private.
+    ///
+    /// It has to read the title before `strippedTitle` does: the mark comes after the browser's
+    /// name, which is exactly what that cuts. Chrome's family writes it in brackets right after
+    /// the name in every language (`Page - Google Chrome (Incognito)`, `… (Modo anônimo)`,
+    /// `… Chrome（シークレット モード）`), so the shape is the test and no word list can miss one.
+    /// A guest window has the same shape and counts too: it promises to leave nothing behind.
+    ///
+    /// Only the end of the title is read, so a page *about* private browsing is not one.
+    public static func isPrivateWindow(title: String?, bundleID: String?) -> Bool {
+        guard let title, let browser = browser(forBundleID: bundleID) else { return false }
+        for suffix in browser.titleSuffixes {
+            guard let name = title.range(of: suffix, options: .backwards) else { continue }
+            let rest = title[name.upperBound...]
+            // Up to one word may sit in between: "Brave Browser (Private)", "Chrome Beta (…)".
+            if rest.range(of: #"^( \p{L}+)?\s*[(（][^()（）]+[)）]\s*$"#, options: .regularExpression) != nil {
+                return true
+            }
+            if endsWithPrivateName(String(title[..<name.lowerBound]), of: browser)
+                || endsWithPrivateName(String(rest), of: browser) { return true }
+        }
+        return endsWithPrivateName(title, of: browser)
+    }
+
+    private static func endsWithPrivateName(_ text: String, of browser: Browser) -> Bool {
+        // The page's own words end the title here in Chrome's family, except for Edge's brand.
+        let names = browser.urlSource == .chromiumAppleScript ? ["InPrivate"] : privateWindowNames
+        let trimmed = text.trimmingCharacters(in: CharacterSet(charactersIn: "()[] \u{200E}\u{200F}"))
+        return names.contains { name in
+            guard let found = trimmed.range(
+                of: name, options: [.caseInsensitive, .anchored, .backwards]
+            ) else { return false }
+            let before = trimmed[..<found.lowerBound]
+                .trimmingCharacters(in: CharacterSet(charactersIn: "([ \u{200E}\u{200F}"))
+            return before.isEmpty || before.last.map { "—–-,".contains($0) } == true
+                || trimmed[..<found.lowerBound].hasSuffix("(")
+        }
+    }
+
+    /// Asks Chrome's family whether the front window is private, for when nothing but the page
+    /// title could be read: `kCGWindowName` leaves the mark out.
+    static func privateWindowScript(for browser: Browser) -> String? {
+        guard browser.urlSource == .chromiumAppleScript else { return nil }
+        return "tell application id \"\(browser.bundleID)\" to get mode of front window"
+    }
+
     // MARK: URL normalization
 
     public struct NormalizedURL: Sendable, Equatable {

@@ -125,6 +125,19 @@ public extension TimelineFrame {
     }
 }
 
+extension TimelineFrame {
+    func moved(to at: Date) -> TimelineFrame {
+        TimelineFrame(
+            captureId: captureId, at: at, appKey: appKey, taskKey: taskKey, title: title,
+            summary: summary, document: document, projectHint: projectHint, projectKey: projectKey,
+            groupKey: groupKey, projectNone: projectNone, activity: activity, alsoAbout: alsoAbout,
+            promptVersion: promptVersion, bundleID: bundleID, appName: appName, url: url,
+            isIdle: isIdle, isRedacted: isRedacted, isMeeting: isMeeting,
+            isInherited: isInherited, isSensitive: isSensitive, intervalSeconds: intervalSeconds
+        )
+    }
+}
+
 public extension TimelineFrame {
     /// The app/task pair this frame contributes to a block, or nil when the frame has no
     /// description yet and nothing else to say.

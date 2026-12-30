@@ -128,6 +128,7 @@ public actor TimelineWriter {
             gapTolerance: gapTolerance,
             meetingGapTolerance: meetingGapTolerance,
             tickInterval: Double(config.captureIntervalSeconds),
+            idleLimit: Double(config.captureIdleSeconds),
             timeZone: timeZone,
             now: now(),
             sessions: (try? sessions.fetch(day: day, timeZone: timeZone)) ?? []

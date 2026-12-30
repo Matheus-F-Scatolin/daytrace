@@ -38,6 +38,9 @@ public enum BlockBuilder {
     /// `gapTolerance`) and makes the last frame of a block stand for one of its own ticks. Frames
     /// without it — every row written before the column — build exactly as they did.
     ///
+    /// `idleLimit` is how long the scheduler goes on photographing an untouched screen before it
+    /// writes an idle row; `endingAtLastInput` takes that stretch back.
+    ///
     /// `now`, when given, stops the final block from running into the future — a day still being
     /// recorded should not claim a minute that has not happened.
     ///
@@ -50,6 +53,7 @@ public enum BlockBuilder {
         gapTolerance: TimeInterval,
         meetingGapTolerance: TimeInterval? = nil,
         tickInterval: TimeInterval,
+        idleLimit: TimeInterval = Double(Config.defaults().captureIdleSeconds),
         timeZone: TimeZone = .current,
         now: Date? = nil,
         sessions: [ForegroundSession] = []
@@ -57,7 +61,10 @@ public enum BlockBuilder {
         let meetingTolerance = max(meetingGapTolerance ?? gapTolerance, gapTolerance)
         var runs = absorbFlicker(
             group(
-                frames.sorted { $0.at < $1.at },
+                endingAtLastInput(
+                    frames.sorted { $0.at < $1.at }, sessions: sessions,
+                    idleLimit: idleLimit, tickInterval: tickInterval
+                ),
                 gapTolerance: gapTolerance,
                 meetingGapTolerance: meetingTolerance
             ),
@@ -117,6 +124,48 @@ public enum BlockBuilder {
         if let next = snapped[safe: index + 1]?.start { end = min(end, next) }
         if let now, index == runs.count - 1 { end = min(end, max(now, last.at)) }
         return end
+    }
+
+    // MARK: - The wait before an idle row
+
+    /// Between the last input and the idle row the scheduler kept taking frames of a screen
+    /// nobody was at. They are not use, and the time belongs to the idle stretch: this drops them
+    /// and starts the stretch at the last input, which is where the session recorder ended the
+    /// last session.
+    ///
+    /// Nothing moves without that evidence. A session still open, or one that ended longer ago
+    /// than the wait can last (the recorder was off), leaves the frames alone, and so does a
+    /// meeting frame among them: people sit through a meeting without touching the Mac.
+    private static func endingAtLastInput(
+        _ frames: [TimelineFrame], sessions: [ForegroundSession], idleLimit: TimeInterval,
+        tickInterval: TimeInterval
+    ) -> [TimelineFrame] {
+        guard !sessions.isEmpty else { return frames }
+        var result: [TimelineFrame] = []
+        for frame in frames {
+            guard frame.isIdle, let previous = result.last, !previous.isIdle else {
+                result.append(frame)
+                continue
+            }
+            let before = sessions.filter { $0.startAt <= frame.at }
+            let longestWait = idleLimit + tick(previous, tickInterval)
+                + ForegroundSessionRecorder.idlePollInterval
+            guard before.allSatisfy({ $0.endAt != nil }),
+                  let lastInput = before.compactMap(\.endAt).max(), lastInput < frame.at,
+                  frame.at.timeIntervalSince(lastInput) <= longestWait
+            else {
+                result.append(frame)
+                continue
+            }
+            let wait = result.reversed().prefix { !$0.isIdle && $0.at > lastInput }
+            guard !wait.contains(where: \.isMeeting) else {
+                result.append(frame)
+                continue
+            }
+            result.removeLast(wait.count)
+            result.append(frame.moved(to: max(lastInput, result.last?.at ?? lastInput)))
+        }
+        return result
     }
 
     // MARK: - Snapping to session edges (#51)

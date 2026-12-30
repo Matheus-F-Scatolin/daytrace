@@ -51,7 +51,8 @@ public protocol SystemStateProviding: AnyObject {
     /// The charger and Low Power Mode, for `PowerPolicy` (#145). Defaulted below to `.mains` so a
     /// fake that does not care about batteries does not have to say so.
     var power: PowerState { get }
-    /// Seconds since the last keyboard/mouse/tablet event, across the whole session.
+    /// Seconds since you were last known to be there: the last keyboard/mouse/tablet event, or
+    /// the last moment a call or a video in front was seen running (`PresenceClock`).
     func idleSeconds() -> TimeInterval
     func start(owner: AnyObject, handlers: SystemStateHandlers)
     func stop(owner: AnyObject)
@@ -101,9 +102,17 @@ public final class SystemStateMonitor: SystemStateProviding {
     /// Handler sets by owner, in registration order.
     private var handlers: [(owner: ObjectIdentifier, handlers: SystemStateHandlers)] = []
 
+    private var presence = PresenceClock()
+
     public init() {}
 
     public func idleSeconds() -> TimeInterval {
+        presence.idleSeconds(sinceInput: SystemStateMonitor.secondsSinceInput(), now: Date()) {
+            PresenceSignals.current().showsSomeoneThere
+        }
+    }
+
+    private static func secondsSinceInput() -> TimeInterval {
         // `CGEventType(rawValue: ~0)` is the documented "any event type" wildcard; combined with
         // `.combinedSessionState` it reports idle time across the whole login session, not just
         // events this process saw.

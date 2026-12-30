@@ -78,7 +78,7 @@ public final class ForegroundSessionRecorder {
     /// Idle is a poll, not a notification — there is no "the user stopped typing" event. Thirty
     /// seconds bounds how late an idle stretch is noticed; the interval is still closed at the
     /// *last input*, so the lag costs nothing in the numbers.
-    public static let idlePollInterval: TimeInterval = 30
+    public nonisolated static let idlePollInterval: TimeInterval = 30
 
     private let store: ForegroundSessionStore
     private let database: Database
@@ -130,8 +130,8 @@ public final class ForegroundSessionRecorder {
         activation.start { [weak self] app in self?.activated(app) }
         system.start(owner: self, handlers: SystemStateHandlers(
             onWake: { [weak self] in self?.woke() },
-            onLock: { [weak self] in self?.closeOpen(at: self?.now() ?? Date()) },
-            onSleep: { [weak self] in self?.closeOpen(at: self?.now() ?? Date()) }
+            onLock: { [weak self] in self?.left() },
+            onSleep: { [weak self] in self?.left() }
         ))
 
         openFrontmost(at: now())
@@ -178,6 +178,12 @@ public final class ForegroundSessionRecorder {
         guard !identity(of: app).matches(open) else { return }
         closeOpen(at: at)
         openInterval(app, at: at)
+    }
+
+    /// Lock or sleep. A Mac that locks itself does it minutes after you left, so the interval
+    /// ends at the last input; one you lock by hand had that input a moment ago.
+    private func left() {
+        closeOpen(at: now().addingTimeInterval(-system.idleSeconds()))
     }
 
     /// Wake or unlock. The frame after a wake arrives `CaptureScheduler.wakeTickDelay` late; the

@@ -97,6 +97,22 @@ private final class FakeActivation: AppActivationObserving {
 
 // MARK: - Harness
 
+/// A Mac that locks itself does it minutes after the last input.
+@MainActor
+@Suite("Foreground sessions and a Mac that locks itself")
+struct SelfLockTests {
+    @Test("the interval ends at the last input, not at the lock")
+    func lockEndsAtTheLastInput() throws {
+        let harness = try Harness()
+        harness.recorder.start()
+        harness.clock.advance(600)
+        harness.system.idle = 120
+        harness.system.lock()
+        let rows = try harness.store.fetch(day: DayBoundaries.dayString(start))
+        #expect(rows.first?.endAt == start.addingTimeInterval(480))
+    }
+}
+
 private let xcode = ActivatedApp(bundleID: "com.apple.dt.Xcode", name: "Xcode")
 private let slack = ActivatedApp(bundleID: "com.tinyspeck.slackmacgap", name: "Slack")
 private let bank = ActivatedApp(bundleID: "com.bank.Vault", name: "Vault")
